@@ -1,0 +1,26 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+TestSonuclari/
+TestResults/
+*.trx
+
+# Node
+node_modules/
+dist/
+coverage/
+
+# Yerel yapılandırma ve sırlar
+appsettings.*.local.json
+*.pfx
+.env
+.env.*
+
+# Uygulama verisi (yerel dosya alanı, loglar)
+backend/src/Ekipzen.Api/App_Data/
+
+# Ajan çalışma alanı
+.superpowers/
