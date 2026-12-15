@@ -19,7 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Ekipzen.Infrastructure\Ekipzen.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Ekipzen.Api\Ekipzen.Api.csproj" />
   </ItemGroup>
 
 </Project>
