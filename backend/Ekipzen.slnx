@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Ekipzen.Api/Ekipzen.Api.csproj" />
+    <Project Path="src/Ekipzen.Application/Ekipzen.Application.csproj" />
+    <Project Path="src/Ekipzen.Domain/Ekipzen.Domain.csproj" />
+    <Project Path="src/Ekipzen.Infrastructure/Ekipzen.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Ekipzen.Tests.Integration/Ekipzen.Tests.Integration.csproj" />
+    <Project Path="tests/Ekipzen.Tests.Unit/Ekipzen.Tests.Unit.csproj" />
+  </Folder>
+</Solution>
