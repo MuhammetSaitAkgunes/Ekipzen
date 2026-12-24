@@ -108,8 +108,9 @@ Bu istek gelene kadar o firmalar 503 döner; eski tablolara yeni kodla yazılmaz
 Yanıt hiç gelmezse (istemcinin süresi dolabilir) aynı isteği yeniden gönderin. Başlanmış firma sunucuda tamamlanır;
 hâlâ sürüyorsa yanıt bunu söyler, biraz sonra yineleyin.
 
-Paketin eski sürümüne dönmek tabloları geri almaz. Eski paket, tabloları ilerlemiş firmayı açık sayar; `Upgraded`
-olan ya da `appliedMigrations` listesi dolu firmalar varken eskiye dönülecekse o veritabanları da yedekten döner.
+Paketin eski sürümüne dönmek tabloları geri almaz ve eski paket, tabloları ilerlemiş firmayı açık sayar. Güncelleme
+isteği bir kez bile gönderildiyse eskiye dönerken bütün firma veritabanları da yedekten döner. Hangisinin ilerlediğine
+yanıttan karar vermeyin: `appliedMigrations` yalnız o istekte uygulananları gösterir.
 
 ## Erişim açma ve kapama
 
