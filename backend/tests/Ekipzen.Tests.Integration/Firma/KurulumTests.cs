@@ -2,12 +2,14 @@ using System.Net;
 using System.Net.Http.Json;
 using Ekipzen.Application.Common.Email;
 using Ekipzen.Domain.Platform;
+using Ekipzen.Infrastructure.Platform;
 using Ekipzen.Infrastructure.Tenancy;
 using Ekipzen.Tests.Integration.Kimlik;
 using FluentAssertions;
 using FluentValidation;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -40,7 +42,7 @@ public sealed class KurulumTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFik
             password = KimlikFiksturu.Parola,
         })).StatusCode.Should().Be(HttpStatusCode.NoContent);
         var kisi = (await fikstur.Kimlik.GirisAsync(eposta)).User.Id;
-        (await ErisimlerAsync(sonuc.TenantId)).Should().ContainSingle()
+        (await fikstur.ErisimlerAsync(sonuc.TenantId)).Should().ContainSingle()
             .Which.Should().Match<TenantAccess>(e =>
                 e.UserId == kisi && e.Role == AccessRole.CompanyAdmin && e.RevokedAtUtc == null);
     }
@@ -54,7 +56,7 @@ public sealed class KurulumTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFik
             await fikstur.KurAsync(await fikstur.BosVeritabaniAsync(), eposta: eposta));
 
         sonuc.InvitationSent.Should().BeFalse();
-        (await ErisimlerAsync(sonuc.TenantId)).Should().ContainSingle();
+        (await fikstur.ErisimlerAsync(sonuc.TenantId)).Should().ContainSingle();
     }
 
     [Fact]
@@ -123,7 +125,7 @@ public sealed class KurulumTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFik
         var yanit = await fikstur.KurAsync(firma.DatabaseName.ToUpperInvariant(), firmaAdi);
 
         await CakisirAsync(yanit, "*zaten*bağlı*");
-        (await ErisimlerAsync(firma.Id)).Should().ContainSingle();
+        (await fikstur.ErisimlerAsync(firma.Id)).Should().ContainSingle();
     }
 
     [Fact]
@@ -168,7 +170,7 @@ public sealed class KurulumTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFik
         sonuc.InvitationSent.Should().BeTrue();
         (await fikstur.KayitAsync(veritabani))!.Status.Should().Be(TenantStatus.Active);
         (await DamgaAsync(veritabani)).Should().Be(yarim.DatabaseStamp.ToString());
-        (await ErisimlerAsync(yarim.Id)).Should().ContainSingle();
+        (await fikstur.ErisimlerAsync(yarim.Id)).Should().ContainSingle();
         await using var kapsam = await FirmaKapsami(yarim.Id);
     }
 
@@ -239,6 +241,25 @@ public sealed class KurulumTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFik
         }
     }
 
+    /// <summary>Veritabanının sahibi kurulum sürerken değişmişse davet gitmeden durulur.</summary>
+    [Fact]
+    public async Task DogrulamadanSonraBaskasininDamgasiYazilirsa_DavetGitmez_FirmaAcilmaz()
+    {
+        var veritabani = await fikstur.BosVeritabaniAsync();
+        var eposta = KimlikFiksturu.YeniEposta();
+        await using var uygulama = fikstur.Kimlik.YeniUygulama(servisler: s =>
+            s.ConfigureDbContext<PlatformDbContext>(o => o.AddInterceptors(new AradaDamgaYazan(veritabani))));
+
+        (await fikstur.KurAsync(veritabani, eposta: eposta, uygulama: uygulama))
+            .StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+
+        fikstur.Kimlik.Epostalar(eposta).Should().BeEmpty();
+        var kayit = (await fikstur.KayitAsync(veritabani))!;
+        kayit.Status.Should().Be(TenantStatus.Provisioning);
+        (await fikstur.ErisimlerAsync(kayit.Id)).Should().BeEmpty();
+        await ReddedilirAsync(await fikstur.KurAsync(veritabani, eposta: eposta), "*başka bir firmaya ait*");
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]
@@ -278,18 +299,12 @@ public sealed class KurulumTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFik
 
         var kayit = await fikstur.KayitAsync(veritabani);
         kayit!.Status.Should().Be(TenantStatus.Provisioning);
-        (await ErisimlerAsync(kayit.Id)).Should().BeEmpty();
+        (await fikstur.ErisimlerAsync(kayit.Id)).Should().BeEmpty();
         return veritabani;
     }
 
     private Task<AsyncServiceScope> FirmaKapsami(int firma) =>
         fikstur.Kimlik.Uygulama.Services.GetRequiredService<TenantScopeFactory>().OpenAsync(firma, CancellationToken.None);
-
-    private async Task<List<TenantAccess>> ErisimlerAsync(int firma)
-    {
-        await using var platform = fikstur.Kimlik.Veritabani.YeniBaglam();
-        return await platform.TenantAccesses.Where(e => e.TenantId == firma).ToListAsync();
-    }
 
     private static Task<int> NesneSayisiAsync(string veritabani) =>
         TestSunucusu.OkuAsync<int>(veritabani, "SELECT COUNT(*) FROM sys.objects WHERE is_ms_shipped = 0");
@@ -315,22 +330,20 @@ public sealed class KurulumTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFik
 
     private sealed record Sorun(string? Title, Dictionary<string, string[]>? Errors);
 
+    private sealed class AradaDamgaYazan(string veritabani) : SaveChangesInterceptor
+    {
+        public override async ValueTask<int> SavedChangesAsync(
+            SaveChangesCompletedEventData eventData, int result, CancellationToken cancellationToken = default)
+        {
+            await TestSunucusu.CalistirAsync(
+                veritabani, $"EXEC sys.sp_addextendedproperty N'Ekipzen.DatabaseStamp', N'{Guid.NewGuid()}'");
+            return result;
+        }
+    }
+
     private sealed class BozukEposta : IEmailSender
     {
         public Task SendAsync(EmailMessage message, CancellationToken cancellationToken) =>
             throw new InvalidOperationException("E-posta sunucusu yanıt vermiyor.");
-    }
-
-    private sealed class BekleyenEposta : IEmailSender
-    {
-        public TaskCompletionSource Geldi { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public TaskCompletionSource Birak { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
-        {
-            Geldi.TrySetResult();
-            return Birak.Task.WaitAsync(TimeSpan.FromSeconds(30), cancellationToken);
-        }
     }
 }

@@ -5,7 +5,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Ekipzen.Infrastructure.Tenancy;
 
 /// <summary>
-/// Kapsamı bir firmaya bağlar. Kişinin o firmaya yetkisi olup olmadığına bakmaz; onu çağıran denetler.
+/// Kapsamı bir firmaya bağlar. Kişinin o firmaya yetkisi olup olmadığına bakmaz; istekte bunu
+/// <see cref="TenantAccessGate"/> denetler. Başka yerden çağrılmasını mimari test engeller.
 /// </summary>
 public sealed class TenantSelector(
     PlatformDbContext platform,

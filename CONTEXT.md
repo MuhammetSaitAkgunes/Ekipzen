@@ -40,7 +40,7 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 | 1. Kayıt ve Excel aktarımı | Yok | Yarım | Hazıra en yakın; yalnız kendi şablonunu okuyor |
 | 2. Özlük arşivi | Yok | Yarım | Dosya işi var; kategori ve geçerlilik tarihi yok |
 | 3. Eksik belge listesi | Yok | Yarım, zayıf | Kayıt elle açılıyor, dosyayla bağı yok |
-| 4. Yetki | Tabloları ve giriş var, erişim kontrolü yok | Firma tarafı var, müşavir yok | En büyük iş; bir e-posta tek firmaya bağlı |
+| 4. Yetki | Sunucu tarafı var (giriş, erişim açma/kapama, her istekte kontrol); ekranı yok | Firma tarafı var, müşavir yok | En büyük iş; bir e-posta tek firmaya bağlı |
 | 5. Süre bildirimi | Yok | Yarım, zayıf | Tarihi izleyen iş yok |
 | 6. İcra kaydı | Yok | Yok | Sıfırdan |
 | TenantId | Var; ürün tablosu henüz yok | Var | Pixmod ortak çekirdeğine taşınacak |
@@ -48,9 +48,10 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 
 ## 4. Mimari ve teknoloji
 - Dil / framework: .NET 10 (LTS)
-- Depolar: `Ekipzen` (yeni; platform veritabanı, kimlik ve oturum, firma veritabanı ve kurulum) ve `Ekipzen-arsiv` (.NET 9, parça alınacak kaynak). Teknik yol haritası: yeni depoda `docs/plans/2026-12-15-ekipzen-yeni-proje.md`
+- Depolar: `Ekipzen` (yeni; platform veritabanı, kimlik ve oturum, firma veritabanı ve kurulum, erişim kapısı) ve `Ekipzen-arsiv` (.NET 9, parça alınacak kaynak). Teknik yol haritası: yeni depoda `docs/plans/2026-12-15-ekipzen-yeni-proje.md`
 - Veritabanı: her müşteri firma için ayrı veritabanı. Panelden elle açılır; uygulama doğrular, kurar, oluşturmaz ve silmez. Her veritabanı sahibinin damgasını taşır, damga tutmazsa firma açılmaz. Kurulum yarıda kalırsa aynı istekle sürer.
-- Kimlik ve yetki (plan: https://claude.ai/artifact/5eQztYfwz3SoJKSDKHkWr5): kullanıcı, firma ve erişim kaydı platform veritabanında; firma veritabanında hesap yok; aktif firma oturumda değil adreste; erişim her istekte kontrol edilir
+- Kimlik ve yetki (plan: https://claude.ai/artifact/5eQztYfwz3SoJKSDKHkWr5): kullanıcı, firma ve erişim kaydı platform veritabanında; firma veritabanında hesap yok; aktif firma oturumda değil adreste (`/api/firmalar/12/...`); erişim her istekte önbelleksiz kontrol edilir. Açık erişim yoksa 404, firmanın veritabanı açılamıyorsa 503
+- Erişimi operatör açar ve kapatır (`operator.http`, ekranı yok). Müşavirde onay veren kişi ve tarih zorunlu. Aynı istek tekrarlanınca davet yenilenir; kapatılan müşavir erişimi aynı onayla yeniden açılmaz
 - Oturum: 15 dakikalık erişim token'ı ve her kullanımda değişen 7 günlük yenileme token'ı; oturum en çok 30 gün sürer (`Jwt:MaxSessionDays`). Kullanılmış yenileme token'ı yeniden gelirse o oturum kapanır; arayüz bu yüzden sekmeler arasında tek yenileme yapmalı (7. adım)
 - Hassas veri: TC, IBAN, sağlık notu ve sağlık dosyaları uygulamada şifrelenir; TC araması anahtarlı özetle, yalnız tam 11 hane
 - Barındırma: Turhost Windows hosting ile başlanır (10 veritabanı sınırı; biri platforma gider, en fazla 9 firma). Zorunluluk değil; öneri: 8. veritabanında VPS'e geçiş değerlendirilir.
@@ -67,8 +68,8 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 ## 6. Şu anki durum
 - **Konum:** şimdilik Pixmod'un bir modülü olarak sunulur. Firmaları biz kurarız. Müşavir erişimini biz açarız; firmanın onayı zorunludur, onay veren kişi ve tarih kayda geçer.
 - **Pilot:** bir mali müşavir ofisinde ve birkaç firmayla açılacak.
-- **Şu an üzerinde çalışılan:** teknik planın 3. adımı, firma veritabanı ve kurulum, `faz1/firma-veritabani` dalında incelemede. 1. ve 2. adım (platform veritabanı, kimlik ve oturum) 24 Aralık'ta ana dala girdi.
-- **Sıradaki adım:** 3. adımın incelenmesi, sonra 4. adım (erişim kapısı).
+- **Şu an üzerinde çalışılan:** teknik planın 4. adımı, erişim kapısı, `faz1/erisim-kapisi` dalında incelemede. 1., 2. ve 3. adım (platform veritabanı, kimlik ve oturum, firma veritabanı ve kurulum) 24 Aralık'ta ana dala girdi.
+- **Sıradaki adım:** 4. adımın incelenmesi, sonra 5. adım (iki adımlı giriş).
 - **İlk personel tablosundan önce şart:** kurulmuş firmaların veritabanını yeni sürüme taşıyan bir adım; bugün yalnız yeni kurulan firma tablo alır.
 - **Gerçek veriden önce şart (öneri):** iki adımlı giriş, firma silme, yedekten dönüş denemesi.
 - **Açık sorular:**
@@ -80,6 +81,11 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 
 ## 7. Karar günlüğü
 > Kural: kayıt başına en fazla 3-4 satır. En yeni kayıt en üste.
+
+### 2026-12-24 — Erişim kapısı (4. adım)
+- **Ne yapıldı:** adresteki firmaya giriş tek kapıdan geçer; kapı her istekte açık erişim kaydı arar ve rolü yükler. Erişim açma, kapama ve davet yenileme operatör isteğiyle yapılır.
+- **Neden:** kontrol uçlara dağılsaydı yeni yazılan birinde unutulabilirdi. Firma numarası taşımayan her uç ve kapı dışında firma seçen her kod testte görünür.
+- **Alternatif / ödün:** önbellek yok, istek başına birkaç küçük sorgu; karşılığında kapatılan erişim hemen geçersiz. Ürün tablosu gelmediği için veri ayrımı testte eklenen bir uçla deneniyor.
 
 ### 2026-12-24 — Firma veritabanı ve kurulum (3. adım)
 - **Ne yapıldı:** firma, panelden açılmış boş veritabanına tek istekle kurulur; dolu, olmayan ya da başka firmanın veritabanı reddedilir. Veritabanına sahibinin damgası yazılır, firma her açılışta damgayla doğrulanır.

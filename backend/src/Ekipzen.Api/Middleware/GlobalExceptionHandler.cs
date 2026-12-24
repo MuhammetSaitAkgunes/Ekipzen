@@ -1,4 +1,5 @@
 using Ekipzen.Application.Common.Exceptions;
+using Ekipzen.Infrastructure.Tenancy;
 using FluentValidation;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
@@ -9,7 +10,8 @@ namespace Ekipzen.Api.Middleware;
 /// Bilinen istisnaları ProblemDetails yanıtına çevirir. Bilinmeyenlere dokunmaz; onları
 /// çerçeve loglar ve ayrıntısız 500 döner.
 /// </summary>
-public sealed class GlobalExceptionHandler(IProblemDetailsService problemDetails) : IExceptionHandler
+public sealed class GlobalExceptionHandler(
+    IProblemDetailsService problemDetails, ILogger<GlobalExceptionHandler> logger) : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(
         HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
@@ -26,6 +28,16 @@ public sealed class GlobalExceptionHandler(IProblemDetailsService problemDetails
                 Status = StatusCodes.Status401Unauthorized,
                 Title = exception.Message,
             },
+            NotFoundException => new ProblemDetails
+            {
+                Status = StatusCodes.Status404NotFound,
+                Title = exception.Message,
+            },
+            TenantUnavailableException => new ProblemDetails
+            {
+                Status = StatusCodes.Status503ServiceUnavailable,
+                Title = "Firmanın verisine şu an ulaşılamıyor. Biraz sonra yeniden deneyin.",
+            },
             ConflictException => new ProblemDetails
             {
                 Status = StatusCodes.Status409Conflict,
@@ -37,6 +49,12 @@ public sealed class GlobalExceptionHandler(IProblemDetailsService problemDetails
         if (problem is null)
         {
             return false;
+        }
+
+        // Çerçeve, yanıta çevrilen istisnayı loglamaz; firmanın neden kapalı olduğu yalnız burada kalır.
+        if (exception is TenantUnavailableException)
+        {
+            logger.LogError(exception, "Firma verisine ulaşılamadı.");
         }
 
         httpContext.Response.StatusCode = problem.Status!.Value;

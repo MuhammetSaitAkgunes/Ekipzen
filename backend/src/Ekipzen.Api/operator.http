@@ -1,8 +1,10 @@
-# Firma kurulumu. Önce panelden boş veritabanı açılır (harmanlama: Turkish_CI_AS) ve uygulamanın
-# SQL kullanıcısı db_owner yapılır. Anahtar bu dosyaya yazılmaz, ortam değişkeninden okunur.
-# Kurulum yarıda kalırsa aynı istek yeniden gönderilir.
+# Operatör istekleri. Anahtar bu dosyaya yazılmaz, ortam değişkeninden okunur.
 @adres = http://localhost:5000
 
+### Firma kurulumu
+# Önce panelden boş veritabanı açılır (harmanlama: Turkish_CI_AS) ve uygulamanın
+# SQL kullanıcısı db_owner yapılır. Kurulum yarıda kalırsa aynı istek yeniden gönderilir. Yanıttaki
+# tenantId, aşağıdaki isteklerin adresindeki firma numarasıdır.
 POST {{adres}}/api/operator/firmalar
 X-Operator-Key: {{$processEnv EKIPZEN_OPERATOR_KEY}}
 Content-Type: application/json
@@ -12,4 +14,45 @@ Content-Type: application/json
   "databaseName": "Ekipzen_deneme",
   "adminName": "Ayşe Yılmaz",
   "adminEmail": "ayse@ornek.test"
+}
+
+### Müşavire erişim açma
+# Firmanın yazılı onayını veren kişi ve onay tarihi olmadan açılmaz. Kişinin hesabı yoksa davet gider.
+# Kapatılan erişim aynı onayla yeniden açılmaz, firmadan yeni onay gerekir.
+# invitationSent false ise kişinin hesabı zaten vardır, e-posta gitmez: haberi siz verin.
+POST {{adres}}/api/operator/firmalar/1/erisimler
+X-Operator-Key: {{$processEnv EKIPZEN_OPERATOR_KEY}}
+Content-Type: application/json
+
+{
+  "name": "Mehmet Kaya",
+  "email": "mehmet@ornek.test",
+  "role": "Advisor",
+  "consentGivenBy": "Ayşe Yılmaz",
+  "consentDate": "2026-12-24"
+}
+
+### Firma yetkilisine erişim açma ya da süresi dolan davetini yenileme
+# CompanyAdmin yalnız firmanın kendi yetkilisi içindir ve onay istemez. Müşaviri bu rolle açmayın;
+# onun isteği yukarıdaki, onaylı olandır.
+# Erişim zaten açıksa ikincisi açılmaz, yalnız davet yenilenir. Müşavirin daveti de kendi isteği
+# aynen tekrarlanarak yenilenir.
+POST {{adres}}/api/operator/firmalar/1/erisimler
+X-Operator-Key: {{$processEnv EKIPZEN_OPERATOR_KEY}}
+Content-Type: application/json
+
+{
+  "name": "Ayşe Yılmaz",
+  "email": "ayse@ornek.test",
+  "role": "CompanyAdmin"
+}
+
+### Erişimi kapatma
+# Kişinin sonraki isteği reddedilir. Kayıt ve firmanın onayı silinmez.
+POST {{adres}}/api/operator/firmalar/1/erisimler/kapat
+X-Operator-Key: {{$processEnv EKIPZEN_OPERATOR_KEY}}
+Content-Type: application/json
+
+{
+  "email": "mehmet@ornek.test"
 }

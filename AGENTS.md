@@ -37,10 +37,16 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
 - Kiracı başına veritabanı; paylaşılan veritabanı yoktur. Uygulama veritabanı **oluşturmaz ve
   silmez**: kiracı DB'si dışarıda (panel, test fikstürü, geliştirme betiği) açılır, uygulama
   doğrulayıp kurar. Her kiracı tablosunda `TenantId` ve global query filter zorunludur.
-- Kiracıyı operatör açar (`X-Operator-Key`, `api/operator/*`); self-servis kayıt yoktur.
+- Kiracıyı operatör açar (`X-Operator-Key`, `api/operator/*`); self-servis kayıt yoktur. Erişimi de o
+  açar ve kapatır, firma yetkilisi ya da müşavir açamaz.
+- Firma verisine dokunan her uç `[Route(TenantRoute.Prefix + "/...")]` altındadır. Erişim kapısı
+  (`TenantAccessGate`) bu öneke bakar ve her istekte erişim kaydını önbelleksiz okur; kişinin oradaki
+  rolü `ICurrentAccess` içindedir. Uç yetkiyi kendisi denetlemez, role göre kısıtı kendisi koyar.
+- İstek işleyen kod firmayı kendisi seçemez. Kural iki testle korunur: `FirmayiYalnizKapiSecerTests` ve
+  `AdresindeFirmaNumarasiOlmayanUclar_YalnizBunlardir`. Listelerini büyütmek bilinçli bir karardır.
 - Firma veritabanına yalnız `TenantSelector` ile firma seçilmiş bir kapsamdan ulaşılır; istek dışında
-  kapsamı `TenantScopeFactory` açar. Firma seçilmeden `TenantDbContext` hiç oluşmaz. `TenantId`'yi
-  uygulama kodu yazmaz, bağlam damgalar.
+  kapsamı `TenantScopeFactory` açar; o kişinin yetkisine bakmaz. Firma seçilmeden `TenantDbContext`
+  hiç oluşmaz. `TenantId`'yi uygulama kodu yazmaz, bağlam damgalar.
 - Firma veritabanının sahibi, içindeki damgadır (`Tenant.DatabaseStamp`); veritabanı adına ya da firma
   numarasına güvenilmez.
 - `Platform` bölümü (kullanıcı, firma, erişim, oturum) ayrı bir veritabanıdır ve özlük kodunu
