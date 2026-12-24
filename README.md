@@ -19,6 +19,17 @@ dotnet build
 dotnet test
 ```
 
+Platform veritabanını (kullanıcı, firma, erişim) bir kez kurun; uygulama bunu kendisi yapmaz. Son
+komut, yeni platform migration'ı geldiğinde de çalıştırılır:
+
+```powershell
+dotnet tool install --global dotnet-ef --version "10.0.*"
+sqlcmd -S localhost -E -Q "CREATE DATABASE EkipzenPlatform COLLATE Turkish_CI_AS"
+dotnet ef database update --context PlatformDbContext `
+  --connection "Server=localhost;Database=EkipzenPlatform;Trusted_Connection=True;TrustServerCertificate=True" `
+  --project src/Ekipzen.Infrastructure --startup-project src/Ekipzen.Infrastructure
+```
+
 API'yi çalıştırmak için anahtarları bir kez üretin; depoya yazılmazlar. `Operator:Key` yalnız firma
 kurulumu ve erişim açmak için gerekir:
 
@@ -29,6 +40,9 @@ foreach ($ad in "Jwt:Secret", "Operator:Key") {
 }
 dotnet run --project src/Ekipzen.Api
 ```
+
+`dotnet run` geliştirme ayarlarıyla (`launchSettings.json`) `http://localhost:5000` adresinde açılır. Paketten ya da
+`--no-launch-profile` ile başlayan uygulama üretim ayarlarını ister.
 
 Arayüz ayrı bir pencerede çalışır (Node 22.22 ya da üstü) ve `/api` isteklerini API'ye iletir. Davet
 bağlantıları `http://localhost:5173` adresine kurulur:
@@ -58,6 +72,8 @@ dotnet ef migrations add <Ad> --context TenantDbContext --output-dir Tenancy/Mig
   --project src/Ekipzen.Infrastructure --startup-project src/Ekipzen.Infrastructure
 ```
 
+Firma migration'ı yayımlanınca kurulu firmalar [tabloları güncellenene kadar](#yeni-sürüm-yayımlama) kapalı kalır.
+
 ## Firma kurulumu
 
 1. Panelden boş bir veritabanı açın. Harmanlaması `Turkish_CI_AS` olmalı; boş veritabanında
@@ -69,6 +85,27 @@ dotnet ef migrations add <Ad> --context TenantDbContext --output-dir Tenancy/Mig
 Uygulama veritabanını doğrular, tabloları kurar, firma yetkilisini davet eder ve firmayı açar. Boş
 olmayan, başka firmaya ait ya da açılamayan veritabanı reddedilir. Kurulum yarıda kalırsa aynı istek
 yeniden gönderilir, kaldığı yerden sürer.
+
+## Yeni sürüm yayımlama
+
+Sürüm yeni bir firma tablosu ya da sütunu getiriyorsa, kurulu firmaların tabloları operatörün isteğiyle güncellenir.
+Bu istek gelene kadar o firmalar 503 döner; eski tablolara yeni kodla yazılmaz.
+
+1. Yeni platform migration'ı varsa önce onu uygulayın ([platform veritabanı](#platform-veritabanı)).
+2. Paketi yayımlayın.
+3. Firmalar kapalıyken panelden veritabanlarının yedeğini alın. Uygulama yedek almaz.
+4. [operator.http](backend/src/Ekipzen.Api/operator.http) içindeki "Tabloları güncelleme" isteğini gönderin.
+5. Yanıtta `completed: false` ise güncellenemeyen firmanın satırında nedeni (`reason`) yazar. Sorunu giderip aynı
+   isteği yeniden gönderin; yalnız eksik kalanlar uygulanır.
+
+| `outcome` | Anlamı |
+|---|---|
+| `Upgraded` | Tablolar güncellendi, firma açık. Uygulananlar `appliedMigrations` içinde |
+| `AlreadyCurrent` | Yapılacak bir şey yoktu |
+| `Skipped` | Firma açık değil, dokunulmadı. Yarım kurulum kendi isteğiyle sürer; bakımdaki firma açılınca istek yinelenir |
+| `Failed` | Güncellenmedi, firma kapalı. Hata veren migration geri alınır, veri yerinde durur. Öteki firmalar etkilenmez |
+
+Paketin eski sürümüne dönmek tabloları geri almaz; gerekirse veritabanı da yedekten döner.
 
 ## Erişim açma ve kapama
 
@@ -101,6 +138,7 @@ Firma verisine yalnız iki adımlı girişi kurmuş kişi ulaşır; kurmamış o
 
 Firma verisi `/api/firmalar/{firmaId}/...` altındadır. Oturum, iki adımlı giriş ve erişim
 her istekte kontrol edilir; açık erişimi olmayan 404, veritabanı o an açılamayan firma 503 döner.
+Veritabanı bağlantısı istek sürerken koparsa da yanıt 503'tür; hatalı sorgu ve süre aşımı 500 kalır.
 
 `GET /api/firmalar` kişinin girebildiği firmaları ada göre sıralı verir. O an açılamayan ya da 5 saniyede
 yanıt vermeyen firma `available: false` ile listede kalır, nedeni günlüktedir.
@@ -123,6 +161,20 @@ Eksik ya da güvensiz ayarla uygulama açılmaz; hata yalnız ayarın adını s�
 Anahtar klasörü ve sertifika yedeklenir, eski anahtar silinmez: kaybolurlarsa gönderilmiş davetler
 açılmaz, doğrulama uygulamalarının anahtarı okunamaz (operatörün herkesi sıfırlaması gerekir), ileride şifrelenecek
 veri de kaybolur.
+
+## Platform veritabanı
+
+Panelden açılan boş veritabanına (`Turkish_CI_AS`) tablolar betikle kurulur. Aynı betik sonraki sürümlerde de
+çalıştırılır, yalnız eksikleri uygular:
+
+```powershell
+cd backend
+dotnet ef migrations script --idempotent --context PlatformDbContext --output platform.sql `
+  --project src/Ekipzen.Infrastructure --startup-project src/Ekipzen.Infrastructure
+sqlcmd -S <sunucu> -U <kullanıcı> -d <veritabanı> -b -I -i platform.sql
+```
+
+`-I` gereklidir: onsuz filtreli indeksler kurulamaz. `-b` ilk hatada durdurur.
 
 ## Yayın paketi
 
