@@ -20,7 +20,7 @@ dotnet test
 ```
 
 API'yi çalıştırmak için anahtarları bir kez üretin; depoya yazılmazlar. `Operator:Key` yalnız firma
-kurulumu için gerekir:
+kurulumu ve erişim açmak için gerekir:
 
 ```powershell
 foreach ($ad in "Jwt:Secret", "Operator:Key") {
@@ -59,6 +59,18 @@ Uygulama veritabanını doğrular, tabloları kurar, firma yetkilisini davet ede
 olmayan, başka firmaya ait ya da açılamayan veritabanı reddedilir. Kurulum yarıda kalırsa aynı istek
 yeniden gönderilir, kaldığı yerden sürer.
 
+## Erişim açma ve kapama
+
+İstekler aynı dosyadadır: [operator.http](backend/src/Ekipzen.Api/operator.http).
+
+- **Müşavir:** firmanın yazılı onayını veren kişi ve onay tarihi zorunludur, eksikse erişim açılmaz.
+- **Davet yenileme:** aynı istek yeniden gönderilir; ikinci erişim açılmaz.
+- **Yanlış açılan erişim:** kapatılır, doğrusu açılır. Açık bir erişimin rolü ya da onayı değiştirilmez.
+- **Kapatma:** kişinin sonraki isteği 404 alır. Kayıt silinmez.
+
+Firma verisi `/api/firmalar/{firmaId}/...` altındadır. Erişim her istekte kontrol edilir; açık erişimi
+olmayan 404, veritabanı o an açılamayan firma 503 döner.
+
 ## Üretim ayarları
 
 Eksik ya da güvensiz ayarla uygulama açılmaz; hata yalnız ayarın adını söyler. Kurallar
@@ -72,7 +84,7 @@ Eksik ya da güvensiz ayarla uygulama açılmaz; hata yalnız ayarın adını s�
 | `Email:Mode`, `Smtp:*` | `smtp`; `Host`, `Port`, `User`, `Password`, `From` |
 | `DataProtection:KeysPath` | Yayın klasörünün dışında, önceden açılmış kalıcı klasör |
 | `DataProtection:CertificatePath`, `CertificatePassword` | Anahtarları şifreleyen RSA sertifikası (PFX) |
-| `Operator:Key` | İsteğe bağlı, en az 32 rastgele karakter. Yoksa firma kurulumu kapalıdır |
+| `Operator:Key` | İsteğe bağlı, en az 32 rastgele karakter. Yoksa firma kurulumu ve erişim açma kapalıdır |
 
 Anahtar klasörü ve sertifika yedeklenir, eski anahtar silinmez: kaybolurlarsa gönderilmiş davetler
 açılmaz, ileride şifrelenecek veri de okunamaz.
