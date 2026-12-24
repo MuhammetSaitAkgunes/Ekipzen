@@ -40,6 +40,12 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
 - Kiracıyı operatör açar; self-servis kayıt yoktur.
 - `Platform` bölümü (kullanıcı, firma, erişim, oturum) ayrı bir veritabanıdır ve özlük kodunu
   tanımaz. Firma veritabanında hesap tutulmaz. Aktif firma oturumda değil adrestedir.
+- Erişim token'ı yalnız kişinin kimliğini taşır; firma, rol, ad ve e-posta eklenmez. Hesap yalnız
+  davetle açılır (`IInvitationService`), kayıt ucu yoktur.
+- Yetki belirtmeyen uç oturum ister. Herkese açık uçların listesi testte sabittir
+  (`HerkeseAcikUclar_YalnizBunlardir`).
+- Sır depoya yazılmaz, `appsettings` dosyalarına da. Güvenlik açığı commit'te ya da pull request'te
+  anlatılmaz; depo herkese açıktır.
 - Müşavir erişimi, firmanın yazılı onayını veren kişi ve onay tarihi olmadan açılmaz. Kural hem
   `TenantAccess` içinde hem veritabanı kısıtındadır.
 

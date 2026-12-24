@@ -16,11 +16,13 @@ public sealed class PlatformVeritabaniFiksturu : IAsyncLifetime
 
     private readonly string _veritabani = $"EkipzenPlatformTest_{Guid.NewGuid():N}";
 
+    public string BaglantiDizesi =>
+        new SqlConnectionStringBuilder(Sunucu) { InitialCatalog = _veritabani }.ConnectionString;
+
     public PlatformDbContext YeniBaglam()
     {
-        var baglanti = new SqlConnectionStringBuilder(Sunucu) { InitialCatalog = _veritabani };
         var secenekler = new DbContextOptionsBuilder<PlatformDbContext>();
-        secenekler.UsePlatformDatabase(baglanti.ConnectionString);
+        secenekler.UsePlatformDatabase(BaglantiDizesi);
         return new PlatformDbContext(secenekler.Options);
     }
 

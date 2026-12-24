@@ -1,0 +1,157 @@
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Ekipzen.Application.Common.Email;
+using Ekipzen.Application.Features.Auth;
+using Ekipzen.Tests.Integration.Platform;
+using FluentAssertions;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Ekipzen.Tests.Integration.Kimlik;
+
+/// <summary>
+/// Gerçek SQL Server üstünde çalışan uygulama. Davetler dosyaya yazılan e-postadan okunur;
+/// testler kullanıcının izlediği yolun aynısını izler.
+/// </summary>
+public sealed class KimlikFiksturu : IAsyncLifetime
+{
+    public const string Parola = "Deneme-Parola-1";
+
+    private readonly PlatformVeritabaniFiksturu _veritabani = new();
+    private readonly string _klasor = Directory.CreateTempSubdirectory("ekipzen-kimlik-").FullName;
+
+    public WebApplicationFactory<Program> Uygulama { get; private set; } = null!;
+
+    public AyarliSaat Saat { get; } = new();
+
+    public PlatformVeritabaniFiksturu Veritabani => _veritabani;
+
+    public async Task InitializeAsync()
+    {
+        await _veritabani.InitializeAsync();
+        Uygulama = YeniUygulama();
+    }
+
+    public async Task DisposeAsync()
+    {
+        await Uygulama.DisposeAsync();
+        await _veritabani.DisposeAsync();
+        Directory.Delete(_klasor, recursive: true);
+    }
+
+    /// <summary>Aynı veritabanı ve anahtar klasörüyle ayrı bir uygulama; yeniden başlatmanın karşılığıdır.</summary>
+    public WebApplicationFactory<Program> YeniUygulama(
+        Action<Dictionary<string, string>>? ayarla = null, Action<IServiceCollection>? servisler = null)
+    {
+        var ayarlar = new Dictionary<string, string>
+        {
+            ["ConnectionStrings:PlatformConnection"] = _veritabani.BaglantiDizesi,
+            ["Jwt:Secret"] = "yalniz-test-icin-imza-anahtari-0123456789",
+            ["App:BaseUrl"] = "https://ekipzen.test",
+            ["Email:OutboxPath"] = Path.Combine(_klasor, "outbox"),
+            ["DataProtection:KeysPath"] = Path.Combine(_klasor, "keys"),
+            ["RateLimiting:AuthPermitPerMinute"] = "100000",
+        };
+        ayarla?.Invoke(ayarlar);
+
+        return new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
+        {
+            foreach (var (ad, deger) in ayarlar)
+            {
+                host.UseSetting(ad, deger);
+            }
+
+            host.ConfigureTestServices(kayitlar =>
+            {
+                kayitlar.AddSingleton<TimeProvider>(Saat);
+                servisler?.Invoke(kayitlar);
+            });
+        });
+    }
+
+    public static string YeniEposta() => $"{Guid.NewGuid():N}@ornek.test";
+
+    public async Task<InvitationResult> DavetEtAsync(string eposta, WebApplicationFactory<Program>? uygulama = null)
+    {
+        await using var kapsam = (uygulama ?? Uygulama).Services.CreateAsyncScope();
+        return await kapsam.ServiceProvider.GetRequiredService<IInvitationService>()
+            .InviteAsync("Ayşe Yılmaz", eposta, "Deneme Ltd.", CancellationToken.None);
+    }
+
+    public IReadOnlyList<EmailMessage> Epostalar(string eposta) =>
+        Directory.Exists(Path.Combine(_klasor, "outbox"))
+            ? Directory.GetFiles(Path.Combine(_klasor, "outbox"))
+                .Order()
+                .Select(dosya => JsonSerializer.Deserialize<EmailMessage>(File.ReadAllText(dosya), JsonSerializerOptions.Web)!)
+                .Where(ileti => ileti.To == eposta)
+                .ToList()
+            : [];
+
+    /// <summary>Son davetteki bağlantıyı açan sayfanın okuyacağı token.</summary>
+    public string DavetTokeni(string eposta)
+    {
+        var baglanti = new Uri(Epostalar(eposta)[^1].Body.Split('\n').Single(s => s.StartsWith("https://", StringComparison.Ordinal)).Trim());
+        baglanti.GetLeftPart(UriPartial.Query).Should().Be("https://ekipzen.test/davet", "token sunucuya giden kısımda olmamalı");
+
+        var parcalar = baglanti.Fragment.TrimStart('#').Split('&').Select(p => p.Split('=', 2)).ToDictionary(p => p[0], p => Uri.UnescapeDataString(p[1]));
+        parcalar["email"].Should().Be(eposta);
+        return parcalar["token"];
+    }
+
+    /// <summary>Davet edilip parolasını belirlemiş yeni bir kişi; e-postasını döner.</summary>
+    public async Task<string> KisiAsync()
+    {
+        var eposta = YeniEposta();
+        await DavetEtAsync(eposta);
+        using var istemci = Uygulama.CreateClient();
+        var yanit = await istemci.PostAsJsonAsync("/api/auth/accept-invite",
+            new { email = eposta, token = DavetTokeni(eposta), password = Parola });
+        yanit.EnsureSuccessStatusCode();
+        return eposta;
+    }
+
+    public async Task<AuthResponse> GirisAsync(string eposta, string parola = Parola) =>
+        await OkuAsync(await GirisDeneAsync(eposta, parola));
+
+    public Task<HttpResponseMessage> GirisDeneAsync(
+        string eposta, string parola, WebApplicationFactory<Program>? uygulama = null) =>
+        GonderAsync("/api/auth/login", new { email = eposta, password = parola }, uygulama: uygulama);
+
+    public Task<HttpResponseMessage> YenileAsync(string yenilemeTokeni, WebApplicationFactory<Program>? uygulama = null) =>
+        GonderAsync("/api/auth/refresh", new { refreshToken = yenilemeTokeni }, uygulama: uygulama);
+
+    public Task<HttpResponseMessage> ParolaDegistirAsync(string yeniParola, string erisimTokeni) =>
+        GonderAsync("/api/auth/change-password", new { currentPassword = Parola, newPassword = yeniParola }, erisimTokeni);
+
+    public async Task<HttpResponseMessage> GonderAsync(
+        string adres, object govde, string? erisimTokeni = null, WebApplicationFactory<Program>? uygulama = null)
+    {
+        using var istemci = (uygulama ?? Uygulama).CreateClient();
+        if (erisimTokeni is not null)
+        {
+            istemci.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", erisimTokeni);
+        }
+
+        return await istemci.PostAsJsonAsync(adres, govde);
+    }
+
+    public async Task<HttpResponseMessage> BenKimimAsync(string? erisimTokeni)
+    {
+        using var istemci = Uygulama.CreateClient();
+        if (erisimTokeni is not null)
+        {
+            istemci.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", erisimTokeni);
+        }
+
+        return await istemci.GetAsync("/api/me");
+    }
+
+    public static async Task<AuthResponse> OkuAsync(HttpResponseMessage yanit)
+    {
+        yanit.IsSuccessStatusCode.Should().BeTrue(await yanit.Content.ReadAsStringAsync());
+        return (await yanit.Content.ReadFromJsonAsync<AuthResponse>())!;
+    }
+}

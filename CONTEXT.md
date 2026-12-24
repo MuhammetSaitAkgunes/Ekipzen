@@ -40,7 +40,7 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 | 1. Kayıt ve Excel aktarımı | Yok | Yarım | Hazıra en yakın; yalnız kendi şablonunu okuyor |
 | 2. Özlük arşivi | Yok | Yarım | Dosya işi var; kategori ve geçerlilik tarihi yok |
 | 3. Eksik belge listesi | Yok | Yarım, zayıf | Kayıt elle açılıyor, dosyayla bağı yok |
-| 4. Yetki | Tabloları var, giriş ve kontrol yok | Firma tarafı var, müşavir yok | En büyük iş; bir e-posta tek firmaya bağlı |
+| 4. Yetki | Tabloları ve giriş var, erişim kontrolü yok | Firma tarafı var, müşavir yok | En büyük iş; bir e-posta tek firmaya bağlı |
 | 5. Süre bildirimi | Yok | Yarım, zayıf | Tarihi izleyen iş yok |
 | 6. İcra kaydı | Yok | Yok | Sıfırdan |
 | TenantId | Yok | Var | Pixmod ortak çekirdeğinde tasarlanacak |
@@ -48,9 +48,10 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 
 ## 4. Mimari ve teknoloji
 - Dil / framework: .NET 10 (LTS)
-- Depolar: `Ekipzen` (yeni, yalnız iskelet) ve `Ekipzen-arsiv` (.NET 9, parça alınacak kaynak). Teknik yol haritası: yeni depoda `docs/plans/2026-12-15-ekipzen-yeni-proje.md`
+- Depolar: `Ekipzen` (yeni; platform veritabanı, kimlik ve oturum) ve `Ekipzen-arsiv` (.NET 9, parça alınacak kaynak). Teknik yol haritası: yeni depoda `docs/plans/2026-12-15-ekipzen-yeni-proje.md`
 - Veritabanı: her müşteri firma için ayrı veritabanı
 - Kimlik ve yetki (plan: https://claude.ai/artifact/5eQztYfwz3SoJKSDKHkWr5): kullanıcı, firma ve erişim kaydı platform veritabanında; firma veritabanında hesap yok; aktif firma oturumda değil adreste; erişim her istekte kontrol edilir
+- Oturum: 15 dakikalık erişim token'ı ve her kullanımda değişen 7 günlük yenileme token'ı; oturum en çok 30 gün sürer (`Jwt:MaxSessionDays`). Kullanılmış yenileme token'ı yeniden gelirse o oturum kapanır; arayüz bu yüzden sekmeler arasında tek yenileme yapmalı (7. adım)
 - Hassas veri: TC, IBAN, sağlık notu ve sağlık dosyaları uygulamada şifrelenir; TC araması anahtarlı özetle, yalnız tam 11 hane
 - Barındırma: Turhost Windows hosting ile başlanır (10 veritabanı sınırı; biri platforma gider, en fazla 9 firma). Zorunluluk değil; öneri: 8. veritabanında VPS'e geçiş değerlendirilir.
 - Mevzuat (öneri, bordro modülü için): oranlar ve tutarlar kodda değil, yürürlük tarihli veri olarak durur; hesap kuralları da tarihli sürümlenir. Akış: resmî kaynak takibi, değişiklik taslağı, bizim onayımız, Luca sonuçlarıyla karşılaştırma testi, yayın.
@@ -65,8 +66,8 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 ## 6. Şu anki durum
 - **Konum:** şimdilik Pixmod'un bir modülü olarak sunulur. Firmaları biz kurarız. Müşavir erişimini biz açarız; firmanın onayı zorunludur, onay veren kişi ve tarih kayda geçer.
 - **Pilot:** bir mali müşavir ofisinde ve birkaç firmayla açılacak.
-- **Şu an üzerinde çalışılan:** teknik planın 1. adımı, platform veritabanı, `faz1/platform-veritabani` dalında incelemede.
-- **Sıradaki adım:** 1. adımın incelenmesi, sonra 2. adım (kimlik ve oturum). 3. adımdan önce Turhost'un cevapları gerekiyor; sorular 24 Aralık'ta gönderildi.
+- **Şu an üzerinde çalışılan:** teknik planın 2. adımı, kimlik ve oturum, `faz1/kimlik-ve-oturum` dalında incelemede. 1. adım (platform veritabanı) 24 Aralık'ta ana dala girdi.
+- **Sıradaki adım:** 2. adımın incelenmesi, sonra 3. adım (firma veritabanı ve kurulum). 3. adımdan önce Turhost'un cevapları gerekiyor; sorular 24 Aralık'ta gönderildi.
 - **Gerçek veriden önce şart (öneri):** iki adımlı giriş, firma silme, Turhost cevapları, yedekten dönüş denemesi.
 - **Açık sorular:**
   - TenantId (kod incelemesinin cevabı): girişi doğru veritabanına ve klasöre yönlendirir, yanlış bağlantıda ikinci savunma katmanıdır, ileride birkaç firmayı tek veritabanında tutma yolunu açık bırakır. Müşavir yetkisini tek başına çözmez.
@@ -77,6 +78,11 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 
 ## 7. Karar günlüğü
 > Kural: kayıt başına en fazla 3-4 satır. En yeni kayıt en üste.
+
+### 2026-12-24 — Kimlik ve oturum (2. adım)
+- **Ne yapıldı:** davet, parola, giriş, yenileme, çıkış ve kilitlenme yazıldı. Davet bağlantısı 7 gün geçerli; parola en az 12 karakter, büyük ve küçük harf, rakam. Beş hatalı deneme hesabı 5 dakika kilitler.
+- **Neden:** hesap yalnız davetle açılır; anahtarlar kalıcı klasörde durduğu için uygulama yeniden başlayınca gönderilmiş davetler çalışır.
+- **Alternatif / ödün:** yenileme kayıtlarına oturum numarası eklendi, böylece çalınan token bütün cihazları değil yalnız o oturumu kapatır. Unutulan parolayı sıfırlama ekranı yok, sonraya kaldı.
 
 ### 2026-12-24 — Platform veritabanının biçimi (1. adım)
 - **Ne yapıldı:** kullanıcı, firma, erişim ve oturum tabloları yazıldı. Onaysız müşavir erişimini hem kod hem veritabanı reddeder; kapatılan erişim silinmez.

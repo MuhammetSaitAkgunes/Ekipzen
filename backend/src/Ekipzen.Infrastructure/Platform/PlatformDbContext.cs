@@ -68,6 +68,7 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
     {
         token.Property(t => t.TokenHash).HasMaxLength(64);
         token.HasIndex(t => t.TokenHash).IsUnique();
+        token.HasIndex(t => t.SessionId);
 
         token.HasOne<PlatformUser>().WithMany().HasForeignKey(t => t.UserId).OnDelete(DeleteBehavior.Cascade);
     });

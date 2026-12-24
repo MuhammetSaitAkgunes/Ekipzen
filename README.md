@@ -19,6 +19,17 @@ dotnet build
 dotnet test
 ```
 
+API'yi çalıştırmak için imza anahtarını bir kez üretin; anahtar depoya yazılmaz:
+
+```powershell
+$anahtar = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+dotnet user-secrets set "Jwt:Secret" $anahtar --project src/Ekipzen.Api
+dotnet run --project src/Ekipzen.Api
+```
+
+Geliştirmede e-postalar `src/Ekipzen.Api/App_Data/outbox`, Data Protection anahtarları
+`src/Ekipzen.Api/App_Data/keys` klasörüne yazılır.
+
 Entegrasyon testleri yerel SQL Server'a bağlanır (`Server=localhost;Trusted_Connection=True`).
 Başka bir sunucu için `EKIPZEN_TEST_SQL` ortam değişkenini ayarlayın.
 
@@ -30,5 +41,22 @@ Platform veritabanına yeni migration eklemek için:
 dotnet ef migrations add <Ad> --context PlatformDbContext --output-dir Platform/Migrations `
   --project src/Ekipzen.Infrastructure --startup-project src/Ekipzen.Infrastructure
 ```
+
+## Üretim ayarları
+
+Eksik ya da güvensiz ayarla uygulama açılmaz; hata yalnız ayarın adını söyler. Kurallar
+`ProductionConfiguration` içindedir. Sırlar ortam değişkeniyle verilir (`Jwt__Secret` gibi).
+
+| Ayar | Beklenen |
+|---|---|
+| `Jwt:Secret` | En az 32 karakter, rastgele |
+| `AllowedHosts`, `App:BaseUrl` | Açık alan adı ve onun HTTPS adresi (davet bağlantısı bununla kurulur) |
+| `ConnectionStrings:PlatformConnection` | Şifreli, sertifikası doğrulanan bağlantı; `sa` olmaz |
+| `Email:Mode`, `Smtp:*` | `smtp`; `Host`, `Port`, `User`, `Password`, `From` |
+| `DataProtection:KeysPath` | Yayın klasörünün dışında, önceden açılmış kalıcı klasör |
+| `DataProtection:CertificatePath`, `CertificatePassword` | Anahtarları şifreleyen RSA sertifikası (PFX) |
+
+Anahtar klasörü ve sertifika yedeklenir, eski anahtar silinmez: kaybolurlarsa gönderilmiş davetler
+açılmaz, ileride şifrelenecek veri de okunamaz.
 
 15 Aralık yol haritası (kapsamı 24 Aralık'ta değişti, teknik ayrıntı için): [docs/plans/2026-12-15-ekipzen-yeni-proje.md](docs/plans/2026-12-15-ekipzen-yeni-proje.md).
