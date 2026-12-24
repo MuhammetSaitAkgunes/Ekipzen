@@ -43,17 +43,18 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 | 4. Yetki | Tabloları ve giriş var, erişim kontrolü yok | Firma tarafı var, müşavir yok | En büyük iş; bir e-posta tek firmaya bağlı |
 | 5. Süre bildirimi | Yok | Yarım, zayıf | Tarihi izleyen iş yok |
 | 6. İcra kaydı | Yok | Yok | Sıfırdan |
-| TenantId | Yok | Var | Pixmod ortak çekirdeğinde tasarlanacak |
+| TenantId | Var; ürün tablosu henüz yok | Var | Pixmod ortak çekirdeğine taşınacak |
 | Bordro motoru | Yok | Var | Pilottan sonra, ikincil modül |
 
 ## 4. Mimari ve teknoloji
 - Dil / framework: .NET 10 (LTS)
-- Depolar: `Ekipzen` (yeni; platform veritabanı, kimlik ve oturum) ve `Ekipzen-arsiv` (.NET 9, parça alınacak kaynak). Teknik yol haritası: yeni depoda `docs/plans/2026-12-15-ekipzen-yeni-proje.md`
-- Veritabanı: her müşteri firma için ayrı veritabanı
+- Depolar: `Ekipzen` (yeni; platform veritabanı, kimlik ve oturum, firma veritabanı ve kurulum) ve `Ekipzen-arsiv` (.NET 9, parça alınacak kaynak). Teknik yol haritası: yeni depoda `docs/plans/2026-12-15-ekipzen-yeni-proje.md`
+- Veritabanı: her müşteri firma için ayrı veritabanı. Panelden elle açılır; uygulama doğrular, kurar, oluşturmaz ve silmez. Her veritabanı sahibinin damgasını taşır, damga tutmazsa firma açılmaz. Kurulum yarıda kalırsa aynı istekle sürer.
 - Kimlik ve yetki (plan: https://claude.ai/artifact/5eQztYfwz3SoJKSDKHkWr5): kullanıcı, firma ve erişim kaydı platform veritabanında; firma veritabanında hesap yok; aktif firma oturumda değil adreste; erişim her istekte kontrol edilir
 - Oturum: 15 dakikalık erişim token'ı ve her kullanımda değişen 7 günlük yenileme token'ı; oturum en çok 30 gün sürer (`Jwt:MaxSessionDays`). Kullanılmış yenileme token'ı yeniden gelirse o oturum kapanır; arayüz bu yüzden sekmeler arasında tek yenileme yapmalı (7. adım)
 - Hassas veri: TC, IBAN, sağlık notu ve sağlık dosyaları uygulamada şifrelenir; TC araması anahtarlı özetle, yalnız tam 11 hane
 - Barındırma: Turhost Windows hosting ile başlanır (10 veritabanı sınırı; biri platforma gider, en fazla 9 firma). Zorunluluk değil; öneri: 8. veritabanında VPS'e geçiş değerlendirilir.
+- Turhost'un cevabı (24 Aralık): .NET 11'e kadar destek; yetki verilen tek SQL kullanıcısı 10 veritabanının hepsine erişir; klasör açılır, yazma izni destekten istenebilir; uygulama en geç 60 dakika boşta kalınca durur.
 - Mevzuat (öneri, bordro modülü için): oranlar ve tutarlar kodda değil, yürürlük tarihli veri olarak durur; hesap kuralları da tarihli sürümlenir. Akış: resmî kaynak takibi, değişiklik taslağı, bizim onayımız, Luca sonuçlarıyla karşılaştırma testi, yayın.
 - Kütüphaneler: MediatR, QuestPDF vb. mevcut ücretsiz sürümlerde kalacak, gerçekten gerekmedikçe ücretli sürüme geçilmeyecek
 - Arayüz: yeniden tasarıma açık
@@ -66,18 +67,24 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 ## 6. Şu anki durum
 - **Konum:** şimdilik Pixmod'un bir modülü olarak sunulur. Firmaları biz kurarız. Müşavir erişimini biz açarız; firmanın onayı zorunludur, onay veren kişi ve tarih kayda geçer.
 - **Pilot:** bir mali müşavir ofisinde ve birkaç firmayla açılacak.
-- **Şu an üzerinde çalışılan:** teknik planın 2. adımı, kimlik ve oturum, `faz1/kimlik-ve-oturum` dalında incelemede. 1. adım (platform veritabanı) 24 Aralık'ta ana dala girdi.
-- **Sıradaki adım:** 2. adımın incelenmesi, sonra 3. adım (firma veritabanı ve kurulum). 3. adımdan önce Turhost'un cevapları gerekiyor; sorular 24 Aralık'ta gönderildi.
-- **Gerçek veriden önce şart (öneri):** iki adımlı giriş, firma silme, Turhost cevapları, yedekten dönüş denemesi.
+- **Şu an üzerinde çalışılan:** teknik planın 3. adımı, firma veritabanı ve kurulum, `faz1/firma-veritabani` dalında incelemede. 1. ve 2. adım (platform veritabanı, kimlik ve oturum) 24 Aralık'ta ana dala girdi.
+- **Sıradaki adım:** 3. adımın incelenmesi, sonra 4. adım (erişim kapısı).
+- **İlk personel tablosundan önce şart:** kurulmuş firmaların veritabanını yeni sürüme taşıyan bir adım; bugün yalnız yeni kurulan firma tablo alır.
+- **Gerçek veriden önce şart (öneri):** iki adımlı giriş, firma silme, yedekten dönüş denemesi.
 - **Açık sorular:**
   - TenantId (kod incelemesinin cevabı): girişi doğru veritabanına ve klasöre yönlendirir, yanlış bağlantıda ikinci savunma katmanıdır, ileride birkaç firmayı tek veritabanında tutma yolunu açık bırakır. Müşavir yetkisini tek başına çözmez.
   - Yeni depo herkese açık ve MIT lisanslı; iş kodu girmeden gizli yapılması önerildi
-  - Turhost: .NET 10 kurulu mu, bir SQL kullanıcısı bütün veritabanlarına erişiyor mu, web klasörü dışında kalıcı klasör var mı, boşta uygulama uyutuluyor mu?
+  - Turhost: panel veritabanını `Turkish_CI_AS` ile açabiliyor mu, kullanıcıya `db_owner` verilebiliyor mu?
 
 ---
 
 ## 7. Karar günlüğü
 > Kural: kayıt başına en fazla 3-4 satır. En yeni kayıt en üste.
+
+### 2026-12-24 — Firma veritabanı ve kurulum (3. adım)
+- **Ne yapıldı:** firma, panelden açılmış boş veritabanına tek istekle kurulur; dolu, olmayan ya da başka firmanın veritabanı reddedilir. Veritabanına sahibinin damgası yazılır, firma her açılışta damgayla doğrulanır.
+- **Neden:** firma numarası yetmez, platform veritabanı yeniden kurulursa numaralar tekrarlar. Damga tablolardan önce yazıldığı için yarım kurulumun kime ait olduğu bellidir.
+- **Alternatif / ödün:** firma veritabanında henüz ürün tablosu yok, ilki personelle gelir. Kurulum ayrı operatör anahtarıyla ve hazır istek dosyasıyla yapılır, ekranı yok.
 
 ### 2026-12-24 — Kimlik ve oturum (2. adım)
 - **Ne yapıldı:** davet, parola, giriş, yenileme, çıkış ve kilitlenme yazıldı. Davet bağlantısı 7 gün geçerli; parola en az 12 karakter, büyük ve küçük harf, rakam. Beş hatalı deneme hesabı 5 dakika kilitler.

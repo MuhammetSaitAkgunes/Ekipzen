@@ -37,7 +37,12 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
 - Kiracı başına veritabanı; paylaşılan veritabanı yoktur. Uygulama veritabanı **oluşturmaz ve
   silmez**: kiracı DB'si dışarıda (panel, test fikstürü, geliştirme betiği) açılır, uygulama
   doğrulayıp kurar. Her kiracı tablosunda `TenantId` ve global query filter zorunludur.
-- Kiracıyı operatör açar; self-servis kayıt yoktur.
+- Kiracıyı operatör açar (`X-Operator-Key`, `api/operator/*`); self-servis kayıt yoktur.
+- Firma veritabanına yalnız `TenantSelector` ile firma seçilmiş bir kapsamdan ulaşılır; istek dışında
+  kapsamı `TenantScopeFactory` açar. Firma seçilmeden `TenantDbContext` hiç oluşmaz. `TenantId`'yi
+  uygulama kodu yazmaz, bağlam damgalar.
+- Firma veritabanının sahibi, içindeki damgadır (`Tenant.DatabaseStamp`); veritabanı adına ya da firma
+  numarasına güvenilmez.
 - `Platform` bölümü (kullanıcı, firma, erişim, oturum) ayrı bir veritabanıdır ve özlük kodunu
   tanımaz. Firma veritabanında hesap tutulmaz. Aktif firma oturumda değil adrestedir.
 - Erişim token'ı yalnız kişinin kimliğini taşır; firma, rol, ad ve e-posta eklenmez. Hesap yalnız

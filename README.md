@@ -19,11 +19,14 @@ dotnet build
 dotnet test
 ```
 
-API'yi çalıştırmak için imza anahtarını bir kez üretin; anahtar depoya yazılmaz:
+API'yi çalıştırmak için anahtarları bir kez üretin; depoya yazılmazlar. `Operator:Key` yalnız firma
+kurulumu için gerekir:
 
 ```powershell
-$anahtar = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
-dotnet user-secrets set "Jwt:Secret" $anahtar --project src/Ekipzen.Api
+foreach ($ad in "Jwt:Secret", "Operator:Key") {
+  $anahtar = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+  dotnet user-secrets set $ad $anahtar --project src/Ekipzen.Api
+}
 dotnet run --project src/Ekipzen.Api
 ```
 
@@ -35,12 +38,26 @@ Başka bir sunucu için `EKIPZEN_TEST_SQL` ortam değişkenini ayarlayın.
 
 Testler kendi veritabanını açar ve siler.
 
-Platform veritabanına yeni migration eklemek için:
+Yeni migration eklemek için (platform ve firma veritabanlarının geçmişi ayrıdır):
 
 ```powershell
 dotnet ef migrations add <Ad> --context PlatformDbContext --output-dir Platform/Migrations `
   --project src/Ekipzen.Infrastructure --startup-project src/Ekipzen.Infrastructure
+dotnet ef migrations add <Ad> --context TenantDbContext --output-dir Tenancy/Migrations `
+  --project src/Ekipzen.Infrastructure --startup-project src/Ekipzen.Infrastructure
 ```
+
+## Firma kurulumu
+
+1. Panelden boş bir veritabanı açın. Harmanlaması `Turkish_CI_AS` olmalı; boş veritabanında
+   `ALTER DATABASE [ad] COLLATE Turkish_CI_AS` ile değiştirilebilir.
+2. Platform bağlantısındaki SQL kullanıcısını bu veritabanında `db_owner` yapın. Firma
+   veritabanları platformla aynı sunucuda durur ve aynı kullanıcıyla açılır.
+3. [operator.http](backend/src/Ekipzen.Api/operator.http) içindeki isteği gönderin.
+
+Uygulama veritabanını doğrular, tabloları kurar, firma yetkilisini davet eder ve firmayı açar. Boş
+olmayan, başka firmaya ait ya da açılamayan veritabanı reddedilir. Kurulum yarıda kalırsa aynı istek
+yeniden gönderilir, kaldığı yerden sürer.
 
 ## Üretim ayarları
 
@@ -55,6 +72,7 @@ Eksik ya da güvensiz ayarla uygulama açılmaz; hata yalnız ayarın adını s�
 | `Email:Mode`, `Smtp:*` | `smtp`; `Host`, `Port`, `User`, `Password`, `From` |
 | `DataProtection:KeysPath` | Yayın klasörünün dışında, önceden açılmış kalıcı klasör |
 | `DataProtection:CertificatePath`, `CertificatePassword` | Anahtarları şifreleyen RSA sertifikası (PFX) |
+| `Operator:Key` | İsteğe bağlı, en az 32 rastgele karakter. Yoksa firma kurulumu kapalıdır |
 
 Anahtar klasörü ve sertifika yedeklenir, eski anahtar silinmez: kaybolurlarsa gönderilmiş davetler
 açılmaz, ileride şifrelenecek veri de okunamaz.
