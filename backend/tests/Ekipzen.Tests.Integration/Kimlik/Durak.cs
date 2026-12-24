@@ -104,3 +104,62 @@ internal sealed class SiradakiOkumayiBekleten(Durak durak, int sira) : DbCommand
         return result;
     }
 }
+
+/// <summary>Metninde belli bir parça geçen ilk komutu, çalışmadan hemen önce bekletir.</summary>
+internal sealed class KomutuBekleten(Durak durak, string parca) : DbCommandInterceptor
+{
+    public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+        DbCommand command,
+        CommandEventData eventData,
+        InterceptionResult<DbDataReader> result,
+        CancellationToken cancellationToken = default)
+    {
+        await BekleAsync(command);
+        return result;
+    }
+
+    public override async ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+        DbCommand command,
+        CommandEventData eventData,
+        InterceptionResult<int> result,
+        CancellationToken cancellationToken = default)
+    {
+        await BekleAsync(command);
+        return result;
+    }
+
+    private Task BekleAsync(DbCommand command) =>
+        command.CommandText.Contains(parca, StringComparison.Ordinal) ? durak.BekleAsync() : Task.CompletedTask;
+}
+
+/// <summary>Metninde belli bir parça geçen komutların yerine verilen SQL'i çalıştırır.</summary>
+internal sealed class KomutuDegistiren(string parca, string sql) : DbCommandInterceptor
+{
+    public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+        DbCommand command,
+        CommandEventData eventData,
+        InterceptionResult<DbDataReader> result,
+        CancellationToken cancellationToken = default)
+    {
+        Degistir(command);
+        return ValueTask.FromResult(result);
+    }
+
+    public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+        DbCommand command,
+        CommandEventData eventData,
+        InterceptionResult<int> result,
+        CancellationToken cancellationToken = default)
+    {
+        Degistir(command);
+        return ValueTask.FromResult(result);
+    }
+
+    private void Degistir(DbCommand command)
+    {
+        if (command.CommandText.Contains(parca, StringComparison.Ordinal))
+        {
+            command.CommandText = sql;
+        }
+    }
+}

@@ -20,6 +20,9 @@ public sealed class TenantDatabase(TenantConnectionStrings connections)
     /// <summary>SQL Server, veritabanı yokken de kullanıcının yetkisi yokken de bu numarayı döner.</summary>
     private const int CannotOpenDatabase = 4060;
 
+    /// <summary>SQL Server bu ağırlıktan başlayarak hatayla birlikte bağlantıyı da keser.</summary>
+    private const byte ConnectionEndingSeverity = 20;
+
     /// <summary>
     /// Kurulumun bu veritabanında başlayabileceğini ya da sürebileceğini doğrular, hiçbir şey yazmaz.
     /// </summary>
@@ -86,6 +89,25 @@ public sealed class TenantDatabase(TenantConnectionStrings connections)
     /// <remarks>EF, geçici saydığı SQL hatasını (kapalı veritabanı da öyledir) başka bir istisnaya sarar.</remarks>
     internal static bool IsSqlFailure(Exception exception) =>
         exception is SqlException or InvalidOperationException { InnerException: SqlException };
+
+    /// <summary>
+    /// Bağlantı koptu ya da hiç kurulamadı. Hatalı sorgu ve süre aşımı buna girmez; onlar koddaki bir
+    /// sorundur ve firma kapalıymış gibi görünmemeli.
+    /// </summary>
+    public static bool IsConnectionLoss(Exception exception)
+    {
+        // Asıl hata içeride olabilir: EF kendi istisnasına, SqlClient de "yeniden bağlanılamadı"ya sarar.
+        for (var current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is SqlException sql
+                && (sql.Class >= ConnectionEndingSeverity || sql.Number == CannotOpenDatabase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     private static string StampOf(Tenant tenant) => tenant.DatabaseStamp.ToString("D");
 
