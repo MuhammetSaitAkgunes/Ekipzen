@@ -44,6 +44,8 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
   rolü `ICurrentAccess` içindedir. Uç yetkiyi kendisi denetlemez, role göre kısıtı kendisi koyar.
 - İstek işleyen kod firmayı kendisi seçemez. Kural iki testle korunur: `FirmayiYalnizKapiSecerTests` ve
   `AdresindeFirmaNumarasiOlmayanUclar_YalnizBunlardir`. Listelerini büyütmek bilinçli bir karardır.
+- Birden çok firmayı okuyan uç `IAccessibleCompanies` kullanır, kendisi firma dolaşmaz. O yol firmaları açık
+  erişim kayıtlarından bulur ve her birine yine kapıdan girer; okunamayan firma ötekileri düşürmez.
 - Firma veritabanına yalnız `TenantSelector` ile firma seçilmiş bir kapsamdan ulaşılır; istek dışında
   kapsamı `TenantScopeFactory` açar; o kişinin yetkisine bakmaz. Firma seçilmeden `TenantDbContext`
   hiç oluşmaz. `TenantId`'yi uygulama kodu yazmaz, bağlam damgalar.

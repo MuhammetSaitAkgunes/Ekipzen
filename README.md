@@ -91,6 +91,9 @@ Firma verisine yalnız iki adımlı girişi kurmuş kişi ulaşır; kurmamış o
 Firma verisi `/api/firmalar/{firmaId}/...` altındadır. Oturum, iki adımlı giriş ve erişim
 her istekte kontrol edilir; açık erişimi olmayan 404, veritabanı o an açılamayan firma 503 döner.
 
+`GET /api/firmalar` kişinin girebildiği firmaları ada göre sıralı verir. O an açılamayan ya da 5 saniyede
+yanıt vermeyen firma `available: false` ile listede kalır, nedeni günlüktedir.
+
 ## Üretim ayarları
 
 Eksik ya da güvensiz ayarla uygulama açılmaz; hata yalnız ayarın adını söyler. Kurallar

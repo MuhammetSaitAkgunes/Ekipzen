@@ -84,7 +84,7 @@ public sealed class TenantDatabase(TenantConnectionStrings connections)
     }
 
     /// <remarks>EF, geçici saydığı SQL hatasını (kapalı veritabanı da öyledir) başka bir istisnaya sarar.</remarks>
-    private static bool IsSqlFailure(Exception exception) =>
+    internal static bool IsSqlFailure(Exception exception) =>
         exception is SqlException or InvalidOperationException { InnerException: SqlException };
 
     private static string StampOf(Tenant tenant) => tenant.DatabaseStamp.ToString("D");

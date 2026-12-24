@@ -40,7 +40,7 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 | 1. Kayıt ve Excel aktarımı | Yok | Yarım | Hazıra en yakın; yalnız kendi şablonunu okuyor |
 | 2. Özlük arşivi | Yok | Yarım | Dosya işi var; kategori ve geçerlilik tarihi yok |
 | 3. Eksik belge listesi | Yok | Yarım, zayıf | Kayıt elle açılıyor, dosyayla bağı yok |
-| 4. Yetki | Sunucu tarafı var (iki adımlı giriş, erişim açma/kapama, her istekte kontrol); ekranı yok | Firma tarafı var, müşavir yok | En büyük iş; bir e-posta tek firmaya bağlı |
+| 4. Yetki | Sunucu tarafı var (iki adımlı giriş, erişim açma/kapama, her istekte kontrol, kişinin firma listesi); ekranı yok | Firma tarafı var, müşavir yok | En büyük iş; bir e-posta tek firmaya bağlı |
 | 5. Süre bildirimi | Yok | Yarım, zayıf | Tarihi izleyen iş yok |
 | 6. İcra kaydı | Yok | Yok | Sıfırdan |
 | TenantId | Var; ürün tablosu henüz yok | Var | Pixmod ortak çekirdeğine taşınacak |
@@ -51,6 +51,7 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 - Depolar: `Ekipzen` (yeni; platform veritabanı, kimlik ve oturum, firma veritabanı ve kurulum, erişim kapısı) ve `Ekipzen-arsiv` (.NET 9, parça alınacak kaynak). Teknik yol haritası: yeni depoda `docs/plans/2026-12-15-ekipzen-yeni-proje.md`
 - Veritabanı: her müşteri firma için ayrı veritabanı. Panelden elle açılır; uygulama doğrular, kurar, oluşturmaz ve silmez. Her veritabanı sahibinin damgasını taşır, damga tutmazsa firma açılmaz. Kurulum yarıda kalırsa aynı istekle sürer.
 - Kimlik ve yetki (plan: https://claude.ai/artifact/5eQztYfwz3SoJKSDKHkWr5): kullanıcı, firma ve erişim kaydı platform veritabanında; firma veritabanında hesap yok; aktif firma oturumda değil adreste (`/api/firmalar/12/...`); erişim her istekte önbelleksiz kontrol edilir. Açık erişim yoksa 404, firmanın veritabanı açılamıyorsa 503
+- Firmalar arası okuma tek yoldan geçer (`IAccessibleCompanies`): firmalar açık erişim kayıtlarından bulunur, her birine sırayla kapıdan girilir, sonuç bellekte birleşir. Açılamayan ya da 5 saniyede yanıt vermeyen firma "okunamadı" diye görünür. İlk kullanan `GET /api/firmalar`, eksik belge ekranı da bunu kullanacak
 - Erişimi operatör açar ve kapatır (`operator.http`, ekranı yok). Müşavirde onay veren kişi ve tarih zorunlu. Aynı istek tekrarlanınca davet yenilenir; kapatılan müşavir erişimi aynı onayla yeniden açılmaz
 - Oturum: 15 dakikalık erişim token'ı ve her kullanımda değişen 7 günlük yenileme token'ı; oturum en çok 30 gün sürer (`Jwt:MaxSessionDays`). Kullanılmış yenileme token'ı yeniden gelirse o oturum kapanır; arayüz bu yüzden sekmeler arasında tek yenileme yapmalı (7. adım)
 - İki adımlı giriş: doğrulama uygulaması kodu (TOTP, ASP.NET Core Identity). Kurmamış hesap ve kapanmış oturum firma verisine ulaşamaz, kapı her istekte bakar. Her kod bir kez geçer; beş hatalı kod girişi 15 dakika kapatır. Anahtar veritabanında Data Protection ile şifreli durur
@@ -70,10 +71,10 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 ## 6. Şu anki durum
 - **Konum:** şimdilik Pixmod'un bir modülü olarak sunulur. Firmaları biz kurarız. Müşavir erişimini biz açarız; firmanın onayı zorunludur, onay veren kişi ve tarih kayda geçer.
 - **Pilot:** bir mali müşavir ofisinde ve birkaç firmayla açılacak.
-- **Şu an üzerinde çalışılan:** teknik planın 5. adımı, iki adımlı giriş ve unutulan parola, `faz1/iki-adimli-giris` dalında incelemede. İlk dört adım (platform veritabanı, kimlik ve oturum, firma veritabanı ve kurulum, erişim kapısı) 24 Aralık'ta ana dala girdi.
-- **Sıradaki adım:** 5. adımın incelenmesi, sonra 6. adım (firmalar arası okuma).
+- **Şu an üzerinde çalışılan:** 6. adım (firmalar arası okuma) `faz1/firma-listesi` dalında incelemede; 7. adım (ilk ekranlar) aynı anda yazılıyor. İlk beş adım (platform veritabanı, kimlik ve oturum, firma veritabanı ve kurulum, erişim kapısı, iki adımlı giriş) ana dalda.
+- **Sıradaki adım:** 7. adımdan sonra Turhost'ta ilk deneme kurulumu, ardından personel kaydı.
 - **İlk personel tablosundan önce şart:** kurulmuş firmaların veritabanını yeni sürüme taşıyan bir adım; bugün yalnız yeni kurulan firma tablo alır.
-- **Gerçek veriden önce şart (öneri):** iki adımlı girişin ana dala girmesi, firma silme, yedekten dönüş denemesi.
+- **Gerçek veriden önce şart (öneri):** firma silme, yedekten dönüş denemesi.
 - **Açık sorular:**
   - TenantId (kod incelemesinin cevabı): girişi doğru veritabanına ve klasöre yönlendirir, yanlış bağlantıda ikinci savunma katmanıdır, ileride birkaç firmayı tek veritabanında tutma yolunu açık bırakır. Müşavir yetkisini tek başına çözmez.
   - Yeni depo herkese açık ve MIT lisanslı; iş kodu girmeden gizli yapılması önerildi
@@ -83,6 +84,11 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 
 ## 7. Karar günlüğü
 > Kural: kayıt başına en fazla 3-4 satır. En yeni kayıt en üste.
+
+### 2026-12-24 — Firmalar arası okuma (6. adım)
+- **Ne yapıldı:** kişinin girebildiği firmaları dolaşan tek okuma yolu ve onu kullanan firma listesi yazıldı. Her firmaya sırayla ve yine kapıdan girilir; kapalı firma listeyi düşürmez, "okunamadı" görünür.
+- **Neden:** firma ayrı veritabanında durduğu için tek sorgu yetmez. Kapı yeniden kullanıldığı için yetki kuralı ikinci kez yazılmadı.
+- **Alternatif / ödün:** firma başına birkaç küçük sorgu ve en çok 5 saniye bekleme. Özet tablo ve paralel okuma yok, pilottaki firma sayısında gerekmiyor.
 
 ### 2026-12-24 — İki adımlı giriş ve unutulan parola (5. adım)
 - **Ne yapıldı:** girişte paroladan sonra doğrulama uygulamasının kodu istenir. Parola e-postayla sıfırlanır, kayıp telefonu operatör sıfırlar. Erişim token'ına oturum numarası eklendi; kapanan oturum firma verisine hemen kapanır.
