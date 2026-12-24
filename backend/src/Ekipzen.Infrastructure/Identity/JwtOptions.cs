@@ -20,4 +20,8 @@ public sealed class JwtOptions
 
     [Range(1, 30)]
     public int RefreshTokenDays { get; init; } = 7;
+
+    /// <summary>Düzenli yenilense de oturum bu süre sonunda biter ve yeniden giriş ister.</summary>
+    [Range(1, 90)]
+    public int MaxSessionDays { get; init; } = 30;
 }

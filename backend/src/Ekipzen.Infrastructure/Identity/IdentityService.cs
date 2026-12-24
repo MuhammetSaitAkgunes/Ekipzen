@@ -26,12 +26,19 @@ public sealed class IdentityService(
     public async Task<AuthResponse> LoginAsync(string email, string password, CancellationToken cancellationToken)
     {
         var user = await users.FindByEmailAsync(email.Trim());
-        if (!await passwords.VerifyAsync(user, password, cancellationToken))
-        {
-            throw new UnauthorizedException(LoginFailed);
-        }
 
-        return Respond(user!, await sessions.StartAsync(user!.Id, cancellationToken));
+        // Parola denetimiyle oturumun açılması tek işlemdir; araya parola değişimi giremez.
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var refreshToken = await passwords.VerifyAsync(user, password, cancellationToken)
+            ? await sessions.StartAsync(user!.Id, cancellationToken)
+            : null;
+
+        // Başarısızda da kaydedilir, yoksa hatalı deneme sayacı geri alınırdı.
+        await transaction.CommitAsync(cancellationToken);
+
+        return refreshToken is null
+            ? throw new UnauthorizedException(LoginFailed)
+            : Respond(user!, refreshToken);
     }
 
     public async Task<AuthResponse> RefreshAsync(string refreshToken, CancellationToken cancellationToken)

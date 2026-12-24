@@ -22,7 +22,7 @@ public sealed class PasswordVerifier(
 
     /// <summary>
     /// Hesap yoksa da bir parola özeti hesaplanır; yanıt süresi hesabın var olup olmadığını
-    /// ele vermesin.
+    /// ele vermesin. Doğru parolada kişi satırı çağıranın işlemi bitene kadar kilitli kalır.
     /// </summary>
     public async Task<bool> VerifyAsync(PlatformUser? user, string password, CancellationToken cancellationToken)
     {
@@ -39,7 +39,7 @@ public sealed class PasswordVerifier(
             return false;
         }
 
-        return await ClearFailuresUnlessLockedAsync(user.Id, cancellationToken);
+        return await ClearFailuresIfStillValidAsync(user.Id, hash, cancellationToken);
     }
 
     private async Task CountFailureAsync(string userId, CancellationToken cancellationToken)
@@ -60,12 +60,16 @@ public sealed class PasswordVerifier(
         logger.LogWarning("Hatalı parola denemesi. Kişi={UserId}", userId);
     }
 
-    /// <summary>Kilit burada, sayacı sıfırlayan cümlenin içinde denetlenir; araya giren kilit atlanamaz.</summary>
-    private async Task<bool> ClearFailuresUnlessLockedAsync(string userId, CancellationToken cancellationToken)
+    /// <summary>
+    /// Kilit ve parola, sayacı sıfırlayan cümlenin içinde yeniden denetlenir; özet hesaplanırken
+    /// kilitlenen ya da parolası değişen hesap geçemez.
+    /// </summary>
+    private async Task<bool> ClearFailuresIfStillValidAsync(
+        string userId, string verifiedHash, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
         var updated = await db.Users
-            .Where(u => u.Id == userId && (u.LockoutEnd == null || u.LockoutEnd <= now))
+            .Where(u => u.Id == userId && u.PasswordHash == verifiedHash && (u.LockoutEnd == null || u.LockoutEnd <= now))
             .ExecuteUpdateAsync(
                 set => set
                     .SetProperty(u => u.AccessFailedCount, 0)

@@ -16,6 +16,9 @@ public sealed class RefreshToken
     /// </summary>
     public required Guid SessionId { get; init; }
 
+    /// <summary>Girişin yapıldığı an. Yenilemeler bunu değiştirmez; oturumun en uzun ömrü buradan sayılır.</summary>
+    public required DateTime SessionStartedAtUtc { get; init; }
+
     /// <summary>Ham token saklanmaz; veritabanını okuyan biri oturum açamamalı.</summary>
     public required string TokenHash { get; init; }
 

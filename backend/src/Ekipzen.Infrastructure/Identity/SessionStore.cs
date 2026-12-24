@@ -9,8 +9,9 @@ using Microsoft.Extensions.Options;
 namespace Ekipzen.Infrastructure.Identity;
 
 /// <summary>
-/// Oturum kayıtları. Kapatma ve yenileme tek SQL cümlesiyle yapılır; aynı token'la aynı anda
-/// gelen iki istekten yalnız biri yenileyebilir.
+/// Oturum kayıtları. Oturum açan ya da yenileyen her işlem önce kişi satırını kilitler, sonra
+/// oturum kayıtlarına dokunur. Sıra her yerde aynı olduğu için aynı kişinin istekleri birbirini
+/// bekler ama kilitlenip kalmaz.
 /// </summary>
 public sealed class SessionStore(
     PlatformDbContext db,
@@ -19,45 +20,54 @@ public sealed class SessionStore(
     ILogger<SessionStore> logger)
 {
     private const int TokenBytes = 32;
+    private readonly JwtOptions _options = options.Value;
 
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
     /// <summary>Yeni oturum açar ve ham yenileme token'ını döner. Ham hali başka hiçbir yerde kalmaz.</summary>
+    /// <remarks>Kişi satırını kilitlemiş bir işlemin içinde çağrılır (<see cref="PasswordVerifier"/>).</remarks>
     public async Task<string> StartAsync(string userId, CancellationToken cancellationToken)
     {
+        // Yalnız ömrü bitmiş oturumlar silinir: süresi dolan token'ın kaydı, ikinci kez
+        // kullanıldığını anlamak için oturumu yaşadıkça gerekir.
         var now = Now;
+        var oldestLiveStart = now.AddDays(-_options.MaxSessionDays);
         await db.RefreshTokens
-            .Where(t => t.UserId == userId && t.ExpiresAtUtc <= now)
+            .Where(t => t.UserId == userId && t.SessionStartedAtUtc <= oldestLiveStart)
             .ExecuteDeleteAsync(cancellationToken);
 
-        return await AddTokenAsync(userId, Guid.NewGuid(), cancellationToken);
+        return await AddTokenAsync(userId, Guid.NewGuid(), now, cancellationToken);
     }
 
-    /// <summary>Token'ı yenisiyle değiştirir. Geçersiz, süresi dolmuş ya da kullanılmış token'da <c>null</c> döner.</summary>
+    /// <summary>
+    /// Token'ı yenisiyle değiştirir. Süresi dolmuş ya da kullanılmış token oturumunu kapatır ve
+    /// <c>null</c> döner.
+    /// </summary>
     public async Task<(string UserId, string RefreshToken)?> RotateAsync(
         string refreshToken, CancellationToken cancellationToken)
     {
         var stored = await FindAsync(refreshToken, cancellationToken);
-        if (stored is null || stored.ExpiresAtUtc <= Now)
+        if (stored is null)
         {
             return null;
         }
 
-        // Aynı anda gelen ikinci istek bu işlem bitene kadar bekler; böylece aşağıdaki kapatma
-        // birincinin aldığı yeni token'ı da kapsar.
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await LockUserAsync(stored.UserId, cancellationToken);
 
-        if (await RevokeAsync(db.RefreshTokens.Where(t => t.Id == stored.Id), cancellationToken) == 0)
+        if (stored.ExpiresAtUtc <= Now
+            || await RevokeAsync(db.RefreshTokens.Where(t => t.Id == stored.Id), cancellationToken) == 0)
         {
             await RevokeAsync(db.RefreshTokens.Where(t => t.SessionId == stored.SessionId), cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             logger.LogWarning(
-                "Kullanılmış yenileme token'ı yeniden geldi, oturum kapatıldı. Kişi={UserId} Oturum={SessionId}",
+                "Süresi dolmuş ya da kullanılmış yenileme token'ı geldi, oturum kapatıldı. Kişi={UserId} Oturum={SessionId}",
                 stored.UserId, stored.SessionId);
             return null;
         }
 
-        var next = await AddTokenAsync(stored.UserId, stored.SessionId, cancellationToken);
+        var next = await AddTokenAsync(
+            stored.UserId, stored.SessionId, stored.SessionStartedAtUtc, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return (stored.UserId, next);
     }
@@ -86,6 +96,10 @@ public sealed class SessionStore(
         return db.RefreshTokens.AsNoTracking().FirstOrDefaultAsync(t => t.TokenHash == hash, cancellationToken);
     }
 
+    private Task LockUserAsync(string userId, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM AspNetUsers WITH (UPDLOCK) WHERE Id = {userId}", cancellationToken);
+
     private Task<int> RevokeAsync(IQueryable<RefreshToken> tokens, CancellationToken cancellationToken)
     {
         var now = Now;
@@ -93,18 +107,22 @@ public sealed class SessionStore(
             .ExecuteUpdateAsync(set => set.SetProperty(t => t.RevokedAtUtc, now), cancellationToken);
     }
 
-    private async Task<string> AddTokenAsync(string userId, Guid sessionId, CancellationToken cancellationToken)
+    private async Task<string> AddTokenAsync(
+        string userId, Guid sessionId, DateTime sessionStartedAtUtc, CancellationToken cancellationToken)
     {
         var raw = Convert.ToHexString(RandomNumberGenerator.GetBytes(TokenBytes));
         var now = Now;
+        var tokenEnd = now.AddDays(_options.RefreshTokenDays);
+        var sessionEnd = sessionStartedAtUtc.AddDays(_options.MaxSessionDays);
 
         db.RefreshTokens.Add(new RefreshToken
         {
             UserId = userId,
             SessionId = sessionId,
+            SessionStartedAtUtc = sessionStartedAtUtc,
             TokenHash = Hash(raw),
             CreatedAtUtc = now,
-            ExpiresAtUtc = now.AddDays(options.Value.RefreshTokenDays),
+            ExpiresAtUtc = tokenEnd < sessionEnd ? tokenEnd : sessionEnd,
         });
         await db.SaveChangesAsync(cancellationToken);
         return raw;

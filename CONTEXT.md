@@ -51,7 +51,7 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 - Depolar: `Ekipzen` (yeni; platform veritabanı, kimlik ve oturum) ve `Ekipzen-arsiv` (.NET 9, parça alınacak kaynak). Teknik yol haritası: yeni depoda `docs/plans/2026-12-15-ekipzen-yeni-proje.md`
 - Veritabanı: her müşteri firma için ayrı veritabanı
 - Kimlik ve yetki (plan: https://claude.ai/artifact/5eQztYfwz3SoJKSDKHkWr5): kullanıcı, firma ve erişim kaydı platform veritabanında; firma veritabanında hesap yok; aktif firma oturumda değil adreste; erişim her istekte kontrol edilir
-- Oturum: 15 dakikalık erişim token'ı ve her kullanımda değişen 7 günlük yenileme token'ı. Kullanılmış yenileme token'ı yeniden gelirse o oturum kapanır; arayüz bu yüzden sekmeler arasında tek yenileme yapmalı (7. adım)
+- Oturum: 15 dakikalık erişim token'ı ve her kullanımda değişen 7 günlük yenileme token'ı; oturum en çok 30 gün sürer (`Jwt:MaxSessionDays`). Kullanılmış yenileme token'ı yeniden gelirse o oturum kapanır; arayüz bu yüzden sekmeler arasında tek yenileme yapmalı (7. adım)
 - Hassas veri: TC, IBAN, sağlık notu ve sağlık dosyaları uygulamada şifrelenir; TC araması anahtarlı özetle, yalnız tam 11 hane
 - Barındırma: Turhost Windows hosting ile başlanır (10 veritabanı sınırı; biri platforma gider, en fazla 9 firma). Zorunluluk değil; öneri: 8. veritabanında VPS'e geçiş değerlendirilir.
 - Mevzuat (öneri, bordro modülü için): oranlar ve tutarlar kodda değil, yürürlük tarihli veri olarak durur; hesap kuralları da tarihli sürümlenir. Akış: resmî kaynak takibi, değişiklik taslağı, bizim onayımız, Luca sonuçlarıyla karşılaştırma testi, yayın.

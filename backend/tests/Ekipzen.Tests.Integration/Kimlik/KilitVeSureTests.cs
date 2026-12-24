@@ -94,15 +94,60 @@ public sealed class KilitVeSureTests(KimlikFiksturu fikstur) : IClassFixture<Kim
     }
 
     [Fact]
-    public async Task YenilenmeyenOturum_YediGundeBiter_VeSonrakiGiristeSilinir()
+    public async Task YenilenmeyenOturum_YediGundeBiter()
     {
-        var eposta = await fikstur.KisiAsync();
-        var eski = await fikstur.GirisAsync(eposta);
+        var giris = await fikstur.GirisAsync(await fikstur.KisiAsync());
 
         fikstur.Saat.IleriAl(TimeSpan.FromDays(7));
 
-        (await fikstur.YenileAsync(eski.RefreshToken)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await fikstur.YenileAsync(giris.RefreshToken)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task DuzenliYenilenenOturum_OtuzuncuGundeBiter()
+    {
+        var oturum = await fikstur.GirisAsync(await fikstur.KisiAsync());
+        for (var gun = 5; gun < 30; gun += 5)
+        {
+            fikstur.Saat.IleriAl(TimeSpan.FromDays(5));
+            oturum = await KimlikFiksturu.OkuAsync(await fikstur.YenileAsync(oturum.RefreshToken));
+        }
+
+        fikstur.Saat.IleriAl(TimeSpan.FromDays(5));
+
+        (await fikstur.YenileAsync(oturum.RefreshToken)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    /// <summary>Araya giren yeni giriş, bitmemiş oturumların eski kayıtlarını silmemeli.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task KullanilmisToken_SuresiDolduktanSonraGelse_DeOturumuKapatir(bool arayaGirisGirer)
+    {
+        var eposta = await fikstur.KisiAsync();
+        var ilk = await fikstur.GirisAsync(eposta);
+        fikstur.Saat.IleriAl(TimeSpan.FromDays(4));
+        var ikinci = await KimlikFiksturu.OkuAsync(await fikstur.YenileAsync(ilk.RefreshToken));
+        fikstur.Saat.IleriAl(TimeSpan.FromDays(4));
+        if (arayaGirisGirer)
+        {
+            await fikstur.GirisAsync(eposta);
+        }
+
+        (await fikstur.YenileAsync(ilk.RefreshToken)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
+        (await fikstur.YenileAsync(ikinci.RefreshToken)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task BitmisOturumunKayitlari_SonrakiGiristeSilinir()
+    {
+        var eposta = await fikstur.KisiAsync();
+        var eski = await fikstur.GirisAsync(eposta);
+        fikstur.Saat.IleriAl(TimeSpan.FromDays(30));
+
         await fikstur.GirisAsync(eposta);
+
         await using var baglam = fikstur.Veritabani.YeniBaglam();
         (await baglam.RefreshTokens.CountAsync(t => t.UserId == eski.User.Id)).Should().Be(1);
     }

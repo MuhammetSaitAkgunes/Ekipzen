@@ -45,6 +45,9 @@ namespace Ekipzen.Infrastructure.Platform.Migrations
                     b.Property<Guid>("SessionId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTime>("SessionStartedAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("TokenHash")
                         .IsRequired()
                         .HasMaxLength(64)
