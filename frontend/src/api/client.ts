@@ -61,7 +61,8 @@ const readAnswer = async <T>(response: Response) => {
  * Bütün sekmelerde aynı anda tek yenileme yapılır: yenileme token'ı bir kez kullanılır, ikinci
  * kullanım oturumu kapatır. Sırada bekleyen sekme, öncekinin getirdiği oturumla döner.
  *
- * Oturum yalnız sunucu reddederse silinir; bağlantı kopması kişiyi dışarı atmaz.
+ * Oturum yalnız sunucu reddederse silinir; ulaşılamayan sunucu kişiyi dışarı atmaz. Sunucu yenileyip
+ * yanıtı gelmezse elde kullanılmış token kalır: sonraki yenileme reddedilir, bütün sekmeler girişe düşer.
  */
 const renewSession = (used: Session): Promise<Session | null> =>
   navigator.locks.request(RENEWAL_LOCK, async () => {

@@ -1,5 +1,5 @@
 import { anonymousPost, apiFetch, toSession, type AuthResponse } from "./client";
-import { clearSession, startSession } from "./session";
+import { clearSession, continueSession, startSession } from "./session";
 
 export type TwoFactorSetup = { sharedKey: string; authenticatorUri: string };
 
@@ -9,6 +9,7 @@ const endOnServer = async (refreshToken: string | undefined) => {
   await anonymousPost("/auth/logout", { refreshToken }).catch(() => undefined);
 };
 
+/** Kişinin bu tarayıcıdaki son isteğidir: açık bir oturum varsa onun yerine geçer. */
 export const logIn = async (email: string, password: string, code?: string) => {
   const answer = await anonymousPost<AuthResponse>("/auth/login", { email, password, code });
   const previous = await startSession(toSession(answer));
@@ -34,5 +35,7 @@ export const enableTwoFactor = async (password: string, code: string) => {
     method: "POST",
     body: { password, code },
   });
-  await startSession(toSession(answer));
+  const next = toSession(answer);
+  // Yanıt yoldayken kişi öteki sekmeden çıkmış ya da yerine başkası girmiş olabilir.
+  if (!(await continueSession(next))) await endOnServer(next.refreshToken);
 };

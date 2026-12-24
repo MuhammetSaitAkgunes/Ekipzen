@@ -47,6 +47,17 @@ test("hatalı kodda kişi kod ekranında kalır ve yenisini yazar", async () => 
   expect(getSession()).toBeNull();
 });
 
+test("giriş sürerken başka hesaba geçilemez, vazgeçilen giriş sonradan açılmaz", async () => {
+  fakeServer({ "POST /auth/login": ({ body }) => ((body as { code?: string }).code ? new Promise(() => undefined) : codeRequired) });
+  const { user } = renderApp("/giris");
+
+  await fillPassword(user);
+  await user.type(await screen.findByLabelText("Doğrulama kodu"), "123456");
+  await user.click(screen.getByRole("button", { name: "Giriş yap" }));
+
+  expect(screen.getByRole("button", { name: "Başka bir hesapla gir" })).toBeDisabled();
+});
+
 test("parola hatasında sunucunun metni görünür", async () => {
   fakeServer({ "POST /auth/login": problem(401, "E-posta ya da parola hatalı.") });
   const { user } = renderApp("/giris");

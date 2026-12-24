@@ -12,7 +12,8 @@ const parse = (hash: string): AccountLink | null => {
 
 /**
  * E-postadaki bağlantının (`#email=...&token=...`) taşıdığı bilgi. Token hesaba giriş verir; okunur
- * okunmaz adres çubuğundan ve tarayıcı geçmişinden silinir, yalnız sayfanın belleğinde kalır.
+ * okunmaz adres çubuğundan ve geri tuşunun listesinden silinir. Tarayıcının kendi geçmiş kaydına sayfa
+ * karışamaz; bağlantı bu yüzden kısa ömürlü ve tek kullanımlıktır.
  */
 export const useAccountLink = () => {
   const { hash, pathname } = useLocation();

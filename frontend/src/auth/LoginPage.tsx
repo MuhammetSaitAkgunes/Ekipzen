@@ -49,7 +49,7 @@ export function LoginPage() {
           <Button type="submit" size="lg" block disabled={busy}>{busy ? "Giriş yapılıyor…" : "Giriş yap"}</Button>
         </form>
         <p className="ez-auth__alt">
-          <button type="button" className="ez-link" onClick={startOver}>Başka bir hesapla gir</button>
+          <button type="button" className="ez-link" disabled={busy} onClick={startOver}>Başka bir hesapla gir</button>
         </p>
         <p className="ez-auth__alt">Telefonunuzu kaybettiyseniz sıfırlama için Ekipzen'e başvurun.</p>
       </AuthLayout>

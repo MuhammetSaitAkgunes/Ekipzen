@@ -87,6 +87,17 @@ export const loadSession = async () => {
 
 export const startSession = (session: Session) => change(() => session);
 
+/**
+ * Yalnız tarayıcıda hâlâ aynı kişi açıksa yazar. Token'a değil kişiye bakar: istek sürerken oturum
+ * yenilenmiş olabilir.
+ *
+ * @returns Yazıldıysa `true`.
+ */
+export const continueSession = async (session: Session) => {
+  const before = await change((stored) => (stored?.user.id === session.user.id ? session : undefined));
+  return before?.user.id === session.user.id;
+};
+
 /** Oturum bu arada değiştiyse (yeni giriş, çıkış) dokunmaz. */
 export const replaceSession = (refreshToken: string, next: Session | null) =>
   change((stored) => (stored?.refreshToken === refreshToken ? next : undefined));
