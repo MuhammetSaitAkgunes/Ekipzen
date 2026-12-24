@@ -60,6 +60,12 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
   (`PlatformDbContext.LockUserAsync` ya da `PasswordVerifier`).
 - Yetki belirtmeyen uç oturum ister. Herkese açık uçların listesi testte sabittir
   (`HerkeseAcikUclar_YalnizBunlardir`).
+- Arayüzde açık firma yalnız adrestedir (`/app/f/12`); oturuma, depoya ya da genel duruma yazılmaz.
+- Oturum sekmeler arasında ortaktır ve IndexedDB'dedir (`frontend/src/api/session.ts`). Yenileme token'ı
+  bir kez kullanıldığı için bütün sekmelerde tek yenileme yapılır (`renewSession`); `/auth/refresh`
+  başka yerden çağrılmaz. localStorage'a dönülmez, sekmeler orada eski token'ı okuyabiliyor.
+- Sayfalar başka adresten dosya, yazı tipi ya da betik yüklemez; güvenlik başlıkları (`WebSecurity`)
+  buna izin vermez.
 - Sır depoya yazılmaz, `appsettings` dosyalarına da. Güvenlik açığı commit'te ya da pull request'te
   anlatılmaz; depo herkese açıktır.
 - Müşavir erişimi, firmanın yazılı onayını veren kişi ve onay tarihi olmadan açılmaz. Kural hem
@@ -69,7 +75,7 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
 
 - Bitti: kabul testi CI'da SQL 2019 ile yeşil, derleme uyarısız, karar `CONTEXT.md` içinde.
 - Her kabul ölçütüne en az bir test yazılır.
-- Metot karmaşıklığı en çok 10'dur; CA1502 kuralı derlemede denetler.
+- Metot karmaşıklığı en çok 10'dur; backend'de CA1502, arayüzde oxlint denetler.
 - Döngü içinde veritabanı sorgusu yoktur; tek istisna firmalar arası okumadır.
 - Yorum yalnız nedeni açıklar; arşivin tarihçe yorumları taşınmaz.
 

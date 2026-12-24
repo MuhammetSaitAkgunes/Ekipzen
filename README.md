@@ -8,7 +8,7 @@ Amaç, kapsam, güncel durum ve karar günlüğü: [CONTEXT.md](CONTEXT.md).
 | Klasör | İçerik |
 |---|---|
 | `backend/` | .NET 10 API (Api / Application / Domain / Infrastructure) ve testler |
-| `frontend/` | React + TypeScript arayüz (henüz yok) |
+| `frontend/` | React + TypeScript arayüz ve testleri |
 | `docs/plans/` | Uygulama planları |
 
 ## Geliştirme
@@ -29,6 +29,17 @@ foreach ($ad in "Jwt:Secret", "Operator:Key") {
 }
 dotnet run --project src/Ekipzen.Api
 ```
+
+Arayüz ayrı bir pencerede çalışır (Node 22.22 ya da üstü) ve `/api` isteklerini API'ye iletir. Davet
+bağlantıları `http://localhost:5173` adresine kurulur:
+
+```powershell
+cd frontend
+npm ci
+npm run dev
+```
+
+Denetimler CI'dakiyle aynıdır: `npm run typecheck`, `npm run lint`, `npm test`.
 
 Geliştirmede e-postalar `src/Ekipzen.Api/App_Data/outbox`, Data Protection anahtarları
 `src/Ekipzen.Api/App_Data/keys` klasörüne yazılır.
@@ -90,6 +101,15 @@ Firma verisine yalnız iki adımlı girişi kurmuş kişi ulaşır; kurmamış o
 
 Firma verisi `/api/firmalar/{firmaId}/...` altındadır. Oturum, iki adımlı giriş ve erişim
 her istekte kontrol edilir; açık erişimi olmayan 404, veritabanı o an açılamayan firma 503 döner.
+
+## Yayın paketi
+
+```powershell
+dotnet publish backend/src/Ekipzen.Api -c Release -o yayin -p:BuildFrontendForPublish=true
+```
+
+Arayüz de derlenir ve `wwwroot` içinde pakete girer; API ile aynı adresten açılır. Sayfa adresleri
+(`/giris`, `/app/f/12`) `index.html`'e düşer, `/api` ve `/health` düşmez. Klasör IIS'e olduğu gibi konur.
 
 ## Üretim ayarları
 
