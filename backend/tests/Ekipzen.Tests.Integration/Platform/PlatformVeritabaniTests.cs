@@ -13,13 +13,13 @@ public sealed class PlatformVeritabaniTests(PlatformVeritabaniFiksturu fikstur)
     private static readonly DateTime Simdi = new(2026, 12, 24, 9, 0, 0, DateTimeKind.Utc);
 
     [Fact]
-    public async Task BosVeritabani_TekMigrationlaKurulur_VeModelleAynidir()
+    public async Task BosVeritabani_MigrationlarlaKurulur_VeModelleAynidir()
     {
         await using var baglam = fikstur.YeniBaglam();
 
-        var uygulananlar = await baglam.Database.GetAppliedMigrationsAsync();
+        var bekleyenler = await baglam.Database.GetPendingMigrationsAsync();
 
-        uygulananlar.Should().ContainSingle().Which.Should().EndWith("_InitialCreate");
+        bekleyenler.Should().BeEmpty();
         baglam.Database.HasPendingModelChanges().Should().BeFalse("model değişince migration da yazılmalı");
     }
 

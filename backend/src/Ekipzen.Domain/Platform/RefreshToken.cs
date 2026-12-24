@@ -10,6 +10,12 @@ public sealed class RefreshToken
 
     public required string UserId { get; init; }
 
+    /// <summary>
+    /// Bir girişten doğan bütün yenilemelerin ortak kimliği. Çalınmış bir token ikinci kez
+    /// kullanılınca yalnız o oturum kapanır, kişinin öteki cihazları etkilenmez.
+    /// </summary>
+    public required Guid SessionId { get; init; }
+
     /// <summary>Ham token saklanmaz; veritabanını okuyan biri oturum açamamalı.</summary>
     public required string TokenHash { get; init; }
 
