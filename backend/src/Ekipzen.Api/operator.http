@@ -16,6 +16,12 @@ Content-Type: application/json
   "adminEmail": "ayse@ornek.test"
 }
 
+### Tabloları güncelleme
+# Yeni sürüm yayımlandıktan ve veritabanlarının yedeği panelden alındıktan sonra bir kez gönderilir. Bütün kurulu
+# firmaları sırayla günceller. completed false ise reason alanındaki sorunu giderip aynı isteği yeniden gönderin.
+POST {{adres}}/api/operator/firmalar/tablolar/guncelle
+X-Operator-Key: {{$processEnv EKIPZEN_OPERATOR_KEY}}
+
 ### Müşavire erişim açma
 # Firmanın yazılı onayını veren kişi ve onay tarihi olmadan açılmaz. Kişinin hesabı yoksa davet gider.
 # Kapatılan erişim aynı onayla yeniden açılmaz, firmadan yeni onay gerekir.

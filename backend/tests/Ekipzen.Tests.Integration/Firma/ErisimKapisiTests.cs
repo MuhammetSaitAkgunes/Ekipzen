@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using Ekipzen.Application.Features.Access;
 using Ekipzen.Domain.Platform;
 using Ekipzen.Infrastructure.Platform;
+using Ekipzen.Infrastructure.Tenancy;
 using Ekipzen.Tests.Integration.Hosting;
 using Ekipzen.Tests.Integration.Kimlik;
 using FluentAssertions;
@@ -234,6 +235,7 @@ public sealed partial class ErisimKapisiTests(FirmaFiksturu fikstur) : IClassFix
                 // Kişinin firmalarını erişim kayıtlarından bulur ve her birine kapıdan girer (FirmaListesiTests).
                 "api/firmalar",
                 "api/operator/firmalar",
+                "api/operator/firmalar/tablolar/guncelle",
                 "api/operator/firmalar/{firmaId:int}/erisimler",
                 "api/operator/firmalar/{firmaId:int}/erisimler/kapat",
                 "api/operator/kisiler/iki-adimli-giris/sifirla",
@@ -288,6 +290,64 @@ public sealed partial class ErisimKapisiTests(FirmaFiksturu fikstur) : IClassFix
         {
             await TestSunucusu.CalistirAsync("master", $"ALTER DATABASE [{firma.DatabaseName}] SET ONLINE");
         }
+    }
+
+    /// <summary>Kapı firmayı açık bulduktan sonra veritabanı kapanırsa da yanıt, baştan kapalı firmanınkidir.</summary>
+    [Theory]
+    [InlineData("GET", "FROM [DenemeKaydi]")]
+    [InlineData("POST", "INSERT INTO [DenemeKaydi]")]
+    public async Task VeritabaniIstekSurerkenKapanirsa_503Doner(string yontem, string komut)
+    {
+        var (eposta, token) = await GirisYapmisKisiAsync();
+        var firma = await fikstur.TabloluFirmaAsync(eposta);
+        var adres = $"/api/firmalar/{firma.Id}/deneme";
+        var gunluk = new Gunluk();
+        var durak = new Durak();
+        await using var uygulama = fikstur.DenemeUygulamasi(s =>
+        {
+            s.AddSingleton<ILogEventSink>(gunluk);
+            s.ConfigureDbContext<TenantDbContext>(o => o.AddInterceptors(new KomutuBekleten(durak, komut)));
+        });
+
+        var istek = Task.Run(() => yontem == "GET"
+            ? fikstur.Kimlik.GetirAsync(adres, token, uygulama)
+            : fikstur.Kimlik.GonderAsync(adres, "kayıt", token, uygulama));
+        await durak.VarildiAsync();
+        await TestSunucusu.CalistirAsync(
+            "master", $"ALTER DATABASE [{firma.DatabaseName}] SET OFFLINE WITH ROLLBACK IMMEDIATE");
+        try
+        {
+            durak.Birak();
+            var yanit = await istek;
+
+            yanit.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+            (await yanit.Content.ReadAsStringAsync()).Should()
+                .Contain("Biraz sonra yeniden deneyin").And.NotContain(firma.DatabaseName);
+            gunluk.Olaylar.Should().ContainSingle(o =>
+                o.Level == LogEventLevel.Error && o.Exception != null && o.Exception.Message.Contains("istek sürerken"));
+        }
+        finally
+        {
+            await TestSunucusu.CalistirAsync("master", $"ALTER DATABASE [{firma.DatabaseName}] SET ONLINE");
+        }
+    }
+
+    /// <summary>
+    /// 20 ve üstü ağırlıktaki hatada SQL Server bağlantıyı kendisi keser. Daha hafifi koddaki bir hatadır;
+    /// "biraz sonra yeniden deneyin" demek onu gizlerdi.
+    /// </summary>
+    [Theory]
+    [InlineData("RAISERROR(N'Bağlantı kesildi.', 20, 1) WITH LOG", HttpStatusCode.ServiceUnavailable)]
+    [InlineData("SELECT Ad FROM OlmayanTablo", HttpStatusCode.InternalServerError)]
+    public async Task SorguHataVerirse_YalnizKopanBaglanti503Doner(string sorgu, HttpStatusCode beklenen)
+    {
+        var (eposta, token) = await GirisYapmisKisiAsync();
+        var firma = await fikstur.TabloluFirmaAsync(eposta);
+        await using var uygulama = fikstur.DenemeUygulamasi(s => s.ConfigureDbContext<TenantDbContext>(o =>
+            o.AddInterceptors(new KomutuDegistiren("FROM [DenemeKaydi]", sorgu))));
+
+        (await fikstur.Kimlik.GetirAsync($"/api/firmalar/{firma.Id}/deneme", token, uygulama))
+            .StatusCode.Should().Be(beklenen);
     }
 
     [GeneratedRegex(@"\{[^}]+\}")]

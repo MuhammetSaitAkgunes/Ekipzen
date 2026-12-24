@@ -54,6 +54,7 @@ public static class DependencyInjection
         services.AddScoped<CurrentAccess>();
         services.AddScoped<ICurrentAccess>(provider => provider.GetRequiredService<CurrentAccess>());
         services.AddScoped<ITenantProvisioner, TenantProvisioner>();
+        services.AddScoped<ITenantUpgrader, TenantUpgrader>();
 
         // Firma seçilmemişse bağlam hiç oluşmaz; varsayılan bir veritabanı yoktur.
         services.AddDbContext<TenantDbContext>((provider, options) =>

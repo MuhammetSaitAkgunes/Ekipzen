@@ -13,13 +13,24 @@ public sealed class TenantAccessMiddleware(RequestDelegate next)
 {
     public async Task InvokeAsync(HttpContext context, ICurrentUser user, TenantAccessGate gate)
     {
-        if (TenantRoute.Matches(context.GetEndpoint()))
+        if (!TenantRoute.Matches(context.GetEndpoint()))
         {
-            var tenantId = Convert.ToInt32(
-                context.Request.RouteValues[TenantRoute.IdParameter], CultureInfo.InvariantCulture);
-            await gate.EnterAsync(user.RequiredSession, tenantId, context.RequestAborted);
+            await next(context);
+            return;
         }
 
-        await next(context);
+        var tenantId = Convert.ToInt32(
+            context.Request.RouteValues[TenantRoute.IdParameter], CultureInfo.InvariantCulture);
+        await gate.EnterAsync(user.RequiredSession, tenantId, context.RequestAborted);
+
+        try
+        {
+            await next(context);
+        }
+        catch (Exception ex) when (TenantDatabase.IsConnectionLoss(ex))
+        {
+            // Kapı firmayı açık bulmuştu; veritabanı o andan sonra kapandı. Yanıt, baştan kapalı olanla aynıdır.
+            throw new TenantUnavailableException(tenantId, "veritabanı bağlantısı istek sürerken koptu", ex);
+        }
     }
 }
