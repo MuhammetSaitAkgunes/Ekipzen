@@ -1,0 +1,5 @@
+root = true
+
+[*.cs]
+# Metot karmaşıklığı en çok 10 (eşik: CodeMetricsConfig.txt). TreatWarningsAsErrors ile derlemeyi kırar.
+dotnet_diagnostic.CA1502.severity = warning
