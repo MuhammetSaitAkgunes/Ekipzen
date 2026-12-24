@@ -119,7 +119,13 @@ public sealed class PlatformVeritabaniTests(PlatformVeritabaniFiksturu fikstur)
 
     private async Task<int> FirmaEkleAsync(string veritabaniAdi)
     {
-        var firma = new Tenant { Name = "Deneme Ltd.", DatabaseName = veritabaniAdi, CreatedAtUtc = Simdi };
+        var firma = new Tenant
+        {
+            Name = "Deneme Ltd.",
+            DatabaseName = veritabaniAdi,
+            DatabaseStamp = Guid.NewGuid(),
+            CreatedAtUtc = Simdi,
+        };
         await EkleAsync(firma);
         return firma.Id;
     }

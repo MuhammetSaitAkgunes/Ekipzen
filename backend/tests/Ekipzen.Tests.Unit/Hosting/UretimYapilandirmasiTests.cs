@@ -18,10 +18,20 @@ public sealed class UretimYapilandirmasiTests
         ["DataProtection:KeysPath"] = Path.Combine(Kok, "keys"),
         ["DataProtection:CertificatePath"] = Path.Combine(Kok, "ekipzen.pfx"),
         ["DataProtection:CertificatePassword"] = "gizli-deger",
+        ["Operator:Key"] = "0123456789012345678901234567890123456789",
     };
 
     [Fact]
     public void TamAyar_KabulEdilir() => Hatalar().Should().BeEmpty();
+
+    /// <summary>Operatör ucu yalnız kurulum yapılırken açılabilir; anahtarsız uygulama yine başlar.</summary>
+    [Fact]
+    public void OperatorAnahtariYoksa_UygulamaBaslar()
+    {
+        _ayarlar.Remove("Operator:Key");
+
+        Hatalar().Should().BeEmpty();
+    }
 
     [Fact]
     public void BosAyar_AcilisiDurdurur()
@@ -48,6 +58,7 @@ public sealed class UretimYapilandirmasiTests
     [InlineData("DataProtection:KeysPath", "keys")]
     [InlineData("DataProtection:CertificatePath", null)]
     [InlineData("DataProtection:CertificatePassword", "")]
+    [InlineData("Operator:Key", "gizli-deger")]
     public void GuvensizAyar_DegeriYazilmadanReddedilir(string ad, string? deger)
     {
         _ayarlar[ad] = deger;

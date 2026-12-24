@@ -13,6 +13,13 @@ public sealed class Tenant
     /// </summary>
     public required string DatabaseName { get; init; }
 
+    /// <summary>
+    /// Kurulumda üretilir ve firma veritabanına da yazılır. İkisi uyuşmuyorsa bağlantı başka bir
+    /// firmanın veritabanına gidiyordur. Firma numarası bunun yerine geçmez: platform veritabanı
+    /// yeniden kurulursa numaralar baştan başlar.
+    /// </summary>
+    public required Guid DatabaseStamp { get; init; }
+
     public TenantStatus Status { get; set; } = TenantStatus.Provisioning;
 
     public required DateTime CreatedAtUtc { get; init; }

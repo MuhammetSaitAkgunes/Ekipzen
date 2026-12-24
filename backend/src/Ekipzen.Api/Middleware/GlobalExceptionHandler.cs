@@ -26,6 +26,11 @@ public sealed class GlobalExceptionHandler(IProblemDetailsService problemDetails
                 Status = StatusCodes.Status401Unauthorized,
                 Title = exception.Message,
             },
+            ConflictException => new ProblemDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Title = exception.Message,
+            },
             _ => null,
         };
 

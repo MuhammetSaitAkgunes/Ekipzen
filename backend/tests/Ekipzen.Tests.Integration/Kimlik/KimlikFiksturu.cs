@@ -19,6 +19,7 @@ namespace Ekipzen.Tests.Integration.Kimlik;
 public sealed class KimlikFiksturu : IAsyncLifetime
 {
     public const string Parola = "Deneme-Parola-1";
+    public const string OperatorAnahtari = "yalniz-test-icin-operator-anahtari-01";
 
     private readonly PlatformVeritabaniFiksturu _veritabani = new();
     private readonly string _klasor = Directory.CreateTempSubdirectory("ekipzen-kimlik-").FullName;
@@ -54,6 +55,7 @@ public sealed class KimlikFiksturu : IAsyncLifetime
             ["Email:OutboxPath"] = Path.Combine(_klasor, "outbox"),
             ["DataProtection:KeysPath"] = Path.Combine(_klasor, "keys"),
             ["RateLimiting:AuthPermitPerMinute"] = "100000",
+            ["Operator:Key"] = OperatorAnahtari,
         };
         ayarla?.Invoke(ayarlar);
 

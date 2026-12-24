@@ -5,7 +5,7 @@ namespace Ekipzen.Infrastructure.Platform;
 public static class PlatformDatabaseOptions
 {
     /// <summary>Üretim SQL Server 2019'dur; daha yeni sürüme özgü SQL üretilmemeli.</summary>
-    private const int SqlServer2019 = 150;
+    internal const int SqlServer2019 = 150;
 
     public static DbContextOptionsBuilder UsePlatformDatabase(
         this DbContextOptionsBuilder builder, string connectionString) =>

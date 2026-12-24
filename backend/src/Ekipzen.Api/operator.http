@@ -1,0 +1,15 @@
+# Firma kurulumu. Önce panelden boş veritabanı açılır (harmanlama: Turkish_CI_AS) ve uygulamanın
+# SQL kullanıcısı db_owner yapılır. Anahtar bu dosyaya yazılmaz, ortam değişkeninden okunur.
+# Kurulum yarıda kalırsa aynı istek yeniden gönderilir.
+@adres = http://localhost:5000
+
+POST {{adres}}/api/operator/firmalar
+X-Operator-Key: {{$processEnv EKIPZEN_OPERATOR_KEY}}
+Content-Type: application/json
+
+{
+  "companyName": "Deneme Ltd. Şti.",
+  "databaseName": "Ekipzen_deneme",
+  "adminName": "Ayşe Yılmaz",
+  "adminEmail": "ayse@ornek.test"
+}
