@@ -102,6 +102,19 @@ public sealed class SayfaSunumuTests(KimlikFiksturu fikstur) : IClassFixture<Kim
         basliklar.GetValues("X-Content-Type-Options").Should().Equal("nosniff");
     }
 
+    [Fact]
+    public async Task HataYaniti_GuvenlikBasliklariniTasir_VeSaklanmaz()
+    {
+        await using var uygulama = Uygulama();
+
+        var yanit = await fikstur.GirisDeneAsync(KimlikFiksturu.YeniEposta(), KimlikFiksturu.Parola, uygulama);
+
+        yanit.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        yanit.Headers.Contains("Content-Security-Policy").Should().BeTrue();
+        yanit.Headers.GetValues("X-Content-Type-Options").Should().Equal("nosniff");
+        yanit.Headers.CacheControl!.NoStore.Should().BeTrue();
+    }
+
     public void Dispose() => Directory.Delete(_kok, recursive: true);
 
     private WebApplicationFactory<Program> Uygulama()

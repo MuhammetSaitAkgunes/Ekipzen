@@ -124,7 +124,8 @@ veri de kaybolur.
 ## Yayın paketi
 
 ```powershell
-dotnet publish backend/src/Ekipzen.Api -c Release -o yayin -p:BuildFrontendForPublish=true
+dotnet publish backend/src/Ekipzen.Api -c Release -r win-x64 --self-contained false `
+  -o yayin -p:BuildFrontendForPublish=true
 ```
 
 Arayüz de derlenir ve `wwwroot` içinde pakete girer; API ile aynı adresten açılır. Sayfa adresleri

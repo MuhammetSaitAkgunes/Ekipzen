@@ -34,22 +34,31 @@ public static class WebSecurity
             app.UseHttpsRedirection();
         }
 
-        app.Use(async (context, next) =>
+        app.Use((context, next) =>
         {
-            var headers = context.Response.Headers;
-            headers.XContentTypeOptions = "nosniff";
-            headers.XFrameOptions = "DENY";
-            headers.ContentSecurityPolicy = ContentPolicy;
-            headers["Referrer-Policy"] = "no-referrer";
-            headers["Cross-Origin-Opener-Policy"] = "same-origin";
-            headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
-            if (context.Request.Path.StartsWithSegments("/api"))
+            // Hata yakalayıcı yanıtı baştan yazar; başlıklar en son eklenirse onda da kalır.
+            context.Response.OnStarting(() =>
             {
-                // Yanıtlar oturum token'ı ve kişisel veri taşır.
-                headers.CacheControl = "no-store";
-            }
-
-            await next();
+                AddHeaders(context);
+                return Task.CompletedTask;
+            });
+            return next();
         });
+    }
+
+    private static void AddHeaders(HttpContext context)
+    {
+        var headers = context.Response.Headers;
+        headers.XContentTypeOptions = "nosniff";
+        headers.XFrameOptions = "DENY";
+        headers.ContentSecurityPolicy = ContentPolicy;
+        headers["Referrer-Policy"] = "no-referrer";
+        headers["Cross-Origin-Opener-Policy"] = "same-origin";
+        headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
+        if (context.Request.Path.StartsWithSegments("/api"))
+        {
+            // Yanıtlar oturum token'ı ve kişisel veri taşır.
+            headers.CacheControl = "no-store";
+        }
     }
 }
