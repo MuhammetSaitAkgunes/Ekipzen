@@ -102,15 +102,6 @@ Firma verisine yalnız iki adımlı girişi kurmuş kişi ulaşır; kurmamış o
 Firma verisi `/api/firmalar/{firmaId}/...` altındadır. Oturum, iki adımlı giriş ve erişim
 her istekte kontrol edilir; açık erişimi olmayan 404, veritabanı o an açılamayan firma 503 döner.
 
-## Yayın paketi
-
-```powershell
-dotnet publish backend/src/Ekipzen.Api -c Release -o yayin -p:BuildFrontendForPublish=true
-```
-
-Arayüz de derlenir ve `wwwroot` içinde pakete girer; API ile aynı adresten açılır. Sayfa adresleri
-(`/giris`, `/app/f/12`) `index.html`'e düşer, `/api` ve `/health` düşmez. Klasör IIS'e olduğu gibi konur.
-
 ## Üretim ayarları
 
 Eksik ya da güvensiz ayarla uygulama açılmaz; hata yalnız ayarın adını söyler. Kurallar
@@ -129,5 +120,14 @@ Eksik ya da güvensiz ayarla uygulama açılmaz; hata yalnız ayarın adını s�
 Anahtar klasörü ve sertifika yedeklenir, eski anahtar silinmez: kaybolurlarsa gönderilmiş davetler
 açılmaz, doğrulama uygulamalarının anahtarı okunamaz (operatörün herkesi sıfırlaması gerekir), ileride şifrelenecek
 veri de kaybolur.
+
+## Yayın paketi
+
+```powershell
+dotnet publish backend/src/Ekipzen.Api -c Release -o yayin -p:BuildFrontendForPublish=true
+```
+
+Arayüz de derlenir ve `wwwroot` içinde pakete girer; API ile aynı adresten açılır. Sayfa adresleri
+(`/giris`, `/app/f/12`) `index.html`'e düşer, `/api` ve `/health` düşmez. Klasör IIS'e olduğu gibi konur.
 
 15 Aralık yol haritası (kapsamı 24 Aralık'ta değişti, teknik ayrıntı için): [docs/plans/2026-12-15-ekipzen-yeni-proje.md](docs/plans/2026-12-15-ekipzen-yeni-proje.md).
