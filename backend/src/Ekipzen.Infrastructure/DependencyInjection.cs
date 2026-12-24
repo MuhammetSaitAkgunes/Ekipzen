@@ -50,6 +50,7 @@ public static class DependencyInjection
         services.AddScoped<ICurrentTenant>(provider => provider.GetRequiredService<CurrentTenant>());
         services.AddScoped<TenantSelector>();
         services.AddScoped<TenantAccessGate>();
+        services.AddScoped<IAccessibleCompanies, AccessibleCompanies>();
         services.AddScoped<CurrentAccess>();
         services.AddScoped<ICurrentAccess>(provider => provider.GetRequiredService<CurrentAccess>());
         services.AddScoped<ITenantProvisioner, TenantProvisioner>();

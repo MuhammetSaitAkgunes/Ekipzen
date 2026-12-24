@@ -1,3 +1,4 @@
+using Ekipzen.Application.Common;
 using Ekipzen.Domain.Common;
 using Ekipzen.Infrastructure.Tenancy;
 using Microsoft.AspNetCore.Authorization;
@@ -59,4 +60,29 @@ public sealed class NumarasizDenemeController : ControllerBase
     [HttpGet]
     public Task<List<string>> Listele([FromServices] TenantDbContext firma) =>
         firma.Set<DenemeKaydi>().Select(k => k.Ad).ToListAsync();
+}
+
+/// <summary>İleride yazılacak, bütün yetkili firmaları okuyan bir ekran gibi.</summary>
+[ApiController]
+[Route("api/deneme-butun-firmalar")]
+public sealed class ButunFirmalarDenemeController(IAccessibleCompanies firmalar) : ControllerBase
+{
+    [HttpGet]
+    public Task<IReadOnlyList<CompanyReading<List<string>>>> Listele(CancellationToken iptal) =>
+        firmalar.ReadAsync<TenantDbContext, List<string>>(
+            (firma, sure) => firma.Set<DenemeKaydi>().Select(k => k.Ad).ToListAsync(sure), iptal);
+
+    [HttpGet("takilan/{firma:int}")]
+    public Task<IReadOnlyList<CompanyReading<int>>> Takilan(int firma, CancellationToken iptal) =>
+        firmalar.ReadAsync<ICurrentTenant, int>(
+            async (secili, sure) =>
+            {
+                await Task.Delay(secili.Id == firma ? Timeout.InfiniteTimeSpan : TimeSpan.Zero, sure);
+                return secili.Id;
+            },
+            iptal);
+
+    [HttpGet("hatali")]
+    public Task<IReadOnlyList<CompanyReading<int>>> Hatali(CancellationToken iptal) =>
+        firmalar.ReadAsync<TenantDbContext, int>((_, _) => throw new InvalidOperationException("Kod hatası."), iptal);
 }

@@ -14,7 +14,7 @@ public sealed class FirmayiYalnizKapiSecerTests
     [Theory]
     [InlineData(typeof(TenantSelector), Kayit, nameof(TenantAccessGate), nameof(TenantScopeFactory))]
     [InlineData(typeof(TenantScopeFactory), Kayit)]
-    [InlineData(typeof(TenantAccessGate), Kayit, "TenantAccessMiddleware")]
+    [InlineData(typeof(TenantAccessGate), Kayit, "TenantAccessMiddleware", nameof(AccessibleCompanies))]
     [InlineData(typeof(CurrentAccess), Kayit, nameof(TenantAccessGate))]
     [InlineData(typeof(CurrentTenant), Kayit, nameof(TenantSelector), nameof(TenantDatabase), nameof(TenantDbContextFactory))]
     [InlineData(typeof(TenantConnectionStrings), Kayit, nameof(TenantSelector), nameof(TenantDatabase), nameof(TenantProvisioner))]

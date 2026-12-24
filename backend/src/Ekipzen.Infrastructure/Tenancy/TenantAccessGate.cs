@@ -23,10 +23,7 @@ public sealed class TenantAccessGate(
         await RequireTwoFactorAsync(session, cancellationToken);
 
         var userId = session.UserId;
-        var access = await platform.TenantAccesses
-            .Where(a => a.UserId == userId && a.TenantId == tenantId && a.RevokedAtUtc == null)
-            .Join(platform.Tenants, a => a.TenantId, t => t.Id, (a, t) => new { t.Name, a.Role })
-            .FirstOrDefaultAsync(cancellationToken);
+        var access = await OpenAccesses(userId).FirstOrDefaultAsync(c => c.Id == tenantId, cancellationToken);
         if (access is null)
         {
             logger.LogWarning("Firmaya erişim reddedildi. Firma={TenantId} Kişi={UserId}", tenantId, userId);
@@ -39,6 +36,23 @@ public sealed class TenantAccessGate(
         await selector.SelectAsync(tenantId, cancellationToken);
         current.Enter(access.Name, access.Role);
     }
+
+    /// <summary>Kişinin girebildiği firmalar. Hiçbirine bağlanmaz; her biri yine <see cref="EnterAsync"/> ister.</summary>
+    public async Task<IReadOnlyList<AccessibleCompany>> ListOpenAsync(
+        UserSession session, CancellationToken cancellationToken)
+    {
+        await RequireTwoFactorAsync(session, cancellationToken);
+        return await OpenAccesses(session.UserId).ToListAsync(cancellationToken);
+    }
+
+    private IQueryable<AccessibleCompany> OpenAccesses(string userId) =>
+        platform.TenantAccesses
+            .Where(a => a.UserId == userId && a.RevokedAtUtc == null)
+            .Join(
+                platform.Tenants,
+                a => a.TenantId,
+                t => t.Id,
+                (a, t) => new AccessibleCompany { Id = t.Id, Name = t.Name, Role = a.Role });
 
     /// <summary>
     /// İki adımlı giriş açıldığında ve sıfırlandığında kişinin bütün oturumları kapanır. Bu yüzden iki

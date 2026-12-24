@@ -8,7 +8,10 @@ public static class TenantRoute
 {
     public const string IdParameter = "firmaId";
 
-    public const string Prefix = "api/firmalar/{" + IdParameter + ":int}";
+    /// <summary>Kişinin girebildiği firmalar. Tek bir firmaya bağlanmadığı için kapının öneki dışındadır.</summary>
+    public const string List = "api/firmalar";
+
+    public const string Prefix = List + "/{" + IdParameter + ":int}";
 
     public static bool Matches(Endpoint? endpoint) =>
         (endpoint as RouteEndpoint)?.RoutePattern.RawText?.TrimStart('/') is { } route
