@@ -77,21 +77,31 @@ public sealed class TenantDatabase(TenantConnectionStrings connections, IService
     /// Kurulu firmanın tablolarını bu sürüme taşır ve uygulanan migration'ları döner; eksik yoksa boş liste.
     /// Damgası tutmayan veritabanına hiçbir şey yazmaz. Yarıda kalırsa yeniden çağrılınca kalanı uygular.
     /// </summary>
+    /// <exception cref="TenantUpgradeException">Bir migration hata verdi; öncekiler uygulanmış olabilir.</exception>
     public async Task<IReadOnlyList<string>> UpgradeAsync(Tenant tenant, CancellationToken cancellationToken)
     {
         await using var scope = OpenScope(connections.ForSingleUse(tenant.DatabaseName), tenant);
         var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
 
-        // Bağlantı baştan sona açık kalır: tabloları değişen veritabanı, damgası okunanın ta kendisidir.
+        // Bağlantı baştan sona aynıdır, koparsa yenilenmez: tabloları değişen veritabanı, damgası okunanın
+        // ta kendisidir.
         await db.Database.OpenConnectionAsync(cancellationToken);
         var pending = await ReadPendingMigrationsAsync(tenant, db, cancellationToken);
-        if (pending.Count > 0)
+        if (pending.Count == 0)
+        {
+            return pending;
+        }
+
+        try
         {
             db.Database.SetCommandTimeout(MigrationCommandTimeout);
             await db.Database.MigrateAsync(cancellationToken);
+            return pending;
         }
-
-        return pending;
+        catch (Exception ex)
+        {
+            throw new TenantUpgradeException(await TryReadAppliedAsync(tenant, pending, cancellationToken), ex);
+        }
     }
 
     /// <summary>Çalışan firmanın veritabanı gerçekten onun mu ve tabloları bu sürüme uygun mu?</summary>
@@ -154,6 +164,23 @@ public sealed class TenantDatabase(TenantConnectionStrings connections, IService
         }
 
         return [.. await db.Database.GetPendingMigrationsAsync(cancellationToken)];
+    }
+
+    /// <summary>Hata bağlantıyı da kesmiş olabilir, bu yüzden yeni bir bağlantıyla sorar.</summary>
+    private async Task<IReadOnlyList<string>?> TryReadAppliedAsync(
+        Tenant tenant, IReadOnlyList<string> pendingBefore, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await using var scope = OpenScope(connections.ForSingleUse(tenant.DatabaseName), tenant);
+            var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+            return [.. pendingBefore.Except(await ReadPendingMigrationsAsync(tenant, db, cancellationToken))];
+        }
+        catch (Exception ex) when (IsSqlFailure(ex) || ex is TenantUnavailableException)
+        {
+            // Asıl hata taşımanınkidir; bu okuma onu örtmesin.
+            return null;
+        }
     }
 
     /// <summary>Denetimsiz bağlanır; bağlamın ayarları, isteklerin kullandığıyla aynıdır.</summary>

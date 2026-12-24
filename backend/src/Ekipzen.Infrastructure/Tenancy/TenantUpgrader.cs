@@ -35,15 +35,18 @@ public sealed class TenantUpgrader(
 
     private async Task<TenantUpgradeDto> UpgradeOneAsync(Tenant tenant)
     {
-        if (tenant.Status != TenantStatus.Active)
-        {
-            return Result(tenant, TenantUpgradeOutcome.Skipped, reason: $"Firma açık değil, durumu {tenant.Status}.");
-        }
-
         try
         {
             await using var provisioningLock = await ProvisioningLock.AcquireAsync(
                 connections.Platform, tenant.DatabaseName, CancellationToken.None);
+
+            // Listeden değil kilitten sonra okunur: öndeki firmalar taşınırken bu firma bakıma alınmış olabilir.
+            var status = await platform.Tenants.Where(t => t.Id == tenant.Id).Select(t => t.Status).SingleAsync();
+            if (status != TenantStatus.Active)
+            {
+                return Result(tenant, TenantUpgradeOutcome.Skipped, reason: $"Firma açık değil, durumu {status}.");
+            }
+
             var applied = await database.UpgradeAsync(tenant, CancellationToken.None);
             if (applied.Count == 0)
             {
@@ -54,12 +57,30 @@ public sealed class TenantUpgrader(
                 "Firmanın tabloları güncellendi. Firma={TenantId} Migration={Migrations}", tenant.Id, applied);
             return Result(tenant, TenantUpgradeOutcome.Upgraded, applied);
         }
+        catch (TenantUpgradeException ex)
+        {
+            return Failure(tenant, ex.InnerException!, ex.Applied);
+        }
         catch (Exception ex)
         {
             // Hangi hata olursa olsun: önceki firmaların sonucu kaybolmasın, sonrakiler de denensin.
-            logger.LogError(ex, "Firmanın tabloları güncellenemedi, ötekilerle sürülüyor. Firma={TenantId}", tenant.Id);
-            return Result(tenant, TenantUpgradeOutcome.Failed, reason: ReasonFor(ex));
+            return Failure(tenant, ex, applied: []);
         }
+    }
+
+    private TenantUpgradeDto Failure(Tenant tenant, Exception exception, IReadOnlyList<string>? applied)
+    {
+        logger.LogError(
+            exception,
+            "Firmanın tabloları güncellenemedi, ötekilerle sürülüyor. Firma={TenantId} Uygulanan={Migrations}",
+            tenant.Id,
+            applied);
+        var reason = ReasonFor(exception);
+        return Result(
+            tenant,
+            TenantUpgradeOutcome.Failed,
+            applied,
+            applied is null ? $"{reason} Hangi migration'ların uygulandığı okunamadı." : reason);
     }
 
     /// <summary>SQL hatasının metni satırdaki değeri (ör. bir TC numarasını) taşıyabilir; yanıta yalnız numarası girer.</summary>

@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
 using Ekipzen.Application.Features.Tenancy;
@@ -148,7 +149,9 @@ public sealed class TabloGuncellemeTests : IAsyncLifetime
         await using (var hatali = Surum<HataliSurum>(s => s.ConfigureDbContext<TenantDbContext>(o =>
             o.AddInterceptors(new KomutuDegistiren("IX_DenemeKaydi_Ad", kesinti)))))
         {
-            (await GuncelleAsync(hatali)).Completed.Should().BeFalse();
+            var yarim = (await GuncelleAsync(hatali)).Companies.Single();
+            yarim.Outcome.Should().Be(TenantUpgradeOutcome.Failed);
+            yarim.AppliedMigrations.Should().Equal([DenemeTablosu.Id], "ilk migration kalıcıdır, operatör bunu bilmeli");
         }
 
         (await SayAsync(firma, "sys.tables WHERE name = N'YarimKalan'")).Should().Be(0);
@@ -158,6 +161,27 @@ public sealed class TabloGuncellemeTests : IAsyncLifetime
         await AcilirAsync(duzeltilmis, firma);
         (await SayAsync(firma, "sys.columns WHERE name = N'Aciklama'")).Should().Be(1);
         (await SayAsync(firma, "__EFMigrationsHistory")).Should().Be(3);
+    }
+
+    /// <summary>Veritabanı taşımanın ortasında kapanırsa boş liste "hiçbiri uygulanmadı" diye okunmamalı.</summary>
+    [Fact]
+    public async Task TasimaOrtasindaVeritabaniKapanirsa_UygulananlarinBilinmedigiSoylenir()
+    {
+        var firma = await _fikstur.KuruluFirmaAsync();
+        var durak = new Durak();
+        await using var hatali = Surum<HataliSurum>(s => s.ConfigureDbContext<TenantDbContext>(o =>
+            o.AddInterceptors(new KomutuBekleten(durak, "IX_DenemeKaydi_Ad"))));
+
+        var istek = Task.Run(() => GuncelleAsync(hatali));
+        await durak.VarildiAsync();
+        await TestSunucusu.CalistirAsync(
+            "master", $"ALTER DATABASE [{firma.DatabaseName}] SET OFFLINE WITH ROLLBACK IMMEDIATE");
+        durak.Birak();
+        var sonuc = (await istek).Companies.Single();
+        await TestSunucusu.CalistirAsync("master", $"ALTER DATABASE [{firma.DatabaseName}] SET ONLINE");
+
+        sonuc.Outcome.Should().Be(TenantUpgradeOutcome.Failed);
+        sonuc.Reason.Should().Contain("uygulandığı okunamadı");
     }
 
     [Fact]
@@ -197,6 +221,42 @@ public sealed class TabloGuncellemeTests : IAsyncLifetime
         await DokunulmamisAsync(firma);
     }
 
+    /// <summary>
+    /// Damga okunduktan hemen sonra veritabanı kapanır ve aynı ada başka bir firmanınki gelir (panelden ad
+    /// değiştirme ya da geri yükleme). Taşıma yeni bağlantıyla ona geçmemeli.
+    /// </summary>
+    [Fact]
+    public async Task DamgaOkunduktanSonraVeritabaniDegisirse_YeniGelenineYazilmaz()
+    {
+        var firma = await _fikstur.KuruluFirmaAsync("A");
+        var baskasi = await _fikstur.KuruluFirmaAsync("B");
+        await _fikstur.DurumYazAsync(baskasi.Id, TenantStatus.Frozen);
+        await using var yeni = Surum<TabloluSurum>(s => s.ConfigureDbContext<TenantDbContext>(o =>
+            o.AddInterceptors(new DamgaOkununca(() => YerDegistirAsync(firma.DatabaseName, baskasi.DatabaseName)))));
+
+        var sonuc = await GuncelleAsync(yeni);
+
+        // Artık "firma.DatabaseName" adında duran, B'nin veritabanıdır.
+        (await TestSunucusu.OkuAsync<string>(
+            firma.DatabaseName, "SELECT CONVERT(nvarchar(36), value) FROM sys.extended_properties WHERE class = 0"))
+            .Should().Be(baskasi.DatabaseStamp.ToString());
+        await DokunulmamisAsync(firma);
+        sonuc.Companies[0].Outcome.Should().Be(TenantUpgradeOutcome.Failed);
+    }
+
+    /// <summary>SqlClient'ın varsayılan 30 saniyesi kalsaydı daha uzun süren taşıma hiçbir denemede bitmezdi.</summary>
+    [Fact]
+    public async Task MigrationKomutuna_UzunSureTaninir()
+    {
+        await _fikstur.KuruluFirmaAsync();
+        var izleyen = new SureyiOkuyan("CREATE TABLE DenemeKaydi");
+        await using var yeni = Surum<TabloluSurum>(s => s.ConfigureDbContext<TenantDbContext>(o => o.AddInterceptors(izleyen)));
+
+        (await GuncelleAsync(yeni)).Completed.Should().BeTrue();
+
+        izleyen.Saniye.Should().Be(300);
+    }
+
     /// <summary>Yarım kurulum kendi isteğiyle, bakımdaki firma yeniden açılınca bu istekle tamamlanır.</summary>
     [Theory]
     [InlineData(TenantStatus.Provisioning)]
@@ -212,6 +272,25 @@ public sealed class TabloGuncellemeTests : IAsyncLifetime
         sonuc.Companies.Single().Should().Match<TenantUpgradeDto>(f =>
             f.Outcome == TenantUpgradeOutcome.Skipped && f.Reason!.Contains(durum.ToString()));
         await DokunulmamisAsync(firma);
+    }
+
+    [Fact]
+    public async Task OndekiFirmaTasinirkenBakimaAlinanFirma_Atlanir()
+    {
+        await _fikstur.KuruluFirmaAsync("A");
+        var bakimdaki = await _fikstur.KuruluFirmaAsync("B");
+        var durak = new Durak();
+        await using var yeni = Surum<TabloluSurum>(s => s.ConfigureDbContext<TenantDbContext>(o =>
+            o.AddInterceptors(new KomutuBekleten(durak, "CREATE TABLE DenemeKaydi"))));
+
+        var istek = Task.Run(() => GuncelleAsync(yeni));
+        await durak.VarildiAsync();
+        await _fikstur.DurumYazAsync(bakimdaki.Id, TenantStatus.Frozen);
+        durak.Birak();
+
+        (await istek).Companies.Select(f => f.Outcome).Should().Equal(
+            TenantUpgradeOutcome.Upgraded, TenantUpgradeOutcome.Skipped);
+        await DokunulmamisAsync(bakimdaki);
     }
 
     /// <summary>Operatörün bağlantısı koparsa başlanan firma tamamlanır, sıradakine başlanmaz.</summary>
@@ -304,4 +383,55 @@ public sealed class TabloGuncellemeTests : IAsyncLifetime
 
     private static Task<int> SayAsync(Tenant firma, string kaynak) =>
         TestSunucusu.OkuAsync<int>(firma.DatabaseName, $"SELECT COUNT(*) FROM {kaynak}");
+
+    private static async Task YerDegistirAsync(string a, string b)
+    {
+        await TestSunucusu.CalistirAsync(
+            "master",
+            $"""
+             ALTER DATABASE [{a}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
+             ALTER DATABASE [{b}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
+             ALTER DATABASE [{a}] MODIFY NAME = [{a}_eski];
+             ALTER DATABASE [{b}] MODIFY NAME = [{a}];
+             ALTER DATABASE [{a}_eski] MODIFY NAME = [{b}];
+             ALTER DATABASE [{a}] SET MULTI_USER;
+             ALTER DATABASE [{b}] SET MULTI_USER;
+             """);
+    }
+
+    private sealed class DamgaOkununca(Func<Task> yap) : DbCommandInterceptor
+    {
+        private int _okundu;
+
+        public override async ValueTask<InterceptionResult> DataReaderClosingAsync(
+            DbCommand command, DataReaderClosingEventData eventData, InterceptionResult result)
+        {
+            if (command.CommandText.Contains("extended_properties", StringComparison.Ordinal)
+                && Interlocked.Exchange(ref _okundu, 1) == 0)
+            {
+                await yap();
+            }
+
+            return result;
+        }
+    }
+
+    private sealed class SureyiOkuyan(string parca) : DbCommandInterceptor
+    {
+        public int? Saniye { get; private set; }
+
+        public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains(parca, StringComparison.Ordinal))
+            {
+                Saniye = command.CommandTimeout;
+            }
+
+            return ValueTask.FromResult(result);
+        }
+    }
 }

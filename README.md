@@ -103,9 +103,13 @@ Bu istek gelene kadar o firmalar 503 döner; eski tablolara yeni kodla yazılmaz
 | `Upgraded` | Tablolar güncellendi, firma açık. Uygulananlar `appliedMigrations` içinde |
 | `AlreadyCurrent` | Yapılacak bir şey yoktu |
 | `Skipped` | Firma açık değil, dokunulmadı. Yarım kurulum kendi isteğiyle sürer; bakımdaki firma açılınca istek yinelenir |
-| `Failed` | Güncellenmedi, firma kapalı. Hata veren migration geri alınır, veri yerinde durur. Öteki firmalar etkilenmez |
+| `Failed` | Güncelleme tamamlanmadı, firma kapalı. Hata veren migration geri alınır; ondan önce uygulananlar kalıcıdır ve `appliedMigrations` içindedir. Veri yerinde durur, öteki firmalar etkilenmez |
 
-Paketin eski sürümüne dönmek tabloları geri almaz; gerekirse veritabanı da yedekten döner.
+Yanıt hiç gelmezse (istemcinin süresi dolabilir) aynı isteği yeniden gönderin. Başlanmış firma sunucuda tamamlanır;
+hâlâ sürüyorsa yanıt bunu söyler, biraz sonra yineleyin.
+
+Paketin eski sürümüne dönmek tabloları geri almaz. Eski paket, tabloları ilerlemiş firmayı açık sayar; `Upgraded`
+olan ya da `appliedMigrations` listesi dolu firmalar varken eskiye dönülecekse o veritabanları da yedekten döner.
 
 ## Erişim açma ve kapama
 
@@ -169,6 +173,7 @@ Panelden açılan boş veritabanına (`Turkish_CI_AS`) tablolar betikle kurulur.
 
 ```powershell
 cd backend
+dotnet restore
 dotnet ef migrations script --idempotent --context PlatformDbContext --output platform.sql `
   --project src/Ekipzen.Infrastructure --startup-project src/Ekipzen.Infrastructure
 sqlcmd -S <sunucu> -U <kullanıcı> -d <veritabanı> -b -I -i platform.sql

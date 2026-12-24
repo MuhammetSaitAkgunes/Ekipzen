@@ -21,8 +21,10 @@ public sealed class TenantConnectionStrings(IConfiguration configuration)
 
     /// <remarks>
     /// Operatör işleri için. Havuz, açılamayan bağlantının hatasını bir süre saklar; sorunu giderip hemen
-    /// yeniden deneyen operatör eski hatayı görürdü.
+    /// yeniden deneyen operatör eski hatayı görürdü. Yeniden bağlanma da kapalıdır: SqlClient kopan
+    /// bağlantıyı sessizce ada göre yeniler ve damgası okunmamış bir veritabanıyla sürebilirdi.
     /// </remarks>
     public string ForSingleUse(string databaseName) =>
-        new SqlConnectionStringBuilder(For(databaseName)) { Pooling = false }.ConnectionString;
+        new SqlConnectionStringBuilder(For(databaseName)) { Pooling = false, ConnectRetryCount = 0 }
+            .ConnectionString;
 }
