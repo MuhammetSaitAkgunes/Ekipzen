@@ -5,7 +5,8 @@ public interface IAccessManager
 {
     /// <summary>
     /// Kişinin hesabı yoksa davet eder, sonra erişimi açar. Aynı istek tekrarlanırsa ikinci erişim
-    /// açılmaz; kişi parolasını henüz belirlememişse daveti yenilenir.
+    /// açılmaz; kişi parolasını henüz belirlememişse daveti yenilenir. Kapatılmış müşavir erişimi aynı
+    /// onayla yeniden açılmaz.
     /// </summary>
     Task<GrantAccessResult> GrantAsync(GrantAccessCommand request, CancellationToken cancellationToken);
 

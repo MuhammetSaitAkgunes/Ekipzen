@@ -108,19 +108,58 @@ public sealed class ErisimAcmaTests(FirmaFiksturu fikstur) : IClassFixture<Firma
     }
 
     [Fact]
-    public async Task KapatilanErisim_KanitOlarakKalir_VeYenidenAcilabilir()
+    public async Task KapatilanMusavirErisimi_KanitOlarakKalir_AyniOnaylaYenidenAcilmaz()
+    {
+        var firma = await fikstur.KuruluFirmaAsync();
+        var eposta = KimlikFiksturu.YeniEposta();
+        await fikstur.MusavirYapAsync(firma.Id, eposta);
+        (await fikstur.KapatAsync(firma.Id, eposta)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await fikstur.KapatAsync(firma.Id, eposta)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        (await fikstur.MusavirIsteAsync(firma.Id, eposta)).StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        fikstur.Kimlik.Epostalar(eposta).Should().ContainSingle("reddedilen istek daveti de yenilemez");
+        (await fikstur.ErisimlerAsync(firma.Id)).Should().ContainSingle(e => e.Role == AccessRole.Advisor)
+            .Which.Should().Match<TenantAccess>(e => e.ConsentGivenBy == OnayVeren && e.RevokedAtUtc != null);
+    }
+
+    [Theory]
+    [InlineData("Başka Yetkili", "2026-12-24")]
+    [InlineData(OnayVeren, "2026-12-23")]
+    public async Task KapatilanMusavirErisimi_YeniOnaylaAcilir(string onayVeren, string tarih)
     {
         var firma = await fikstur.KuruluFirmaAsync();
         var eposta = await fikstur.Kimlik.KisiAsync();
         await fikstur.MusavirYapAsync(firma.Id, eposta);
+        await fikstur.KapatAsync(firma.Id, eposta);
 
-        (await fikstur.KapatAsync(firma.Id, eposta)).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        (await fikstur.KapatAsync(firma.Id, eposta)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        await SonucAsync(await fikstur.ErisimAcAsync(firma.Id, eposta, "Advisor", onayVeren, tarih));
+
+        (await GirebilirAsync(firma.Id, (await fikstur.Kimlik.GirisAsync(eposta)).AccessToken)).Should().BeTrue();
+        (await fikstur.ErisimlerAsync(firma.Id)).Count(e => e.Role == AccessRole.Advisor).Should().Be(2);
+    }
+
+    /// <summary>Kapanan onay yalnız o kişi ve o firma için geçersizdir.</summary>
+    [Fact]
+    public async Task KapatilanOnay_BaskaFirmayiVeBaskaKisiyiEtkilemez()
+    {
+        var firma = await fikstur.KuruluFirmaAsync();
+        var eposta = await fikstur.Kimlik.KisiAsync();
         await fikstur.MusavirYapAsync(firma.Id, eposta);
+        await fikstur.KapatAsync(firma.Id, eposta);
 
-        var musavir = (await fikstur.ErisimlerAsync(firma.Id)).Where(e => e.Role == AccessRole.Advisor).ToList();
-        musavir.Should().HaveCount(2).And.OnlyContain(e => e.ConsentGivenBy == OnayVeren);
-        musavir.Should().ContainSingle(e => e.RevokedAtUtc == null);
+        await fikstur.MusavirYapAsync((await fikstur.KuruluFirmaAsync()).Id, eposta);
+        await fikstur.MusavirYapAsync(firma.Id, await fikstur.Kimlik.KisiAsync());
+    }
+
+    [Fact]
+    public async Task KapatilanYetkili_YenidenAcilabilir()
+    {
+        var eposta = await fikstur.Kimlik.KisiAsync();
+        var firma = await fikstur.KuruluFirmaAsync(eposta: eposta);
+        await fikstur.KapatAsync(firma.Id, eposta);
+
+        (await SonucAsync(await fikstur.ErisimAcAsync(firma.Id, eposta, "CompanyAdmin"))).AccessOpened.Should().BeTrue();
     }
 
     [Theory]

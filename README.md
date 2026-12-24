@@ -66,7 +66,9 @@ yeniden gönderilir, kaldığı yerden sürer.
 - **Müşavir:** firmanın yazılı onayını veren kişi ve onay tarihi zorunludur, eksikse erişim açılmaz.
 - **Davet yenileme:** aynı istek yeniden gönderilir; ikinci erişim açılmaz.
 - **Yanlış açılan erişim:** kapatılır, doğrusu açılır. Açık bir erişimin rolü ya da onayı değiştirilmez.
-- **Kapatma:** kişinin sonraki isteği 404 alır. Kayıt silinmez.
+- **Kapatma:** kişinin sonraki isteği 404 alır. Kayıt silinmez. Müşavirin kapatılan erişimi aynı onayla
+  yeniden açılmaz; onay veren kişi ya da tarih yeni olmalı.
+- **Rol:** `CompanyAdmin` yalnız firmanın kendi yetkilisi içindir ve onay istemez.
 
 Firma verisi `/api/firmalar/{firmaId}/...` altındadır. Erişim her istekte kontrol edilir; açık erişimi
 olmayan 404, veritabanı o an açılamayan firma 503 döner.

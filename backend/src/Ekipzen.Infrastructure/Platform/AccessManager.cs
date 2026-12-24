@@ -23,10 +23,17 @@ public sealed class AccessManager(
     public async Task<GrantAccessResult> GrantAsync(GrantAccessCommand request, CancellationToken cancellationToken)
     {
         var tenant = await FindInstalledAsync(request.TenantId, cancellationToken);
-        var open = await FindOpenAsync(request.TenantId, request.Email, cancellationToken);
+        var accesses = await AccessesAsync(request.TenantId, request.Email);
+        var open = await accesses.FirstOrDefaultAsync(a => a.RevokedAtUtc == null, cancellationToken);
         if (open is not null && !IsSame(open, request))
         {
             throw new ConflictException("Bu kişinin bu firmada başka bilgilerle açık bir erişimi var. Önce onu kapatın.");
+        }
+
+        if (open is null && await IsConsentUsedAsync(accesses, request, cancellationToken))
+        {
+            throw new ConflictException(
+                "Bu onayla açılmış erişim kapatılmış. Yeniden açmak için firmadan yeni bir yazılı onay alın.");
         }
 
         // Davet, erişimden önce: e-posta gitmezse erişim açılmaz ve istek tekrarlanabilir.
@@ -41,7 +48,8 @@ public sealed class AccessManager(
 
     public async Task RevokeAsync(RevokeAccessCommand request, CancellationToken cancellationToken)
     {
-        var access = await FindOpenAsync(request.TenantId, request.Email, cancellationToken)
+        var accesses = await AccessesAsync(request.TenantId, request.Email);
+        var access = await accesses.FirstOrDefaultAsync(a => a.RevokedAtUtc == null, cancellationToken)
             ?? throw new NotFoundException("Bu kişinin bu firmada açık erişimi yok.");
 
         access.Revoke(Now);
@@ -63,11 +71,25 @@ public sealed class AccessManager(
             : throw new ConflictException("Firmanın kurulumu bitmemiş. Önce kurulum isteğini yeniden gönderin.");
     }
 
-    private async Task<TenantAccess?> FindOpenAsync(int tenantId, string email, CancellationToken cancellationToken) =>
-        await users.FindByEmailAsync(email.Trim()) is { } user
-            ? await platform.TenantAccesses.FirstOrDefaultAsync(
-                a => a.UserId == user.Id && a.TenantId == tenantId && a.RevokedAtUtc == null, cancellationToken)
-            : null;
+    /// <summary>Kişinin bu firmadaki açık ve kapanmış erişimleri. Hesabı yoksa boştur.</summary>
+    private async Task<IQueryable<TenantAccess>> AccessesAsync(int tenantId, string email)
+    {
+        var userId = (await users.FindByEmailAsync(email.Trim()))?.Id;
+        return platform.TenantAccesses.Where(a => a.UserId == userId && a.TenantId == tenantId);
+    }
+
+    /// <summary>
+    /// Kapanan erişimin onayı da biter: davet yenilemek için saklanan eski istek, erişimi yeniden
+    /// açmamalı. Firma yetkilisinde onay yoktur, bu kural onu etkilemez.
+    /// </summary>
+    private static Task<bool> IsConsentUsedAsync(
+        IQueryable<TenantAccess> accesses, GrantAccessCommand request, CancellationToken cancellationToken)
+    {
+        var givenBy = request.ConsentGivenBy?.Trim();
+        return accesses.AnyAsync(
+            a => a.ConsentGivenBy != null && a.ConsentGivenBy == givenBy && a.ConsentDate == request.ConsentDate,
+            cancellationToken);
+    }
 
     private static bool IsSame(TenantAccess open, GrantAccessCommand request) =>
         open.Role == request.Role
