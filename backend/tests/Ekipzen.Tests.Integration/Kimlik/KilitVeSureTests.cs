@@ -80,13 +80,13 @@ public sealed class KilitVeSureTests(KimlikFiksturu fikstur) : IClassFixture<Kim
     public async Task ParolaDegistirirkenHataliDenemeler_DeKilitler()
     {
         var eposta = await fikstur.KisiAsync();
-        var kisi = (await fikstur.GirisAsync(eposta)).User.Id;
+        var oturum = DogrulamaUygulamasi.Oturum(await fikstur.GirisAsync(eposta));
         await using var kapsam = fikstur.Uygulama.Services.CreateAsyncScope();
         var kimlik = kapsam.ServiceProvider.GetRequiredService<IIdentityService>();
 
         for (var i = 0; i < 5; i++)
         {
-            var dene = () => kimlik.ChangePasswordAsync(kisi, Yanlis, "Yepyeni-Parola-2", CancellationToken.None);
+            var dene = () => kimlik.ChangePasswordAsync(oturum, Yanlis, "Yepyeni-Parola-2", CancellationToken.None);
             await dene.Should().ThrowAsync<ValidationException>();
         }
 
@@ -150,5 +150,36 @@ public sealed class KilitVeSureTests(KimlikFiksturu fikstur) : IClassFixture<Kim
 
         await using var baglam = fikstur.Veritabani.YeniBaglam();
         (await baglam.RefreshTokens.CountAsync(t => t.UserId == eski.User.Id)).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task ParolaSifirlama_ParolaKilidiniAcar()
+    {
+        const string yeniParola = "Yepyeni-Parola-2";
+        var eposta = await fikstur.KisiAsync();
+        for (var i = 0; i < 5; i++)
+        {
+            await fikstur.GirisDeneAsync(eposta, Yanlis);
+        }
+
+        (await fikstur.ParolaSifirlaAsync(eposta, await fikstur.SifirlamaTokeniAsync(eposta), yeniParola))
+            .StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        (await fikstur.GirisDeneAsync(eposta, yeniParola)).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task ArtArdaSifirlamaIstegi_BesDakikadaBirEpostaGonderir()
+    {
+        var eposta = await fikstur.KisiAsync();
+        var sonraki = await fikstur.KisiAsync();
+        await fikstur.SifirlamaTokeniAsync(eposta);
+
+        await fikstur.SifirlamaIsteAsync(eposta);
+        await fikstur.SifirlamaTokeniAsync(sonraki);
+        fikstur.SifirlamaEpostalari(eposta).Should().ContainSingle();
+
+        fikstur.Saat.IleriAl(TimeSpan.FromMinutes(5));
+        await fikstur.SifirlamaTokeniAsync(eposta);
     }
 }

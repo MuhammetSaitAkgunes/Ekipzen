@@ -27,7 +27,7 @@ public sealed class OturumTests(KimlikFiksturu fikstur) : IClassFixture<KimlikFi
 
         var giris = await fikstur.GirisAsync(eposta);
         var ben = await (await fikstur.BenKimimAsync(giris.AccessToken)).Content.ReadFromJsonAsync<UserDto>();
-        ben.Should().Be(new UserDto(giris.User.Id, "Ayşe Yılmaz", eposta));
+        ben.Should().Be(new UserDto(giris.User.Id, "Ayşe Yılmaz", eposta, TwoFactorEnabled: false));
 
         var yeni = await KimlikFiksturu.OkuAsync(await fikstur.YenileAsync(giris.RefreshToken));
         (await fikstur.BenKimimAsync(yeni.AccessToken)).StatusCode.Should().Be(HttpStatusCode.OK);
@@ -38,14 +38,14 @@ public sealed class OturumTests(KimlikFiksturu fikstur) : IClassFixture<KimlikFi
     }
 
     [Fact]
-    public async Task ErisimTokeni_YalnizKimligiTasir()
+    public async Task ErisimTokeni_YalnizKimligiVeOturumuTasir()
     {
         var giris = await fikstur.GirisAsync(await fikstur.KisiAsync());
 
         var token = new JsonWebToken(giris.AccessToken);
 
         token.Subject.Should().Be(giris.User.Id);
-        token.Claims.Select(c => c.Type).Should().BeEquivalentTo("sub", "iss", "aud", "iat", "nbf", "exp");
+        token.Claims.Select(c => c.Type).Should().BeEquivalentTo("sub", "sid", "iss", "aud", "iat", "nbf", "exp");
     }
 
     [Fact]
@@ -194,7 +194,8 @@ public sealed class OturumTests(KimlikFiksturu fikstur) : IClassFixture<KimlikFi
             .Select(uc => uc.RoutePattern.RawText!.TrimStart('/'));
 
         acik.Should().BeEquivalentTo(
-            "api/auth/login", "api/auth/refresh", "api/auth/logout", "api/auth/accept-invite", "health");
+            "api/auth/login", "api/auth/refresh", "api/auth/logout", "api/auth/accept-invite",
+            "api/auth/forgot-password", "api/auth/reset-password", "health");
     }
 
     [Fact]

@@ -116,6 +116,76 @@ public sealed partial class ErisimKapisiTests(FirmaFiksturu fikstur) : IClassFix
         }
     }
 
+    /// <summary>Kabul ölçütü: kodu kurmamış hesap hiçbir firma verisine ulaşamaz. Kişinin erişimi açıktır, engel yalnız budur.</summary>
+    [Fact]
+    public async Task KoduKurmamisHesap_ErisimiOlsaDa_HicbirFirmaUcunaUlasamaz()
+    {
+        var eposta = await fikstur.Kimlik.KisiAsync();
+        var firma = await fikstur.TabloluFirmaAsync(eposta);
+        var token = (await fikstur.Kimlik.GirisAsync(eposta)).AccessToken;
+        await using var uygulama = fikstur.DenemeUygulamasi();
+        var uclar = Uclar(uygulama).Where(uc => uc.Adres.StartsWith(FirmaOneki, StringComparison.Ordinal)).ToList();
+        uclar.Should().HaveCountGreaterThanOrEqualTo(4);
+
+        foreach (var (yontem, adres) in uclar)
+        {
+            var yanit = await IsteAsync(
+                uygulama, yontem, Parametre().Replace(adres.Replace("{firmaId:int}", $"{firma.Id}"), "1"), token);
+
+            yanit.StatusCode.Should().Be(HttpStatusCode.Forbidden, $"{yontem} {adres} iki adımlı giriş istemeli");
+            (await SorunAsync(yanit)).Code.Should().Be("two_factor_setup_required");
+        }
+
+        (await GetirAsync(int.MaxValue, token)).StatusCode
+            .Should().Be(HttpStatusCode.Forbidden, "yanıt, firmanın var olup olmadığını söylememeli");
+        (await GetirAsync(firma.Id, (await fikstur.Kimlik.IkiAdimliGirisAsync(eposta)).AccessToken))
+            .StatusCode.Should().Be(HttpStatusCode.OK, "kurulum yapılınca aynı kişi girer");
+    }
+
+    /// <summary>Kurulumdan önce yalnız parolayla açılmış oturum, kurulumdan sonra da firmaya giremez.</summary>
+    [Fact]
+    public async Task KodsuzAcilmisOturumunTokeni_KurulumdanSonraDaFirmayaGiremez()
+    {
+        var eposta = await fikstur.Kimlik.KisiAsync();
+        var firma = await fikstur.KuruluFirmaAsync(eposta: eposta);
+        var kodsuz = await fikstur.Kimlik.GirisAsync(eposta);
+
+        await fikstur.Kimlik.IkiAdimKurAsync(eposta);
+
+        (await GetirAsync(firma.Id, kodsuz.AccessToken)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task OperatorSifirlayinca_AcikOturumunSonrakiIstegiReddedilir_YenidenKurulumEskisiniAcmaz()
+    {
+        var eposta = await fikstur.Kimlik.KisiAsync();
+        var firma = await fikstur.KuruluFirmaAsync(eposta: eposta);
+        var eski = await fikstur.Kimlik.IkiAdimliGirisAsync(eposta);
+        (await GetirAsync(firma.Id, eski.AccessToken)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        (await fikstur.Kimlik.IkiAdimSifirlaAsync(eposta)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await GetirAsync(firma.Id, eski.AccessToken)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
+        var yeni = await fikstur.Kimlik.IkiAdimliGirisAsync(eposta);
+        (await GetirAsync(firma.Id, eski.AccessToken)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await GetirAsync(firma.Id, yeni.AccessToken)).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task CikisYapilinca_EldekiTokenFirmayaGiremez_YenilenenOturumGirer()
+    {
+        var eposta = await fikstur.Kimlik.KisiAsync();
+        var firma = await fikstur.KuruluFirmaAsync(eposta: eposta);
+        var oturum = await fikstur.Kimlik.IkiAdimliGirisAsync(eposta);
+        var yenilenen = await KimlikFiksturu.OkuAsync(await fikstur.Kimlik.YenileAsync(oturum.RefreshToken));
+        (await GetirAsync(firma.Id, oturum.AccessToken)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await GetirAsync(firma.Id, yenilenen.AccessToken)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        await fikstur.Kimlik.GonderAsync("/api/auth/logout", new { refreshToken = yenilenen.RefreshToken });
+
+        (await GetirAsync(firma.Id, yenilenen.AccessToken)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
     /// <summary>
     /// Firma verisi dönen her ucun adresinde firma numarası bulunur. Test veriyi dönüp dönmediğini
     /// bilemez, bu yüzden tersinden sorar: numara taşımayan uçlar yalnız bunlardır. Listeye ekleme
@@ -132,10 +202,15 @@ public sealed partial class ErisimKapisiTests(FirmaFiksturu fikstur) : IClassFix
                 "api/auth/logout",
                 "api/auth/accept-invite",
                 "api/auth/change-password",
+                "api/auth/forgot-password",
+                "api/auth/reset-password",
+                "api/auth/two-factor/setup",
+                "api/auth/two-factor/enable",
                 "api/me",
                 "api/operator/firmalar",
                 "api/operator/firmalar/{firmaId:int}/erisimler",
                 "api/operator/firmalar/{firmaId:int}/erisimler/kapat",
+                "api/operator/kisiler/iki-adimli-giris/sifirla",
                 "health");
 
     /// <summary>Yukarıdaki test atlansa bile numarasız uç veri dönemez.</summary>
@@ -215,7 +290,7 @@ public sealed partial class ErisimKapisiTests(FirmaFiksturu fikstur) : IClassFix
     private async Task<(string Eposta, string Token)> GirisYapmisKisiAsync()
     {
         var eposta = await fikstur.Kimlik.KisiAsync();
-        return (eposta, (await fikstur.Kimlik.GirisAsync(eposta)).AccessToken);
+        return (eposta, (await fikstur.Kimlik.IkiAdimliGirisAsync(eposta)).AccessToken);
     }
 
     private Task<HttpResponseMessage> GetirAsync(int firma, string token) =>
@@ -235,5 +310,5 @@ public sealed partial class ErisimKapisiTests(FirmaFiksturu fikstur) : IClassFix
     private static async Task<Sorun> SorunAsync(HttpResponseMessage yanit) =>
         (await yanit.Content.ReadFromJsonAsync<Sorun>())!;
 
-    private sealed record Sorun(string? Type, string? Title, int? Status, string? Detail);
+    private sealed record Sorun(string? Type, string? Title, int? Status, string? Detail, string? Code);
 }

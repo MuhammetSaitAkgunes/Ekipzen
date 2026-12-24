@@ -1,10 +1,8 @@
-using System.Data.Common;
 using System.Net;
 using Ekipzen.Infrastructure.Platform;
 using FluentAssertions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Ekipzen.Tests.Integration.Kimlik;
@@ -32,7 +30,7 @@ public sealed class EszamanlilikTests(KimlikFiksturu fikstur) : IClassFixture<Ki
         durak.Birak();
 
         (await giris).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-        (await AcikOturumSayisiAsync(oturum.User.Id)).Should().Be(1);
+        (await fikstur.AcikOturumSayisiAsync(oturum.User.Id)).Should().Be(1);
         (await fikstur.YenileAsync(yeni.RefreshToken)).StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
@@ -62,55 +60,7 @@ public sealed class EszamanlilikTests(KimlikFiksturu fikstur) : IClassFixture<Ki
         degisimYaniti.StatusCode.Should().Be(HttpStatusCode.OK);
 
         var acilan = await KimlikFiksturu.OkuAsync(surenYanit);
-        (await AcikOturumSayisiAsync(bu.User.Id)).Should().Be(1);
+        (await fikstur.AcikOturumSayisiAsync(bu.User.Id)).Should().Be(1);
         (await fikstur.YenileAsync(acilan.RefreshToken)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-    }
-
-    private async Task<int> AcikOturumSayisiAsync(string kisi)
-    {
-        await using var baglam = fikstur.Veritabani.YeniBaglam();
-        return await baglam.RefreshTokens.CountAsync(t => t.UserId == kisi && t.RevokedAtUtc == null);
-    }
-
-    /// <summary>İlk geleni bırakılana kadar bekletir, sonrakilere karışmaz.</summary>
-    private sealed class Durak
-    {
-        private static readonly TimeSpan EnUzun = TimeSpan.FromSeconds(30);
-        private readonly TaskCompletionSource _varildi = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private readonly TaskCompletionSource _birakildi = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public Task VarildiAsync() => _varildi.Task.WaitAsync(EnUzun);
-
-        public void Birak() => _birakildi.TrySetResult();
-
-        public Task BekleAsync() => _varildi.TrySetResult() ? _birakildi.Task.WaitAsync(EnUzun) : Task.CompletedTask;
-    }
-
-    private sealed class BekletenHasher(Durak durak) : PasswordHasher<PlatformUser>
-    {
-        public override PasswordVerificationResult VerifyHashedPassword(
-            PlatformUser user, string hashedPassword, string providedPassword)
-        {
-            var sonuc = base.VerifyHashedPassword(user, hashedPassword, providedPassword);
-            durak.BekleAsync().GetAwaiter().GetResult();
-            return sonuc;
-        }
-    }
-
-    private sealed class YeniOturumKaydiniBekleten(Durak durak) : DbCommandInterceptor
-    {
-        public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
-            DbCommand command,
-            CommandEventData eventData,
-            InterceptionResult<DbDataReader> result,
-            CancellationToken cancellationToken = default)
-        {
-            if (command.CommandText.Contains("INSERT INTO [RefreshTokens]", StringComparison.Ordinal))
-            {
-                await durak.BekleAsync();
-            }
-
-            return result;
-        }
     }
 }

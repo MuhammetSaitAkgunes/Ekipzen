@@ -8,6 +8,7 @@ using FluentAssertions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Ekipzen.Tests.Integration.Kimlik;
@@ -93,13 +94,15 @@ public sealed class KimlikFiksturu : IAsyncLifetime
             : [];
 
     /// <summary>Son davetteki bağlantıyı açan sayfanın okuyacağı token.</summary>
-    public string DavetTokeni(string eposta)
+    public string DavetTokeni(string eposta) => BaglantiTokeni(Epostalar(eposta)[^1], "davet");
+
+    private static string BaglantiTokeni(EmailMessage ileti, string sayfa)
     {
-        var baglanti = new Uri(Epostalar(eposta)[^1].Body.Split('\n').Single(s => s.StartsWith("https://", StringComparison.Ordinal)).Trim());
-        baglanti.GetLeftPart(UriPartial.Query).Should().Be("https://ekipzen.test/davet", "token sunucuya giden kısımda olmamalı");
+        var baglanti = new Uri(ileti.Body.Split('\n').Single(s => s.StartsWith("https://", StringComparison.Ordinal)).Trim());
+        baglanti.GetLeftPart(UriPartial.Query).Should().Be($"https://ekipzen.test/{sayfa}", "token sunucuya giden kısımda olmamalı");
 
         var parcalar = baglanti.Fragment.TrimStart('#').Split('&').Select(p => p.Split('=', 2)).ToDictionary(p => p[0], p => Uri.UnescapeDataString(p[1]));
-        parcalar["email"].Should().Be(eposta);
+        parcalar["email"].Should().Be(ileti.To);
         return parcalar["token"];
     }
 
@@ -119,8 +122,78 @@ public sealed class KimlikFiksturu : IAsyncLifetime
         await OkuAsync(await GirisDeneAsync(eposta, parola));
 
     public Task<HttpResponseMessage> GirisDeneAsync(
-        string eposta, string parola, WebApplicationFactory<Program>? uygulama = null) =>
-        GonderAsync("/api/auth/login", new { email = eposta, password = parola }, uygulama: uygulama);
+        string eposta, string parola, WebApplicationFactory<Program>? uygulama = null, string? kod = null) =>
+        GonderAsync("/api/auth/login", new { email = eposta, password = parola, code = kod }, uygulama: uygulama);
+
+    /// <summary>İki adımlı girişi kurar; kişinin telefonunu ve kurulumun açtığı oturumu döner.</summary>
+    public async Task<(DogrulamaUygulamasi Telefon, AuthResponse Oturum)> IkiAdimKurAsync(string eposta)
+    {
+        var giris = await GirisAsync(eposta);
+        var telefon = await AnahtarAlAsync(giris.AccessToken);
+        return (telefon, await OkuAsync(await IkiAdimAcAsync(await telefon.KodAsync(), giris.AccessToken)));
+    }
+
+    /// <summary>Firma uçlarına girebilen oturum: kurulumu yapmış kişi.</summary>
+    public async Task<AuthResponse> IkiAdimliGirisAsync(string eposta) => (await IkiAdimKurAsync(eposta)).Oturum;
+
+    public async Task<DogrulamaUygulamasi> AnahtarAlAsync(string erisimTokeni)
+    {
+        var yanit = await AnahtarIsteAsync(erisimTokeni);
+        yanit.IsSuccessStatusCode.Should().BeTrue(await yanit.Content.ReadAsStringAsync());
+        return new DogrulamaUygulamasi((await yanit.Content.ReadFromJsonAsync<TwoFactorSetup>())!);
+    }
+
+    public Task<HttpResponseMessage> AnahtarIsteAsync(string? erisimTokeni) =>
+        GonderAsync("/api/auth/two-factor/setup", new { }, erisimTokeni);
+
+    public Task<HttpResponseMessage> IkiAdimAcAsync(string kod, string? erisimTokeni, string parola = Parola) =>
+        GonderAsync("/api/auth/two-factor/enable", new { password = parola, code = kod }, erisimTokeni);
+
+    public async Task<HttpResponseMessage> IkiAdimSifirlaAsync(
+        string eposta, string? anahtar = OperatorAnahtari, WebApplicationFactory<Program>? uygulama = null)
+    {
+        using var istemci = (uygulama ?? Uygulama).CreateClient();
+        if (anahtar is not null)
+        {
+            istemci.DefaultRequestHeaders.Add("X-Operator-Key", anahtar);
+        }
+
+        return await istemci.PostAsJsonAsync("/api/operator/kisiler/iki-adimli-giris/sifirla", new { email = eposta });
+    }
+
+    public Task<HttpResponseMessage> SifirlamaIsteAsync(string eposta, WebApplicationFactory<Program>? uygulama = null) =>
+        GonderAsync("/api/auth/forgot-password", new { email = eposta }, uygulama: uygulama);
+
+    /// <summary>Bağlantıyı ister ve arka planda gönderilen e-postayı bekler.</summary>
+    public async Task<string> SifirlamaTokeniAsync(string eposta)
+    {
+        var onceki = SifirlamaEpostalari(eposta).Count;
+        (await SifirlamaIsteAsync(eposta)).EnsureSuccessStatusCode();
+        await OlanaKadarAsync(() => SifirlamaEpostalari(eposta).Count > onceki);
+        return BaglantiTokeni(SifirlamaEpostalari(eposta)[^1], "parola-sifirla");
+    }
+
+    public List<EmailMessage> SifirlamaEpostalari(string eposta) =>
+        Epostalar(eposta).Where(ileti => ileti.Subject == "Ekipzen parola sıfırlama").ToList();
+
+    public Task<HttpResponseMessage> ParolaSifirlaAsync(string eposta, string token, string yeniParola) =>
+        GonderAsync("/api/auth/reset-password", new { email = eposta, token, newPassword = yeniParola });
+
+    public static async Task OlanaKadarAsync(Func<bool> kosul)
+    {
+        var son = DateTime.UtcNow.AddSeconds(30);
+        while (!kosul())
+        {
+            DateTime.UtcNow.Should().BeBefore(son, "beklenen durum yarım dakikada oluşmalıydı");
+            await Task.Delay(50);
+        }
+    }
+
+    public async Task<int> AcikOturumSayisiAsync(string kisi)
+    {
+        await using var baglam = _veritabani.YeniBaglam();
+        return await baglam.RefreshTokens.CountAsync(t => t.UserId == kisi && t.RevokedAtUtc == null);
+    }
 
     public Task<HttpResponseMessage> YenileAsync(string yenilemeTokeni, WebApplicationFactory<Program>? uygulama = null) =>
         GonderAsync("/api/auth/refresh", new { refreshToken = yenilemeTokeni }, uygulama: uygulama);

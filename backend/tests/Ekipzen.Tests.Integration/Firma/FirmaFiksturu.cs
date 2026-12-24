@@ -112,9 +112,9 @@ public sealed class FirmaFiksturu : IAsyncLifetime
     }
 
     /// <summary>İçinde <see cref="DenemeKaydi"/> tablosu da olan, çalışan firma.</summary>
-    public async Task<Tenant> TabloluFirmaAsync()
+    public async Task<Tenant> TabloluFirmaAsync(string? eposta = null)
     {
-        var firma = await KuruluFirmaAsync();
+        var firma = await KuruluFirmaAsync(eposta: eposta);
         await TestSunucusu.CalistirAsync(firma.DatabaseName, DenemeKaydi.TabloAc);
         return firma;
     }

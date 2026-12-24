@@ -21,5 +21,5 @@ public sealed class ChangePasswordCommandHandler(IIdentityService identity, ICur
 {
     public Task<AuthResponse> Handle(ChangePasswordCommand request, CancellationToken cancellationToken) =>
         identity.ChangePasswordAsync(
-            currentUser.RequiredUserId, request.CurrentPassword, request.NewPassword, cancellationToken);
+            currentUser.RequiredSession, request.CurrentPassword, request.NewPassword, cancellationToken);
 }

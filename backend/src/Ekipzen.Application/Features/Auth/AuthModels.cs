@@ -1,6 +1,7 @@
 namespace Ekipzen.Application.Features.Auth;
 
-public sealed record UserDto(string Id, string Name, string Email);
+/// <param name="TwoFactorEnabled"><c>false</c> ise kişi firma verisine ulaşamaz, önce kurulumu yapmalı.</param>
+public sealed record UserDto(string Id, string Name, string Email, bool TwoFactorEnabled);
 
 /// <summary>Firma ve rol bilerek yoktur: aktif firma adrestedir, rol her istekte erişim kaydından okunur.</summary>
 public sealed record AuthResponse(
@@ -8,3 +9,8 @@ public sealed record AuthResponse(
     DateTime ExpiresAtUtc,
     string RefreshToken,
     UserDto User);
+
+/// <summary>Doğrulama uygulamasına girilecek anahtar. Bir daha gösterilmez, yenisi üretilir.</summary>
+/// <param name="SharedKey">Elle girmek için.</param>
+/// <param name="AuthenticatorUri">Kare kod olarak gösterilecek <c>otpauth://</c> adresi.</param>
+public sealed record TwoFactorSetup(string SharedKey, string AuthenticatorUri);

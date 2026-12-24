@@ -103,8 +103,8 @@ public sealed class ErisimAcmaTests(FirmaFiksturu fikstur) : IClassFixture<Firma
         (await fikstur.KapatAsync(firma.Id, $" {yanlis.ToUpperInvariant()} ")).StatusCode.Should().Be(HttpStatusCode.NoContent);
         await SonucAsync(await fikstur.ErisimAcAsync(firma.Id, dogru, "CompanyAdmin"));
 
-        (await GirebilirAsync(firma.Id, (await fikstur.Kimlik.GirisAsync(yanlis)).AccessToken)).Should().BeFalse();
-        (await GirebilirAsync(firma.Id, (await fikstur.Kimlik.GirisAsync(dogru)).AccessToken)).Should().BeTrue();
+        (await GirebilirAsync(firma.Id, (await fikstur.Kimlik.IkiAdimliGirisAsync(yanlis)).AccessToken)).Should().BeFalse();
+        (await GirebilirAsync(firma.Id, (await fikstur.Kimlik.IkiAdimliGirisAsync(dogru)).AccessToken)).Should().BeTrue();
     }
 
     [Fact]
@@ -135,7 +135,7 @@ public sealed class ErisimAcmaTests(FirmaFiksturu fikstur) : IClassFixture<Firma
 
         await SonucAsync(await fikstur.ErisimAcAsync(firma.Id, eposta, "Advisor", onayVeren, tarih));
 
-        (await GirebilirAsync(firma.Id, (await fikstur.Kimlik.GirisAsync(eposta)).AccessToken)).Should().BeTrue();
+        (await GirebilirAsync(firma.Id, (await fikstur.Kimlik.IkiAdimliGirisAsync(eposta)).AccessToken)).Should().BeTrue();
         (await fikstur.ErisimlerAsync(firma.Id)).Count(e => e.Role == AccessRole.Advisor).Should().Be(2);
     }
 
@@ -215,7 +215,7 @@ public sealed class ErisimAcmaTests(FirmaFiksturu fikstur) : IClassFixture<Firma
     {
         var eposta = await fikstur.Kimlik.KisiAsync();
         var firma = await fikstur.KuruluFirmaAsync(eposta: eposta);
-        var token = (await fikstur.Kimlik.GirisAsync(eposta)).AccessToken;
+        var token = (await fikstur.Kimlik.IkiAdimliGirisAsync(eposta)).AccessToken;
         var adres = $"/api/operator/firmalar/{firma.Id}/erisimler";
 
         foreach (var uc in new[] { adres, $"{adres}/kapat" })
@@ -244,7 +244,7 @@ public sealed class ErisimAcmaTests(FirmaFiksturu fikstur) : IClassFixture<Firma
             token = fikstur.Kimlik.DavetTokeni(eposta),
             password = KimlikFiksturu.Parola,
         })).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        return (await fikstur.Kimlik.GirisAsync(eposta)).AccessToken;
+        return (await fikstur.Kimlik.IkiAdimliGirisAsync(eposta)).AccessToken;
     }
 
     private static async Task<GrantAccessResult> SonucAsync(HttpResponseMessage yanit)

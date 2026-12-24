@@ -23,11 +23,16 @@ public sealed class GlobalExceptionHandler(
                 Status = StatusCodes.Status400BadRequest,
                 Title = "Doğrulama hatası.",
             },
-            UnauthorizedException => new ProblemDetails
+            UnauthorizedException unauthorized => WithCode(new ProblemDetails
             {
                 Status = StatusCodes.Status401Unauthorized,
                 Title = exception.Message,
-            },
+            }, unauthorized.Code),
+            ForbiddenException forbidden => WithCode(new ProblemDetails
+            {
+                Status = StatusCodes.Status403Forbidden,
+                Title = exception.Message,
+            }, forbidden.Code),
             NotFoundException => new ProblemDetails
             {
                 Status = StatusCodes.Status404NotFound,
@@ -63,6 +68,16 @@ public sealed class GlobalExceptionHandler(
             HttpContext = httpContext,
             ProblemDetails = problem,
         });
+    }
+
+    private static ProblemDetails WithCode(ProblemDetails problem, string? code)
+    {
+        if (code is not null)
+        {
+            problem.Extensions["code"] = code;
+        }
+
+        return problem;
     }
 
     private static Dictionary<string, string[]> ErrorsByField(ValidationException exception) =>
