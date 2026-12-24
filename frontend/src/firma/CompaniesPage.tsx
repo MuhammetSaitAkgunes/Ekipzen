@@ -59,7 +59,7 @@ function Companies({ items, busy, onRetry }: CompaniesProps) {
       </div>
       {items.some((company) => !company.available) && (
         <div className="ez-retry">
-          <p className="ez-hint">Okunamayan firmanın verisi yerinde duruyor, sorun çoğu kez kısa sürer.</p>
+          <p className="ez-hint">Okunamayan firmalara şu an ulaşılamıyor. Biraz sonra yeniden deneyebilirsiniz.</p>
           <Button variant="secondary" disabled={busy} onClick={onRetry}>{busy ? "Deneniyor…" : "Yeniden dene"}</Button>
         </div>
       )}
