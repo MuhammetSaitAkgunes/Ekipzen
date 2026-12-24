@@ -23,6 +23,7 @@ public static class ProductionConfiguration
         .. SqlErrors(configuration.GetConnectionString("PlatformConnection")),
         .. EmailErrors(configuration),
         .. KeyErrors(configuration, contentRoot),
+        .. OperatorErrors(configuration[OperatorKey.SettingName]),
     ];
 
     private static IEnumerable<string> WebErrors(IConfiguration configuration)
@@ -89,6 +90,15 @@ public static class ProductionConfiguration
         if (string.IsNullOrWhiteSpace(configuration["DataProtection:CertificatePassword"]))
         {
             yield return "DataProtection:CertificatePassword zorunlu.";
+        }
+    }
+
+    /// <summary>Anahtar yoksa operatör uçları kapalıdır; varsa tahmin edilemeyecek kadar uzun olmalı.</summary>
+    private static IEnumerable<string> OperatorErrors(string? key)
+    {
+        if (!string.IsNullOrEmpty(key) && key.Length < OperatorKey.MinimumLength)
+        {
+            yield return $"{OperatorKey.SettingName} en az {OperatorKey.MinimumLength} karakter olmalı.";
         }
     }
 

@@ -33,6 +33,7 @@ try
     builder.AddWebSecurity();
     builder.Services.AddApplication();
     builder.Services.AddInfrastructure(builder.Configuration);
+    builder.Services.AddOperatorKey(builder.Configuration);
     builder.Services.AddAuthRateLimit(builder.Configuration);
     builder.Services.AddHttpContextAccessor();
     builder.Services.AddScoped<ICurrentUser, CurrentUser>();

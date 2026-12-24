@@ -1,8 +1,11 @@
+using Ekipzen.Application.Common;
 using Ekipzen.Application.Common.Email;
 using Ekipzen.Application.Features.Auth;
+using Ekipzen.Application.Features.Tenancy;
 using Ekipzen.Infrastructure.Email;
 using Ekipzen.Infrastructure.Identity;
 using Ekipzen.Infrastructure.Platform;
+using Ekipzen.Infrastructure.Tenancy;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
@@ -19,6 +22,7 @@ public static class DependencyInjection
         services.TryAddSingleton(TimeProvider.System);
 
         AddPlatformDatabase(services, configuration);
+        AddTenantDatabases(services);
         AddIdentity(services);
         AddSessions(services, configuration);
         AddEmail(services, configuration);
@@ -34,6 +38,21 @@ public static class DependencyInjection
         }
 
         services.AddDbContext<PlatformDbContext>(options => options.UsePlatformDatabase(connectionString));
+    }
+
+    private static void AddTenantDatabases(IServiceCollection services)
+    {
+        services.AddSingleton<TenantConnectionStrings>();
+        services.AddSingleton<TenantDatabase>();
+        services.AddSingleton<TenantScopeFactory>();
+        services.AddScoped<CurrentTenant>();
+        services.AddScoped<ICurrentTenant>(provider => provider.GetRequiredService<CurrentTenant>());
+        services.AddScoped<TenantSelector>();
+        services.AddScoped<ITenantProvisioner, TenantProvisioner>();
+
+        // Firma seçilmemişse bağlam hiç oluşmaz; varsayılan bir veritabanı yoktur.
+        services.AddDbContext<TenantDbContext>((provider, options) =>
+            options.UseTenantDatabase(provider.GetRequiredService<CurrentTenant>().ConnectionString));
     }
 
     private static void AddIdentity(IServiceCollection services)
