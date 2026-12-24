@@ -1,0 +1,53 @@
+/* Renk, yazı ve ölçüler. Bileşenler yalnız --ez-* adlarını kullanır. */
+:root {
+  --indigo-50: #eef2ff; --indigo-300: #a5b4fc; --indigo-500: #6366f1; --indigo-700: #4338ca; --indigo-800: #3730a3;
+  --slate-0: #ffffff; --slate-50: #f8fafc; --slate-100: #f1f5f9; --slate-200: #e2e8f0; --slate-300: #cbd5e1;
+  --slate-500: #64748b; --slate-700: #334155; --slate-900: #0f172a;
+  --amber-50: #fffbeb; --amber-800: #92400e;
+  --rose-50: #fff1f2; --rose-700: #be123c;
+  --emerald-50: #ecfdf5; --emerald-800: #065f46;
+
+  --ez-font-sans: "Plus Jakarta Sans Variable", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  --ez-font-mono: "Cascadia Mono", Consolas, Menlo, monospace;
+  --fs-12: 0.75rem; --fs-14: 0.875rem; --fs-16: 1rem; --fs-18: 1.125rem; --fs-20: 1.25rem; --fs-24: 1.5rem; --fs-30: 1.875rem;
+  --r-md: 10px; --r-lg: 14px; --r-xl: 20px; --r-full: 999px;
+
+  --ez-bg: var(--slate-50);
+  --ez-surface: var(--slate-0);
+  --ez-surface-2: var(--slate-100);
+  --ez-text: var(--slate-900);
+  --ez-text-2: var(--slate-700);
+  --ez-text-3: var(--slate-500);
+  --ez-border: var(--slate-200);
+  --ez-border-strong: var(--slate-300);
+  --ez-primary: var(--indigo-700);
+  --ez-primary-hover: var(--indigo-800);
+  --ez-primary-soft: var(--indigo-50);
+  --ez-on-primary: var(--slate-0);
+  --ez-link: var(--ez-primary);
+  --ez-success: var(--emerald-800); --ez-success-soft: var(--emerald-50);
+  --ez-warning: var(--amber-800); --ez-warning-soft: var(--amber-50);
+  --ez-danger: var(--rose-700); --ez-danger-soft: var(--rose-50);
+  --ez-focus-ring: 0 0 0 3px rgb(67 56 202 / 0.28);
+  --ez-shadow: 0 1px 3px rgb(15 23 42 / 0.08), 0 1px 2px rgb(15 23 42 / 0.04);
+  color-scheme: light;
+}
+
+/* Giriş ekranlarının gece görünümü. */
+.ez-night {
+  --ez-bg: #070b18;
+  --ez-surface: #111a30;
+  --ez-surface-2: #16203a;
+  --ez-text: #f1f5f9;
+  --ez-text-2: #cbd5e1;
+  --ez-text-3: #94a3b8;
+  --ez-border: rgb(255 255 255 / 0.1);
+  --ez-border-strong: rgb(255 255 255 / 0.2);
+  --ez-primary: #4f46e5;
+  --ez-primary-hover: #6366f1;
+  --ez-link: #7dd3fc;
+  --ez-success: #6ee7b7; --ez-success-soft: #14322f;
+  --ez-danger: #fda4af; --ez-danger-soft: #35192c;
+  --ez-focus-ring: 0 0 0 3px rgb(125 211 252 / 0.55);
+  color-scheme: dark;
+}

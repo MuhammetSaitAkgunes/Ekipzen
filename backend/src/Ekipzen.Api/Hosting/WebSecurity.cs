@@ -4,6 +4,14 @@ public static class WebSecurity
 {
     private const int HttpsPort = 443;
 
+    /// <summary>
+    /// Sayfalar yalnız bu adresteki dosyaları yükler ve yalnız bu adrese istek atar. Oturum tarayıcıda
+    /// durduğu için sayfaya sızan yabancı bir betiğin çalışamaması ve veri gönderememesi gerekir.
+    /// </summary>
+    private const string ContentPolicy =
+        "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; "
+        + "connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
+
     public static void AddWebSecurity(this WebApplicationBuilder builder) =>
         builder.Services.AddHttpsRedirection(options =>
         {
@@ -26,16 +34,31 @@ public static class WebSecurity
             app.UseHttpsRedirection();
         }
 
-        app.Use(async (context, next) =>
+        app.Use((context, next) =>
         {
-            context.Response.Headers.XContentTypeOptions = "nosniff";
-            if (context.Request.Path.StartsWithSegments("/api"))
+            // Hata yakalayıcı yanıtı baştan yazar; başlıklar en son eklenirse onda da kalır.
+            context.Response.OnStarting(() =>
             {
-                // Yanıtlar oturum token'ı ve kişisel veri taşır.
-                context.Response.Headers.CacheControl = "no-store";
-            }
-
-            await next();
+                AddHeaders(context);
+                return Task.CompletedTask;
+            });
+            return next();
         });
+    }
+
+    private static void AddHeaders(HttpContext context)
+    {
+        var headers = context.Response.Headers;
+        headers.XContentTypeOptions = "nosniff";
+        headers.XFrameOptions = "DENY";
+        headers.ContentSecurityPolicy = ContentPolicy;
+        headers["Referrer-Policy"] = "no-referrer";
+        headers["Cross-Origin-Opener-Policy"] = "same-origin";
+        headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
+        if (context.Request.Path.StartsWithSegments("/api"))
+        {
+            // Yanıtlar oturum token'ı ve kişisel veri taşır.
+            headers.CacheControl = "no-store";
+        }
     }
 }

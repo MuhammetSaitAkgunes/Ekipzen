@@ -56,13 +56,15 @@ try
     // Günlük en dışta: istisna yanıta çevrildikten sonraki gerçek durum kodunu yazar.
     app.UseSerilogRequestLogging(options => options.Logger = app.Services.GetRequiredService<Serilog.ILogger>());
     app.UseExceptionHandler();
-    app.UseWebSecurity();
     if (app.Environment.IsDevelopment())
     {
+        // Güvenlik başlıklarından önce: Swagger sayfası gömülü betik kullanır.
         app.UseSwagger();
         app.UseSwaggerUI();
     }
 
+    app.UseWebSecurity();
+    app.UseWebPages();
     app.UseRateLimiter();
     app.UseAuthentication();
     app.UseAuthorization();

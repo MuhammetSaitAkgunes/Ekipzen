@@ -1,0 +1,30 @@
+.ez-page { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+.ez-page__main { flex: 1; min-width: 0; width: 100%; max-width: 72rem; margin: 0 auto; padding: clamp(1.25rem, 3vw, 2.5rem); display: grid; align-content: start; gap: 1.25rem; }
+
+.ez-bar {
+  position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 1.25rem;
+  min-height: 72px; padding: 0.75rem clamp(1rem, 3vw, 2rem);
+  background: var(--ez-surface); border-bottom: 1px solid var(--ez-border);
+}
+.ez-bar__home { display: flex; text-decoration: none; }
+.ez-bar__company { min-width: 0; padding-left: 1.25rem; border-left: 1px solid var(--ez-border-strong); font-size: var(--fs-18); font-weight: 700; line-height: 1.3; color: var(--ez-text); overflow-wrap: anywhere; }
+.ez-bar__user { margin-left: auto; display: flex; align-items: center; gap: 1rem; font-size: var(--fs-14); }
+
+.ez-frame { flex: 1; display: grid; grid-template-columns: 232px minmax(0, 1fr); }
+.ez-menu { display: flex; flex-direction: column; gap: 0.25rem; padding: 1.25rem 1rem; background: var(--ez-surface); border-right: 1px solid var(--ez-border); }
+.ez-menu a { padding: 0.625rem 0.875rem; border-radius: var(--r-md); color: var(--ez-text-2); font-size: var(--fs-14); text-decoration: none; }
+.ez-menu a:hover { background: var(--ez-surface-2); }
+.ez-menu a.active { background: var(--ez-primary-soft); color: var(--ez-primary); }
+.ez-menu__switch { margin-top: 0.75rem; }
+
+.ez-empty { display: grid; justify-items: center; gap: 0.5rem; padding: clamp(2rem, 8vw, 5rem) 1.25rem; text-align: center; background: var(--ez-surface); border: 1px dashed var(--ez-border-strong); border-radius: var(--r-lg); }
+
+@media (max-width: 760px) {
+  .ez-bar { flex-wrap: wrap; gap: 0.75rem 1rem; }
+  /* Firma adı dar ekranda kendi satırına iner, kısalmaz. */
+  .ez-bar__company { order: 1; flex-basis: 100%; padding-left: 0; border-left: 0; }
+  .ez-bar__user > span { display: none; }
+  .ez-frame { display: flex; flex-direction: column; }
+  .ez-menu { flex-direction: row; padding: 0.5rem 0.75rem; border-right: 0; border-bottom: 1px solid var(--ez-border); overflow-x: auto; }
+  .ez-menu__switch { margin: 0 0 0 auto; }
+}

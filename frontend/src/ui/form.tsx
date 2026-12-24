@@ -1,0 +1,35 @@
+import { useState, type FormEvent } from "react";
+import { ApiError } from "../api/client";
+
+/** Formun gönderimi: çift tıklamayı ve hatayı tek yerde tutar. */
+export function useSubmit(action: () => Promise<void>) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiError>();
+
+  const submit = async (event?: FormEvent) => {
+    event?.preventDefault();
+    setBusy(true);
+    setError(undefined);
+    try {
+      await action();
+    } catch (cause) {
+      if (!(cause instanceof ApiError)) console.error(cause);
+      setError(cause instanceof ApiError ? cause : new ApiError(0, "Beklenmeyen bir hata oluştu. Sayfayı yenileyip yeniden deneyin."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return { busy, error, submit, clearError: () => setError(undefined) };
+}
+
+export const fieldError = (error: ApiError | undefined, field: string) => error?.fields[field]?.join(" ");
+
+/** Hiçbir kutunun altında gösterilmeyen hatalar. @param shown Kutusunun altında gösterilen alanlar. */
+export function FormError({ error, shown = [] }: { error: ApiError | undefined; shown?: string[] }) {
+  if (!error) return null;
+  const fields = Object.entries(error.fields);
+  const rest = fields.filter(([field]) => !shown.includes(field)).flatMap(([, messages]) => messages);
+  const text = fields.length > 0 ? rest.join(" ") : error.message;
+  return text ? <p className="ez-form-error" role="alert">{text}</p> : null;
+}

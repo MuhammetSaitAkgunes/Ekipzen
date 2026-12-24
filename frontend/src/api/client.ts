@@ -1,0 +1,117 @@
+import { getSession, loadSession, replaceSession, type Session, type User } from "./session";
+
+export type AuthResponse = { accessToken: string; refreshToken: string; user: User };
+
+type Problem = { title?: string; code?: string; errors?: Record<string, string[]> };
+type RequestOptions = { method?: "GET" | "POST"; body?: unknown; signal?: AbortSignal };
+
+const RENEWAL_LOCK = "ekipzen-renewal";
+const RENEWAL_TIMEOUT_MS = 30_000;
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string | undefined;
+  /** Alan adına göre hatalar; adlar sunucudaki gibidir (`Password`). */
+  readonly fields: Record<string, string[]>;
+
+  constructor(status: number, message: string, problem: Problem = {}) {
+    super(message);
+    this.status = status;
+    this.code = problem.code;
+    this.fields = problem.errors ?? {};
+  }
+}
+
+export const toSession = ({ accessToken, refreshToken, user }: AuthResponse): Session => ({
+  accessToken,
+  refreshToken,
+  user,
+});
+
+const send = async (path: string, { method = "GET", body, signal }: RequestOptions, accessToken?: string) => {
+  const headers = new Headers();
+  if (body !== undefined) headers.set("Content-Type", "application/json");
+  if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
+  try {
+    return await fetch(`/api${path}`, { method, headers, body: JSON.stringify(body), signal });
+  } catch (error) {
+    if (error instanceof Error && error.name === "AbortError") throw error;
+    throw new ApiError(0, "Sunucuya ulaşılamadı. Bağlantınızı kontrol edip yeniden deneyin.");
+  }
+};
+
+const fallbackMessage = (status: number) =>
+  status === 429
+    ? "Çok fazla deneme yapıldı. Bir dakika bekleyip yeniden deneyin."
+    : `İşlem tamamlanamadı (${status}). Biraz sonra yeniden deneyin.`;
+
+const toError = async (response: Response) => {
+  const problem: Problem = await response.json().catch(() => ({}));
+  // 5xx gövdesindeki başlık çerçevenin İngilizce metni olabilir; 503'ünki bizimdir.
+  const title = response.status === 503 || response.status < 500 ? problem.title : undefined;
+  return new ApiError(response.status, title ?? fallbackMessage(response.status), problem);
+};
+
+const readAnswer = async <T>(response: Response) => {
+  if (!response.ok) throw await toError(response);
+  return (response.status === 204 ? undefined : await response.json()) as T;
+};
+
+/**
+ * Bütün sekmelerde aynı anda tek yenileme yapılır: yenileme token'ı bir kez kullanılır, ikinci
+ * kullanım oturumu kapatır. Sırada bekleyen sekme, öncekinin getirdiği oturumla döner.
+ *
+ * Oturum yalnız sunucu reddederse silinir; ulaşılamayan sunucu kişiyi dışarı atmaz. Sunucu yenileyip
+ * yanıtı gelmezse elde kullanılmış token kalır: sonraki yenileme reddedilir, bütün sekmeler girişe düşer.
+ */
+const renewSession = (used: Session): Promise<Session | null> =>
+  navigator.locks.request(RENEWAL_LOCK, async () => {
+    const stored = await loadSession();
+    if (stored?.user.id !== used.user.id) return null;
+    if (stored.accessToken !== used.accessToken) return stored;
+
+    const response = await send("/auth/refresh", {
+      method: "POST",
+      body: { refreshToken: stored.refreshToken },
+      signal: AbortSignal.timeout(RENEWAL_TIMEOUT_MS),
+    });
+    if (response.status === 401) {
+      await replaceSession(stored.refreshToken, null);
+      return null;
+    }
+
+    const next = toSession(await readAnswer<AuthResponse>(response));
+    await replaceSession(stored.refreshToken, next);
+    return getSession()?.accessToken === next.accessToken ? next : null;
+  });
+
+/** Oturum istemeyen kimlik uçları. */
+export const anonymousPost = async <T>(path: string, body: unknown) =>
+  readAnswer<T>(await send(path, { method: "POST", body }));
+
+/** Oturumla istek. Süresi dolan erişim token'ı yenilenir ve istek bir kez yinelenir. */
+export const apiFetch = async <T>(path: string, options: RequestOptions = {}) => {
+  let session = getSession();
+  if (!session) throw new ApiError(401, "Oturum sona erdi, yeniden giriş yapın.");
+
+  let response = await send(path, options, session.accessToken);
+  if (response.status === 401) {
+    session = await renewSession(session);
+    if (session) {
+      response = await send(path, options, session.accessToken);
+      if (response.status === 401) await replaceSession(session.refreshToken, null);
+    }
+  }
+
+  try {
+    return await readAnswer<T>(response);
+  } catch (error) {
+    if (session && error instanceof ApiError && error.code === "two_factor_setup_required") {
+      await replaceSession(session.refreshToken, {
+        ...session,
+        user: { ...session.user, twoFactorEnabled: false },
+      });
+    }
+    throw error;
+  }
+};
