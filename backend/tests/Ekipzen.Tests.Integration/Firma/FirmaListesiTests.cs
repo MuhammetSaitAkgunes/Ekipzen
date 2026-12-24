@@ -14,6 +14,7 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Serilog.Core;
+using Serilog.Events;
 
 namespace Ekipzen.Tests.Integration.Firma;
 
@@ -238,13 +239,38 @@ public sealed class FirmaListesiTests(FirmaFiksturu fikstur) : IClassFixture<Fir
                 firma.DatabaseName, $"INSERT INTO DenemeKaydi (TenantId, Ad) VALUES ({firma.Id}, N'{firma.Id} kaydı')");
         }
 
-        await using var uygulama = fikstur.DenemeUygulamasi();
+        var gunluk = new Gunluk();
+        await using var uygulama = fikstur.DenemeUygulamasi(s => s.AddSingleton<ILogEventSink>(gunluk));
         var yanit = await fikstur.Kimlik.GetirAsync("/api/deneme-butun-firmalar", token, uygulama);
 
         yanit.StatusCode.Should().Be(HttpStatusCode.OK);
         (await yanit.Content.ReadFromJsonAsync<List<CompanyReading<List<string>>>>(FirmaFiksturu.Json))!
             .Select(o => (o.Company.Id, o.Available, Kayit: o.Result?.Single()))
             .Should().Equal((a.Id, true, $"{a.Id} kaydı"), (tablosuz.Id, false, null), (b.Id, true, $"{b.Id} kaydı"));
+        gunluk.Olaylar.Where(o => o.Properties.TryGetValue("TenantId", out var firma) && firma.ToString() == $"{tablosuz.Id}")
+            .Should().ContainSingle(o => o.Exception is SqlException).Which.Level
+            .Should().Be(LogEventLevel.Error, "SQL hatası okuma kodundan da gelebilir, kapalı firma uyarılarında kaybolmamalı");
+    }
+
+    /// <summary>
+    /// Kapı firmaya girerken platform veritabanı hata verirse sorun firmada değildir; bütün firmalar kapalı
+    /// görünseydi arıza gizlenirdi. Dördüncü okuma ilk firmanın kapısını, yedincisi firma kaydını okur.
+    /// </summary>
+    [Theory]
+    [InlineData(4)]
+    [InlineData(7)]
+    public async Task ListeOkunurkenPlatformHataVerirse_FirmalarKapaliGorunmez_500Doner(int bozulanOkuma)
+    {
+        var (eposta, token) = await GirisYapmisKisiAsync();
+        await fikstur.KuruluFirmaAsync(eposta: eposta);
+        var bozan = new SiradakiOkumayiBozan(bozulanOkuma);
+        await using var uygulama = fikstur.Kimlik.YeniUygulama(servisler: s =>
+            s.ConfigureDbContext<PlatformDbContext>(o => o.AddInterceptors(bozan)));
+
+        (await fikstur.Kimlik.GetirAsync(Liste, token, uygulama))
+            .StatusCode.Should().Be(HttpStatusCode.InternalServerError);
+        (await OkunurluklarAsync(await fikstur.Kimlik.GetirAsync(Liste, token, uygulama)))
+            .Should().ContainSingle().Which.Available.Should().BeTrue("yalnız bir okuma bozulmuştu");
     }
 
     /// <summary>Süre yalnız sorguyu değil okumanın tamamını sınırlar.</summary>

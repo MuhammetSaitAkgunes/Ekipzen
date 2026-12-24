@@ -65,6 +65,26 @@ internal sealed class KisiKilidiniBekleten(Durak durak) : DbCommandInterceptor
     }
 }
 
+/// <summary>Belli sıradaki okumayı, sunucunun reddedeceği bir sorguyla değiştirir.</summary>
+internal sealed class SiradakiOkumayiBozan(int sira) : DbCommandInterceptor
+{
+    private int _okuma;
+
+    public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+        DbCommand command,
+        CommandEventData eventData,
+        InterceptionResult<DbDataReader> result,
+        CancellationToken cancellationToken = default)
+    {
+        if (Interlocked.Increment(ref _okuma) == sira)
+        {
+            command.CommandText = "THROW 50000, N'Platform veritabanı hatası.', 1;";
+        }
+
+        return ValueTask.FromResult(result);
+    }
+}
+
 /// <summary>Platform veritabanındaki belli sıradaki okumayı bekletir.</summary>
 internal sealed class SiradakiOkumayiBekleten(Durak durak, int sira) : DbCommandInterceptor
 {

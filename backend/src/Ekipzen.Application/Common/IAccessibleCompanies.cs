@@ -16,6 +16,7 @@ public interface IAccessibleCompanies
     /// </summary>
     /// <remarks>
     /// Bağlantı okumadan hemen sonra kapanır: <paramref name="read"/> sorgu değil, belleğe alınmış sonuç dönmeli.
+    /// Okurken alınan SQL hatası da o firmayı okunamadı sayar, sorgu hatalı olsa bile; <c>Error</c> olarak günlüğe düşer.
     /// Firma başına süre ona verilen iptal işaretiyle uygulanır; sorgulara o geçirilmeli.
     /// </remarks>
     Task<IReadOnlyList<CompanyReading<TResult>>> ReadAsync<TService, TResult>(

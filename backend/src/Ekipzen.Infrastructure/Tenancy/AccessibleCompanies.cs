@@ -57,6 +57,7 @@ public sealed class AccessibleCompanies(
         limit.CancelAfter(LimitPerCompany);
 
         await using var scope = scopes.CreateAsyncScope();
+        var entered = false;
         try
         {
             if (!await TryEnterAsync(scope.ServiceProvider, session, company.Id, limit.Token))
@@ -64,10 +65,18 @@ public sealed class AccessibleCompanies(
                 return null;
             }
 
+            entered = true;
             var service = scope.ServiceProvider.GetRequiredService<TService>();
             return new CompanyReading<TResult>(company, Available: true, await read(service, limit.Token));
         }
-        catch (Exception ex) when (IsUnavailable(ex) && !cancellationToken.IsCancellationRequested)
+        catch (Exception ex) when (entered && TenantDatabase.IsSqlFailure(ex) && !limit.IsCancellationRequested)
+        {
+            // Bağlantı kopması da okuma kodundaki hatalı sorgu da olabilir; ikincisi uyarıların arasında kaybolmasın.
+            logger.LogError(ex, "Firma okunurken SQL hatası, ötekilerle sürülüyor. Firma={TenantId}", company.Id);
+            return new CompanyReading<TResult>(company, Available: false, default);
+        }
+        catch (Exception ex) when (IsUnavailable(ex, limit.IsCancellationRequested)
+            && !cancellationToken.IsCancellationRequested)
         {
             // Yanıt yalnız "okunamadı" der; neden başka hiçbir yerde kalmaz.
             logger.LogWarning(ex, "Firma okunamadı, ötekilerle sürülüyor. Firma={TenantId}", company.Id);
@@ -89,7 +98,11 @@ public sealed class AccessibleCompanies(
         }
     }
 
-    /// <summary>Kod hatası burada sayılmaz: firma kapalı görünmesin, istek 500 dönsün.</summary>
-    private static bool IsUnavailable(Exception exception) =>
-        exception is TenantUnavailableException or OperationCanceledException || TenantDatabase.IsSqlFailure(exception);
+    /// <summary>
+    /// Kapı, firmanın kendi SQL hatasını <see cref="TenantUnavailableException"/> olarak verir. Süre dolmadan
+    /// ham gelen SQL hatası platform veritabanınındır: firmalar kapalı görünmesin, istek 500 dönsün.
+    /// </summary>
+    private static bool IsUnavailable(Exception exception, bool timedOut) =>
+        exception is TenantUnavailableException or OperationCanceledException
+        || (timedOut && TenantDatabase.IsSqlFailure(exception));
 }
