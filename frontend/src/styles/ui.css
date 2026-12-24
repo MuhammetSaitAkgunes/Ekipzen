@@ -44,12 +44,14 @@
 
 .ez-table-wrap { overflow-x: auto; background: var(--ez-surface); border: 1px solid var(--ez-border); border-radius: var(--r-lg); box-shadow: var(--ez-shadow); }
 .ez-table { width: 100%; border-collapse: collapse; }
-.ez-table th, .ez-table td { padding: 0.875rem 1.25rem; text-align: left; overflow-wrap: anywhere; }
+.ez-table th, .ez-table td { padding: 0.875rem 1.25rem; text-align: left; }
+.ez-table td:first-child { overflow-wrap: anywhere; }
 .ez-table th { background: var(--ez-surface-2); color: var(--ez-text-2); font-size: var(--fs-14); font-weight: 600; }
 .ez-table tbody tr + tr td { border-top: 1px solid var(--ez-border); }
 .ez-table tbody tr:hover td { background: var(--ez-bg); }
-.ez-table td a { display: inline-block; padding: 0.25rem 0; }
-.ez-table td .ez-badge { margin-left: 0.75rem; }
+.ez-table td a { display: inline-block; padding: 0.25rem 0; margin-right: 0.75rem; }
+
+.ez-retry { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; }
 
 .ez-message { display: grid; gap: 0.75rem; justify-items: center; max-width: 34rem; margin: clamp(2rem, 12vh, 7rem) auto 0; text-align: center; overflow-wrap: anywhere; }
 .ez-message__actions { margin-top: 0.75rem; }

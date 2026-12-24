@@ -2,6 +2,7 @@ import { Link, Navigate } from "react-router";
 import { roleLabels, useCompanies, type CompanyListItem } from "../api/companies";
 import { paths } from "../paths";
 import { Badge } from "../ui/Badge";
+import { Button } from "../ui/Button";
 import { Loaded } from "../ui/Loaded";
 import { Message } from "../ui/Message";
 import { AppBar } from "./AppBar";
@@ -18,13 +19,15 @@ export function CompaniesPage() {
       <title>Firmalarım · Ekipzen</title>
       <AppBar />
       <main className="ez-page__main">
-        <Loaded query={companies}>{(items) => <Companies items={items} />}</Loaded>
+        <Loaded query={companies}>{(items) => <Companies items={items} busy={companies.isFetching} onRetry={() => void companies.refetch()} />}</Loaded>
       </main>
     </div>
   );
 }
 
-function Companies({ items }: { items: CompanyListItem[] }) {
+type CompaniesProps = { items: CompanyListItem[]; busy: boolean; onRetry: () => void };
+
+function Companies({ items, busy, onRetry }: CompaniesProps) {
   if (items.length === 0) {
     return (
       <Message title="Açık bir firmanız yok">
@@ -54,6 +57,12 @@ function Companies({ items }: { items: CompanyListItem[] }) {
           </tbody>
         </table>
       </div>
+      {items.some((company) => !company.available) && (
+        <div className="ez-retry">
+          <p className="ez-hint">Okunamayan firmanın verisi yerinde duruyor, sorun çoğu kez kısa sürer.</p>
+          <Button variant="secondary" disabled={busy} onClick={onRetry}>{busy ? "Deneniyor…" : "Yeniden dene"}</Button>
+        </div>
+      )}
       <p className="ez-hint">Bir firmayı yeni sekmede açarsanız iki firmada yan yana çalışabilirsiniz.</p>
     </>
   );

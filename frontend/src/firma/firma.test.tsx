@@ -89,12 +89,33 @@ test("birden çok firması olan kişi listeden seçer", async () => {
   expect(await screen.findByRole("link", { name: "Firmalarım" })).toHaveAttribute("href", "/app");
 });
 
-test("okunamayan firma gizlenmez, tek firma olsa da listede durur", async () => {
+test("okunamayan firma gizlenmez, kişi listeyi yeniden deneyebilir", async () => {
+  let open = false;
+  fakeServer({ "GET /firmalar": () => ({ body: [{ ...cinar, available: open }, defne] }) });
+  const { user } = renderApp("/app");
+
+  await screen.findByText("Şu an okunamıyor");
+  open = true;
+  await user.click(screen.getByRole("button", { name: "Yeniden dene" }));
+
+  await waitFor(() => expect(screen.queryByText("Şu an okunamıyor")).toBeNull());
+  expect(screen.queryByRole("button", { name: "Yeniden dene" })).toBeNull();
+});
+
+test("okunamayan firma tek firma olsa da listede durur", async () => {
   serverWith({ ...cinar, available: false });
   renderApp("/app");
 
   expect(await screen.findByText("Şu an okunamıyor")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Çınar Ltd." })).toBeInTheDocument();
+});
+
+test("verisine ulaşılamayan firmada da firma adı üstte durur", async () => {
+  serverWith({ ...cinar, available: false }, defne);
+  renderApp("/app/f/7");
+
+  expect(await screen.findByText("Firmanın verisine şu an ulaşılamıyor.", {}, { timeout: 4000 })).toBeInTheDocument();
+  expect(within(screen.getByRole("banner")).getByText("Çınar Ltd.")).toBeInTheDocument();
 });
 
 test("liste okunamazsa kişi yeniden deneyebilir", async () => {

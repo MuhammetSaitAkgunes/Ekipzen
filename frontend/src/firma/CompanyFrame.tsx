@@ -19,19 +19,21 @@ export function CompanyFrame() {
 
 function Frame({ id }: { id: number }) {
   const company = useCompany(id);
-  const hasOthers = (useCompanies().data?.length ?? 0) > 1;
+  const companies = useCompanies().data ?? [];
+  // Firmanın verisine ulaşılamasa da kişi hangi firmada olduğunu görmeli.
+  const name = company.data?.name ?? companies.find((listed) => listed.id === id)?.name;
 
   // Veri önceden okunmuş olsa da bakılır: erişim sayfa açıkken kapatılmış olabilir.
   if (company.error instanceof ApiError && company.error.status === 404) return <NoAccess />;
 
   return (
     <div className="ez-page">
-      <title>{`${company.data?.name ?? "Firma"} · Ekipzen`}</title>
-      <AppBar companyName={company.data?.name} />
+      <title>{`${name ?? "Firma"} · Ekipzen`}</title>
+      <AppBar companyName={name} />
       <div className="ez-frame">
         <nav className="ez-menu" aria-label="Firma menüsü">
           <NavLink to={paths.company(id)} end>Başlangıç</NavLink>
-          {hasOthers && <NavLink to={paths.home} end className="ez-menu__switch">Firmalarım</NavLink>}
+          {companies.length > 1 && <NavLink to={paths.home} end className="ez-menu__switch">Firmalarım</NavLink>}
         </nav>
         <main className="ez-page__main">
           <Loaded query={company}>{(data) => <Outlet context={data} />}</Loaded>
