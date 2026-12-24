@@ -51,8 +51,13 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
   numarasına güvenilmez.
 - `Platform` bölümü (kullanıcı, firma, erişim, oturum) ayrı bir veritabanıdır ve özlük kodunu
   tanımaz. Firma veritabanında hesap tutulmaz. Aktif firma oturumda değil adrestedir.
-- Erişim token'ı yalnız kişinin kimliğini taşır; firma, rol, ad ve e-posta eklenmez. Hesap yalnız
+- Erişim token'ı yalnız kişinin kimliğini ve oturum numarasını taşır; firma, rol, ad ve e-posta eklenmez. Hesap yalnız
   davetle açılır (`IInvitationService`), kayıt ucu yoktur.
+- Firma verisine yalnız iki adımlı girişi açık kişinin açık oturumu ulaşır; kapı ikisine de her istekte
+  bakar. İki adımlı girişi açan, sıfırlayan ya da parolayı değiştiren her işlem kişinin bütün oturumlarını
+  kapatır; kapının denetimi buna dayanır.
+- Girişe, oturuma ya da doğrulama anahtarına dokunan her işlem önce kişi satırını kilitler
+  (`PlatformDbContext.LockUserAsync` ya da `PasswordVerifier`).
 - Yetki belirtmeyen uç oturum ister. Herkese açık uçların listesi testte sabittir
   (`HerkeseAcikUclar_YalnizBunlardir`).
 - Sır depoya yazılmaz, `appsettings` dosyalarına da. Güvenlik açığı commit'te ya da pull request'te

@@ -70,8 +70,26 @@ yeniden gönderilir, kaldığı yerden sürer.
   yeniden açılmaz; onay veren kişi ya da tarih yeni olmalı.
 - **Rol:** `CompanyAdmin` yalnız firmanın kendi yetkilisi içindir ve onay istemez.
 
-Firma verisi `/api/firmalar/{firmaId}/...` altındadır. Erişim her istekte kontrol edilir; açık erişimi
-olmayan 404, veritabanı o an açılamayan firma 503 döner.
+## İki adımlı giriş ve unutulan parola
+
+Firma verisine yalnız iki adımlı girişi kurmuş kişi ulaşır; kurmamış olan 403 ve
+`code: two_factor_setup_required` alır. Kişi, telefonundaki herhangi bir doğrulama uygulamasını (TOTP) kullanır.
+
+- **Kurulum:** `POST /api/auth/two-factor/setup` anahtarı verir, `POST /api/auth/two-factor/enable` parola
+  ve ilk kodla açar. Kişinin eski oturumları kapanır.
+- **Giriş:** kodsuz istek `code: two_factor_required` döner, aynı istek `code` alanıyla yinelenir. Her kod
+  bir kez kullanılır. Beş hatalı kod girişi 15 dakika kapatır.
+- **Unutulan parola:** `POST /api/auth/forgot-password` 1 saat geçerli bir bağlantı gönderir, yanıt hesap
+  olmasa da aynıdır. `POST /api/auth/reset-password` parolayı değiştirir ve bütün oturumları kapatır;
+  girişte kod yine gerekir.
+- **Kayıp telefon:** operatör sıfırlar, istek [operator.http](backend/src/Ekipzen.Api/operator.http)
+  içindedir. Önce kişiyi önceden kayıtlı numarasından arayın. Kişi yeni telefonunu kurana kadar
+  hiçbir firmaya ulaşamaz.
+
+## Firma verisi
+
+Firma verisi `/api/firmalar/{firmaId}/...` altındadır. Oturum, iki adımlı giriş ve erişim
+her istekte kontrol edilir; açık erişimi olmayan 404, veritabanı o an açılamayan firma 503 döner.
 
 ## Üretim ayarları
 
@@ -89,6 +107,7 @@ Eksik ya da güvensiz ayarla uygulama açılmaz; hata yalnız ayarın adını s�
 | `Operator:Key` | İsteğe bağlı, en az 32 rastgele karakter. Yoksa firma kurulumu ve erişim açma kapalıdır |
 
 Anahtar klasörü ve sertifika yedeklenir, eski anahtar silinmez: kaybolurlarsa gönderilmiş davetler
-açılmaz, ileride şifrelenecek veri de okunamaz.
+açılmaz, doğrulama uygulamalarının anahtarı okunamaz (operatörün herkesi sıfırlaması gerekir), ileride şifrelenecek
+veri de kaybolur.
 
 15 Aralık yol haritası (kapsamı 24 Aralık'ta değişti, teknik ayrıntı için): [docs/plans/2026-12-15-ekipzen-yeni-proje.md](docs/plans/2026-12-15-ekipzen-yeni-proje.md).

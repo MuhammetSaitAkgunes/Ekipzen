@@ -17,6 +17,24 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
 
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
+    public DbSet<UsedTwoFactorCode> UsedTwoFactorCodes => Set<UsedTwoFactorCode>();
+
+    /// <summary>
+    /// Kişi satırını işlem bitene kadar kilitler. Girişe, oturuma ya da doğrulama anahtarına dokunan
+    /// her işlem buradan başlar; sıra aynı olduğu için aynı kişinin istekleri birbirini bekler ama
+    /// kilitlenip kalmaz.
+    /// </summary>
+    public Task LockUserAsync(string userId, CancellationToken cancellationToken) =>
+        Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM AspNetUsers WITH (UPDLOCK) WHERE Id = {userId}", cancellationToken);
+
+    /// <summary>Kilitler ve kilitten önce okunmuş kişiyi tazeler; arada yapılan değişiklik ezilmez.</summary>
+    public async Task LockAsync(PlatformUser user, CancellationToken cancellationToken)
+    {
+        await LockUserAsync(user.Id, cancellationToken);
+        await Entry(user).ReloadAsync(cancellationToken);
+    }
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -25,6 +43,7 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
         ConfigureTenant(builder);
         ConfigureTenantAccess(builder);
         ConfigureRefreshToken(builder);
+        ConfigureUsedTwoFactorCode(builder);
     }
 
     private static void ConfigureUser(ModelBuilder builder) => builder.Entity<PlatformUser>(user =>
@@ -71,5 +90,13 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
         token.HasIndex(t => t.SessionId);
 
         token.HasOne<PlatformUser>().WithMany().HasForeignKey(t => t.UserId).OnDelete(DeleteBehavior.Cascade);
+    });
+
+    private static void ConfigureUsedTwoFactorCode(ModelBuilder builder) => builder.Entity<UsedTwoFactorCode>(code =>
+    {
+        code.HasKey(c => new { c.UserId, c.Code });
+        code.Property(c => c.Code).HasMaxLength(6);
+
+        code.HasOne<PlatformUser>().WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
     });
 }

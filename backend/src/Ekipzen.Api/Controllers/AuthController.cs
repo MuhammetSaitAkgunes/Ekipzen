@@ -13,6 +13,10 @@ namespace Ekipzen.Api.Controllers;
 [EnableRateLimiting(AuthRateLimit.Policy)]
 public sealed class AuthController(ISender sender) : ControllerBase
 {
+    /// <remarks>
+    /// İki adımlı girişi olan kişide kodsuz istek 401 ve <c>code: two_factor_required</c> döner; aynı
+    /// istek kodla yinelenir.
+    /// </remarks>
     [HttpPost("login")]
     [AllowAnonymous]
     [ProducesResponseType<AuthResponse>(StatusCodes.Status200OK)]
@@ -47,10 +51,47 @@ public sealed class AuthController(ISender sender) : ControllerBase
         return NoContent();
     }
 
+    /// <remarks>Hesap olsa da olmasa da aynı yanıt; bağlantı arka planda gider.</remarks>
+    [HttpPost("forgot-password")]
+    [AllowAnonymous]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> ForgotPassword(ForgotPasswordCommand command, CancellationToken cancellationToken)
+    {
+        await sender.Send(command, cancellationToken);
+        return NoContent();
+    }
+
+    [HttpPost("reset-password")]
+    [AllowAnonymous]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> ResetPassword(ResetPasswordCommand command, CancellationToken cancellationToken)
+    {
+        await sender.Send(command, cancellationToken);
+        return NoContent();
+    }
+
     [HttpPost("change-password")]
     [ProducesResponseType<AuthResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public Task<AuthResponse> ChangePassword(ChangePasswordCommand command, CancellationToken cancellationToken) =>
+        sender.Send(command, cancellationToken);
+
+    /// <remarks>Yeni bir anahtar üretir; daha önce gösterilen kare kod geçersiz kalır.</remarks>
+    [HttpPost("two-factor/setup")]
+    [ProducesResponseType<TwoFactorSetup>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public Task<TwoFactorSetup> SetUpTwoFactor(CancellationToken cancellationToken) =>
+        sender.Send(new SetUpTwoFactorCommand(), cancellationToken);
+
+    [HttpPost("two-factor/enable")]
+    [ProducesResponseType<AuthResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public Task<AuthResponse> EnableTwoFactor(EnableTwoFactorCommand command, CancellationToken cancellationToken) =>
         sender.Send(command, cancellationToken);
 }

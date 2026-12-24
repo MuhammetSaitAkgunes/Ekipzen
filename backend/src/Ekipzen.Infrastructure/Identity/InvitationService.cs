@@ -60,9 +60,7 @@ public sealed class InvitationService(
 
     private EmailMessage Compose(PlatformUser user, string companyName, string token)
     {
-        // Token "?" yerine "#" ardında: tarayıcı bu kısmı sunucuya göndermez, erişim günlüğüne düşmez.
-        var link = $"{configuration["App:BaseUrl"]!.TrimEnd('/')}/davet"
-            + $"#email={Uri.EscapeDataString(user.Email!)}&token={Uri.EscapeDataString(token)}";
+        var link = AccountLink.Create(configuration, "davet", user.Email!, token);
 
         return new EmailMessage(
             user.Email!,

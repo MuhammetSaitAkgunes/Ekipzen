@@ -9,4 +9,12 @@ namespace Ekipzen.Infrastructure.Platform;
 public sealed class PlatformUser : IdentityUser
 {
     public required string DisplayName { get; set; }
+
+    /// <summary>
+    /// Hatalı doğrulama kodları parolanınkinden ayrı sayılır: parolayı e-postayla sıfırlamak kod
+    /// denemelerinin kilidini açmamalı.
+    /// </summary>
+    public int TwoFactorFailedCount { get; set; }
+
+    public DateTimeOffset? TwoFactorLockoutEnd { get; set; }
 }

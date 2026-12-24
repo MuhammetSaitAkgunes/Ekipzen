@@ -71,16 +71,26 @@ public static class DependencyInjection
 
                 options.Lockout.MaxFailedAccessAttempts = 5;
                 options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
+
+                options.Tokens.PasswordResetTokenProvider = PasswordResetTokenProvider.ProviderName;
             })
             .AddErrorDescriber<TurkishIdentityErrorDescriber>()
             .AddEntityFrameworkStores<PlatformDbContext>()
-            .AddTokenProvider<InvitationTokenProvider>(InvitationTokenProvider.ProviderName);
+            .AddUserStore<PlatformUserStore>()
+            .AddTokenProvider<InvitationTokenProvider>(InvitationTokenProvider.ProviderName)
+            .AddTokenProvider<PasswordResetTokenProvider>(PasswordResetTokenProvider.ProviderName)
+            .AddTokenProvider<AuthenticatorTokenProvider<PlatformUser>>(TokenOptions.DefaultAuthenticatorProvider);
 
         // OWASP'ın PBKDF2-HMAC-SHA512 önerisi; çerçevenin varsayılanı bunun yarısıdır.
         services.Configure<PasswordHasherOptions>(options => options.IterationCount = 210_000);
 
         services.AddScoped<PasswordVerifier>();
+        services.AddScoped<TwoFactorCodes>();
+        services.AddScoped<ITwoFactorService, TwoFactorService>();
         services.AddScoped<IInvitationService, InvitationService>();
+        services.AddScoped<IPasswordResetService, PasswordResetService>();
+        services.AddSingleton<PasswordResetMailer>();
+        services.AddHostedService(provider => provider.GetRequiredService<PasswordResetMailer>());
         services.AddScoped<IAccessManager, AccessManager>();
     }
 

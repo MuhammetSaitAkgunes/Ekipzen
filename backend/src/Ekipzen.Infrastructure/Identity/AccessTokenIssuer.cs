@@ -1,17 +1,18 @@
 using System.Security.Claims;
 using System.Text;
+using Ekipzen.Application.Common;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
 namespace Ekipzen.Infrastructure.Identity;
 
-/// <summary>Erişim token'ı yalnız kişinin kimliğini taşır; firma, rol, ad ve e-posta içine yazılmaz.</summary>
+/// <summary>Erişim token'ı yalnız kişinin kimliğini ve oturum numarasını taşır; firma, rol, ad ve e-posta içine yazılmaz.</summary>
 public sealed class AccessTokenIssuer(IOptions<JwtOptions> options, TimeProvider clock)
 {
     private readonly JwtOptions _options = options.Value;
 
-    public (string Token, DateTime ExpiresAtUtc) Issue(string userId)
+    public (string Token, DateTime ExpiresAtUtc) Issue(UserSession session)
     {
         var now = clock.GetUtcNow().UtcDateTime;
         var expiresAtUtc = now.AddMinutes(_options.AccessTokenMinutes);
@@ -20,7 +21,11 @@ public sealed class AccessTokenIssuer(IOptions<JwtOptions> options, TimeProvider
         {
             Issuer = _options.Issuer,
             Audience = _options.Audience,
-            Subject = new ClaimsIdentity([new Claim(JwtRegisteredClaimNames.Sub, userId)]),
+            Subject = new ClaimsIdentity(
+            [
+                new Claim(JwtRegisteredClaimNames.Sub, session.UserId),
+                new Claim(JwtRegisteredClaimNames.Sid, session.SessionId.ToString()),
+            ]),
             IssuedAt = now,
             NotBefore = now,
             Expires = expiresAtUtc,

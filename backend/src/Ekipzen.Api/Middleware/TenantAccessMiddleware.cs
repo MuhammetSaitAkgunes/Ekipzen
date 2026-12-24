@@ -17,7 +17,7 @@ public sealed class TenantAccessMiddleware(RequestDelegate next)
         {
             var tenantId = Convert.ToInt32(
                 context.Request.RouteValues[TenantRoute.IdParameter], CultureInfo.InvariantCulture);
-            await gate.EnterAsync(user.RequiredUserId, tenantId, context.RequestAborted);
+            await gate.EnterAsync(user.RequiredSession, tenantId, context.RequestAborted);
         }
 
         await next(context);

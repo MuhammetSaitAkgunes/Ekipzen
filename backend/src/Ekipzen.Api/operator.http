@@ -56,3 +56,15 @@ Content-Type: application/json
 {
   "email": "mehmet@ornek.test"
 }
+
+### Telefonunu kaybeden kişinin iki adımlı girişini sıfırlama
+# Göndermeden önce kişiyi, bu istekle gelen numaradan değil sizde önceden kayıtlı numaradan arayın.
+# Eski telefon geçersiz olur, kişinin bütün oturumları kapanır. Kişi parolasıyla girip yeni telefonunu
+# kurana kadar hiçbir firmaya ulaşamaz. Telefon çalındıysa kişi önce parolasını sıfırlasın.
+POST {{adres}}/api/operator/kisiler/iki-adimli-giris/sifirla
+X-Operator-Key: {{$processEnv EKIPZEN_OPERATOR_KEY}}
+Content-Type: application/json
+
+{
+  "email": "mehmet@ornek.test"
+}

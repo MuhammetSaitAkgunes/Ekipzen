@@ -22,7 +22,8 @@ public sealed class PasswordVerifier(
 
     /// <summary>
     /// Hesap yoksa da bir parola özeti hesaplanır; yanıt süresi hesabın var olup olmadığını
-    /// ele vermesin. Doğru parolada kişi satırı çağıranın işlemi bitene kadar kilitli kalır.
+    /// ele vermesin. Doğru parolada kişi satırı çağıranın işlemi bitene kadar kilitli kalır ve
+    /// <paramref name="user"/> kilitten sonraki haliyle tazelenir.
     /// </summary>
     public async Task<bool> VerifyAsync(PlatformUser? user, string password, CancellationToken cancellationToken)
     {
@@ -39,7 +40,13 @@ public sealed class PasswordVerifier(
             return false;
         }
 
-        return await ClearFailuresIfStillValidAsync(user.Id, hash, cancellationToken);
+        if (!await ClearFailuresIfStillValidAsync(user.Id, hash, cancellationToken))
+        {
+            return false;
+        }
+
+        await db.Entry(user).ReloadAsync(cancellationToken);
+        return true;
     }
 
     private async Task CountFailureAsync(string userId, CancellationToken cancellationToken)
