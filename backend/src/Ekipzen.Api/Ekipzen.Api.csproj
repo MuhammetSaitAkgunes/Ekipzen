@@ -16,4 +16,26 @@
     <ProjectReference Include="..\Ekipzen.Infrastructure\Ekipzen.Infrastructure.csproj" />
   </ItemGroup>
 
+  <!-- Geliştiricinin yerel anahtarları, e-postaları ve ayarları yayın paketine girmez. -->
+  <ItemGroup>
+    <Content Remove="App_Data/**" />
+    <None Remove="App_Data/**" />
+    <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
+  <Target Name="PublishFrontend" AfterTargets="ComputeFilesToPublish" Condition="'$(BuildFrontendForPublish)' == 'true'">
+    <PropertyGroup>
+      <FrontendRoot>$(MSBuildProjectDirectory)/../../../frontend</FrontendRoot>
+    </PropertyGroup>
+    <Exec WorkingDirectory="$(FrontendRoot)" Command="npm ci" />
+    <Exec WorkingDirectory="$(FrontendRoot)" Command="npm run build" />
+    <ItemGroup>
+      <FrontendFile Include="$(FrontendRoot)/dist/**/*" />
+      <ResolvedFileToPublish Include="@(FrontendFile)">
+        <RelativePath>wwwroot/%(RecursiveDir)%(Filename)%(Extension)</RelativePath>
+        <CopyToPublishDirectory>Always</CopyToPublishDirectory>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
+
 </Project>
