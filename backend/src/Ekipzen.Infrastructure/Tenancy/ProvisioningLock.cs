@@ -5,8 +5,8 @@ using Microsoft.Data.SqlClient;
 namespace Ekipzen.Infrastructure.Tenancy;
 
 /// <summary>
-/// Aynı veritabanı için ikinci bir kurulumun araya girmesini önler. Kilit platform veritabanındaki
-/// bağlantıya bağlıdır: uygulama kapanırsa kendiliğinden kalkar, geride kilitli kurulum kalmaz.
+/// Aynı veritabanında kurulum ve tablo güncellemesi birbirinin arasına giremez. Kilit platform veritabanındaki
+/// bağlantıya bağlıdır: uygulama kapanırsa kendiliğinden kalkar, geride kilitli veritabanı kalmaz.
 /// </summary>
 internal sealed class ProvisioningLock : IAsyncDisposable
 {
@@ -53,7 +53,7 @@ internal sealed class ProvisioningLock : IAsyncDisposable
 
         if ((int)result.Value < 0)
         {
-            throw new ConflictException("Bu veritabanı için bir kurulum şu an sürüyor.");
+            throw new ConflictException("Bu veritabanında bir kurulum ya da güncelleme şu an sürüyor.");
         }
     }
 }

@@ -223,7 +223,9 @@ public sealed class KurulumTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFik
                 ["ConnectionStrings:PlatformConnection"] = baglanti.ConnectionString,
             }).Build();
 
-            var dogrula = () => new TenantDatabase(new TenantConnectionStrings(ayar)).EnsureUsableAsync(
+            var dogrula = () => new TenantDatabase(
+                new TenantConnectionStrings(ayar),
+                fikstur.Kimlik.Uygulama.Services.GetRequiredService<IServiceScopeFactory>()).EnsureUsableAsync(
                 new Tenant
                 {
                     Name = "Deneme",

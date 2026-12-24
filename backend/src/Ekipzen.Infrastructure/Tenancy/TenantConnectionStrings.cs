@@ -18,4 +18,11 @@ public sealed class TenantConnectionStrings(IConfiguration configuration)
     public string For(string databaseName) =>
         new SqlConnectionStringBuilder(Platform) { InitialCatalog = databaseName, ConnectRetryInterval = 1 }
             .ConnectionString;
+
+    /// <remarks>
+    /// Operatör işleri için. Havuz, açılamayan bağlantının hatasını bir süre saklar; sorunu giderip hemen
+    /// yeniden deneyen operatör eski hatayı görürdü.
+    /// </remarks>
+    public string ForSingleUse(string databaseName) =>
+        new SqlConnectionStringBuilder(For(databaseName)) { Pooling = false }.ConnectionString;
 }

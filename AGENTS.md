@@ -51,6 +51,10 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
   hiç oluşmaz. `TenantId`'yi uygulama kodu yazmaz, bağlam damgalar.
 - Firma veritabanının sahibi, içindeki damgadır (`Tenant.DatabaseStamp`); veritabanı adına ya da firma
   numarasına güvenilmez.
+- Kurulu firmanın tablolarını yalnız operatörün isteği taşır (`ITenantUpgrader`); uygulama açılırken kendisi taşımaz.
+  Tabloları geride olan firma kapıda kapalıdır. Firma migration'ı `suppressTransaction` kullanmaz: yarıda kalırsa
+  geri alınabilmeli.
+- Kapıdan sonra kopan veritabanı bağlantısı 503'e yalnız `TenantAccessMiddleware` içinde çevrilir; uç kendisi yakalamaz.
 - `Platform` bölümü (kullanıcı, firma, erişim, oturum) ayrı bir veritabanıdır ve özlük kodunu
   tanımaz. Firma veritabanında hesap tutulmaz. Aktif firma oturumda değil adrestedir.
 - Erişim token'ı yalnız kişinin kimliğini ve oturum numarasını taşır; firma, rol, ad ve e-posta eklenmez. Hesap yalnız

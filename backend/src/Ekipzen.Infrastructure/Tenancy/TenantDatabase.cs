@@ -4,6 +4,8 @@ using FluentValidation;
 using FluentValidation.Results;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Ekipzen.Infrastructure.Tenancy;
 
@@ -12,7 +14,7 @@ namespace Ekipzen.Infrastructure.Tenancy;
 /// özelliğinde (extended property) durur: tablolar kurulmadan önce, tek adımda yazılabilir.
 /// Kurulum bundan sonra kesilirse veritabanının kime ait olduğu bellidir.
 /// </summary>
-public sealed class TenantDatabase(TenantConnectionStrings connections)
+public sealed class TenantDatabase(TenantConnectionStrings connections, IServiceScopeFactory scopes)
 {
     private const string Collation = "Turkish_CI_AS";
     private const string StampProperty = "Ekipzen.DatabaseStamp";
@@ -22,6 +24,12 @@ public sealed class TenantDatabase(TenantConnectionStrings connections)
 
     /// <summary>SQL Server bu ağırlıktan başlayarak hatayla birlikte bağlantıyı da keser.</summary>
     private const byte ConnectionEndingSeverity = 20;
+
+    /// <summary>
+    /// Dolu bir tabloyu değiştirmek SqlClient'ın varsayılan 30 saniyesini aşabilir; süre dolunca geri
+    /// alınan taşıma, yeniden denendiğinde de aynı yerde kalırdı.
+    /// </summary>
+    private static readonly TimeSpan MigrationCommandTimeout = TimeSpan.FromMinutes(5);
 
     /// <summary>
     /// Kurulumun bu veritabanında başlayabileceğini ya da sürebileceğini doğrular, hiçbir şey yazmaz.
@@ -53,7 +61,8 @@ public sealed class TenantDatabase(TenantConnectionStrings connections)
     /// <summary>Damgayı ve eksik tabloları yazar. Tekrar çağrılabilir.</summary>
     public async Task InstallAsync(Tenant tenant, CancellationToken cancellationToken)
     {
-        await using var db = Open(tenant);
+        await using var scope = OpenScope(connections.For(tenant.DatabaseName), tenant);
+        var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
         if (await ReadStampAsync(db, cancellationToken) is null)
         {
             await db.Database.ExecuteSqlAsync(
@@ -64,18 +73,35 @@ public sealed class TenantDatabase(TenantConnectionStrings connections)
         await db.Database.MigrateAsync(cancellationToken);
     }
 
+    /// <summary>
+    /// Kurulu firmanın tablolarını bu sürüme taşır ve uygulanan migration'ları döner; eksik yoksa boş liste.
+    /// Damgası tutmayan veritabanına hiçbir şey yazmaz. Yarıda kalırsa yeniden çağrılınca kalanı uygular.
+    /// </summary>
+    public async Task<IReadOnlyList<string>> UpgradeAsync(Tenant tenant, CancellationToken cancellationToken)
+    {
+        await using var scope = OpenScope(connections.ForSingleUse(tenant.DatabaseName), tenant);
+        var db = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
+
+        // Bağlantı baştan sona açık kalır: tabloları değişen veritabanı, damgası okunanın ta kendisidir.
+        await db.Database.OpenConnectionAsync(cancellationToken);
+        var pending = await ReadPendingMigrationsAsync(tenant, db, cancellationToken);
+        if (pending.Count > 0)
+        {
+            db.Database.SetCommandTimeout(MigrationCommandTimeout);
+            await db.Database.MigrateAsync(cancellationToken);
+        }
+
+        return pending;
+    }
+
     /// <summary>Çalışan firmanın veritabanı gerçekten onun mu ve tabloları bu sürüme uygun mu?</summary>
     public async Task EnsureReadyAsync(Tenant tenant, CancellationToken cancellationToken)
     {
-        await using var db = Open(tenant);
+        await using var scope = OpenScope(connections.For(tenant.DatabaseName), tenant);
+        await using var db = QuietContext(scope.ServiceProvider);
         try
         {
-            if (await ReadStampAsync(db, cancellationToken) != StampOf(tenant))
-            {
-                throw new TenantUnavailableException(tenant.Id, "veritabanının damgası bu firmanın değil");
-            }
-
-            if ((await db.Database.GetPendingMigrationsAsync(cancellationToken)).Any())
+            if ((await ReadPendingMigrationsAsync(tenant, db, cancellationToken)).Count > 0)
             {
                 throw new TenantUnavailableException(tenant.Id, "veritabanının şeması bu sürümün gerisinde");
             }
@@ -119,23 +145,40 @@ public sealed class TenantDatabase(TenantConnectionStrings connections)
             $"SELECT CONVERT(nvarchar(36), value) AS Value FROM sys.extended_properties WHERE class = 0 AND name = {StampProperty}")
             .ToListAsync(cancellationToken)).SingleOrDefault();
 
-    private TenantDbContext Open(Tenant tenant)
+    private static async Task<IReadOnlyList<string>> ReadPendingMigrationsAsync(
+        Tenant tenant, TenantDbContext db, CancellationToken cancellationToken)
     {
-        var connectionString = connections.For(tenant.DatabaseName);
-        var current = new CurrentTenant();
-        current.Select(tenant.Id, connectionString);
+        if (await ReadStampAsync(db, cancellationToken) != StampOf(tenant))
+        {
+            throw new TenantUnavailableException(tenant.Id, "veritabanının damgası bu firmanın değil");
+        }
 
-        var options = new DbContextOptionsBuilder<TenantDbContext>();
-        options.UseTenantDatabase(connectionString);
-        return new TenantDbContext(options.Options, current);
+        return [.. await db.Database.GetPendingMigrationsAsync(cancellationToken)];
+    }
+
+    /// <summary>Denetimsiz bağlanır; bağlamın ayarları, isteklerin kullandığıyla aynıdır.</summary>
+    private AsyncServiceScope OpenScope(string connectionString, Tenant tenant)
+    {
+        var scope = scopes.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<CurrentTenant>().Select(tenant.Id, connectionString);
+        return scope;
+    }
+
+    /// <summary>
+    /// EF'in günlüğüne yazmayan bağlam. Yoklama her istekte çalışır; açılamayan firmayı zaten onu açmaya
+    /// çalışan kod, firma numarasıyla ve kendi seçtiği düzeyde yazar.
+    /// </summary>
+    private static TenantDbContext QuietContext(IServiceProvider services)
+    {
+        var options = new DbContextOptionsBuilder<TenantDbContext>(
+            services.GetRequiredService<DbContextOptions<TenantDbContext>>());
+        options.UseLoggerFactory(NullLoggerFactory.Instance);
+        return new TenantDbContext(options.Options, services.GetRequiredService<CurrentTenant>());
     }
 
     private async Task<DatabaseState?> ReadStateAsync(string databaseName, CancellationToken cancellationToken)
     {
-        // Havuz, açılamayan bağlantının hatasını bir süre saklar; yetkiyi verip hemen yeniden
-        // deneyen operatör eski hatayı görürdü.
-        var connectionString = new SqlConnectionStringBuilder(connections.For(databaseName)) { Pooling = false };
-        await using var connection = new SqlConnection(connectionString.ConnectionString);
+        await using var connection = new SqlConnection(connections.ForSingleUse(databaseName));
         try
         {
             await connection.OpenAsync(cancellationToken);

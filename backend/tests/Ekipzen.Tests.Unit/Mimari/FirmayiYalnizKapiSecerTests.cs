@@ -17,8 +17,8 @@ public sealed class FirmayiYalnizKapiSecerTests
     [InlineData(typeof(TenantAccessGate), Kayit, "TenantAccessMiddleware", nameof(AccessibleCompanies))]
     [InlineData(typeof(CurrentAccess), Kayit, nameof(TenantAccessGate))]
     [InlineData(typeof(CurrentTenant), Kayit, nameof(TenantSelector), nameof(TenantDatabase), nameof(TenantDbContextFactory))]
-    [InlineData(typeof(TenantConnectionStrings), Kayit, nameof(TenantSelector), nameof(TenantDatabase), nameof(TenantProvisioner))]
-    [InlineData(typeof(TenantDatabaseOptions), Kayit, nameof(TenantDatabase), nameof(TenantDbContextFactory))]
+    [InlineData(typeof(TenantConnectionStrings), Kayit, nameof(TenantSelector), nameof(TenantDatabase), nameof(TenantProvisioner), nameof(TenantUpgrader))]
+    [InlineData(typeof(TenantDatabaseOptions), Kayit, nameof(TenantDbContextFactory))]
     public void YalnizBunlarKullanir(Type tip, params string[] kullananlar) =>
         TipBasvurulari.Kullanan(tip).Should().BeEquivalentTo(kullananlar);
 }
