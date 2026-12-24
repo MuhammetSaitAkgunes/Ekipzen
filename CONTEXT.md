@@ -1,0 +1,135 @@
+# CONTEXT.md — Ekipzen
+
+> Bu dosya projenin tek bağlam kaynağıdır. Projeye yeni katılan bir kişi ya da araç (Claude, Dots vb.) önce burayı okur.
+> Üst bölüm (1-6) her zaman BUGÜNÜ anlatır ve gerektikçe yeniden yazılır.
+> Alt bölüm (7) karar günlüğüdür: sadece eklenir, hiç silinmez.
+> Bu, herkese açık depo kopyasıdır; ticari satırlar bilerek çıkarılmıştır.
+
+Son güncelleme: 2026-12-24
+
+---
+
+## 1. Amaç
+Mali müşavirler ve müşteri firmaları arasında personel verisinin WhatsApp, e-posta, telefon ve Excel ile dağınık toplanmasını bitirmek. Bugün bu iş bir müşavir ofisinde ayda yaklaşık bir personel-haftası sürüyor. Ekipzen, firmaların personel özlük bilgilerini düzenli, kategorili bir web arşivinde tutmasını ve müşavirin bu veriye tek yerden erişmesini sağlar.
+
+## 2. Kapsam
+**Kapsamda:**
+- Kategorili, web arşivi tarzında özlük (personel dosyası) takibi
+- Firma bazlı kurulum ve müşavire yetki verme
+- Bordro hesaplama motoru: ikincil modül, kontrollü geçişle
+
+**Kapsam dışı (bilinçli olarak yapmıyoruz):**
+- Büyük İK paketleriyle her alanda rekabet etmek
+- Bordroyu ürünün merkezine koymak
+
+**Pilot asgari seti (KİLİTLİ, 2026-12-24):**
+1. Firma ve personel kaydı, müşavirin Excel'inden toplu aktarım
+2. Personel başına kategorili özlük arşivi
+3. Eksik belge listesi: hangi firmada kimin neyi eksik, tek ekranda
+4. Yetki: firma yalnız kendini, müşavir yetkili olduğu firmaları görür
+5. Son tarihi olan belgeler için süre dolmadan bildirim
+6. İcra kaydı: yazının kendisi + bordronun sonra okuyacağı alanlar (dosya no, tebliğ tarihi, borç tutarı, kesinti türü ve oranı, sıra, durum)
+
+**Pilotta yapılmayacaklar (sonraya kaldı):** bordro motoru ve icra kesintisinin bordroya otomatik akması, personelin kendi girişi, yeni arayüz tasarımı, izin, puantaj ve Luca dosyası. Yeni fikirler de bu listeye eklenir, pilota değil.
+
+## 3. Özellikler
+Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://claude.ai/artifact/ABL2WKxJBqU5vj5L9ptCzo
+
+| Özellik | Yeni depo | Arşiv | Not |
+|---|---|---|---|
+| 1. Kayıt ve Excel aktarımı | Yok | Yarım | Hazıra en yakın; yalnız kendi şablonunu okuyor |
+| 2. Özlük arşivi | Yok | Yarım | Dosya işi var; kategori ve geçerlilik tarihi yok |
+| 3. Eksik belge listesi | Yok | Yarım, zayıf | Kayıt elle açılıyor, dosyayla bağı yok |
+| 4. Yetki | Tabloları var, giriş ve kontrol yok | Firma tarafı var, müşavir yok | En büyük iş; bir e-posta tek firmaya bağlı |
+| 5. Süre bildirimi | Yok | Yarım, zayıf | Tarihi izleyen iş yok |
+| 6. İcra kaydı | Yok | Yok | Sıfırdan |
+| TenantId | Yok | Var | Pixmod ortak çekirdeğinde tasarlanacak |
+| Bordro motoru | Yok | Var | Pilottan sonra, ikincil modül |
+
+## 4. Mimari ve teknoloji
+- Dil / framework: .NET 10 (LTS)
+- Depolar: `Ekipzen` (yeni, yalnız iskelet) ve `Ekipzen-arsiv` (.NET 9, parça alınacak kaynak). Teknik yol haritası: yeni depoda `docs/plans/2026-12-15-ekipzen-yeni-proje.md`
+- Veritabanı: her müşteri firma için ayrı veritabanı
+- Kimlik ve yetki (plan: https://claude.ai/artifact/5eQztYfwz3SoJKSDKHkWr5): kullanıcı, firma ve erişim kaydı platform veritabanında; firma veritabanında hesap yok; aktif firma oturumda değil adreste; erişim her istekte kontrol edilir
+- Hassas veri: TC, IBAN, sağlık notu ve sağlık dosyaları uygulamada şifrelenir; TC araması anahtarlı özetle, yalnız tam 11 hane
+- Barındırma: Turhost Windows hosting ile başlanır (10 veritabanı sınırı; biri platforma gider, en fazla 9 firma). Zorunluluk değil; öneri: 8. veritabanında VPS'e geçiş değerlendirilir.
+- Mevzuat (öneri, bordro modülü için): oranlar ve tutarlar kodda değil, yürürlük tarihli veri olarak durur; hesap kuralları da tarihli sürümlenir. Akış: resmî kaynak takibi, değişiklik taslağı, bizim onayımız, Luca sonuçlarıyla karşılaştırma testi, yayın.
+- Kütüphaneler: MediatR, QuestPDF vb. mevcut ücretsiz sürümlerde kalacak, gerçekten gerekmedikçe ücretli sürüme geçilmeyecek
+- Arayüz: yeniden tasarıma açık
+
+## 5. Prensipler ve kalite standartları
+- "Bitti" tanımı: kabul testi SQL 2019'da yeşil, derleme uyarısız, karar bu dosyada
+- Kod standartları: her kabul ölçütüne en az bir test, metot karmaşıklığı en çok 10, döngü içinde sorgu yok (tek istisna firmalar arası okuma)
+- Yapmayacaklarımız: kapsamı büyütmek için pilotu geciktirmek
+
+## 6. Şu anki durum
+- **Konum:** şimdilik Pixmod'un bir modülü olarak sunulur. Firmaları biz kurarız. Müşavir erişimini biz açarız; firmanın onayı zorunludur, onay veren kişi ve tarih kayda geçer.
+- **Pilot:** bir mali müşavir ofisinde ve birkaç firmayla açılacak.
+- **Şu an üzerinde çalışılan:** teknik planın 1. adımı, platform veritabanı, `faz1/platform-veritabani` dalında incelemede.
+- **Sıradaki adım:** 1. adımın incelenmesi, sonra 2. adım (kimlik ve oturum). 3. adımdan önce Turhost'un cevapları gerekiyor; sorular 24 Aralık'ta gönderildi.
+- **Gerçek veriden önce şart (öneri):** iki adımlı giriş, firma silme, Turhost cevapları, yedekten dönüş denemesi.
+- **Açık sorular:**
+  - TenantId (kod incelemesinin cevabı): girişi doğru veritabanına ve klasöre yönlendirir, yanlış bağlantıda ikinci savunma katmanıdır, ileride birkaç firmayı tek veritabanında tutma yolunu açık bırakır. Müşavir yetkisini tek başına çözmez.
+  - Yeni depo herkese açık ve MIT lisanslı; iş kodu girmeden gizli yapılması önerildi
+  - Turhost: .NET 10 kurulu mu, bir SQL kullanıcısı bütün veritabanlarına erişiyor mu, web klasörü dışında kalıcı klasör var mı, boşta uygulama uyutuluyor mu?
+
+---
+
+## 7. Karar günlüğü
+> Kural: kayıt başına en fazla 3-4 satır. En yeni kayıt en üste.
+
+### 2026-12-24 — Platform veritabanının biçimi (1. adım)
+- **Ne yapıldı:** kullanıcı, firma, erişim ve oturum tabloları yazıldı. Onaysız müşavir erişimini hem kod hem veritabanı reddeder; kapatılan erişim silinmez.
+- **Neden:** kural kodda unutulsa bile veritabanında kalır; erişim geçmişi ve onay kanıt olur.
+- **Alternatif / ödün:** arşivdeki firma kısa adı (slug) alınmadı, çünkü adreste firma numarası var. Silme durumları firma silmeyle gelir.
+
+### 2026-12-24 — Teknik plan onaylandı, 1. adım başladı
+- **Ne yapıldı:** herkesin tek hesabı ve firma başına erişim kaydı olan yedi adımlı plan kabul edildi; kod standartları da planla birlikte geçerli.
+- **Neden:** müşavir tek girişle yalnız yetkili olduğu firmalara ulaşır; yetki sona kalsa öteki ekranlar yeniden yazılırdı.
+- **Alternatif / ödün:** arşivin giriş kodu olduğu gibi alınamaz, uyarlanır.
+
+### 2026-12-24 — Müşavir erişiminde firma onayı zorunlu
+- **Ne yapıldı:** erişimi biz açarız, ama firmanın yazılı onayı, onay veren kişi ve tarih olmadan açılmaz.
+- **Neden:** firma sonradan itiraz ederse elde kayıt olur.
+- **Alternatif / ödün:** firma başına bir form.
+
+### 2026-12-24 — Pilotta 24 Aralık listesi geçerli
+- **Ne yapıldı:** 15 Aralık planı ("ay sonu kapanışı") yerine 24 Aralık'ın altı maddesi pilotun tanımı oldu. İzin, puantaj ve Luca dosyası pilottan sonraya kaldı.
+- **Neden:** liste daha küçük.
+- **Alternatif / ödün:** müşavirin Luca'ya elle giriş süresi pilotta kısalmaz.
+
+### 2026-12-24 — Pilot listesi kilitlendi
+- **Ne yapıldı:** pilot altı maddeyle sabitlendi: kayıt ve toplu aktarım, özlük arşivi, eksik belge listesi, yetki, süre bildirimi, icra kaydı.
+- **Neden:** küçük ilk adım; müşavirin bu haliyle kullanacağı öngörülüyor.
+- **Alternatif / ödün:** icranın bordroya otomatik akması bordro modülüne kaldı; alanlar şimdiden ayrı tutuluyor.
+
+### 2026-12-24 — Küçük başlangıç, 10 veritabanı sınırı yeterli
+- **Ne yapıldı:** başlangıçta 10 veritabanı sınırını aşmaya çalışmıyoruz; VPS'e hemen geçme önerisi bırakıldı.
+- **Neden:** ilk adımları küçük tutmak daha tutarlı ve verimli.
+
+### 2026-12-24 — Mevzuat takibi bizim sorumluluğumuz
+- **Ne yapıldı:** mevzuat değişikliklerini müşteriye ya da müşavire bırakmadan Ekipzen'in çözmesine karar verildi. Yöntem henüz öneri (bölüm 4).
+- **Neden:** değişiklik bordro hesabını doğrudan etkiliyor.
+
+### 2026-12-24 — Barındırma serbest, pilotun ilk dört maddesi uygun
+- **Ne yapıldı:** Turhost zorunluluk olmaktan çıktı. Pilotun ilk dört maddesi kabul edildi; süre bildirimi ve icra kaydı istendi.
+- **Neden:** Turhost yalnız geçmiş deneyim nedeniyle seçilmişti; müşavirin bu haliyle kullanacağı öngörülüyor.
+
+### 2026-12-24 — Pixmod'un ilk modülü
+- **Ne yapıldı:** Ekipzen "ana ürün" değil, Pixmod'un ilk modülü ve giriş kapısı olarak konumlandı. TenantId Pixmod ortak çekirdeğine taşınacak.
+- **Neden:** diğer modüllerle aynı çekirdeği paylaşarak birlikte çalışabilmesi.
+
+### 2026-12 — Kapsam daraltma
+- **Ne yapıldı:** Ekipzen, büyük rakiplerle yarışan geniş bir üründen, doğrudan bir sorunu çözen küçük bir ürüne daraltıldı.
+- **Neden:** geniş kapsam geliştirme maliyetini ve süresini kaldırılamayacak kadar artırıyordu.
+- **Asıl hedef:** hızlı ticarileşme, önce mentor müşavirin ofisinde pilot.
+
+### 2026-12 — Bordro ikincil modül
+- **Ne yapıldı:** bordro motoru merkezden çıkarılıp ikincil modül yapıldı.
+- **Neden:** özlük arşivi asıl acıyı çözüyor; bordro müşavirde zaten Luca ile yapılıyor.
+- **Alternatif / ödün:** müşavirin önerisiyle tamamen atılmadı, kontrollü geçişle eklenecek.
+
+### 2026-12 — Teknoloji ve barındırma
+- **Ne yapıldı:** .NET 10, Turhost Windows hosting, firma başına ayrı veritabanı seçildi.
+- **Neden:** mevcut bilgi birikimi, düşük başlangıç maliyeti, veri ayrımı.
+- **Alternatif / ödün:** 10 veritabanı sınırı; ileride VPS'e geçiş.
