@@ -1,0 +1,74 @@
+using Ekipzen.Domain.Platform;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+
+namespace Ekipzen.Infrastructure.Platform;
+
+/// <summary>
+/// Platform veritabanı: kullanıcı, firma, erişim ve oturum. Firmaların özlük verisini tanımaz;
+/// ileride Pixmod ortak çekirdeğine taşınacak parça budur.
+/// </summary>
+public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> options)
+    : IdentityUserContext<PlatformUser>(options)
+{
+    public DbSet<Tenant> Tenants => Set<Tenant>();
+
+    public DbSet<TenantAccess> TenantAccesses => Set<TenantAccess>();
+
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
+    protected override void OnModelCreating(ModelBuilder builder)
+    {
+        base.OnModelCreating(builder);
+
+        ConfigureUser(builder);
+        ConfigureTenant(builder);
+        ConfigureTenantAccess(builder);
+        ConfigureRefreshToken(builder);
+    }
+
+    private static void ConfigureUser(ModelBuilder builder) => builder.Entity<PlatformUser>(user =>
+    {
+        user.Property(u => u.DisplayName).HasMaxLength(128);
+        user.Property(u => u.Email).IsRequired();
+        user.Property(u => u.NormalizedEmail).IsRequired();
+
+        // Identity bu indeksi benzersiz kurmaz; bir kişinin tek hesabı olması buna dayanır.
+        user.HasIndex(u => u.NormalizedEmail).HasDatabaseName("EmailIndex").IsUnique();
+    });
+
+    private static void ConfigureTenant(ModelBuilder builder) => builder.Entity<Tenant>(tenant =>
+    {
+        tenant.Property(t => t.Name).HasMaxLength(200);
+        tenant.Property(t => t.Status).HasConversion<string>().HasMaxLength(32);
+
+        // Turkish_CI_AS'ta "i" ile "I" farklı harftir, Türkçe olmayan bir sunucuda ise aynı
+        // veritabanını gösterir. Bu harmanlama ikisini aynı sayar.
+        tenant.Property(t => t.DatabaseName).HasMaxLength(128).UseCollation("Latin1_General_100_CI_AS");
+        tenant.HasIndex(t => t.DatabaseName).IsUnique();
+    });
+
+    private static void ConfigureTenantAccess(ModelBuilder builder) => builder.Entity<TenantAccess>(access =>
+    {
+        access.Property(a => a.Role).HasConversion<string>().HasMaxLength(32);
+        access.Property(a => a.ConsentGivenBy).HasMaxLength(200);
+
+        // Koşul rolü değil istisnayı adlandırır: ileride eklenecek bir rol de onaysız yazılamaz.
+        access.ToTable(table => table.HasCheckConstraint(
+            "CK_TenantAccesses_Consent",
+            "[Role] = N'CompanyAdmin' OR ([ConsentGivenBy] IS NOT NULL AND LEN([ConsentGivenBy]) > 0 AND [ConsentDate] IS NOT NULL)"));
+
+        access.HasIndex(a => new { a.UserId, a.TenantId }).IsUnique().HasFilter("[RevokedAtUtc] IS NULL");
+
+        access.HasOne<PlatformUser>().WithMany().HasForeignKey(a => a.UserId).OnDelete(DeleteBehavior.Restrict);
+        access.HasOne<Tenant>().WithMany().HasForeignKey(a => a.TenantId).OnDelete(DeleteBehavior.Restrict);
+    });
+
+    private static void ConfigureRefreshToken(ModelBuilder builder) => builder.Entity<RefreshToken>(token =>
+    {
+        token.Property(t => t.TokenHash).HasMaxLength(64);
+        token.HasIndex(t => t.TokenHash).IsUnique();
+
+        token.HasOne<PlatformUser>().WithMany().HasForeignKey(t => t.UserId).OnDelete(DeleteBehavior.Cascade);
+    });
+}

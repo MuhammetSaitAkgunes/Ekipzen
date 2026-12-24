@@ -1,0 +1,21 @@
+namespace Ekipzen.Domain.Platform;
+
+/// <summary>
+/// Oturum yenileme kaydı. Firma bilgisi taşımaz: oturum yalnız kişinin kim olduğunu söyler,
+/// firma adresten okunur. Böylece iki sekmede iki firma birbirini değiştirmez.
+/// </summary>
+public sealed class RefreshToken
+{
+    public int Id { get; private set; }
+
+    public required string UserId { get; init; }
+
+    /// <summary>Ham token saklanmaz; veritabanını okuyan biri oturum açamamalı.</summary>
+    public required string TokenHash { get; init; }
+
+    public required DateTime CreatedAtUtc { get; init; }
+
+    public required DateTime ExpiresAtUtc { get; init; }
+
+    public DateTime? RevokedAtUtc { get; set; }
+}
