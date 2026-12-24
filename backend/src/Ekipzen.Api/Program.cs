@@ -50,8 +50,9 @@ try
 
     var app = builder.Build();
 
+    // Günlük en dışta: istisna yanıta çevrildikten sonraki gerçek durum kodunu yazar.
+    app.UseSerilogRequestLogging(options => options.Logger = app.Services.GetRequiredService<Serilog.ILogger>());
     app.UseExceptionHandler();
-    app.UseSerilogRequestLogging();
     app.UseWebSecurity();
     if (app.Environment.IsDevelopment())
     {

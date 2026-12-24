@@ -116,15 +116,20 @@ public sealed class KimlikFiksturu : IAsyncLifetime
     public async Task<AuthResponse> GirisAsync(string eposta, string parola = Parola) =>
         await OkuAsync(await GirisDeneAsync(eposta, parola));
 
-    public Task<HttpResponseMessage> GirisDeneAsync(string eposta, string parola) =>
-        GonderAsync("/api/auth/login", new { email = eposta, password = parola });
+    public Task<HttpResponseMessage> GirisDeneAsync(
+        string eposta, string parola, WebApplicationFactory<Program>? uygulama = null) =>
+        GonderAsync("/api/auth/login", new { email = eposta, password = parola }, uygulama: uygulama);
 
-    public Task<HttpResponseMessage> YenileAsync(string yenilemeTokeni) =>
-        GonderAsync("/api/auth/refresh", new { refreshToken = yenilemeTokeni });
+    public Task<HttpResponseMessage> YenileAsync(string yenilemeTokeni, WebApplicationFactory<Program>? uygulama = null) =>
+        GonderAsync("/api/auth/refresh", new { refreshToken = yenilemeTokeni }, uygulama: uygulama);
 
-    public async Task<HttpResponseMessage> GonderAsync(string adres, object govde, string? erisimTokeni = null)
+    public Task<HttpResponseMessage> ParolaDegistirAsync(string yeniParola, string erisimTokeni) =>
+        GonderAsync("/api/auth/change-password", new { currentPassword = Parola, newPassword = yeniParola }, erisimTokeni);
+
+    public async Task<HttpResponseMessage> GonderAsync(
+        string adres, object govde, string? erisimTokeni = null, WebApplicationFactory<Program>? uygulama = null)
     {
-        using var istemci = Uygulama.CreateClient();
+        using var istemci = (uygulama ?? Uygulama).CreateClient();
         if (erisimTokeni is not null)
         {
             istemci.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", erisimTokeni);
