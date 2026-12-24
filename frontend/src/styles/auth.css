@@ -1,0 +1,32 @@
+.ez-auth { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); background: var(--ez-bg); color: var(--ez-text-2); }
+.ez-auth__main { display: flex; flex-direction: column; gap: 2rem; padding: clamp(1.5rem, 4vw, 3rem); }
+.ez-auth__panel {
+  width: 100%; max-width: 440px; margin: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.125rem;
+  padding: clamp(1.25rem, 4vw, 2.25rem); background: var(--ez-surface); border: 1px solid var(--ez-border); border-radius: var(--r-xl);
+}
+.ez-auth__panel h1 { font-size: var(--fs-30); font-weight: 800; }
+.ez-auth__subtitle { color: var(--ez-text-3); margin-top: -0.5rem; overflow-wrap: anywhere; }
+.ez-auth__alt { font-size: var(--fs-14); color: var(--ez-text-3); }
+
+.ez-auth__aside {
+  display: flex; flex-direction: column; justify-content: center; gap: 1.75rem; padding: clamp(2rem, 6vw, 6rem);
+  background:
+    radial-gradient(38rem 22rem at 80% 10%, rgb(99 102 241 / 0.45), transparent 70%),
+    radial-gradient(34rem 22rem at 20% 85%, rgb(56 189 248 / 0.25), transparent 70%),
+    #0b1122;
+}
+.ez-auth__quote { max-width: 26rem; font-size: var(--fs-30); font-weight: 800; line-height: 1.25; letter-spacing: -0.03em; color: var(--ez-text); }
+.ez-auth__points { list-style: none; display: grid; gap: 0.75rem; }
+.ez-auth__points li { padding-left: 1.5rem; position: relative; }
+.ez-auth__points li::before { content: ""; position: absolute; left: 0; top: 0.55em; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--ez-link); }
+
+.ez-steps { display: grid; gap: 0.75rem; padding-left: 1.25rem; }
+.ez-setup-key { display: grid; justify-items: center; gap: 0.75rem; font-size: var(--fs-14); color: var(--ez-text-3); text-align: center; }
+.ez-setup-key code { font: 500 var(--fs-14)/1.6 var(--ez-font-mono); color: var(--ez-text); overflow-wrap: anywhere; }
+.ez-qr { width: 200px; height: 200px; border-radius: var(--r-md); }
+
+@media (max-width: 960px) {
+  .ez-auth { grid-template-columns: minmax(0, 1fr); }
+  .ez-auth__aside { display: none; }
+}
+.ez-auth__text { line-height: 1.6; }
