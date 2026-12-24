@@ -1,0 +1,97 @@
+using Ekipzen.Application.Common.Email;
+using Ekipzen.Application.Features.Auth;
+using Ekipzen.Infrastructure.Email;
+using Ekipzen.Infrastructure.Identity;
+using Ekipzen.Infrastructure.Platform;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
+
+namespace Ekipzen.Infrastructure;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.TryAddSingleton(TimeProvider.System);
+
+        AddPlatformDatabase(services, configuration);
+        AddIdentity(services);
+        AddSessions(services, configuration);
+        AddEmail(services, configuration);
+        return services;
+    }
+
+    private static void AddPlatformDatabase(IServiceCollection services, IConfiguration configuration)
+    {
+        var connectionString = configuration.GetConnectionString("PlatformConnection");
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            throw new InvalidOperationException("ConnectionStrings:PlatformConnection tanımlı değil.");
+        }
+
+        services.AddDbContext<PlatformDbContext>(options => options.UsePlatformDatabase(connectionString));
+    }
+
+    private static void AddIdentity(IServiceCollection services)
+    {
+        services
+            .AddIdentityCore<PlatformUser>(options =>
+            {
+                options.User.RequireUniqueEmail = true;
+
+                options.Password.RequiredLength = 12;
+                options.Password.RequireNonAlphanumeric = false;
+
+                options.Lockout.MaxFailedAccessAttempts = 5;
+                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
+            })
+            .AddErrorDescriber<TurkishIdentityErrorDescriber>()
+            .AddEntityFrameworkStores<PlatformDbContext>()
+            .AddTokenProvider<InvitationTokenProvider>(InvitationTokenProvider.ProviderName);
+
+        // OWASP'ın PBKDF2-HMAC-SHA512 önerisi; çerçevenin varsayılanı bunun yarısıdır.
+        services.Configure<PasswordHasherOptions>(options => options.IterationCount = 210_000);
+
+        services.AddScoped<PasswordVerifier>();
+        services.AddScoped<IInvitationService, InvitationService>();
+    }
+
+    private static void AddSessions(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<JwtOptions>()
+            .Bind(configuration.GetSection(JwtOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+        services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+            .Configure<IOptions<JwtOptions>>((bearer, jwt) =>
+            {
+                bearer.MapInboundClaims = false;
+                bearer.TokenValidationParameters = AccessTokenIssuer.ValidationParameters(jwt.Value);
+            });
+
+        services.AddSingleton<AccessTokenIssuer>();
+        services.AddScoped<SessionStore>();
+        services.AddScoped<IIdentityService, IdentityService>();
+    }
+
+    private static void AddEmail(IServiceCollection services, IConfiguration configuration)
+    {
+        if (!string.Equals(configuration["Email:Mode"], "smtp", StringComparison.OrdinalIgnoreCase))
+        {
+            services.AddSingleton<IEmailSender, FileOutboxEmailSender>();
+            return;
+        }
+
+        services.AddOptions<SmtpOptions>()
+            .Bind(configuration.GetSection(SmtpOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        services.AddSingleton<IEmailSender, SmtpEmailSender>();
+    }
+}

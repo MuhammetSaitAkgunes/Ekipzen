@@ -1,3 +1,11 @@
+using Ekipzen.Api.Hosting;
+using Ekipzen.Api.Middleware;
+using Ekipzen.Api.Services;
+using Ekipzen.Application;
+using Ekipzen.Application.Common;
+using Ekipzen.Infrastructure;
+using Ekipzen.Infrastructure.Platform;
+using Microsoft.AspNetCore.Authorization;
 using Serilog;
 
 Log.Logger = new LoggerConfiguration()
@@ -8,31 +16,55 @@ try
 {
     var builder = WebApplication.CreateBuilder(args);
 
-    builder.Host.UseSerilog((context, services, configuration) => configuration
-        .ReadFrom.Configuration(context.Configuration)
-        .ReadFrom.Services(services)
-        .WriteTo.Console());
+    if (!builder.Environment.IsDevelopment())
+    {
+        ProductionConfiguration.EnsureValid(builder.Configuration, builder.Environment.ContentRootPath);
+    }
+
+    // Açılış logger'ı süreçte tektir; testler aynı süreçte birden çok uygulama açar.
+    builder.Host.UseSerilog(
+        (context, services, configuration) => configuration
+            .ReadFrom.Configuration(context.Configuration)
+            .ReadFrom.Services(services)
+            .WriteTo.Console(),
+        preserveStaticLogger: true);
+
+    builder.AddPersistentKeys();
+    builder.AddWebSecurity();
+    builder.Services.AddApplication();
+    builder.Services.AddInfrastructure(builder.Configuration);
+    builder.Services.AddAuthRateLimit(builder.Configuration);
+    builder.Services.AddHttpContextAccessor();
+    builder.Services.AddScoped<ICurrentUser, CurrentUser>();
+
+    // Yetki belirtmeyi unutan yeni bir uç herkese açık değil, kapalı doğar.
+    builder.Services.AddAuthorizationBuilder()
+        .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
     builder.Services.AddProblemDetails();
+    builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
     builder.Services.AddControllers();
     builder.Services.AddEndpointsApiExplorer();
     builder.Services.AddSwaggerGen();
-
-    // Faz 1.3: platform veritabanı yoklaması buraya eklenir.
-    builder.Services.AddHealthChecks();
+    builder.Services.AddHealthChecks().AddDbContextCheck<PlatformDbContext>();
 
     var app = builder.Build();
 
     app.UseExceptionHandler();
     app.UseSerilogRequestLogging();
+    app.UseWebSecurity();
     if (app.Environment.IsDevelopment())
     {
         app.UseSwagger();
         app.UseSwaggerUI();
     }
 
+    app.UseRateLimiter();
+    app.UseAuthentication();
+    app.UseAuthorization();
+
     app.MapControllers();
-    app.MapHealthChecks("/health");
+    app.MapHealthChecks("/health").AllowAnonymous();
 
     app.Run();
 }
