@@ -1,19 +1,24 @@
 # Ekipzen
 
-Ekipzen, küçük işletmelerin izin, puantaj ve özlük evrakını ay boyunca toplayıp ay sonunda
-mali müşavire Luca'ya aktarılabilir biçimde teslim etmesini sağlayan bir **ay sonu personel
-kapanışı** ürünüdür. Bu depo, ürünün yeni projesidir (Aralık 2026).
+Ekipzen, mali müşavirler ile müşteri firmaları arasındaki personel özlük bilgisini ve evrakını
+düzenli bir web arşivinde toplar: firma kendi personelini, müşavir yetkili olduğu firmaları tek
+yerden görür. Bu depo, ürünün yeni projesidir (Aralık 2026).
+
+Güncel amaç, kapsam ve karar günlüğü `CONTEXT.md` dosyasındadır; her geliştirmede güncellenir.
+`docs/plans/2026-12-15-ekipzen-yeni-proje.md` ile çelişirse `CONTEXT.md` geçerlidir.
 
 Eski geniş kapsamlı kod `https://github.com/MuhammetSaitAkgunes/Ekipzen-arsiv.git` deposundadır.
 Arşiv **yalnız parça alınacak bir kaynaktır**: korunmaz, bu depoya bağımlılık taşımaz.
 
 ## Kapsam kuralları
 
-- Kapsam: firma yetkilisi, çalışan ve mali müşavir rolleri; izin, istisnayla puantaj, ödemeler
-  ve kesintiler, özlük arşivi, ay sonu kapanışı, Luca Excel çıktıları, müşavir portföyü.
-- Kapsam dışı (eklenmez): işe alım, risk/analitik, aksiyon merkezi, İK rehberi, bordro hesabı ve
-  pusula, ayrılış finansal hesabı, uyum modülü, abonelik tahsilatı, ekip yöneticisi rolü,
-  SMS/WhatsApp, PDKS. Bordro kontrol modu ileride arşivden hasat edilir.
+- Pilot kapsamı (24 Aralık 2026, kilitli): firma ve personel kaydı ile Excel'den toplu aktarım,
+  kategorili özlük arşivi, eksik belge listesi, yetki, süresi dolan belge bildirimi, icra kaydı.
+- Roller: firma yetkilisi ve mali müşavir. Çalışanın kendi girişi pilotta yoktur.
+- Pilottan sonraya kalanlar (şimdi eklenmez): izin, puantaj, ay sonu kapanışı, Luca dosyası,
+  bordro motoru ve icranın bordroya akması, yeni arayüz tasarımı.
+- Kapsam dışı (eklenmez): işe alım, risk/analitik, aksiyon merkezi, İK rehberi, ayrılış finansal
+  hesabı, uyum modülü, abonelik tahsilatı, ekip yöneticisi rolü, SMS/WhatsApp, PDKS.
 - `HasatKalintisiYokTests` kapsam dışı modül adlarının kodda kalmasını engeller; testi
   gevşetmek yerine kodu düzeltin.
 
@@ -33,6 +38,18 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
   silmez**: kiracı DB'si dışarıda (panel, test fikstürü, geliştirme betiği) açılır, uygulama
   doğrulayıp kurar. Her kiracı tablosunda `TenantId` ve global query filter zorunludur.
 - Kiracıyı operatör açar; self-servis kayıt yoktur.
+- `Platform` bölümü (kullanıcı, firma, erişim, oturum) ayrı bir veritabanıdır ve özlük kodunu
+  tanımaz. Firma veritabanında hesap tutulmaz. Aktif firma oturumda değil adrestedir.
+- Müşavir erişimi, firmanın yazılı onayını veren kişi ve onay tarihi olmadan açılmaz. Kural hem
+  `TenantAccess` içinde hem veritabanı kısıtındadır.
+
+## Bitti tanımı ve kod standartları
+
+- Bitti: kabul testi CI'da SQL 2019 ile yeşil, derleme uyarısız, karar `CONTEXT.md` içinde.
+- Her kabul ölçütüne en az bir test yazılır.
+- Metot karmaşıklığı en çok 10'dur; CA1502 kuralı derlemede denetler.
+- Döngü içinde veritabanı sorgusu yoktur; tek istisna firmalar arası okumadır.
+- Yorum yalnız nedeni açıklar; arşivin tarihçe yorumları taşınmaz.
 
 # Repository Workflow
 
