@@ -3,12 +3,14 @@ using System.Net.Http.Json;
 using System.Text.RegularExpressions;
 using Ekipzen.Application.Features.Access;
 using Ekipzen.Domain.Platform;
+using Ekipzen.Infrastructure.Platform;
 using Ekipzen.Tests.Integration.Hosting;
 using Ekipzen.Tests.Integration.Kimlik;
 using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Serilog.Core;
 using Serilog.Events;
@@ -153,6 +155,27 @@ public sealed partial class ErisimKapisiTests(FirmaFiksturu fikstur) : IClassFix
         await fikstur.Kimlik.IkiAdimKurAsync(eposta);
 
         (await GetirAsync(firma.Id, kodsuz.AccessToken)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    /// <summary>Kapı oturuma ve iki adımlı girişe ayrı okumalarla bakar; kurulum hangisinden önce biterse bitsin sonuç aynıdır.</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task KurulumKapininOkumalariSirasindaBiterse_KodsuzOturumFirmayaGiremez(int bekleyenOkuma)
+    {
+        var eposta = await fikstur.Kimlik.KisiAsync();
+        var firma = await fikstur.KuruluFirmaAsync(eposta: eposta);
+        var kodsuz = await fikstur.Kimlik.GirisAsync(eposta);
+        var durak = new Durak();
+        await using var uygulama = fikstur.Kimlik.YeniUygulama(servisler: s => s.ConfigureDbContext<PlatformDbContext>(o =>
+            o.AddInterceptors(new SiradakiOkumayiBekleten(durak, bekleyenOkuma))));
+
+        var istek = Task.Run(() => fikstur.Kimlik.GetirAsync($"/api/firmalar/{firma.Id}", kodsuz.AccessToken, uygulama));
+        await durak.VarildiAsync();
+        await fikstur.Kimlik.IkiAdimKurAsync(eposta);
+        durak.Birak();
+
+        (await istek).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
     [Fact]

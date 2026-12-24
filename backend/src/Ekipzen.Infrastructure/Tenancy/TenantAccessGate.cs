@@ -46,12 +46,16 @@ public sealed class TenantAccessGate(
     /// </summary>
     private async Task RequireTwoFactorAsync(UserSession session, CancellationToken cancellationToken)
     {
+        // Oturum en son okunur: iki adımlı giriş açılınca eski oturumlar kapandığı için, ondan sonra açık
+        // görülen oturum kodla girilmiştir. İki okuma tek sorguda birleştirilirse bu sıra garanti olmaz.
+        var twoFactorEnabled = await platform.Users.AnyAsync(
+            u => u.Id == session.UserId && u.TwoFactorEnabled, cancellationToken);
         if (!await sessions.IsOpenAsync(session, cancellationToken))
         {
             throw new UnauthorizedException("Oturum sona erdi, yeniden giriş yapın.");
         }
 
-        if (!await platform.Users.AnyAsync(u => u.Id == session.UserId && u.TwoFactorEnabled, cancellationToken))
+        if (!twoFactorEnabled)
         {
             throw new ForbiddenException(
                 "Firma verisine ulaşmak için önce iki adımlı girişi kurun.", ErrorCodes.TwoFactorSetupRequired);

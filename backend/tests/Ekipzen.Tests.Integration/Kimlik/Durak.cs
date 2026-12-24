@@ -64,3 +64,23 @@ internal sealed class KisiKilidiniBekleten(Durak durak) : DbCommandInterceptor
         return result;
     }
 }
+
+/// <summary>Platform veritabanındaki belli sıradaki okumayı bekletir.</summary>
+internal sealed class SiradakiOkumayiBekleten(Durak durak, int sira) : DbCommandInterceptor
+{
+    private int _okuma;
+
+    public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+        DbCommand command,
+        CommandEventData eventData,
+        InterceptionResult<DbDataReader> result,
+        CancellationToken cancellationToken = default)
+    {
+        if (Interlocked.Increment(ref _okuma) == sira)
+        {
+            await durak.BekleAsync();
+        }
+
+        return result;
+    }
+}
