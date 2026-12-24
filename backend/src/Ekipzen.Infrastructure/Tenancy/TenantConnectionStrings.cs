@@ -11,6 +11,11 @@ public sealed class TenantConnectionStrings(IConfiguration configuration)
 {
     public string Platform => configuration.GetConnectionString("PlatformConnection")!;
 
+    /// <remarks>
+    /// SqlClient açılamayan veritabanını varsayılan olarak 10 saniye bekleyip yeniden dener; kapalı
+    /// firmada her istek o kadar askıda kalırdı.
+    /// </remarks>
     public string For(string databaseName) =>
-        new SqlConnectionStringBuilder(Platform) { InitialCatalog = databaseName }.ConnectionString;
+        new SqlConnectionStringBuilder(Platform) { InitialCatalog = databaseName, ConnectRetryInterval = 1 }
+            .ConnectionString;
 }

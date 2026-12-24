@@ -140,15 +140,18 @@ public sealed class KimlikFiksturu : IAsyncLifetime
         return await istemci.PostAsJsonAsync(adres, govde);
     }
 
-    public async Task<HttpResponseMessage> BenKimimAsync(string? erisimTokeni)
+    public Task<HttpResponseMessage> BenKimimAsync(string? erisimTokeni) => GetirAsync("/api/me", erisimTokeni);
+
+    public async Task<HttpResponseMessage> GetirAsync(
+        string adres, string? erisimTokeni, WebApplicationFactory<Program>? uygulama = null)
     {
-        using var istemci = Uygulama.CreateClient();
+        using var istemci = (uygulama ?? Uygulama).CreateClient();
         if (erisimTokeni is not null)
         {
             istemci.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", erisimTokeni);
         }
 
-        return await istemci.GetAsync("/api/me");
+        return await istemci.GetAsync(adres);
     }
 
     public static async Task<AuthResponse> OkuAsync(HttpResponseMessage yanit)

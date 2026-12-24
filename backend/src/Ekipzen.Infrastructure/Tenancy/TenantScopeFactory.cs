@@ -5,6 +5,7 @@ namespace Ekipzen.Infrastructure.Tenancy;
 /// <summary>
 /// İstek dışında ya da birden çok firmayla çalışırken firma başına ayrı kapsam açar. Firma, kapsam
 /// dönmeden seçilir; içinden çözülen her servis doğru veritabanına bağlanır.
+/// Kişinin yetkisine bakmaz; istek işleyen kod kullanamaz (mimari test).
 /// </summary>
 public sealed class TenantScopeFactory(IServiceScopeFactory scopes)
 {

@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Net;
 using Ekipzen.Tests.Integration.Kimlik;
 using FluentAssertions;
@@ -39,18 +38,5 @@ public sealed class IstekGunluguTests(KimlikFiksturu fikstur) : IClassFixture<Ki
         (await yanit.Content.ReadAsStringAsync()).Should().NotContain("OlmayanVeritabani");
         gunluk.IstekKodu("/api/auth/login").Should().Be(500);
         gunluk.Olaylar.Should().Contain(o => o.Level == LogEventLevel.Error && o.Exception != null);
-    }
-
-    private sealed class Gunluk : ILogEventSink
-    {
-        public ConcurrentQueue<LogEvent> Olaylar { get; } = new();
-
-        public void Emit(LogEvent logEvent) => Olaylar.Enqueue(logEvent);
-
-        public int IstekKodu(string yol) => Olaylar
-            .Where(o => o.Properties.TryGetValue("RequestPath", out var p) && p.ToString() == $"\"{yol}\"")
-            .Where(o => o.Properties.ContainsKey("Elapsed"))
-            .Select(o => (int)((ScalarValue)o.Properties["StatusCode"]).Value!)
-            .Single();
     }
 }

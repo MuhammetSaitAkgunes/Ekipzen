@@ -1,5 +1,6 @@
 using Ekipzen.Application.Common;
 using Ekipzen.Application.Common.Email;
+using Ekipzen.Application.Features.Access;
 using Ekipzen.Application.Features.Auth;
 using Ekipzen.Application.Features.Tenancy;
 using Ekipzen.Infrastructure.Email;
@@ -48,6 +49,9 @@ public static class DependencyInjection
         services.AddScoped<CurrentTenant>();
         services.AddScoped<ICurrentTenant>(provider => provider.GetRequiredService<CurrentTenant>());
         services.AddScoped<TenantSelector>();
+        services.AddScoped<TenantAccessGate>();
+        services.AddScoped<CurrentAccess>();
+        services.AddScoped<ICurrentAccess>(provider => provider.GetRequiredService<CurrentAccess>());
         services.AddScoped<ITenantProvisioner, TenantProvisioner>();
 
         // Firma seçilmemişse bağlam hiç oluşmaz; varsayılan bir veritabanı yoktur.
@@ -77,6 +81,7 @@ public static class DependencyInjection
 
         services.AddScoped<PasswordVerifier>();
         services.AddScoped<IInvitationService, InvitationService>();
+        services.AddScoped<IAccessManager, AccessManager>();
     }
 
     private static void AddSessions(IServiceCollection services, IConfiguration configuration)

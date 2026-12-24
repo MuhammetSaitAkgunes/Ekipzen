@@ -1,0 +1,239 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.RegularExpressions;
+using Ekipzen.Application.Features.Access;
+using Ekipzen.Domain.Platform;
+using Ekipzen.Tests.Integration.Hosting;
+using Ekipzen.Tests.Integration.Kimlik;
+using FluentAssertions;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.DependencyInjection;
+using Serilog.Core;
+using Serilog.Events;
+
+namespace Ekipzen.Tests.Integration.Firma;
+
+public sealed partial class ErisimKapisiTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFiksturu>
+{
+    private const string FirmaOneki = "api/firmalar/{firmaId:int}";
+
+    [Fact]
+    public async Task Musavir_AveByeGirer_Cde404Alir()
+    {
+        var a = await fikstur.KuruluFirmaAsync("A Ltd.");
+        var b = await fikstur.KuruluFirmaAsync("B Ltd.");
+        var c = await fikstur.KuruluFirmaAsync("C Ltd.");
+        var (eposta, token) = await GirisYapmisKisiAsync();
+        await fikstur.MusavirYapAsync(a.Id, eposta);
+        await fikstur.MusavirYapAsync(b.Id, eposta);
+
+        (await FirmaAsync(a.Id, token)).Should().Be(new CompanyDto(a.Id, "A Ltd.", AccessRole.Advisor));
+        (await FirmaAsync(b.Id, token)).Should().Be(new CompanyDto(b.Id, "B Ltd.", AccessRole.Advisor));
+
+        var yetkisiz = await GetirAsync(c.Id, token);
+        var olmayan = await GetirAsync(int.MaxValue, token);
+        yetkisiz.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        olmayan.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await SorunAsync(yetkisiz)).Should().Be(await SorunAsync(olmayan), "yanıt, firmanın var olduğunu söylememeli");
+    }
+
+    [Fact]
+    public async Task ErisimiKapatilinca_AyniOturumunSonrakiIstegiReddedilir()
+    {
+        var a = await fikstur.KuruluFirmaAsync();
+        var b = await fikstur.KuruluFirmaAsync();
+        var (eposta, token) = await GirisYapmisKisiAsync();
+        await fikstur.MusavirYapAsync(a.Id, eposta);
+        await fikstur.MusavirYapAsync(b.Id, eposta);
+        (await GetirAsync(a.Id, token)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        (await fikstur.KapatAsync(a.Id, eposta)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        (await GetirAsync(a.Id, token)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await GetirAsync(b.Id, token)).StatusCode.Should().Be(HttpStatusCode.OK, "öteki firmadaki erişim sürer");
+    }
+
+    [Fact]
+    public async Task AyniKisi_BirFirmadaYetkili_OtekindeMusavirOlabilir()
+    {
+        var (eposta, token) = await GirisYapmisKisiAsync();
+        var ofis = await fikstur.KuruluFirmaAsync(eposta: eposta);
+        var musteri = await fikstur.KuruluFirmaAsync();
+        await fikstur.MusavirYapAsync(musteri.Id, eposta);
+
+        (await FirmaAsync(ofis.Id, token)).Role.Should().Be(AccessRole.CompanyAdmin);
+        (await FirmaAsync(musteri.Id, token)).Role.Should().Be(AccessRole.Advisor);
+    }
+
+    /// <summary>İki sekmede iki firma: aynı oturumla aynı anda gelen istekler birbirine karışmaz.</summary>
+    [Fact]
+    public async Task AyniAndaIkiFirma_HerAdresKendiVerisiniOkurVeYazar()
+    {
+        var a = await fikstur.TabloluFirmaAsync();
+        var b = await fikstur.TabloluFirmaAsync();
+        var (eposta, token) = await GirisYapmisKisiAsync();
+        await fikstur.MusavirYapAsync(a.Id, eposta);
+        await fikstur.MusavirYapAsync(b.Id, eposta);
+        await using var uygulama = fikstur.DenemeUygulamasi();
+
+        await Task.WhenAll(Enumerable.Range(0, 20).Select(async i =>
+        {
+            var (firma, ad) = i % 2 == 0 ? (a.Id, "A'nın kaydı") : (b.Id, "B'nin kaydı");
+            var yanit = await fikstur.Kimlik.GonderAsync($"/api/firmalar/{firma}/deneme", ad, token, uygulama);
+            yanit.StatusCode.Should().Be(HttpStatusCode.OK);
+        }));
+
+        (await KayitlarAsync(a.Id, token, uygulama)).Should().HaveCount(10).And.AllBe("A'nın kaydı");
+        (await KayitlarAsync(b.Id, token, uygulama)).Should().HaveCount(10).And.AllBe("B'nin kaydı");
+        (await TestSunucusu.OkuAsync<int>(a.DatabaseName, "SELECT COUNT(*) FROM DenemeKaydi WHERE Ad LIKE N'A%'"))
+            .Should().Be(10);
+    }
+
+    /// <summary>
+    /// Uygulamadaki bütün firma uçlarını kendisi bulur; ileride eklenen uç da denenir. Herkese açık
+    /// işaretlenmiş deneme ucu da aralarındadır.
+    /// </summary>
+    [Fact]
+    public async Task ButunFirmaUclari_ErisimiOlmayanaKapalidir()
+    {
+        var firma = await fikstur.KuruluFirmaAsync();
+        var (_, token) = await GirisYapmisKisiAsync();
+        await using var uygulama = fikstur.DenemeUygulamasi();
+        var uclar = Uclar(uygulama).Where(uc => uc.Adres.StartsWith(FirmaOneki, StringComparison.Ordinal)).ToList();
+        uclar.Should().HaveCountGreaterThanOrEqualTo(4);
+
+        foreach (var (yontem, adres) in uclar)
+        {
+            var yol = Parametre().Replace(adres.Replace("{firmaId:int}", $"{firma.Id}"), "1");
+
+            (await IsteAsync(uygulama, yontem, yol, null)).StatusCode
+                .Should().Be(HttpStatusCode.Unauthorized, $"{yontem} {adres} oturum istemeli");
+            var yanit = await IsteAsync(uygulama, yontem, yol, token);
+            yanit.StatusCode.Should().Be(HttpStatusCode.NotFound, $"{yontem} {adres} erişim istemeli");
+            (await SorunAsync(yanit)).Title.Should().Be("Firma bulunamadı.");
+        }
+    }
+
+    /// <summary>
+    /// Firma verisi dönen her ucun adresinde firma numarası bulunur. Test veriyi dönüp dönmediğini
+    /// bilemez, bu yüzden tersinden sorar: numara taşımayan uçlar yalnız bunlardır. Listeye ekleme
+    /// yapmadan önce ucun firma verisine dokunmadığından emin olun.
+    /// </summary>
+    [Fact]
+    public void AdresindeFirmaNumarasiOlmayanUclar_YalnizBunlardir() =>
+        Uclar(fikstur.Kimlik.Uygulama)
+            .Select(uc => uc.Adres)
+            .Where(adres => adres != FirmaOneki && !adres.StartsWith(FirmaOneki + "/", StringComparison.Ordinal))
+            .Should().BeEquivalentTo(
+                "api/auth/login",
+                "api/auth/refresh",
+                "api/auth/logout",
+                "api/auth/accept-invite",
+                "api/auth/change-password",
+                "api/me",
+                "api/operator/firmalar",
+                "api/operator/firmalar/{firmaId:int}/erisimler",
+                "api/operator/firmalar/{firmaId:int}/erisimler/kapat",
+                "health");
+
+    /// <summary>Yukarıdaki test atlansa bile numarasız uç veri dönemez.</summary>
+    [Fact]
+    public async Task NumarasizUc_FirmaVeritabaninaUlasamaz()
+    {
+        var (_, token) = await GirisYapmisKisiAsync();
+        var gunluk = new Gunluk();
+        await using var deneme = fikstur.DenemeUygulamasi(s => s.AddSingleton<ILogEventSink>(gunluk));
+
+        (await fikstur.Kimlik.GetirAsync("/api/deneme-numarasiz", token, deneme))
+            .StatusCode.Should().Be(HttpStatusCode.InternalServerError);
+        gunluk.Olaylar.Should().Contain(o => o.Exception != null && o.Exception.Message.Contains("Firma seçilmeden"));
+    }
+
+    [Theory]
+    [InlineData(TenantStatus.Provisioning)]
+    [InlineData(TenantStatus.Frozen)]
+    public async Task AcikOlmayanFirma_ErisimiOlana503_Olmayana404Doner(TenantStatus durum)
+    {
+        var (eposta, token) = await GirisYapmisKisiAsync();
+        var firma = await fikstur.KuruluFirmaAsync(eposta: eposta);
+        await fikstur.DurumYazAsync(firma.Id, durum);
+
+        (await GetirAsync(firma.Id, token)).StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+        (await GetirAsync(firma.Id, (await GirisYapmisKisiAsync()).Token)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task KapaliVeritabani_503Doner_NedeniYalnizGunlukteDurur()
+    {
+        var (eposta, token) = await GirisYapmisKisiAsync();
+        var firma = await fikstur.KuruluFirmaAsync(eposta: eposta);
+        var gunluk = new Gunluk();
+        await using var uygulama = fikstur.Kimlik.YeniUygulama(servisler: s => s.AddSingleton<ILogEventSink>(gunluk));
+        await TestSunucusu.CalistirAsync(
+            "master", $"ALTER DATABASE [{firma.DatabaseName}] SET OFFLINE WITH ROLLBACK IMMEDIATE");
+        try
+        {
+            var yanit = await fikstur.Kimlik.GetirAsync($"/api/firmalar/{firma.Id}", token, uygulama);
+
+            yanit.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+            (await yanit.Content.ReadAsStringAsync()).Should()
+                .Contain("Biraz sonra yeniden deneyin").And.NotContain(firma.DatabaseName);
+            gunluk.Olaylar.Should().ContainSingle(o => o.Level == LogEventLevel.Error && o.Exception != null)
+                .Which.Exception!.GetBaseException().Should().BeOfType<SqlException>();
+        }
+        finally
+        {
+            await TestSunucusu.CalistirAsync("master", $"ALTER DATABASE [{firma.DatabaseName}] SET ONLINE");
+        }
+    }
+
+    [GeneratedRegex(@"\{[^}]+\}")]
+    private static partial Regex Parametre();
+
+    private static IEnumerable<(string Yontem, string Adres)> Uclar(WebApplicationFactory<Program> uygulama) =>
+        uygulama.Services.GetRequiredService<EndpointDataSource>().Endpoints
+            .OfType<RouteEndpoint>()
+            .Select(uc => (
+                uc.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods[0] ?? "GET",
+                uc.RoutePattern.RawText!.TrimStart('/')));
+
+    private static async Task<HttpResponseMessage> IsteAsync(
+        WebApplicationFactory<Program> uygulama, string yontem, string yol, string? token)
+    {
+        using var istemci = uygulama.CreateClient();
+        using var istek = new HttpRequestMessage(new HttpMethod(yontem), yol);
+        if (token is not null)
+        {
+            istek.Headers.Authorization = new("Bearer", token);
+        }
+
+        return await istemci.SendAsync(istek);
+    }
+
+    private async Task<(string Eposta, string Token)> GirisYapmisKisiAsync()
+    {
+        var eposta = await fikstur.Kimlik.KisiAsync();
+        return (eposta, (await fikstur.Kimlik.GirisAsync(eposta)).AccessToken);
+    }
+
+    private Task<HttpResponseMessage> GetirAsync(int firma, string token) =>
+        fikstur.Kimlik.GetirAsync($"/api/firmalar/{firma}", token);
+
+    private async Task<CompanyDto> FirmaAsync(int firma, string token)
+    {
+        var yanit = await GetirAsync(firma, token);
+        yanit.StatusCode.Should().Be(HttpStatusCode.OK);
+        return (await yanit.Content.ReadFromJsonAsync<CompanyDto>(FirmaFiksturu.Json))!;
+    }
+
+    private async Task<List<string>> KayitlarAsync(int firma, string token, WebApplicationFactory<Program> uygulama) =>
+        (await (await fikstur.Kimlik.GetirAsync($"/api/firmalar/{firma}/deneme", token, uygulama))
+            .Content.ReadFromJsonAsync<List<string>>())!;
+
+    private static async Task<Sorun> SorunAsync(HttpResponseMessage yanit) =>
+        (await yanit.Content.ReadFromJsonAsync<Sorun>())!;
+
+    private sealed record Sorun(string? Type, string? Title, int? Status, string? Detail);
+}

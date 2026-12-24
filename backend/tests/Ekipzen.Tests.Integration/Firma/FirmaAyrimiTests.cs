@@ -1,4 +1,3 @@
-using Ekipzen.Domain.Common;
 using Ekipzen.Domain.Platform;
 using Ekipzen.Infrastructure.Tenancy;
 using FluentAssertions;
@@ -15,9 +14,6 @@ namespace Ekipzen.Tests.Integration.Firma;
 /// </summary>
 public sealed class FirmaAyrimiTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFiksturu>
 {
-    private const string TabloAc =
-        "CREATE TABLE DenemeKaydi (Id int IDENTITY PRIMARY KEY, TenantId int NOT NULL, Ad nvarchar(50) NOT NULL)";
-
     [Fact]
     public async Task FirmaSecilmeden_FirmaVeritabaniAcilamaz()
     {
@@ -32,7 +28,7 @@ public sealed class FirmaAyrimiTests(FirmaFiksturu fikstur) : IClassFixture<Firm
     [Fact]
     public async Task FirmaBelliDegilken_SorguBosListeDegil_HataVerir()
     {
-        var firma = await TabloluFirmaAsync();
+        var firma = await fikstur.TabloluFirmaAsync();
         var secenekler = new DbContextOptionsBuilder<TenantDbContext>();
         secenekler.UseTenantDatabase(TestSunucusu.BaglantiDizesi(firma.DatabaseName))
             .ReplaceService<IModelCustomizer, DenemeTablosuEkleyen>();
@@ -47,9 +43,9 @@ public sealed class FirmaAyrimiTests(FirmaFiksturu fikstur) : IClassFixture<Firm
     [Fact]
     public async Task IkiFirma_KendiVeritabaninaYazar_BirbiriniGormez()
     {
-        var a = await TabloluFirmaAsync();
-        var b = await TabloluFirmaAsync();
-        await using var uygulama = DenemeUygulamasi();
+        var a = await fikstur.TabloluFirmaAsync();
+        var b = await fikstur.TabloluFirmaAsync();
+        await using var uygulama = fikstur.DenemeUygulamasi();
 
         await EkleAsync(uygulama, a.Id, "A'nın kaydı");
         await EkleAsync(uygulama, b.Id, "B'nin kaydı");
@@ -65,8 +61,8 @@ public sealed class FirmaAyrimiTests(FirmaFiksturu fikstur) : IClassFixture<Firm
     [Fact]
     public async Task AyniVeritabanindakiBaskaFirmaninSatiri_GorunmezVeSilinemez()
     {
-        var firma = await TabloluFirmaAsync();
-        await using var uygulama = DenemeUygulamasi();
+        var firma = await fikstur.TabloluFirmaAsync();
+        await using var uygulama = fikstur.DenemeUygulamasi();
         await EkleAsync(uygulama, firma.Id, "bizim");
         await TestSunucusu.CalistirAsync(
             firma.DatabaseName, $"INSERT INTO DenemeKaydi (TenantId, Ad) VALUES ({firma.Id + 1}, N'başkasının')");
@@ -86,8 +82,8 @@ public sealed class FirmaAyrimiTests(FirmaFiksturu fikstur) : IClassFixture<Firm
     [InlineData(EntityState.Deleted)]
     public async Task BaskaFirmaninKaydi_Yazilamaz(EntityState durum)
     {
-        var firma = await TabloluFirmaAsync();
-        await using var uygulama = DenemeUygulamasi();
+        var firma = await fikstur.TabloluFirmaAsync();
+        await using var uygulama = fikstur.DenemeUygulamasi();
         await using var kapsam = await AcAsync(uygulama, firma.Id);
         var baglam = kapsam.ServiceProvider.GetRequiredService<TenantDbContext>();
         var kayit = baglam.Entry(new DenemeKaydi { Id = durum == EntityState.Added ? 0 : 1, Ad = "sızan" });
@@ -147,16 +143,6 @@ public sealed class FirmaAyrimiTests(FirmaFiksturu fikstur) : IClassFixture<Firm
         await ac.Should().ThrowAsync<TenantUnavailableException>().WithMessage(neden);
     }
 
-    private async Task<Tenant> TabloluFirmaAsync()
-    {
-        var firma = await fikstur.KuruluFirmaAsync();
-        await TestSunucusu.CalistirAsync(firma.DatabaseName, TabloAc);
-        return firma;
-    }
-
-    private WebApplicationFactory<Program> DenemeUygulamasi() => fikstur.Kimlik.YeniUygulama(servisler: s =>
-        s.ConfigureDbContext<TenantDbContext>(o => o.ReplaceService<IModelCustomizer, DenemeTablosuEkleyen>()));
-
     private static Task<AsyncServiceScope> AcAsync(WebApplicationFactory<Program> uygulama, int firma) =>
         uygulama.Services.GetRequiredService<TenantScopeFactory>().OpenAsync(firma, CancellationToken.None);
 
@@ -174,25 +160,5 @@ public sealed class FirmaAyrimiTests(FirmaFiksturu fikstur) : IClassFixture<Firm
     {
         await using var kapsam = await AcAsync(uygulama, firma);
         return await Kayitlar(kapsam).Select(k => k.Ad).ToListAsync();
-    }
-
-    private sealed class DenemeKaydi : ITenantScoped
-    {
-        public int Id { get; init; }
-
-        public int TenantId { get; private set; }
-
-        public required string Ad { get; init; }
-    }
-
-    /// <summary>Tabloyu üretim yapılandırmasından önce ekler; süzgeç testin değil bağlamın işidir.</summary>
-    private sealed class DenemeTablosuEkleyen(ModelCustomizerDependencies bagimliliklar)
-        : ModelCustomizer(bagimliliklar)
-    {
-        public override void Customize(ModelBuilder modelBuilder, DbContext context)
-        {
-            modelBuilder.Entity<DenemeKaydi>().ToTable("DenemeKaydi");
-            base.Customize(modelBuilder, context);
-        }
     }
 }

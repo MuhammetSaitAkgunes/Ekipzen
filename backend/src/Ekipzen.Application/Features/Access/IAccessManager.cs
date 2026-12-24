@@ -1,0 +1,14 @@
+namespace Ekipzen.Application.Features.Access;
+
+/// <summary>Kurulmuş bir firmaya erişim açar ve kapatır. Firma ilk yetkilisini kurulumda alır.</summary>
+public interface IAccessManager
+{
+    /// <summary>
+    /// Kişinin hesabı yoksa davet eder, sonra erişimi açar. Aynı istek tekrarlanırsa ikinci erişim
+    /// açılmaz; kişi parolasını henüz belirlememişse daveti yenilenir.
+    /// </summary>
+    Task<GrantAccessResult> GrantAsync(GrantAccessCommand request, CancellationToken cancellationToken);
+
+    /// <summary>Erişimi kapatır. Kayıt ve firmanın onayı kanıt olarak kalır.</summary>
+    Task RevokeAsync(RevokeAccessCommand request, CancellationToken cancellationToken);
+}

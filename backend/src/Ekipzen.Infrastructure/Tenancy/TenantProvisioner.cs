@@ -33,6 +33,9 @@ public sealed class TenantProvisioner(
         await RegisterAsync(tenant, cancellationToken);
         await database.InstallAsync(tenant, cancellationToken);
 
+        // Gönderilen davet geri alınamaz; önce veritabanının gerçekten bu firmanın olduğu kesinleşir.
+        await database.EnsureReadyAsync(tenant, cancellationToken);
+
         // Davet, firma açılmadan önce: e-posta gitmezse kurulum yarım kalır ve istek tekrarlanabilir.
         var invitation = await invitations.InviteAsync(
             request.AdminName, request.AdminEmail, tenant.Name, cancellationToken);

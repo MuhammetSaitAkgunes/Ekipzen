@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Ekipzen.Api.Hosting;
 using Ekipzen.Api.Middleware;
 using Ekipzen.Api.Services;
@@ -44,7 +45,8 @@ try
 
     builder.Services.AddProblemDetails();
     builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
-    builder.Services.AddControllers();
+    builder.Services.AddControllers().AddJsonOptions(options =>
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false)));
     builder.Services.AddEndpointsApiExplorer();
     builder.Services.AddSwaggerGen();
     builder.Services.AddHealthChecks().AddDbContextCheck<PlatformDbContext>();
@@ -64,6 +66,7 @@ try
     app.UseRateLimiter();
     app.UseAuthentication();
     app.UseAuthorization();
+    app.UseMiddleware<TenantAccessMiddleware>();
 
     app.MapControllers();
     app.MapHealthChecks("/health").AllowAnonymous();

@@ -65,16 +65,27 @@ public sealed class TenantDatabase(TenantConnectionStrings connections)
     public async Task EnsureReadyAsync(Tenant tenant, CancellationToken cancellationToken)
     {
         await using var db = Open(tenant);
-        if (await ReadStampAsync(db, cancellationToken) != StampOf(tenant))
+        try
         {
-            throw new TenantUnavailableException(tenant.Id, "veritabanının damgası bu firmanın değil");
-        }
+            if (await ReadStampAsync(db, cancellationToken) != StampOf(tenant))
+            {
+                throw new TenantUnavailableException(tenant.Id, "veritabanının damgası bu firmanın değil");
+            }
 
-        if ((await db.Database.GetPendingMigrationsAsync(cancellationToken)).Any())
+            if ((await db.Database.GetPendingMigrationsAsync(cancellationToken)).Any())
+            {
+                throw new TenantUnavailableException(tenant.Id, "veritabanının şeması bu sürümün gerisinde");
+            }
+        }
+        catch (Exception ex) when (IsSqlFailure(ex) && !cancellationToken.IsCancellationRequested)
         {
-            throw new TenantUnavailableException(tenant.Id, "veritabanının şeması bu sürümün gerisinde");
+            throw new TenantUnavailableException(tenant.Id, "veritabanı yanıt vermiyor", ex);
         }
     }
+
+    /// <remarks>EF, geçici saydığı SQL hatasını (kapalı veritabanı da öyledir) başka bir istisnaya sarar.</remarks>
+    private static bool IsSqlFailure(Exception exception) =>
+        exception is SqlException or InvalidOperationException { InnerException: SqlException };
 
     private static string StampOf(Tenant tenant) => tenant.DatabaseStamp.ToString("D");
 
