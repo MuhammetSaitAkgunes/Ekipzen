@@ -39,7 +39,7 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 |---|---|---|---|
 | 1. Kayıt ve Excel aktarımı | Personel kartı var (ekleme, düzeltme, liste, arama); Excel yok | Yarım | Arşivinki yalnız kendi şablonunu okuyor |
 | 2. Özlük arşivi | Yok | Yarım | Dosya işi var; kategori ve geçerlilik tarihi yok |
-| 3. Eksik belge listesi | Yok | Yarım, zayıf | Kayıt elle açılıyor, dosyayla bağı yok |
+| 3. Eksik belge listesi | Var (bütün firmalar tek listede, süresi dolanlar ayrı, süzgeçler) | Yarım, zayıf | Kayıt elle açılıyor, dosyayla bağı yok |
 | 4. Yetki | Sunucu tarafı ve ekranları var (giriş, davet, iki adımlı kurulum, Firmalarım); erişimi operatör istekle açar | Firma tarafı var, müşavir yok | En büyük iş; bir e-posta tek firmaya bağlı |
 | 5. Süre bildirimi | Yok | Yarım, zayıf | Tarihi izleyen iş yok |
 | 6. İcra kaydı | Yok | Yok | Sıfırdan |
@@ -52,7 +52,8 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 - Veritabanı: her müşteri firma için ayrı veritabanı. Panelden elle açılır; uygulama doğrular, kurar, oluşturmaz ve silmez. Her veritabanı sahibinin damgasını taşır, damga tutmazsa firma açılmaz. Kurulum yarıda kalırsa aynı istekle sürer.
 - Kurulu firmaların tablolarını yeni sürüme operatörün tek isteği taşır (`operator.http`), uygulama açılırken kendisi taşımaz. Tabloları geride olan firma o ana kadar 503 döner. Firmalar sırayla ve birbirinden bağımsız güncellenir, istek tekrarlanabilir. Yedek panelden, taşımadan önce alınır
 - Kimlik ve yetki (plan: https://claude.ai/artifact/5eQztYfwz3SoJKSDKHkWr5): kullanıcı, firma ve erişim kaydı platform veritabanında; firma veritabanında hesap yok; aktif firma oturumda değil adreste (`/api/firmalar/12/...`); erişim her istekte önbelleksiz kontrol edilir. Açık erişim yoksa 404, firmanın veritabanı açılamıyorsa ya da bağlantı istek sürerken koparsa 503
-- Firmalar arası okuma tek yoldan geçer (`IAccessibleCompanies`): firmalar açık erişim kayıtlarından bulunur, her birine sırayla kapıdan girilir, sonuç bellekte birleşir. Açılamayan ya da 5 saniyede yanıt vermeyen firma "okunamadı" diye görünür. İlk kullanan `GET /api/firmalar`, eksik belge ekranı da bunu kullanacak
+- Firmalar arası okuma tek yoldan geçer (`IAccessibleCompanies`): firmalar açık erişim kayıtlarından bulunur, her birine sırayla kapıdan girilir, sonuç bellekte birleşir. Açılamayan ya da 5 saniyede yanıt vermeyen firma "okunamadı" diye görünür. İlk kullanan `GET /api/firmalar`, ikincisi eksik belge listesi
+- Eksik belge listesi (`GET /api/eksik-belgeler`, tek firma için `/api/firmalar/{no}/eksik-belgeler`) her okumada zorunlu türlerden ve arşivdeki belgelerden hesaplanır, tablosu yoktur. Süresi dolmuş zorunlu belge ayrı görünür; daha ileri tarihli ya da sonradan yüklenmiş tarihsiz belge onun yenisi sayılır. İşten ayrılanın eksiği aranır, süresi dolanı aranmaz
 - Erişimi operatör açar ve kapatır (`operator.http`, ekranı yok). Müşavirde onay veren kişi ve tarih zorunlu. Aynı istek tekrarlanınca davet yenilenir; kapatılan müşavir erişimi aynı onayla yeniden açılmaz
 - Oturum: 15 dakikalık erişim token'ı ve her kullanımda değişen 7 günlük yenileme token'ı; oturum en çok 30 gün sürer (`Jwt:MaxSessionDays`). Kullanılmış yenileme token'ı yeniden gelirse o oturum kapanır; arayüz oturumu IndexedDB'de tutar ve bütün sekmelerde tek yenileme yapar
 - İki adımlı giriş: doğrulama uygulaması kodu (TOTP, ASP.NET Core Identity). Kurmamış hesap ve kapanmış oturum firma verisine ulaşamaz, kapı her istekte bakar. Her kod bir kez geçer; beş hatalı kod girişi 15 dakika kapatır. Anahtar veritabanında Data Protection ile şifreli durur
@@ -85,6 +86,11 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 
 ## 7. Karar günlüğü
 > Kural: kayıt başına en fazla 3-4 satır. En yeni kayıt en üste.
+
+### 2026-12-25 — Eksik belge listesi (13. adım)
+- **Ne yapıldı:** girilebilen bütün firmaların eksik ve süresi dolmuş zorunlu belgeleri tek listede; firma, durum, belge ve çalışan/ayrılan süzgeçleri var. Satırdan personelin dosyasına gidilir. Firma yetkilisi aynı listeyi yalnız kendi firması için görür.
+- **Neden:** eksik elle kaydedilmez, zorunlu türlerle arşivin farkından çıkar; belge yüklenince ya da geri çekilince liste kendiliğinden doğru kalır.
+- **Alternatif / ödün:** kişiye göre "bu belge aranmasın" denemez. Liste bütünüyle okunur, süzme ve sayfalama ekrandadır.
 
 ### 2026-12-25 — Personel kartı (9. adım)
 - **Ne yapıldı:** ilk firma tablosu: personel ekleme, düzeltme, sayfalı liste, ad ve TC ile arama. Alanlar işe giriş bildirgesi ve özlük dosyasının temel bilgileri; bordro ve sağlık alanı yok. TC ve IBAN şifreli.

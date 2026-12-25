@@ -29,6 +29,7 @@ function Frame({ id }: { id: number }) {
         <nav className="ez-menu" aria-label="Firma menüsü">
           <NavLink to={paths.company(id)} end>Başlangıç</NavLink>
           <NavLink to={paths.employees(id)}>Personel</NavLink>
+          <NavLink to={paths.companyGaps(id)}>Eksik belgeler</NavLink>
           {companies.length > 1 && <NavLink to={paths.home} end className="ez-menu__switch">Firmalarım</NavLink>}
         </nav>
         <main className="ez-page__main">

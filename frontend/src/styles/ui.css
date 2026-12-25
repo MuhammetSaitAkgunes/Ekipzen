@@ -50,7 +50,13 @@
 .ez-table th { background: var(--ez-surface-2); color: var(--ez-text-2); font-size: var(--fs-14); font-weight: 600; }
 .ez-table tbody tr + tr td { border-top: 1px solid var(--ez-border); }
 .ez-table tbody tr:hover td { background: var(--ez-bg); }
+.ez-table--top td { vertical-align: top; }
 .ez-table td a { display: inline-block; padding: 0.25rem 0; margin-right: 0.75rem; }
+
+.ez-gaps { display: grid; gap: 0.25rem; min-width: 12rem; overflow-wrap: anywhere; }
+.ez-gaps dt { display: inline; margin-right: 0.375rem; color: var(--ez-text); font-weight: 600; }
+.ez-gaps dt::after { content: ":"; }
+.ez-gaps dd { display: inline; }
 
 .ez-retry { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; }
 
@@ -63,6 +69,7 @@
 .ez-head__actions { margin-left: auto; display: flex; flex-wrap: wrap; gap: 0.75rem; }
 
 .ez-filters { display: grid; grid-template-columns: minmax(0, 1fr) 12rem; align-items: start; gap: 1rem; }
+.ez-filters--even { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
 .ez-pager { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; font-size: var(--fs-14); }
 
 .ez-card-form { display: grid; gap: 1.25rem; }
