@@ -346,6 +346,48 @@ public sealed class SureBildirimiTests : IAsyncLifetime
         Iletiler(iki).Should().ContainSingle();
     }
 
+    /// <summary>
+    /// Bir adres yavaş ve hatalı, tetikleyici de her seferinde o sırada vazgeçiyor. Sıra sabit olsaydı öteki kişiye hiç
+    /// gelmezdi. Karışan sırada kırk istekte de gelmemesinin olasılığı trilyonda birdir.
+    /// </summary>
+    [Fact]
+    public async Task HepAyniKisideBirakilanIstek_OtekiniAtlatmaz()
+    {
+        var (bir, iki, _) = await IkiYetkiliAsync();
+        string? takilan = null;
+        CancellationTokenSource vazgec = null!;
+        await using var uygulama = Uygulama(outbox => new DenetlenenEposta(outbox, ileti =>
+        {
+            if ((takilan ??= ileti.To) != ileti.To)
+            {
+                return Task.CompletedTask;
+            }
+
+            vazgec.Cancel();
+            throw new TimeoutException();
+        }));
+
+        for (var istek = 0; istek < 40 && Iletiler(bir).Count + Iletiler(iki).Count == 0; istek++)
+        {
+            using (vazgec = new CancellationTokenSource())
+            {
+                await using var kapsam = uygulama.Services.CreateAsyncScope();
+                try
+                {
+                    await kapsam.ServiceProvider.GetRequiredService<IExpiryReminderSender>().SendAsync(vazgec.Token);
+                }
+                catch (OperationCanceledException)
+                {
+                    // Bırakılan istek; sıradaki yeniden dener.
+                }
+            }
+        }
+
+        Iletiler(takilan == bir ? iki : bir).Should().ContainSingle();
+        (await GonderAsync()).EmailsSent.Should().Be(1);
+        Iletiler(takilan!).Should().ContainSingle();
+    }
+
     [Fact]
     public async Task AyniAndaIkinciIstek_ArayaGiremez()
     {

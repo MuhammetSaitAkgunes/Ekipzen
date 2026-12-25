@@ -191,7 +191,7 @@ verilir; günler `ExpirySchedule` içindedir. İleti yalnız sayı ve bağlantı
 
 | Yanıt | Anlamı |
 |---|---|
-| `completed` | `false` ise okunamayan firma ya da gitmeyen ileti var; istek yinelenince yalnız eksik kalanlar gider |
+| `completed` | `false` ise okunamayan firma ya da gitmeyen ileti var; istek yinelenince yalnız eksik kalanlar gider. Yineleme sayısı sınırlı olmalı: kalıcı hata veren tek bir adres onu hep `false` tutar |
 | `emailsSent`, `emailsFailed` | Bu istekte giden ve gitmeyen ileti sayısı |
 | `companies` | Firma başına `outcome`: `Checked`, `Skipped` (kurulumu yarım ya da bakımda), `Failed` (nedeni `reason`) |
 
