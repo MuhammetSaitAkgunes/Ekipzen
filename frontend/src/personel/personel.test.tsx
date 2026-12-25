@@ -14,6 +14,7 @@ const ayse: Employee = {
   id: 5,
   version: "AAE=",
   employee: { ...empty, firstName: "Ayşe", lastName: "Yılmaz", nationalId: "11111111110", hireDate: "2026-01-05", contractType: "Indefinite", iban: "TR330006100519786457841326" },
+  pastEmployments: [],
 };
 const row = (id: number, firstName: string, extra: Partial<EmployeeListItem> = {}): EmployeeListItem => ({
   id, firstName, lastName: "Deneme", jobTitle: null, department: null, hireDate: "2026-01-05", terminationDate: null, hasNationalId: true, ...extra,
@@ -191,7 +192,7 @@ test("kart okunur, düzeltme okunan sürümle gider", async () => {
   await user.click(screen.getByRole("button", { name: "Kaydet" }));
 
   expect(await screen.findByText("Ayrıldı: 30 Kasım 2026")).toBeInTheDocument();
-  expect(server.sent("PUT /firmalar/12/personel/5")[0]!.body).toEqual({ version: "AAE=", employee: fixed.employee });
+  expect(server.sent("PUT /firmalar/12/personel/5")[0]!.body).toEqual({ version: "AAE=", employee: fixed.employee, datesWereWrong: false });
 });
 
 test("başkası değiştirdiyse form ezmez, güncel kart yeniden okunur", async () => {
@@ -217,4 +218,104 @@ test.each(["99", "abc"])("firmada olmayan personel (%s) bulunamadı der", async 
   renderApp(`/app/f/12/personel/${id}`);
 
   expect(await screen.findByRole("heading", { name: "Personel bulunamadı" })).toBeInTheDocument();
+});
+
+const left: Employee = { ...ayse, employee: { ...ayse.employee, terminationDate: "2026-03-31", jobTitle: "Uzman", phone: "0555 000 00 00" } };
+const REHIRE = "POST /firmalar/12/personel/5/yeniden-ise-al";
+
+test("ayrılan personel kartından yeniden işe alınır, önceki dönemi kartta kalır", async () => {
+  const back: Employee = {
+    ...left,
+    version: "AAI=",
+    employee: { ...left.employee, hireDate: "2026-06-01", terminationDate: null, jobTitle: "Şef" },
+    pastEmployments: [{ id: 1, hireDate: "2026-01-05", terminationDate: "2026-03-31", jobTitle: "Uzman", department: null, occupationCode: null, contractType: "Indefinite", workType: null }],
+  };
+  const server = serverWith({ "GET /firmalar/12/personel/5": { body: left }, [REHIRE]: { body: back } });
+  const { user, address } = renderApp("/app/f/12/personel/5");
+  await user.click(await screen.findByRole("link", { name: "Yeniden işe al" }));
+
+  expect(await screen.findByText(/^5 Ocak 2026 - 31 Mart 2026 dönemi iş bilgileriyle kartta saklanır/)).toBeInTheDocument();
+  expect(screen.getByLabelText("İşe giriş tarihi")).toHaveValue("");
+  expect(screen.getByLabelText("İşten ayrılış tarihi")).toHaveValue("");
+  expect(screen.getByLabelText("Telefon")).toHaveValue("0555 000 00 00");
+  await user.type(screen.getByLabelText("İşe giriş tarihi"), "2026-06-01");
+  await user.clear(screen.getByLabelText("Görev"));
+  await user.type(screen.getByLabelText("Görev"), "Şef");
+  await user.click(screen.getByRole("button", { name: "Kaydet" }));
+
+  const past = within(await screen.findByRole("region", { name: "Önceki çalışma dönemleri" }));
+  expect(past.getByRole("heading", { name: "5 Ocak 2026 - 31 Mart 2026" })).toBeInTheDocument();
+  expect(past.getByText("Uzman")).toBeInTheDocument();
+  expect(past.getByText("Belirsiz süreli")).toBeInTheDocument();
+  expect(within(screen.getByRole("region", { name: "İş" })).getByText("Şef")).toBeInTheDocument();
+  expect(screen.getByText("Çalışıyor")).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Yeniden işe al" })).toBeNull();
+  expect(address()).toBe("/app/f/12/personel/5");
+  expect(server.sent(REHIRE)[0]!.body).toEqual({ requestId: expect.stringMatching(/^[0-9a-f-]{36}$/), version: "AAE=", employee: back.employee });
+});
+
+test("yanıtı gelmeyen yeniden işe alma aynı numara ve sürümle yinelenir", async () => {
+  let broken = true;
+  const server = serverWith({
+    "GET /firmalar/12/personel/5": { body: left },
+    [REHIRE]: () => (broken ? problem(503, "Firmanın verisine şu an ulaşılamıyor.") : { body: { ...left, employee: { ...left.employee, terminationDate: null } } }),
+  });
+  const { user } = renderApp("/app/f/12/personel/5/yeniden-ise-al");
+  await user.type(await screen.findByLabelText("İşe giriş tarihi"), "2026-06-01");
+  await user.click(screen.getByRole("button", { name: "Kaydet" }));
+  await screen.findByRole("alert");
+  broken = false;
+  await user.click(screen.getByRole("button", { name: "Kaydet" }));
+
+  await screen.findByText("Kaydedildi.");
+  const [first, second] = server.sent(REHIRE).map((call) => call.body);
+  expect(second).toEqual(first);
+});
+
+test("çalışan personel yeniden işe alınmaz; kartında düğmesi ve dönem bölümü yoktur", async () => {
+  serverWith({ "GET /firmalar/12/personel/5": { body: ayse } });
+  const { user } = renderApp("/app/f/12/personel/5/yeniden-ise-al");
+
+  expect(await screen.findByRole("heading", { name: "Ayşe Yılmaz zaten çalışıyor" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Kaydet" })).toBeNull();
+  await user.click(screen.getByRole("link", { name: "Kartı aç" }));
+
+  await screen.findByText("Çalışıyor");
+  expect(screen.queryByRole("link", { name: "Yeniden işe al" })).toBeNull();
+  expect(screen.queryByRole("region", { name: "Önceki çalışma dönemleri" })).toBeNull();
+});
+
+test("düzeltme biten dönemi silecekse sorulur; kişi yanlış yazıldığını işaretlemeden kaydedilmez", async () => {
+  const PUT = "PUT /firmalar/12/personel/5";
+  const server = serverWith({
+    "GET /firmalar/12/personel/5": { body: left },
+    [PUT]: ({ body }) =>
+      (body as { datesWereWrong: boolean }).datesWereWrong
+        ? { body: { ...left, employee: { ...left.employee, terminationDate: null } } }
+        : problem(409, "Bu değişiklik biten çalışma dönemini siler. Kaydedilmedi.", { code: "erases_finished_employment" }),
+  });
+  const { user } = renderApp("/app/f/12/personel/5/duzelt");
+  expect(await screen.findByRole("link", { name: "yeniden işe alın" })).toHaveAttribute("href", "/app/f/12/personel/5/yeniden-ise-al");
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  await user.clear(screen.getByLabelText("İşten ayrılış tarihi"));
+  await user.click(screen.getByRole("button", { name: "Kaydet" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("biten çalışma dönemini siler");
+  const box = screen.getByRole("checkbox", { name: /^Kişi geri dönmedi, tarih yanlış yazılmıştı/ });
+  expect(box).not.toBeChecked();
+  await user.click(screen.getByRole("button", { name: "Kaydet" }));
+  await screen.findByRole("alert");
+  await user.click(box);
+  await user.click(screen.getByRole("button", { name: "Kaydet" }));
+
+  expect(await screen.findByText("Kaydedildi.")).toBeInTheDocument();
+  expect(server.sent(PUT).map((call) => (call.body as { datesWereWrong: boolean }).datesWereWrong)).toEqual([false, false, true]);
+});
+
+test("çalışan personelin düzeltme formunda yeniden işe alma önerilmez", async () => {
+  serverWith({ "GET /firmalar/12/personel/5": { body: ayse } });
+  renderApp("/app/f/12/personel/5/duzelt");
+
+  await screen.findByLabelText("Ad");
+  expect(screen.queryByRole("link", { name: "yeniden işe alın" })).toBeNull();
 });

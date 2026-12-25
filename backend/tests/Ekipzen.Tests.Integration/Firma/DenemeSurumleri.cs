@@ -49,6 +49,10 @@ public abstract class DenemeSurumu(Func<string, bool> uretimden, params Type[] e
 /// <summary>Personel tablosundan önce yayımlanmış sürüm; firma tablosu yoktur.</summary>
 public sealed class TablosuzSurum() : DenemeSurumu(id => id == Uretimdekiler[0]);
 
+/// <summary>Önceki çalışma dönemleri tablosundan önce yayımlanmış sürüm: altı pilot işi, dönemsiz.</summary>
+public sealed class DonemsizSurum() : DenemeSurumu(
+    id => string.CompareOrdinal(id, Uretimdekiler.Single(u => u.EndsWith("_PastEmployments", StringComparison.Ordinal))) < 0);
+
 public sealed class TabloluSurum() : DenemeSurumu(typeof(DenemeTablosu));
 
 public sealed class NotluSurum() : DenemeSurumu(typeof(DenemeTablosu), typeof(NotSutunu));

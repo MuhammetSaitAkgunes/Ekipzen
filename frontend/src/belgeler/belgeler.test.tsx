@@ -37,7 +37,7 @@ const openFolder = async (handlers: Parameters<typeof fakeServer>[0]) => {
   const server = fakeServer({
     "GET /firmalar": { body: [] },
     "GET /firmalar/12": { body: { id: 12, name: "Defne A.Ş.", role: "Advisor" } },
-    "GET /firmalar/12/personel/5": { body: { id: 5, version: "AAE=", employee: { ...empty, firstName: "Ayşe", lastName: "Yılmaz" } } },
+    "GET /firmalar/12/personel/5": { body: { id: 5, version: "AAE=", employee: { ...empty, firstName: "Ayşe", lastName: "Yılmaz" }, pastEmployments: [] } },
     "GET /firmalar/12/belge-turleri": { body: categories },
     [LIST]: { body: [] },
     ...handlers,

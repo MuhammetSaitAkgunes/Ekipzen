@@ -23,4 +23,7 @@ public static class ErrorCodes
 
     /// <summary>Bu icra dosyası bu personelde kayıtlı.</summary>
     public const string GarnishmentExists = "garnishment_exists";
+
+    /// <summary>Düzeltme biten çalışma dönemini siler; kişi bunun düzeltme olduğunu ayrıca onaylamalı.</summary>
+    public const string ErasesFinishedEmployment = "erases_finished_employment";
 }

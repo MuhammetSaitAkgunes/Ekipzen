@@ -25,6 +25,8 @@
 .ez-input:focus { outline: none; border-color: var(--ez-link); box-shadow: var(--ez-focus-ring); }
 .ez-input:read-only { background: transparent; color: var(--ez-text-3); }
 .ez-field--error .ez-input { border-color: var(--ez-danger); }
+.ez-check { display: flex; align-items: center; gap: 0.625rem; min-height: 44px; cursor: pointer; color: var(--ez-text); font-weight: 500; }
+.ez-check input { flex: none; width: 1.25rem; height: 1.25rem; accent-color: var(--ez-primary); }
 
 .ez-form-error, .ez-form-warning, .ez-notice { padding: 0.75rem 1rem; border-radius: var(--r-md); font-size: var(--fs-14); font-weight: 500; }
 .ez-form-error { background: var(--ez-danger-soft); color: var(--ez-danger); }

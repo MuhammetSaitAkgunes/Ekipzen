@@ -21,7 +21,7 @@ using Serilog.Core;
 namespace Ekipzen.Tests.Integration.Personel;
 
 /// <summary>Personel uçları, gerçek SQL Server ve gerçek erişim kapısıyla. Kişiler ve numaralar uydurmadır.</summary>
-public sealed class PersonelTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFiksturu>
+public sealed partial class PersonelTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFiksturu>
 {
     private const string Tc = "11111111110";
     private const string BaskaTc = "22222222220";
@@ -138,6 +138,7 @@ public sealed class PersonelTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFi
         ofis = ofis with { Uygulama = uygulama };
 
         var kayit = await ofis.EkleAsync(Ayse);
+        var ayrilan = await ofis.EkleAsync(Ayse with { NationalId = BaskaTc, TerminationDate = IlkAyrilis });
         await ofis.AraAsync(Tc);
         HttpResponseMessage[] hatalar =
         [
@@ -145,15 +146,16 @@ public sealed class PersonelTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFi
             await ofis.EkleDeneAsync(Ayse with { NationalId = "11111111111", Iban = "TR330006100519786457841327" }),
             await ofis.AraDeneAsync(new { search = "1111111111" }),
             await ofis.DuzeltAsync(kayit, Ayse with { FirstName = "Bozulan" }),
+            await ofis.YenidenIseAlAsync(ayrilan, IkinciDonem with { NationalId = BaskaTc }),
         ];
 
-        hatalar.Select(h => (int)h.StatusCode).Should().Equal(409, 400, 400, 500);
+        hatalar.Select(h => (int)h.StatusCode).Should().Equal(409, 400, 400, 500, 500);
         var yazilanlar = gunluk.Olaylar
             .Select(o => o.RenderMessage() + string.Join(' ', o.Properties.Values) + o.Exception)
             .Concat(await Task.WhenAll(hatalar.Select(h => h.Content.ReadAsStringAsync())))
             .ToList();
         yazilanlar.Should().Contain(y => y.Contains("INSERT INTO [Employees]"), "günlük gerçekten en ayrıntılı düzeyde");
-        yazilanlar.Where(y => y.Contains("1111111111") || y.Contains(Iban[4..^1])).Should().BeEmpty();
+        yazilanlar.Where(y => y.Contains("1111111111") || y.Contains(BaskaTc[..^1]) || y.Contains(Iban[4..^1])).Should().BeEmpty();
     }
 
     [Fact]
@@ -216,7 +218,7 @@ public sealed class PersonelTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFi
 
         var ekleme = await SorunAsync(await ofis.EkleDeneAsync(Ayse with { FirstName = "Aynı Kişi" }));
         ekleme.Should().Be(new Sorun(
-            409, "Bu TC kimlik numarasıyla kayıtlı bir personel var: Ayşe Yılmaz (işten ayrılmış).", "national_id_in_use", ilk.Id));
+            409, "Bu TC kimlik numarasıyla kayıtlı bir personel var: Ayşe Yılmaz (işten ayrılmış). Geri döndüyse kartını açıp yeniden işe alın.", "national_id_in_use", ilk.Id));
 
         (await SorunAsync(await ofis.DuzeltAsync(ikinci, Ayse))).RecordId.Should().Be(ilk.Id);
         (await ofis.OkuAsync(ikinci.Id)).Employee.NationalId.Should().Be(BaskaTc);
@@ -498,8 +500,14 @@ public sealed class PersonelTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFi
         public Task<HttpResponseMessage> EkleDeneAsync(EmployeeCard kart, Guid? gonderim = null) =>
             GonderAsync(HttpMethod.Post, Adres, new { requestId = gonderim ?? Guid.NewGuid(), employee = kart });
 
-        public Task<HttpResponseMessage> DuzeltAsync(EmployeeDto acilan, EmployeeCard kart) =>
-            GonderAsync(HttpMethod.Put, $"{Adres}/{acilan.Id}", new { version = acilan.Version, employee = kart });
+        public Task<HttpResponseMessage> DuzeltAsync(EmployeeDto acilan, EmployeeCard kart, bool tarihYanlisti = false) =>
+            GonderAsync(HttpMethod.Put, $"{Adres}/{acilan.Id}", new { version = acilan.Version, employee = kart, datesWereWrong = tarihYanlisti });
+
+        public Task<HttpResponseMessage> YenidenIseAlAsync(EmployeeDto acilan, EmployeeCard kart, Guid? gonderim = null) =>
+            GonderAsync(HttpMethod.Post, $"{Adres}/{acilan.Id}/yeniden-ise-al", new
+            {
+                requestId = gonderim ?? Guid.NewGuid(), version = acilan.Version, employee = kart,
+            });
 
         public Task<HttpResponseMessage> GetirAsync(int id) => GonderAsync(HttpMethod.Get, $"{Adres}/{id}", null);
 

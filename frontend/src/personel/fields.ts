@@ -62,10 +62,14 @@ export const cardSections: { title: string; fields: CardField[] }[] = [
   },
 ];
 
+/** Kartta aynı adla duran alanlar; önceki dönemler de bunlarla çizilir. */
+export const fieldsNamed = (names: CardField["name"][]) =>
+  cardSections.flatMap((section) => section.fields).filter(({ name }) => names.includes(name));
+
 /** Sunucunun doğrulama hatasındaki alan adı. */
 export const serverField = (name: keyof EmployeeCard) => `Employee.${name[0]!.toUpperCase()}${name.slice(1)}`;
 
-export const displayValue = ({ name, options, show }: CardField, card: EmployeeCard) => {
+export const displayValue = ({ name, options, show }: CardField, card: Partial<EmployeeCard>) => {
   const value = card[name];
   if (!value) return null;
   return options?.[value] ?? show?.(value) ?? value;

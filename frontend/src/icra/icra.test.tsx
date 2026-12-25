@@ -35,7 +35,7 @@ const serverWith = (handlers: Parameters<typeof fakeServer>[0]) =>
     "GET /firmalar/12": { body: { id: 12, name: "Defne A.Ş.", role: "Advisor" } },
     [`GET ${DOCUMENTS}`]: { body: [] },
     "GET /firmalar/12/belge-turleri": { body: [] },
-    "GET /firmalar/12/personel/5": { body: { id: 5, version: "AAE=", employee } },
+    "GET /firmalar/12/personel/5": { body: { id: 5, version: "AAE=", employee, pastEmployments: [] } },
     ...handlers,
   });
 

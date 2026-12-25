@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router";
 import { updateEmployee, type Employee } from "../api/employees";
 import { paths } from "../paths";
 import { EmployeeForm } from "./EmployeeForm";
@@ -11,12 +12,36 @@ export const EditEmployeePage = () => (
 function EditForm({ employee, companyId }: { employee: Employee; companyId: number }) {
   // Form açılırken okunan sürüm tutulur: arkada tazelenen kart, başkasının değişikliğini görmeden ezdirirdi.
   const [opened] = useState(employee);
+  // Sunucu soruncaya kadar boştur: düzeltme biten bir dönemi siliyorsa kişi bunu ayrıca onaylar.
+  const [datesWereWrong, setDatesWereWrong] = useState<boolean>();
   const { firstName, lastName } = opened.employee;
+  const rehire = paths.rehireEmployee(companyId, opened.id);
 
   return (
     <>
       <h1>{firstName} {lastName}: düzelt</h1>
-      <EmployeeForm companyId={companyId} initial={opened.employee} cancelTo={paths.employee(companyId, opened.id)} save={(card) => updateEmployee(companyId, opened, card)} />
+      {opened.employee.terminationDate && (
+        <p className="ez-hint">
+          Kişi geri döndüyse tarihleri burada değiştirmeyin, <Link to={rehire}>yeniden işe alın</Link>; önceki dönemi kartında kalır.
+        </p>
+      )}
+      <EmployeeForm
+        companyId={companyId}
+        initial={opened.employee}
+        cancelTo={paths.employee(companyId, opened.id)}
+        save={(card) => updateEmployee(companyId, opened, card, datesWereWrong === true)}
+        onError={({ code }) => code === "erases_finished_employment" && setDatesWereWrong(false)}
+      >
+        {datesWereWrong !== undefined && (
+          <div className="ez-panel" role="group" aria-label="Biten çalışma dönemi">
+            <p>Kişi geri döndüyse buradan kaydetmeyin, <Link to={rehire}>yeniden işe alın</Link>.</p>
+            <label className="ez-check">
+              <input type="checkbox" checked={datesWereWrong} onChange={(event) => setDatesWereWrong(event.target.checked)} />
+              Kişi geri dönmedi, tarih yanlış yazılmıştı. Eski tarihler silinsin.
+            </label>
+          </div>
+        )}
+      </EmployeeForm>
     </>
   );
 }

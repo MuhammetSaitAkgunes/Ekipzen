@@ -3,6 +3,8 @@ using Ekipzen.Application.Common.Exceptions;
 using Ekipzen.Application.Features.Personnel;
 using Ekipzen.Domain.Personnel;
 using Ekipzen.Infrastructure.Tenancy;
+using FluentValidation;
+using FluentValidation.Results;
 using Microsoft.EntityFrameworkCore;
 
 namespace Ekipzen.Infrastructure.Personnel;
@@ -15,6 +17,9 @@ public sealed class EmployeeStore(
     TimeProvider clock) : IEmployeeStore
 {
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
+
+    /// <summary>Kart her zaman önceki dönemleriyle okunur; kesişme denetimi onlara bakar.</summary>
+    private IQueryable<Employee> Cards => db.Set<Employee>().Include(e => e.PastEmployments);
 
     public async Task<PagedResult<EmployeeListItemDto>> SearchAsync(
         SearchEmployeesQuery query, CancellationToken cancellationToken)
@@ -74,7 +79,7 @@ public sealed class EmployeeStore(
     }
 
     public async Task<EmployeeDto> UpdateAsync(
-        int id, byte[] version, EmployeeCard card, CancellationToken cancellationToken)
+        int id, byte[] version, EmployeeCard card, bool datesWereWrong, CancellationToken cancellationToken)
     {
         var employee = await FindAsync(id, cancellationToken);
 
@@ -84,14 +89,64 @@ public sealed class EmployeeStore(
             return ToDto(employee);
         }
 
-        if (!employee.Version.AsSpan().SequenceEqual(version))
+        EnsureUnchanged(employee, version);
+        if (!datesWereWrong && employee.ErasesFinishedEmployment(card.HireDate!.Value, card.TerminationDate))
         {
-            throw Changed(id);
+            throw new ConflictException(
+                "Bu değişiklik biten çalışma dönemini siler. Kaydedilmedi.", ErrorCodes.ErasesFinishedEmployment);
         }
 
-        var hash = await HashAsync(card, cancellationToken);
-        await EnsureNationalIdIsFreeAsync(hash, id, cancellationToken);
+        return await WriteAsync(employee, card, rehireRequestId: null, cancellationToken);
+    }
 
+    public async Task<EmployeeDto> RehireAsync(
+        int id, Guid requestId, byte[] version, EmployeeCard card, CancellationToken cancellationToken)
+    {
+        if (await FindRehiredAsync(id, requestId, card, cancellationToken) is { } submitted)
+        {
+            return submitted;
+        }
+
+        try
+        {
+            var employee = await FindAsync(id, cancellationToken);
+            EnsureUnchanged(employee, version);
+            if (employee.TerminationDate is null)
+            {
+                throw new ConflictException("Bu personel zaten çalışıyor, yeniden işe alınamaz.", recordId: id);
+            }
+
+            return await WriteAsync(employee, card, requestId, cancellationToken);
+        }
+        catch (ConflictException)
+        {
+            // Denetimden sonra araya giren istek bu gönderimin kendisi olabilir.
+            db.ChangeTracker.Clear();
+            if (await FindRehiredAsync(id, requestId, card, cancellationToken) is { } concurrent)
+            {
+                return concurrent;
+            }
+
+            throw;
+        }
+    }
+
+    /// <param name="employee">Önceki dönemleriyle okunmuş satır.</param>
+    /// <param name="card">Doğrulanmış kart.</param>
+    /// <param name="rehireRequestId">Doluysa biten dönem saklanır, kart yeni dönemi anlatır.</param>
+    /// <param name="cancellationToken">İstek bırakılınca iptal olur.</param>
+    private async Task<EmployeeDto> WriteAsync(
+        Employee employee, EmployeeCard card, Guid? rehireRequestId, CancellationToken cancellationToken)
+    {
+        var hash = await HashAsync(card, cancellationToken);
+        await EnsureNationalIdIsFreeAsync(hash, employee.Id, cancellationToken);
+
+        if (rehireRequestId is { } requestId)
+        {
+            employee.KeepFinishedEmployment(requestId, Now, user.RequiredUserId);
+        }
+
+        EnsureFollowsPastEmployments(employee, card);
         mapper.Write(card, hash, employee);
         employee.UpdatedAtUtc = Now;
         employee.UpdatedByUserId = user.RequiredUserId;
@@ -102,13 +157,54 @@ public sealed class EmployeeStore(
         }
         catch (DbUpdateConcurrencyException)
         {
-            throw Changed(id);
+            throw Changed(employee.Id);
         }
         catch (DbUpdateException ex) when (SqlErrors.IsDuplicateKey(ex))
         {
-            await EnsureNationalIdIsFreeAsync(hash, id, cancellationToken);
-            throw;
+            await EnsureNationalIdIsFreeAsync(hash, employee.Id, cancellationToken);
+            if (rehireRequestId is null)
+            {
+                throw;
+            }
+
+            // Tek başka benzersiz değer gönderimin numarasıdır: bu form aynı anda kaydedildi.
+            throw Changed(employee.Id);
         }
+    }
+
+    private static void EnsureUnchanged(Employee employee, byte[] version)
+    {
+        if (!employee.Version.AsSpan().SequenceEqual(version))
+        {
+            throw Changed(employee.Id);
+        }
+    }
+
+    /// <summary>
+    /// Dönemler kesişemez. Aynı personele yazan iki istek satırın sürümünde karşılaşır; denetimden sonra araya dönem giremez.
+    /// </summary>
+    private static void EnsureFollowsPastEmployments(Employee employee, EmployeeCard card)
+    {
+        if (employee.PastEmployments.Max(p => (DateOnly?)p.TerminationDate) is { } last && card.HireDate <= last)
+        {
+            throw new ValidationException([new ValidationFailure(
+                $"{nameof(EmployeeDto.Employee)}.{nameof(EmployeeCard.HireDate)}",
+                $"İşe giriş, önceki dönemin son çalışma gününden ({last:dd.MM.yyyy}) sonra olmalı.")]);
+        }
+    }
+
+    /// <summary>Bu gönderimle yeniden işe alınmışsa onun sonucu, alınmamışsa <c>null</c>.</summary>
+    private async Task<EmployeeDto?> FindRehiredAsync(
+        int id, Guid requestId, EmployeeCard card, CancellationToken cancellationToken)
+    {
+        var employee = await Cards.AsNoTracking().FirstOrDefaultAsync(
+            e => e.PastEmployments.Any(p => p.RehireRequestId == requestId), cancellationToken);
+        if (employee is null)
+        {
+            return null;
+        }
+
+        return employee.Id == id && mapper.Read(employee) == card ? ToDto(employee) : throw AlreadySubmitted(employee);
     }
 
     private static ConflictException Changed(int id) => new(
@@ -138,7 +234,7 @@ public sealed class EmployeeStore(
     }
 
     private async Task<Employee> FindAsync(int id, CancellationToken cancellationToken) =>
-        await db.Set<Employee>().FirstOrDefaultAsync(e => e.Id == id, cancellationToken)
+        await Cards.FirstOrDefaultAsync(e => e.Id == id, cancellationToken)
         ?? throw new NotFoundException("Personel bulunamadı.");
 
     private async Task<byte[]?> HashAsync(EmployeeCard card, CancellationToken cancellationToken) =>
@@ -149,7 +245,7 @@ public sealed class EmployeeStore(
     private async Task<EmployeeDto?> FindSubmittedAsync(
         Guid requestId, EmployeeCard card, byte[]? hash, CancellationToken cancellationToken)
     {
-        var employee = await db.Set<Employee>().AsNoTracking()
+        var employee = await Cards.AsNoTracking()
             .FirstOrDefaultAsync(e => e.CreationRequestId == requestId, cancellationToken)
             ?? await FindHolderAsync(hash, exceptId: null, cancellationToken);
         if (employee is null)
@@ -168,12 +264,14 @@ public sealed class EmployeeStore(
             return ToDto(employee);
         }
 
-        // Sessizce ilkini dönmek, kişinin sonradan yaptığı düzeltmeyi kaydedilmiş gösterirdi.
-        throw new ConflictException(
-            $"Bu form daha önce kaydedildi: {NameOf(employee)}. Son değişiklikleriniz kaydedilmedi, kartı açıp düzeltin.",
-            ErrorCodes.AlreadySubmitted,
-            employee.Id);
+        throw AlreadySubmitted(employee);
     }
+
+    /// <summary>Sessizce ilkini dönmek, kişinin sonradan yaptığı düzeltmeyi kaydedilmiş gösterirdi.</summary>
+    private static ConflictException AlreadySubmitted(Employee employee) => new(
+        $"Bu form daha önce kaydedildi: {NameOf(employee)}. Son değişiklikleriniz kaydedilmedi, kartı açıp düzeltin.",
+        ErrorCodes.AlreadySubmitted,
+        employee.Id);
 
     private async Task EnsureNationalIdIsFreeAsync(byte[]? hash, int exceptId, CancellationToken cancellationToken)
     {
@@ -192,11 +290,16 @@ public sealed class EmployeeStore(
 
     private static ConflictException NationalIdInUse(Employee holder) => new(
         $"Bu TC kimlik numarasıyla kayıtlı bir personel var: {NameOf(holder)}"
-        + (holder.TerminationDate is null ? "." : " (işten ayrılmış)."),
+        + (holder.TerminationDate is null ? "." : " (işten ayrılmış). Geri döndüyse kartını açıp yeniden işe alın."),
         ErrorCodes.NationalIdInUse,
         holder.Id);
 
     private static string NameOf(Employee employee) => $"{employee.FirstName} {employee.LastName}";
 
-    private EmployeeDto ToDto(Employee employee) => new(employee.Id, employee.Version, mapper.Read(employee));
+    private EmployeeDto ToDto(Employee employee) => new(
+        employee.Id,
+        employee.Version,
+        mapper.Read(employee),
+        [.. employee.PastEmployments.OrderByDescending(p => p.HireDate).Select(p => new PastEmploymentDto(
+            p.Id, p.HireDate, p.TerminationDate, p.JobTitle, p.Department, p.OccupationCode, p.ContractType, p.WorkType))]);
 }

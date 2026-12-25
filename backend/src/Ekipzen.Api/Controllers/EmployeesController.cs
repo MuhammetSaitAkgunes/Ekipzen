@@ -41,8 +41,30 @@ public sealed class EmployeesController(ISender sender) : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public Task<EmployeeDto> Update(
         int personelId, UpdateEmployeeRequest request, CancellationToken cancellationToken) =>
-        sender.Send(new UpdateEmployeeCommand(personelId, request.Version, request.Employee), cancellationToken);
+        sender.Send(
+            new UpdateEmployeeCommand(personelId, request.Version, request.Employee, request.DatesWereWrong),
+            cancellationToken);
+
+    /// <summary>
+    /// İşten ayrılmış kişi geri döndü: biten dönem kartta saklanır, gönderilen kart yeni dönemi anlatır.
+    /// Yanıt ulaşmazsa aynı <c>requestId</c> ile yinelenir.
+    /// </summary>
+    [HttpPost("{personelId:int}/yeniden-ise-al")]
+    [ProducesResponseType<EmployeeDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public Task<EmployeeDto> Rehire(
+        int personelId, RehireEmployeeRequest request, CancellationToken cancellationToken) =>
+        sender.Send(
+            new RehireEmployeeCommand(personelId, request.RequestId, request.Version, request.Employee),
+            cancellationToken);
 }
 
 /// <param name="Version">Kart okunurken gelen değer.</param>
-public sealed record UpdateEmployeeRequest(byte[] Version, EmployeeCard Employee);
+/// <param name="DatesWereWrong">Düzeltme biten çalışma dönemini siliyorsa kişinin ayrıca verdiği onay.</param>
+public sealed record UpdateEmployeeRequest(byte[] Version, EmployeeCard Employee, bool DatesWereWrong = false);
+
+/// <param name="RequestId">Form açılırken üretilir, yeniden göndermede değişmez.</param>
+/// <param name="Version">Kart okunurken gelen değer.</param>
+/// <param name="Employee">Kişinin kartı; iş bilgileri yeni dönemindir.</param>
+public sealed record RehireEmployeeRequest(Guid RequestId, byte[] Version, EmployeeCard Employee);

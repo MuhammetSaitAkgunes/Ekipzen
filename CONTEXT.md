@@ -37,7 +37,7 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 
 | Özellik | Yeni depo | Arşiv | Not |
 |---|---|---|---|
-| 1. Kayıt ve Excel aktarımı | Personel kartı (ekleme, düzeltme, liste, arama) ve Excel aktarımı var | Yarım | Şablon şart değil; müşavirin gerçek dosyasıyla denenmedi |
+| 1. Kayıt ve Excel aktarımı | Personel kartı (ekleme, düzeltme, liste, arama, yeniden işe alma) ve Excel aktarımı var | Yarım | Şablon şart değil; müşavirin gerçek dosyasıyla denenmedi |
 | 2. Özlük arşivi | Var: kategorili yükleme, son tarih, açma ve indirme, düzeltme, geri çekme | Yarım | Arşivinkinde kategori ve geçerlilik tarihi yok |
 | 3. Eksik belge listesi | Var (bütün firmalar tek listede, süresi dolanlar ayrı, süzgeçler) | Yarım, zayıf | Kayıt elle açılıyor, dosyayla bağı yok |
 | 4. Yetki | Sunucu tarafı ve ekranları var (giriş, davet, iki adımlı kurulum, Firmalarım); erişimi operatör istekle açar | Firma tarafı var, müşavir yok | En büyük iş; bir e-posta tek firmaya bağlı |
@@ -61,6 +61,7 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 - Hassas veri: TC, IBAN ve özlük belgeleri uygulamada şifrelenir (Data Protection, firmaya bağlı); sağlık notu eklenince o da. TC araması ve mükerrer denetimi anahtarlı özetle, yalnız tam 11 hane; özetin anahtarı firmaya özeldir ve kendi veritabanında şifreli durur
 - Özlük belgeleri: türler, zorunlulukları ve süreleri kodda tek listede (`DocumentCatalog`); eksik belge listesi ve süre bildirimi oradan sorar. Dosyaların hepsi web klasörünün dışında, firmaya göre ayrılmış klasörde şifreli durur (`Documents:Path`); belge adı ve açıklaması da şifreli. PDF, JPG, PNG, Word; en çok 10 MB. Belge silinmez, nedeniyle geri çekilir
 - Personel: ayrılan silinmez, son çalışma günü yazılır. Zorunlu olan ad, soyad ve işe giriş tarihi; TC girilirse doğru ve firmada tek olmalı. Yanıtı ulaşmayan kayıt aynı gönderim numarasıyla yinelenir, ikinci kart açılmaz. İki kişinin düzeltmesi birbirini ezmez
+- Çalışma dönemleri: kart süren ya da en son dönemi anlatır. Ayrılan kişi kartından yeniden işe alınır; biten dönem tarihleri ve iş bilgileriyle `PastEmployments` tablosunda saklanır, kartta okunur. Dönemler kesişemez. Düzeltme formu biten dönemi ancak kişi "tarih yanlış yazılmıştı" derse siler. Excel aktarımı dönem açmaz, geri dönmüş görünen kişiyi atlayıp karta yönlendirir
 - Belge süreleri: son tarihine 30 gün kalan ve geçen belgeler kişinin bütün firmaları için tek ekranda (`/app/belge-sureleri`). E-postayı operatörün isteği gönderir (`operator.http`), içeride zamanlayıcı yok. 30 gün kala, 7 gün kala ve son tarih geçince birer kez; kişi başına tek ileti, yalnız sayı ve bağlantı. Kime haber verildiği platform veritabanında durur
 - İcra: personelin birden çok dosyası olur, sıra bütün olarak tek istekle verilir. Oran yazıdan gelir ve kesir olarak durur (1/3 yuvarlanmaz); kodda mevzuat oranı yoktur. Kapanan dosya silinmez, sıradan çıkar. Yazının dosyası özlük arşivindedir, icra kaydı yalnız belge numarasını tutar
 - Excel aktarımı: `.xlsx` ve `.xls`, en çok 5 MB ve 2000 kişi. Başlıklar bilinen adlara göre eşlenir, kalanını kişi seçer; kaydetmeden önce satır satır önizleme. Dosya sunucuda saklanmaz. Kayıtlı kişiye dokunulmaz, atlanır; TC yoksa aynı ad ve işe giriş tarihi aynı kişi sayılır
@@ -78,7 +79,7 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 ## 6. Şu anki durum
 - **Konum:** şimdilik Pixmod'un bir modülü olarak sunulur. Firmaları biz kurarız. Müşavir erişimini biz açarız; firmanın onayı zorunludur, onay veren kişi ve tarih kayda geçer.
 - **Pilot:** bir mali müşavir ofisinde ve birkaç firmayla açılacak.
-- **Şu an üzerinde çalışılan:** pilotun altı maddesi (9–14. adımlar) `faz2/pilot-birlesik` dalında birlikte; ana dala alınmadı. İlk sekiz adım (platform veritabanı, kimlik ve oturum, firma veritabanı ve kurulum, erişim kapısı, iki adımlı giriş, firmalar arası okuma, ilk ekranlar, kurulu firmaların tablolarını taşıma) ana dalda.
+- **Şu an üzerinde çalışılan:** pilotun altı maddesi (9–14. adımlar) `faz2/pilot-birlesik` dalında birlikte, çalışma dönemleri (15. adım) onun üstünde `faz2/calisma-donemleri` dalında; ana dala alınmadı. İlk sekiz adım (platform veritabanı, kimlik ve oturum, firma veritabanı ve kurulum, erişim kapısı, iki adımlı giriş, firmalar arası okuma, ilk ekranlar, kurulu firmaların tablolarını taşıma) ana dalda.
 - **Sıradaki adım:** yerel kopyada uydurma verilerle baştan sona deneme. Turhost'ta deneme kurulumu sona bırakıldı.
 - **Gerçek veriden önce şart (öneri):** firma silme, yedekten dönüş denemesi.
 - **Açık sorular:**
@@ -90,6 +91,11 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 
 ## 7. Karar günlüğü
 > Kural: kayıt başına en fazla 3-4 satır. En yeni kayıt en üste.
+
+### 2026-12-25 — Çalışma dönemleri (15. adım)
+- **Ne yapıldı:** ayrılan personel kartından yeniden işe alınır, biten dönem tarihleri ve iş bilgileriyle kartta kalır. Düzeltme formu biten dönemi sormadan silemez.
+- **Neden:** yeniden işe giren kişinin eski dönemi üstüne yazılıp kayboluyordu. Yalnız bitenler ayrı tabloda: var olan kartlar taşınmadı, liste, belge ve icra kodu değişmedi.
+- **Alternatif / ödün:** saklanan dönem düzeltilemez, yanlışlıkla yapılan yeniden işe alma geri alınamaz. İletişim bilgisi, TC ve IBAN kişiye aittir, dönemle birlikte saklanmaz.
 
 ### 2026-12-25 — Süresi dolan belge bildirimi (14. adım)
 - **Ne yapıldı:** süresi yaklaşan ve geçen belgeler bütün firmalar için tek ekranda. Operatörün tek isteği, firmaya açık erişimi olan herkese tek ileti gönderir; istek yinelenince yalnız eksik kalanlar gider.

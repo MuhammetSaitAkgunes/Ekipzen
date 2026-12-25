@@ -48,5 +48,8 @@ public sealed record PersonKey(string Name, DateOnly HireDate)
             : null;
 
     public static PersonKey Of(string firstName, string lastName, DateOnly hireDate) =>
-        new(TurkishText.Lower($"{firstName} {lastName}"), hireDate);
+        new(NameOf(firstName, lastName), hireDate);
+
+    /// <summary>Büyük küçük harf ayrımı olmadan ad ve soyad.</summary>
+    public static string NameOf(string firstName, string lastName) => TurkishText.Lower($"{firstName} {lastName}");
 }

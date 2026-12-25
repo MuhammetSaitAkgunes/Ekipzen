@@ -1,6 +1,8 @@
 using System.Data.Common;
+using Ekipzen.Domain.Personnel;
 using Ekipzen.Infrastructure.Platform;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace Ekipzen.Tests.Integration.Kimlik;
@@ -181,5 +183,21 @@ internal sealed class YazdiktanSonraKoparan(string parca) : DbCommandInterceptor
         }
 
         return ValueTask.FromResult(result);
+    }
+}
+
+/// <summary>Personele yazılan kalıcı olur, sonucu uygulamaya ulaşmadan bağlantı kopar.</summary>
+internal sealed class KaydettiktenSonraKoparan : SaveChangesInterceptor
+{
+    public override async ValueTask<int> SavedChangesAsync(
+        SaveChangesCompletedEventData eventData, int result, CancellationToken cancellationToken = default)
+    {
+        if (eventData.Context!.ChangeTracker.Entries<Employee>().Any())
+        {
+            await eventData.Context.Database.ExecuteSqlRawAsync(
+                "RAISERROR(N'Bağlantı kesildi.', 20, 1) WITH LOG;", cancellationToken);
+        }
+
+        return result;
     }
 }

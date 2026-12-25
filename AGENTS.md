@@ -62,6 +62,9 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
   arama da gövdeyle (`POST .../ara`) gider ve bu değerleri taşıyan kayıtların `ToString` metni boştur.
 - Personel yalnız `EmployeeCard` ve `EmployeeCardValidator` üzerinden yazılır (form da toplu aktarım da). Karta alan
   eklemek: `Employee`, `EmployeeCard`, `EmployeeCardMapper`, uzunluğu `EmployeeConfiguration`, migration, ekran.
+- `Employee` satırı süren ya da en son çalışma dönemidir; liste, arama, belge ve icra yalnız ona bakar. Önceki dönemler
+  `PastEmployments` tablosundadır, yalnız yeniden işe alırken yazılır ve değişmez. Biten dönemi silen düzeltme onaysız
+  kaydedilmez (`ErasesFinishedEmployment`). İş bilgisi olan yeni bir kart alanı `PastEmployment` içine de eklenir.
 - TC ya da IBAN şifresiz bir alana yazılamaz: karttaki her açık metin alanı `EmployeeCardValidator` içindeki
   `MisplacedNumberRules` listesindedir.
 - Yeni kayıt açan istek, formla birlikte üretilen bir gönderim numarası (`requestId`) taşır; yanıtı ulaşmayan istek

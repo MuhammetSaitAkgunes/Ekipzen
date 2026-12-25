@@ -199,7 +199,7 @@ public sealed class PersonelKartiTests
         var kart = Gecerli with { NationalId = "11111111110", Iban = "TR330006100519786457841326" };
 
         new CreateEmployeeCommand(Guid.NewGuid(), kart).ToString().Should().NotContain("1111").And.NotContain("TR33");
-        new EmployeeDto(1, [], kart).ToString().Should().NotContain("1111").And.NotContain("TR33");
+        new EmployeeDto(1, [], kart, []).ToString().Should().NotContain("1111").And.NotContain("TR33");
         new SearchEmployeesQuery { Search = "11111111110" }.ToString().Should().NotContain("1111");
     }
 

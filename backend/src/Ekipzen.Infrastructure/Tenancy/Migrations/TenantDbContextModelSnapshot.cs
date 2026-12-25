@@ -362,6 +362,70 @@ namespace Ekipzen.Infrastructure.Tenancy.Migrations
                     b.ToTable("NationalIdKeys", (string)null);
                 });
 
+            modelBuilder.Entity("Ekipzen.Domain.Personnel.PastEmployment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ContractType")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("Department")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int>("EmployeeId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("HireDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("JobTitle")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("OccupationCode")
+                        .HasMaxLength(7)
+                        .HasColumnType("nvarchar(7)");
+
+                    b.Property<Guid>("RehireRequestId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("TerminationDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("WorkType")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmployeeId");
+
+                    b.HasIndex("TenantId", "RehireRequestId")
+                        .IsUnique();
+
+                    b.ToTable("PastEmployments", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PastEmployments_TerminationDate", "[TerminationDate] >= [HireDate]");
+                        });
+                });
+
             modelBuilder.Entity("Ekipzen.Domain.Documents.EmployeeDocument", b =>
                 {
                     b.HasOne("Ekipzen.Domain.Personnel.Employee", null)
@@ -385,6 +449,20 @@ namespace Ekipzen.Infrastructure.Tenancy.Migrations
                         .IsRequired();
 
                     b.Navigation("Employee");
+                });
+
+            modelBuilder.Entity("Ekipzen.Domain.Personnel.PastEmployment", b =>
+                {
+                    b.HasOne("Ekipzen.Domain.Personnel.Employee", null)
+                        .WithMany("PastEmployments")
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Ekipzen.Domain.Personnel.Employee", b =>
+                {
+                    b.Navigation("PastEmployments");
                 });
 #pragma warning restore 612, 618
         }

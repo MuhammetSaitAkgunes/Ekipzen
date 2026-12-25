@@ -19,4 +19,5 @@ export const paths = {
   importEmployees: (companyId: number) => `/app/f/${companyId}/personel/aktar`,
   employee: (companyId: number, id: number) => `/app/f/${companyId}/personel/${id}`,
   editEmployee: (companyId: number, id: number) => `/app/f/${companyId}/personel/${id}/duzelt`,
+  rehireEmployee: (companyId: number, id: number) => `/app/f/${companyId}/personel/${id}/yeniden-ise-al`,
 };

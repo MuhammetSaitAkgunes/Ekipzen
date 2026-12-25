@@ -23,8 +23,18 @@ export type EmployeeCard = {
   iban: string | null;
 };
 
-/** @property version Düzeltirken geri gönderilir; kart arada değiştiyse sunucu reddeder. */
-export type Employee = { id: number; version: string; employee: EmployeeCard };
+/** Biten bir çalışma dönemi ve o dönemin iş bilgileri. */
+export type PastEmployment = Pick<EmployeeCard, "jobTitle" | "department" | "occupationCode" | "contractType" | "workType"> & {
+  id: number;
+  hireDate: string;
+  terminationDate: string;
+};
+
+/**
+ * @property version Düzeltirken geri gönderilir; kart arada değiştiyse sunucu reddeder.
+ * @property pastEmployments Önceki dönemler, en yenisi önce; kartın kendisi en son dönemi anlatır.
+ */
+export type Employee = { id: number; version: string; employee: EmployeeCard; pastEmployments: PastEmployment[] };
 
 /** @property terminationDate Boşsa personel çalışıyordur. */
 export type EmployeeListItem = {
@@ -64,8 +74,13 @@ export const useEmployee = (companyId: number, id: number) =>
 export const createEmployee = (companyId: number, requestId: string, employee: EmployeeCard) =>
   apiFetch<Employee>(root(companyId), { method: "POST", body: { requestId, employee } });
 
-export const updateEmployee = (companyId: number, { id, version }: Employee, employee: EmployeeCard) =>
-  apiFetch<Employee>(`${root(companyId)}/${id}`, { method: "PUT", body: { version, employee } });
+/** @param datesWereWrong Biten dönemi silen düzeltmede kişinin ayrıca verdiği onay. */
+export const updateEmployee = (companyId: number, { id, version }: Employee, employee: EmployeeCard, datesWereWrong: boolean) =>
+  apiFetch<Employee>(`${root(companyId)}/${id}`, { method: "PUT", body: { version, employee, datesWereWrong } });
+
+/** Biten dönem kartta saklanır, `employee` yeni dönemi anlatır. @param requestId Form başına bir kez üretilir. */
+export const rehireEmployee = (companyId: number, { id, version }: Employee, requestId: string, employee: EmployeeCard) =>
+  apiFetch<Employee>(`${root(companyId)}/${id}/yeniden-ise-al`, { method: "POST", body: { requestId, version, employee } });
 
 /** Kaydedilen kart hemen görünür, listeler yeniden okunur. */
 export const rememberEmployee = (client: QueryClient, companyId: number, saved: Employee) => {

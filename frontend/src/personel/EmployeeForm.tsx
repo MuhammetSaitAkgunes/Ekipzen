@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import { ApiError, isOutcomeUnknown } from "../api/client";
 import { forgetEmployee, rememberEmployee, type Employee, type EmployeeCard } from "../api/employees";
@@ -24,10 +24,13 @@ type Props = {
   initial?: EmployeeCard;
   cancelTo: string;
   save: (card: EmployeeCard) => Promise<Employee>;
+  onError?: (error: ApiError) => void;
+  /** Kaydet düğmesinin üstünde. */
+  children?: ReactNode;
 };
 
-/** Ekleme ve düzeltmenin ortak formu. Kuralları sunucu denetler; hatalar kutuların altında görünür. */
-export function EmployeeForm({ companyId, initial, cancelTo, save }: Props) {
+/** Ekleme, düzeltme ve yeniden işe almanın ortak formu. Kuralları sunucu denetler; hatalar kutuların altında görünür. */
+export function EmployeeForm({ companyId, initial, cancelTo, save, onError, children }: Props) {
   const [values, setValues] = useState(() => toValues(initial));
   const form = useRef<HTMLFormElement>(null);
   const navigate = useNavigate();
@@ -39,7 +42,10 @@ export function EmployeeForm({ companyId, initial, cancelTo, save }: Props) {
       rememberEmployee(queryClient, companyId, saved);
       await navigate(paths.employee(companyId, saved.id), { replace: true, state: { saved: true } });
     } catch (cause) {
-      if (cause instanceof ApiError && cause.recordId) forgetEmployee(queryClient, companyId, cause.recordId);
+      if (cause instanceof ApiError) {
+        if (cause.recordId) forgetEmployee(queryClient, companyId, cause.recordId);
+        onError?.(cause);
+      }
       throw cause;
     }
   });
@@ -64,6 +70,7 @@ export function EmployeeForm({ companyId, initial, cancelTo, save }: Props) {
         </fieldset>
       ))}
       <SaveError companyId={companyId} error={error} />
+      {children}
       <div className="ez-actions">
         <Button type="submit" disabled={busy}>{busy ? "Kaydediliyor…" : "Kaydet"}</Button>
         <ButtonLink variant="secondary" to={cancelTo}>Vazgeç</ButtonLink>

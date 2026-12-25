@@ -89,6 +89,7 @@ public sealed class EmployeeImportStore(
     private async Task<RegisteredEmployees> RegisteredAsync(CancellationToken cancellationToken) => new(
         await db.Set<Employee>().AsNoTracking()
             .Select(e => new RegisteredEmployee(
-                e.Id, e.CreationRequestId, e.NationalIdHash, e.FirstName, e.LastName, e.HireDate, e.TerminationDate != null))
+                e.Id, e.CreationRequestId, e.NationalIdHash, e.FirstName, e.LastName, e.HireDate, e.TerminationDate,
+                e.PastEmployments.Select(p => p.HireDate).ToList()))
             .ToListAsync(cancellationToken));
 }

@@ -3,11 +3,14 @@ using Ekipzen.Domain.Common;
 namespace Ekipzen.Domain.Personnel;
 
 /// <summary>
-/// Firmanın bir personeli. İşten ayrılan silinmez, <see cref="TerminationDate"/> yazılır. TC kimlik
-/// numarası ve IBAN burada açık durmaz: yalnız şifreli hali ve numaranın anahtarlı özeti vardır.
+/// Firmanın bir personeli. İşten ayrılan silinmez, <see cref="TerminationDate"/> yazılır. İş bilgileri süren ya da
+/// en son dönemindir, öncekiler <see cref="PastEmployments"/> içindedir. TC kimlik numarası ve IBAN burada açık
+/// durmaz: yalnız şifreli hali ve numaranın anahtarlı özeti vardır.
 /// </summary>
 public sealed class Employee : ITenantScoped
 {
+    private readonly List<PastEmployment> _pastEmployments = [];
+
     public int Id { get; private set; }
 
     public int TenantId { get; private set; }
@@ -66,4 +69,31 @@ public sealed class Employee : ITenantScoped
 
     /// <summary>Her yazmada veritabanı değiştirir; iki kişinin düzeltmesi birbirini sessizce ezmez.</summary>
     public byte[] Version { get; private set; } = [];
+
+    /// <summary>Önceki çalışma dönemleri. Sorguda istenmediyse (<c>Include</c>) boş görünür.</summary>
+    public IReadOnlyList<PastEmployment> PastEmployments => _pastEmployments;
+
+    /// <summary>
+    /// Yeni tarihler biten dönemi düzeltmek yerine yok eder mi? Ayrılışın silinmesi ve eskisiyle hiç kesişmeyen
+    /// tarihler böyledir: kişi geri dönmüş, form üstüne yazılıyor olabilir.
+    /// </summary>
+    public bool ErasesFinishedEmployment(DateOnly hireDate, DateOnly? terminationDate) =>
+        TerminationDate is { } left && (terminationDate is null || hireDate > left || terminationDate < HireDate);
+
+    /// <summary>Biten dönemi iş bilgileriyle saklar. Ardından satıra yeni dönem yazılır.</summary>
+    public void KeepFinishedEmployment(Guid rehireRequestId, DateTime nowUtc, string userId) =>
+        _pastEmployments.Add(new PastEmployment
+        {
+            RehireRequestId = rehireRequestId,
+            HireDate = HireDate,
+            TerminationDate = TerminationDate
+                ?? throw new InvalidOperationException("Çalışan personelin bitmiş dönemi yoktur."),
+            JobTitle = JobTitle,
+            Department = Department,
+            OccupationCode = OccupationCode,
+            ContractType = ContractType,
+            WorkType = WorkType,
+            CreatedAtUtc = nowUtc,
+            CreatedByUserId = userId,
+        });
 }

@@ -210,6 +210,52 @@ public sealed class ExcelAktarimiTests(FirmaFiksturu fikstur) : IClassFixture<Fi
     }
 
     /// <summary>
+    /// Ayrılmış kişi dosyada yeni bir girişle: aktarım dönem açmaz, ikinci kart da eklemez, kişiyi karta yönlendirir.
+    /// </summary>
+    [Fact]
+    public async Task AyrilipDonenKisi_KartinaDokunulmadanAtlanir_NeYapilacagiSoylenir()
+    {
+        var masa = await MasaAsync();
+        var ayrilis = new DateOnly(2026, 3, 31);
+        EmployeeCard ayrilan = new() { FirstName = "Ayşe", LastName = "Yılmaz", NationalId = Tc, HireDate = GirisGunu, TerminationDate = ayrilis };
+        var ayse = await masa.EkleAsync(ayrilan);
+        await masa.EkleAsync(ayrilan with { FirstName = "Işık", LastName = "Kaya", NationalId = null });
+        await masa.EkleAsync(ayrilan with { FirstName = "Derya", LastName = "Uz", NationalId = BaskaTc });
+        var donus = new DateTime(2026, 6, 1);
+        var secim = await masa.TaninanAsync(Dosya(
+            ["Ayşe", "Yılmaz", Tc, donus, null],
+            ["IŞIK", "KAYA", "33333333330", donus, null],
+            ["Işık", "Kaya", null, new DateTime(2026, 3, 31), null],
+            ["Derya", "Uz", "44444444440", donus, null],
+            ["Ayşe", "Yılmaz", null, Giris, null]));
+
+        var sonuc = await masa.AktarAsync(secim);
+
+        sonuc.Select(s => (s.Status, s.Note)).Should().Equal(
+            (ImportRowStatus.Existing, "Bu TC kimlik numarasıyla kayıtlı: Ayşe Yılmaz (işten ayrılmış). Geri döndüyse kartını açıp yeniden işe alın."),
+            (ImportRowStatus.Existing, "Aynı adla kayıtlı: Işık Kaya (işten ayrılmış). Geri döndüyse kartını açıp yeniden işe alın; başka biriyse formdan ekleyin."),
+            (ImportRowStatus.Added, null),
+            (ImportRowStatus.Added, null),
+            (ImportRowStatus.Existing, "Aynı ad ve işe giriş tarihiyle kayıtlı: Ayşe Yılmaz (işten ayrılmış)."));
+        (await masa.OkuAsync(ayse.Id)).Should().BeEquivalentTo(ayse, "aktarım karta da dönemlerine de dokunmaz");
+    }
+
+    /// <summary>Yeniden işe alınanın giriş günü değişir; eski dosya yine de onu tanımalı, yoksa ikinci kart açılırdı.</summary>
+    [Fact]
+    public async Task YenidenIseAlinanNumarasizKisi_EskiDosyadaOncekiGirisGununden_Taninir()
+    {
+        var masa = await MasaAsync();
+        var kart = new EmployeeCard { FirstName = "Işık", LastName = "Kaya", HireDate = GirisGunu, TerminationDate = new DateOnly(2026, 3, 31) };
+        var isik = await masa.EkleAsync(kart);
+        await masa.YenidenIseAlAsync(isik, kart with { HireDate = new DateOnly(2026, 6, 1), TerminationDate = null });
+
+        var sonuc = await masa.AktarAsync(await masa.TaninanAsync(Dosya(["Işık", "Kaya", null, Giris, null])));
+
+        (sonuc.Single().Status, sonuc.Single().EmployeeId).Should().Be((ImportRowStatus.Existing, isik.Id));
+        (await masa.SayAsync()).Should().Be(1);
+    }
+
+    /// <summary>
     /// Kabul ölçütü: bütün düzeyler açık günlükle, başarılı ve başarısız her adımda numaralar ne günlüğe ne
     /// yanıta düşer.
     /// </summary>
@@ -401,6 +447,10 @@ public sealed class ExcelAktarimiTests(FirmaFiksturu fikstur) : IClassFixture<Fi
         public async Task<EmployeeDto> EkleAsync(EmployeeCard kart) => await OkuAsync<EmployeeDto>(await GonderAsync(
             "", JsonContent.Create(new { requestId = Guid.NewGuid(), employee = kart }, options: FirmaFiksturu.Json)));
 
+        public async Task<EmployeeDto> YenidenIseAlAsync(EmployeeDto acilan, EmployeeCard kart) =>
+            await OkuAsync<EmployeeDto>(await GonderAsync($"{acilan.Id}/yeniden-ise-al", JsonContent.Create(
+                new { requestId = Guid.NewGuid(), version = acilan.Version, employee = kart }, options: FirmaFiksturu.Json)));
+
         public async Task<EmployeeDto> OkuAsync(int id) => await OkuAsync<EmployeeDto>(await GonderAsync($"{id}", null));
 
         public async Task<PagedResult<EmployeeListItemDto>> AraAsync(string? aranan) => await OkuAsync<PagedResult<EmployeeListItemDto>>(
@@ -436,24 +486,6 @@ public sealed class ExcelAktarimiTests(FirmaFiksturu fikstur) : IClassFixture<Fi
             istek.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Token);
             istek.Content = govde;
             return await istemci.SendAsync(istek);
-        }
-    }
-
-    /// <summary>Yazılan kalıcı olur, sonucu uygulamaya ulaşmadan bağlantı kopar.</summary>
-    private sealed class KaydettiktenSonraKoparan : Microsoft.EntityFrameworkCore.Diagnostics.SaveChangesInterceptor
-    {
-        public override async ValueTask<int> SavedChangesAsync(
-            Microsoft.EntityFrameworkCore.Diagnostics.SaveChangesCompletedEventData eventData,
-            int result,
-            CancellationToken cancellationToken = default)
-        {
-            if (eventData.Context!.ChangeTracker.Entries<Domain.Personnel.Employee>().Any())
-            {
-                await eventData.Context.Database.ExecuteSqlRawAsync(
-                    "RAISERROR(N'Bağlantı kesildi.', 20, 1) WITH LOG;", cancellationToken);
-            }
-
-            return result;
         }
     }
 }

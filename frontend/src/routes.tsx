@@ -16,6 +16,7 @@ import { EditEmployeePage } from "./personel/EditEmployeePage";
 import { EmployeePage } from "./personel/EmployeePage";
 import { EmployeesPage } from "./personel/EmployeesPage";
 import { NewEmployeePage } from "./personel/NewEmployeePage";
+import { RehirePage } from "./personel/RehirePage";
 import { ExpiringDocumentsPage } from "./sureler/ExpiringDocumentsPage";
 import { Button, ButtonLink } from "./ui/Button";
 import { Message } from "./ui/Message";
@@ -58,6 +59,7 @@ export const routes: RouteObject[] = [
                   { path: "personel/aktar", element: <ImportPage /> },
                   { path: "personel/:employeeId", element: <EmployeePage /> },
                   { path: "personel/:employeeId/duzelt", element: <EditEmployeePage /> },
+                  { path: "personel/:employeeId/yeniden-ise-al", element: <RehirePage /> },
                   { path: "*", element: notFound },
                 ],
               },

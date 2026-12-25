@@ -7,6 +7,7 @@ import { ButtonLink } from "../ui/Button";
 import { Section } from "../ui/Section";
 import { cardSections, displayValue } from "./fields";
 import { OpenEmployee } from "./OpenEmployee";
+import { PastEmployments } from "./PastEmployments";
 import { StatusBadge } from "./StatusBadge";
 
 export const EmployeePage = () => (
@@ -14,7 +15,7 @@ export const EmployeePage = () => (
 );
 
 /** Personelin sayfası. Personele bağlı her iş (belgeler, icra) kendi `Section` bileşenini en alta ekler. */
-function Card({ employee: { id, employee }, companyId }: { employee: Employee; companyId: number }) {
+function Card({ employee: { id, employee, pastEmployments }, companyId }: { employee: Employee; companyId: number }) {
   const saved = (useLocation().state as { saved?: boolean } | null)?.saved;
 
   return (
@@ -24,6 +25,7 @@ function Card({ employee: { id, employee }, companyId }: { employee: Employee; c
         <StatusBadge terminationDate={employee.terminationDate} />
         <div className="ez-head__actions">
           <ButtonLink variant="secondary" to={paths.employees(companyId)}>Personel listesi</ButtonLink>
+          {employee.terminationDate && <ButtonLink variant="secondary" to={paths.rehireEmployee(companyId, id)}>Yeniden işe al</ButtonLink>}
           <ButtonLink to={paths.editEmployee(companyId, id)}>Düzelt</ButtonLink>
         </div>
       </div>
@@ -40,6 +42,7 @@ function Card({ employee: { id, employee }, companyId }: { employee: Employee; c
           </dl>
         </Section>
       ))}
+      {pastEmployments.length > 0 && <PastEmployments employments={pastEmployments} />}
       <DocumentsSection companyId={companyId} employeeId={id} />
       <GarnishmentsSection companyId={companyId} employeeId={id} />
     </>
