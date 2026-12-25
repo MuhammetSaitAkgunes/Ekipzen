@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
@@ -267,6 +268,22 @@ public sealed class ExcelAktarimiTests(FirmaFiksturu fikstur) : IClassFixture<Fi
             .Should().Be("Seçilen sayfa dosyada bulunamadı.");
         (await masa.SutunlarDeneAsync(new byte[ImportLimits.FileBytes + (2 * 1024 * 1024)])).StatusCode.Should().BeOneOf(
             HttpStatusCode.BadRequest, HttpStatusCode.RequestEntityTooLarge);
+    }
+
+    /// <summary>Kabul ölçütü: dosya sunucuda kalmaz. Çerçeve büyük dosyayı kendiliğinden geçici klasöre yazardı.</summary>
+    [Fact]
+    public async Task BuyukDosya_SunucununDiskineYazilmaz()
+    {
+        var masa = await MasaAsync();
+        var yazilanlar = new ConcurrentQueue<string>();
+        using var izleyen = new FileSystemWatcher(Path.GetTempPath(), "ASPNETCORE_*");
+        izleyen.Created += (_, olay) => yazilanlar.Enqueue(olay.Name!);
+        izleyen.EnableRaisingEvents = true;
+
+        (await masa.SutunlarDeneAsync(new byte[ImportLimits.FileBytes])).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        await Task.Delay(TimeSpan.FromMilliseconds(300));
+
+        yazilanlar.Should().BeEmpty();
     }
 
     [Fact]

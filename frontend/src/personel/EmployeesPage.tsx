@@ -19,7 +19,10 @@ export function EmployeesPage() {
     <>
       <div className="ez-head">
         <h1>Personel</h1>
-        <div className="ez-head__actions"><ButtonLink to={paths.newEmployee(companyId)}>Personel ekle</ButtonLink></div>
+        <div className="ez-head__actions">
+          <ButtonLink variant="secondary" to={paths.importEmployees(companyId)}>Excel'den aktar</ButtonLink>
+          <ButtonLink to={paths.newEmployee(companyId)}>Personel ekle</ButtonLink>
+        </div>
       </div>
       <search className="ez-filters">
         <Field

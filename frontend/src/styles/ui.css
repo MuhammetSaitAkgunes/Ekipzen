@@ -47,6 +47,9 @@
 .ez-table { width: 100%; border-collapse: collapse; }
 .ez-table th, .ez-table td { padding: 0.875rem 1.25rem; text-align: left; }
 .ez-table td:first-child { overflow-wrap: anywhere; }
+.ez-table .ez-row-no { white-space: nowrap; }
+/* Dar ekranda seçim kutusu okunmaz olmasın, tablo yana kayar. */
+.ez-table .ez-input { min-width: 11rem; }
 .ez-table th { background: var(--ez-surface-2); color: var(--ez-text-2); font-size: var(--fs-14); font-weight: 600; }
 .ez-table tbody tr + tr td { border-top: 1px solid var(--ez-border); }
 .ez-table tbody tr:hover td { background: var(--ez-bg); }
@@ -67,7 +70,7 @@
 
 .ez-card-form { display: grid; gap: 1.25rem; }
 .ez-section { min-width: 0; padding: 1.25rem; background: var(--ez-surface); border: 1px solid var(--ez-border); border-radius: var(--r-lg); }
-.ez-section > .ez-head { margin-bottom: 1rem; }
+.ez-section > .ez-head, .ez-section > .ez-hint { margin-bottom: 1rem; }
 /* Yüzdürülen başlık, çerçevenin üstüne değil içine oturur. */
 .ez-section > legend { float: left; width: 100%; margin-bottom: 1rem; color: var(--ez-text); font-size: var(--fs-18); font-weight: 600; }
 .ez-section > .ez-grid { clear: both; }
