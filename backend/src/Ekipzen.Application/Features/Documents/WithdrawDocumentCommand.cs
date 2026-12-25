@@ -20,7 +20,7 @@ public sealed class WithdrawDocumentCommandValidator : AbstractValidator<Withdra
     public WithdrawDocumentCommandValidator() =>
         RuleFor(x => x.Reason)
             .NotEmpty().WithMessage("Neden geri çektiğinizi yazın.")
-            .MaximumLength(MaxReasonLength).WithName("Neden");
+            .MaximumLength(MaxReasonLength).MustBeReadable().WithName("Neden");
 }
 
 public sealed class WithdrawDocumentCommandHandler(IEmployeeDocumentStore documents)

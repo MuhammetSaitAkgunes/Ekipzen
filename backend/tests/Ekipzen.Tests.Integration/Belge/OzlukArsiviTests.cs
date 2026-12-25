@@ -214,6 +214,20 @@ public sealed class OzlukArsiviTests(FirmaFiksturu fikstur) : IClassFixture<Firm
         (await HatalarAsync(await dosya.DuzeltAsync(belge, bozuk))).Keys.Should().BeEquivalentTo(alanlar);
     }
 
+    [Fact]
+    public async Task OkunamayanKarakter_DogrulamaHatasidir()
+    {
+        var dosya = await DosyaAsync();
+        var bozuk = Rapor with { Description = "rapor\uFFFE" };
+
+        (await HatalarAsync(await dosya.YukleAsync(bozuk))).Keys.Should().Equal("Document.Description");
+        (await HatalarAsync(await dosya.YukleAsync(Rapor, ad: "rapor\uFFFE.pdf"))).Keys.Should().Equal("File");
+
+        var belge = await BelgeAsync(await dosya.YukleAsync(Rapor));
+        (await HatalarAsync(await dosya.DuzeltAsync(belge, bozuk))).Keys.Should().Equal("Document.Description");
+        (await HatalarAsync(await dosya.GeriCekAsync(belge.Id, "neden\uFFFE"))).Keys.Should().Equal("Reason");
+    }
+
     /// <summary>
     /// Kabul ölçütü: kayıt yazıldı ama yanıtı ulaşmadı. Dosya silinmemeli, yinelenen yükleme ikinci belge açmamalı.
     /// </summary>

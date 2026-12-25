@@ -176,6 +176,8 @@ migration istemez. Dosyalar `Documents:Path` altında firma numarasıyla ayrılm
 Dosya kayıttan önce yazılır: arada bağlantı koparsa geriye kaydı olmayan şifreli bir dosya kalabilir, belge eksik kalmaz.
 
 TC, IBAN, belgeler ve belge adları şifrelidir ve aşağıdaki Data Protection anahtarlarıyla açılır.
+TC özetinin anahtarı `NationalIdKeys` tablosundaki tek satırdır. Silinirse TC'li işler 500 döner ve yenisi
+üretilmez; satır yedekten geri konur.
 
 ## Üretim ayarları
 

@@ -61,8 +61,14 @@ const fallbackMessages: Record<number, string> = {
 const fallbackMessage = (status: number) =>
   fallbackMessages[status] ?? `İşlem tamamlanamadı (${status}). Biraz sonra yeniden deneyin.`;
 
+/** Biçimi bozuk değerde sunucu alan adı yerine gövdedeki yeri ve çerçevenin İngilizce metnini yazar. */
+const isUnreadable = ({ errors = {} }: Problem) => Object.keys(errors).some((field) => field.startsWith("$"));
+
 const toError = async (response: Response) => {
   const problem: Problem = await response.json().catch(() => ({}));
+  if (isUnreadable(problem)) {
+    return new ApiError(response.status, "Girilen değerlerden biri okunamadı. Tarihleri ve numaraları kontrol edip yeniden deneyin.");
+  }
   // 5xx gövdesindeki başlık çerçevenin İngilizce metni olabilir; 503'ünki bizimdir.
   const title = response.status === 503 || response.status < 500 ? problem.title : undefined;
   return new ApiError(response.status, title ?? fallbackMessage(response.status), problem);
