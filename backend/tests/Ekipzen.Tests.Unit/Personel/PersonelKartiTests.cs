@@ -68,6 +68,49 @@ public sealed class PersonelKartiTests
         Hatalar(Gecerli with { FirstName = new string('a', 101) }).Should().Equal(nameof(EmployeeCard.FirstName));
     }
 
+    [Theory]
+    [InlineData("0532 123 45 67")]
+    [InlineData("0532.123.45.67")]
+    [InlineData("+90 (262) 123-45-67")]
+    [InlineData("0262 123 45 67 dahili 12")]
+    [InlineData("0262 123 45 67 – DAHİLİ: 12")]
+    [InlineData("0532 123 45 67 / 0533 123 45 67")]
+    [InlineData("0532 123 45 67 (eşi)")]
+    [InlineData("4441234")]
+    public void Telefon_YazildigiGibiKabulEdilir(string numara) =>
+        Hatalar(Gecerli with { Phone = numara, EmergencyContactPhone = numara }).Should().BeEmpty();
+
+    /// <summary>Kaymış bir sütunun değeri telefona girmemeli; IBAN orada şifresiz dururdu.</summary>
+    [Theory]
+    [InlineData("yok")]
+    [InlineData("123456")]
+    [InlineData("TR330006100519786457841326")]
+    [InlineData("5321234567@ornek.test")]
+    [InlineData("0532 123 45 67 numaralı telefonun")]
+    [InlineData("0532 123 45 67\uFFFE")]
+    public void Telefon_NumaraOlmayanReddedilir(string deger) =>
+        Hatalar(Gecerli with { Phone = deger, EmergencyContactPhone = deger })
+            .Should().Equal(nameof(EmployeeCard.Phone), nameof(EmployeeCard.EmergencyContactPhone));
+
+    [Theory]
+    [InlineData("\uFFFE")]
+    [InlineData("\uFFFF")]
+    [InlineData("\0")]
+    [InlineData("\uD800")]
+    public void OkunamayanKarakter_MetinAlanlarindaReddedilir(string karakter)
+    {
+        var bozuk = $"a{karakter}b";
+
+        Hatalar(Gecerli with
+        {
+            FirstName = bozuk, LastName = bozuk, Email = bozuk + "@ornek.test", Address = bozuk,
+            EmergencyContactName = bozuk, JobTitle = bozuk, Department = bozuk,
+        }).Should().BeEquivalentTo(
+            nameof(EmployeeCard.FirstName), nameof(EmployeeCard.LastName), nameof(EmployeeCard.Email),
+            nameof(EmployeeCard.Address), nameof(EmployeeCard.EmergencyContactName), nameof(EmployeeCard.JobTitle),
+            nameof(EmployeeCard.Department));
+    }
+
     [Fact]
     public void Tarihler_GirisIleriOlabilir_AyrilisOlamaz()
     {

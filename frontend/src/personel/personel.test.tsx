@@ -150,6 +150,23 @@ test("doğrulama hatası kendi kutusunun altında görünür ve kutu odaklanır"
   expect(box).toHaveAccessibleDescription(expect.stringContaining("TC kimlik numarası geçersiz."));
 });
 
+test("tarih kutuları dört haneden uzun yılı almaz; sunucunun okuyamadığı değer Türkçe anlatılır", async () => {
+  serverWith({
+    [CREATE]: problem(400, "One or more validation errors occurred.", {
+      errors: { command: ["The command field is required."], "$.employee.birthDate": ["The JSON value could not be converted to System.DateOnly."] },
+    }),
+  });
+  const { user } = renderApp("/app/f/12/personel/yeni");
+  await fillRequired(user);
+  for (const label of ["Doğum tarihi", "İşe giriş tarihi", "İşten ayrılış tarihi"]) {
+    expect(screen.getByLabelText(label)).toHaveAttribute("max", "9999-12-31");
+  }
+  await user.click(screen.getByRole("button", { name: "Kaydet" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(/^Girilen değerlerden biri okunamadı/);
+  expect(screen.queryByText(/JSON|required/)).toBeNull();
+});
+
 test("kayıtlı TC'de var olan karta bağlantı verilir", async () => {
   serverWith({ [CREATE]: problem(409, "Bu TC kimlik numarasıyla kayıtlı bir personel var: Ayşe Yılmaz.", { code: "national_id_in_use", recordId: 5 }) });
   const { user } = renderApp("/app/f/12/personel/yeni");

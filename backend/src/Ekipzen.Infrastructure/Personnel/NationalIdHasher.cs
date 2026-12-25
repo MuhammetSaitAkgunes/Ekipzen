@@ -34,7 +34,25 @@ public sealed class NationalIdHasher(TenantDbContext db, PersonalDataProtector p
     private static byte[] Hash(byte[] key, string nationalId) =>
         HMACSHA256.HashData(key, Encoding.ASCII.GetBytes(nationalId));
 
+    /// <summary>Firmada hiç numara yazılmamışsa <c>null</c>.</summary>
     private async Task<byte[]?> ReadKeyAsync(CancellationToken cancellationToken)
+    {
+        if (await FindKeyAsync(cancellationToken) is { } key)
+        {
+            return key;
+        }
+
+        if (!await db.Set<Employee>().AnyAsync(e => e.NationalIdHash != null, cancellationToken))
+        {
+            return null;
+        }
+
+        // İlk numara iki okumanın arasında yazılmış olabilir; anahtar her zaman karttan önce yazılır.
+        return await FindKeyAsync(cancellationToken) ?? throw new InvalidOperationException(
+            "Firmanın TC özet anahtarı kayıp. Yenisi üretilmedi: eski kartları tanımaz, aynı kişi ikinci kez kaydedilirdi.");
+    }
+
+    private async Task<byte[]?> FindKeyAsync(CancellationToken cancellationToken)
     {
         var stored = await db.Set<NationalIdKey>().Select(k => k.ProtectedKey).SingleOrDefaultAsync(cancellationToken);
         return stored is null ? null : Convert.FromBase64String(protector.Unprotect(stored, nameof(NationalIdKey))!);

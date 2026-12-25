@@ -161,6 +161,8 @@ yanıt vermeyen firma `available: false` ile listede kalır, nedeni günlüktedi
 `record_changed` (kart değişmiş). `recordId` ilgili karttır. Silme yoktur; ayrılana `terminationDate` yazılır.
 
 TC ve IBAN veritabanında şifrelidir ve aşağıdaki Data Protection anahtarlarıyla açılır.
+TC özetinin anahtarı `NationalIdKeys` tablosundaki tek satırdır. Silinirse TC'li işler 500 döner ve yenisi
+üretilmez; satır yedekten geri konur.
 
 ## Üretim ayarları
 
