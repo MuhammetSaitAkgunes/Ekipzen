@@ -23,6 +23,7 @@ public static class ProductionConfiguration
         .. SqlErrors(configuration.GetConnectionString("PlatformConnection")),
         .. EmailErrors(configuration),
         .. KeyErrors(configuration, contentRoot),
+        .. DocumentErrors(configuration, contentRoot),
         .. OperatorErrors(configuration[OperatorKey.SettingName]),
     ];
 
@@ -90,6 +91,14 @@ public static class ProductionConfiguration
         if (string.IsNullOrWhiteSpace(configuration["DataProtection:CertificatePassword"]))
         {
             yield return "DataProtection:CertificatePassword zorunlu.";
+        }
+    }
+
+    private static IEnumerable<string> DocumentErrors(IConfiguration configuration, string contentRoot)
+    {
+        if (!IsOutside(configuration[DocumentStorage.SettingName], contentRoot))
+        {
+            yield return $"{DocumentStorage.SettingName} yayın klasörünün dışında mutlak bir yol olmalı.";
         }
     }
 

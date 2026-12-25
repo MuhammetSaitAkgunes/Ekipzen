@@ -2,8 +2,10 @@ using Ekipzen.Application.Common;
 using Ekipzen.Application.Common.Email;
 using Ekipzen.Application.Features.Access;
 using Ekipzen.Application.Features.Auth;
+using Ekipzen.Application.Features.Documents;
 using Ekipzen.Application.Features.Personnel;
 using Ekipzen.Application.Features.Tenancy;
+using Ekipzen.Infrastructure.Documents;
 using Ekipzen.Infrastructure.Email;
 using Ekipzen.Infrastructure.Identity;
 using Ekipzen.Infrastructure.Personnel;
@@ -27,6 +29,7 @@ public static class DependencyInjection
         AddPlatformDatabase(services, configuration);
         AddTenantDatabases(services);
         AddPersonnel(services);
+        AddDocuments(services);
         AddIdentity(services);
         AddSessions(services, configuration);
         AddEmail(services, configuration);
@@ -70,6 +73,14 @@ public static class DependencyInjection
         services.AddScoped<NationalIdHasher>();
         services.AddScoped<EmployeeCardMapper>();
         services.AddScoped<IEmployeeStore, EmployeeStore>();
+    }
+
+    /// <remarks>Dosyaların klasörünü (<see cref="DocumentStorageFolder"/>) barındırma ayarı verir.</remarks>
+    private static void AddDocuments(IServiceCollection services)
+    {
+        services.AddScoped<DocumentFiles>();
+        services.AddScoped<EmployeeDocumentMapper>();
+        services.AddScoped<IEmployeeDocumentStore, EmployeeDocumentStore>();
     }
 
     private static void AddIdentity(IServiceCollection services)

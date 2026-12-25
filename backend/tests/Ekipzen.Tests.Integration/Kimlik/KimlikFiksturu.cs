@@ -25,6 +25,8 @@ public sealed class KimlikFiksturu : IAsyncLifetime
     private readonly PlatformVeritabaniFiksturu _veritabani = new();
     private readonly string _klasor = Directory.CreateTempSubdirectory("ekipzen-kimlik-").FullName;
 
+    public string BelgeKlasoru => Path.Combine(_klasor, "belgeler");
+
     public WebApplicationFactory<Program> Uygulama { get; private set; } = null!;
 
     public AyarliSaat Saat { get; } = new();
@@ -55,6 +57,7 @@ public sealed class KimlikFiksturu : IAsyncLifetime
             ["App:BaseUrl"] = "https://ekipzen.test",
             ["Email:OutboxPath"] = Path.Combine(_klasor, "outbox"),
             ["DataProtection:KeysPath"] = Path.Combine(_klasor, "keys"),
+            ["Documents:Path"] = BelgeKlasoru,
             ["RateLimiting:AuthPermitPerMinute"] = "100000",
             ["Operator:Key"] = OperatorAnahtari,
         };

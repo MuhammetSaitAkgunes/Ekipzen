@@ -16,6 +16,7 @@ public sealed class UretimYapilandirmasiTests
         ["ConnectionStrings:PlatformConnection"] = "Server=sql.test;Database=Platform;User Id=ekipzen;Password=gizli-deger;Encrypt=True",
         ["Email:Mode"] = "smtp",
         ["DataProtection:KeysPath"] = Path.Combine(Kok, "keys"),
+        ["Documents:Path"] = Path.Combine(Kok, "belgeler"),
         ["DataProtection:CertificatePath"] = Path.Combine(Kok, "ekipzen.pfx"),
         ["DataProtection:CertificatePassword"] = "gizli-deger",
         ["Operator:Key"] = "0123456789012345678901234567890123456789",
@@ -58,6 +59,8 @@ public sealed class UretimYapilandirmasiTests
     [InlineData("DataProtection:KeysPath", "keys")]
     [InlineData("DataProtection:CertificatePath", null)]
     [InlineData("DataProtection:CertificatePassword", "")]
+    [InlineData("Documents:Path", null)]
+    [InlineData("Documents:Path", "belgeler")]
     [InlineData("Operator:Key", "gizli-deger")]
     public void GuvensizAyar_DegeriYazilmadanReddedilir(string ad, string? deger)
     {

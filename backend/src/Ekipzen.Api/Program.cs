@@ -31,6 +31,7 @@ try
         preserveStaticLogger: true);
 
     builder.AddPersistentKeys();
+    builder.AddDocumentStorage();
     builder.AddWebSecurity();
     builder.Services.AddApplication();
     builder.Services.AddInfrastructure(builder.Configuration);

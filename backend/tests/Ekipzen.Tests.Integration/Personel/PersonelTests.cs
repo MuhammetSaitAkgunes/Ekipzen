@@ -1,4 +1,3 @@
-using System.Data.Common;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -15,7 +14,6 @@ using Ekipzen.Tests.Integration.Kimlik;
 using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Serilog;
 using Serilog.Core;
@@ -450,24 +448,6 @@ public sealed class PersonelTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFi
             istek.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Token);
             istek.Content = govde is null ? null : JsonContent.Create(govde, options: FirmaFiksturu.Json);
             return await istemci.SendAsync(istek);
-        }
-    }
-
-    /// <summary>Komutun yazdığı kalıcı olur, hemen ardından sunucu bağlantıyı keser.</summary>
-    private sealed class YazdiktanSonraKoparan(string parca) : DbCommandInterceptor
-    {
-        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
-            DbCommand command,
-            CommandEventData eventData,
-            InterceptionResult<DbDataReader> result,
-            CancellationToken cancellationToken = default)
-        {
-            if (command.CommandText.Contains(parca, StringComparison.Ordinal))
-            {
-                command.CommandText += "\nRAISERROR(N'Bağlantı kesildi.', 20, 1) WITH LOG;";
-            }
-
-            return ValueTask.FromResult(result);
         }
     }
 }

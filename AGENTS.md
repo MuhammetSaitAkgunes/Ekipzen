@@ -64,6 +64,10 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
   eklemek: `Employee`, `EmployeeCard`, `EmployeeCardMapper`, uzunluğu `EmployeeConfiguration`, migration, ekran.
 - Yeni kayıt açan istek, formla birlikte üretilen bir gönderim numarası (`requestId`) taşır; yanıtı ulaşmayan istek
   aynı numarayla yinelenir ve ikinci kayıt açılmaz. Düzelten istek kaydın sürümünü (`version`) taşır.
+- Özlük belgesi yalnız `IEmployeeDocumentStore` üzerinden yazılır ve okunur. Belge türü, zorunluluğu ve süresi
+  `DocumentCatalog` içindedir; yayımlanan kod değişmez ve silinmez. Dosya `DocumentFiles` ile şifreli yazılır, yolu
+  yalnız numaralardan kurulur. Belge silinmez, geri çekilir; belge sayan ya da süresine bakan sorgu geri çekilenleri dışlar.
+- Belgenin adı, açıklaması ve geri çekme nedeni de kişisel veri sayılır: veritabanında şifreli durur, günlüğe düşmez.
 - `Platform` bölümü (kullanıcı, firma, erişim, oturum) ayrı bir veritabanıdır ve özlük kodunu
   tanımaz. Firma veritabanında hesap tutulmaz. Aktif firma oturumda değil adrestedir.
 - Erişim token'ı yalnız kişinin kimliğini ve oturum numarasını taşır; firma, rol, ad ve e-posta eklenmez. Hesap yalnız

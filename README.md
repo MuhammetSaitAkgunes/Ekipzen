@@ -56,7 +56,7 @@ npm run dev
 Denetimler CI'dakiyle aynıdır: `npm run typecheck`, `npm run lint`, `npm test`.
 
 Geliştirmede e-postalar `src/Ekipzen.Api/App_Data/outbox`, Data Protection anahtarları
-`src/Ekipzen.Api/App_Data/keys` klasörüne yazılır.
+`src/Ekipzen.Api/App_Data/keys`, özlük belgeleri `src/Ekipzen.Api/App_Data/belgeler` klasörüne yazılır.
 
 Entegrasyon testleri yerel SQL Server'a bağlanır (`Server=localhost;Trusted_Connection=True`).
 Başka bir sunucu için `EKIPZEN_TEST_SQL` ortam değişkenini ayarlayın.
@@ -160,7 +160,22 @@ yanıt vermeyen firma `available: false` ile listede kalır, nedeni günlüktedi
 409 yanıtındaki `code`: `national_id_in_use` (bu TC kayıtlı), `already_submitted` (aynı `requestId` başka içerikle),
 `record_changed` (kart değişmiş). `recordId` ilgili karttır. Silme yoktur; ayrılana `terminationDate` yazılır.
 
-TC ve IBAN veritabanında şifrelidir ve aşağıdaki Data Protection anahtarlarıyla açılır.
+### Özlük belgeleri
+
+| İstek (`/api/firmalar/{firmaId}` altında) | Yaptığı |
+|---|---|
+| `GET /belge-turleri` | Kategoriler ve türler: `requirement` (`Optional`, `Always`, `AfterTermination`), `hasExpiry` |
+| `GET /personel/{personelId}/belgeler` | Personelin belgeleri; geri çekilenlerde `withdrawal` dolu |
+| `POST /personel/{personelId}/belgeler` | Yükler (`multipart/form-data`): `requestId`, `type`, `expiresOn`, `description`, `file` |
+| `PUT /personel/{personelId}/belgeler/{belgeId}` | Türü, son tarihi ve açıklamayı düzeltir; `version` okunan belgedekidir |
+| `POST /personel/{personelId}/belgeler/{belgeId}/geri-cek` | `reason` ile geri çeker. Belge açılamaz, kaydı ve dosyası kalır; silme yoktur |
+| `GET /personel/{personelId}/belgeler/{belgeId}/dosya` | Dosyayı ek olarak indirir |
+
+PDF, JPG, PNG ve Word (`.docx`) alınır, en çok 10 MB. Türler `DocumentCatalog` içindedir; tür eklemek bir satırdır,
+migration istemez. Dosyalar `Documents:Path` altında firma numarasıyla ayrılmış klasörlerde, hepsi şifreli durur.
+Dosya kayıttan önce yazılır: arada bağlantı koparsa geriye kaydı olmayan şifreli bir dosya kalabilir, belge eksik kalmaz.
+
+TC, IBAN, belgeler ve belge adları şifrelidir ve aşağıdaki Data Protection anahtarlarıyla açılır.
 
 ## Üretim ayarları
 
@@ -175,11 +190,13 @@ Eksik ya da güvensiz ayarla uygulama açılmaz; hata yalnız ayarın adını s�
 | `Email:Mode`, `Smtp:*` | `smtp`; `Host`, `Port`, `User`, `Password`, `From` |
 | `DataProtection:KeysPath` | Yayın klasörünün dışında, önceden açılmış kalıcı klasör |
 | `DataProtection:CertificatePath`, `CertificatePassword` | Anahtarları şifreleyen RSA sertifikası (PFX) |
+| `Documents:Path` | Özlük belgelerinin klasörü: yayın klasörünün dışında, önceden açılmış, kalıcı |
 | `Operator:Key` | İsteğe bağlı, en az 32 rastgele karakter. Yoksa firma kurulumu ve erişim açma kapalıdır |
 
 Anahtar klasörü ve sertifika yedeklenir, eski anahtar silinmez: kaybolurlarsa gönderilmiş davetler
-açılmaz, doğrulama uygulamalarının anahtarı okunamaz (operatörün herkesi sıfırlaması gerekir), kayıtlı TC ve IBAN'lar
-bir daha açılamaz. Yedekten dönen veritabanı da ancak o günkü anahtarlarla okunur.
+açılmaz, doğrulama uygulamalarının anahtarı okunamaz (operatörün herkesi sıfırlaması gerekir), kayıtlı TC, IBAN
+ve belgeler bir daha açılamaz. Yedekten dönen veritabanı da ancak o günkü anahtarlarla okunur. Belge klasörü firma
+veritabanlarıyla birlikte yedeklenir: biri ötekinden eskiyse bazı belgelerin dosyası bulunamaz.
 
 ## Platform veritabanı
 
