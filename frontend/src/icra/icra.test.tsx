@@ -211,6 +211,25 @@ test("bağlı yazı listeden açılır; geri çekilen açılmaz ve yeniden seçi
   expect(options()).toEqual(["Bağlı değil", "Yeni dosya yükle", "yazi-31.pdf"]);
 });
 
+test("arşivde okunamayan yazı boş değil, okunamıyor diye görünür; açılamaz ve yeni kayda seçilemez", async () => {
+  const unreadable = { fileName: "", unreadable: true };
+  serverWith({
+    [`GET ${ROOT}`]: { body: [file(1, { documentId: 32 })] },
+    [`GET ${DOCUMENTS}`]: { body: [letter(31), letter(32, unreadable), letter(33, unreadable)] },
+  });
+  const { user, section } = openPage();
+  const files = await section();
+
+  await files.findByText("Okunamıyor");
+  expect(files.queryByRole("button", { name: /Yazıyı aç/ })).toBeNull();
+
+  await user.click(files.getByRole("button", { name: "Düzelt: 2026/1" }));
+  const box = screen.getByLabelText<HTMLSelectElement>("İcra yazısı");
+  const options = within(box).getAllByRole<HTMLOptionElement>("option").map(({ textContent, disabled }) => [textContent, disabled]);
+  expect(options).toEqual([["Bağlı değil", false], ["Yeni dosya yükle", false], ["yazi-31.pdf", false], ["Okunamıyor", false], ["Okunamıyor", true]]);
+  expect(box).toHaveValue("32");
+});
+
 test("yanıtı gelmeyen kayıt aynı numarayla yinelenir", async () => {
   let reachable = false;
   const server = serverWith({

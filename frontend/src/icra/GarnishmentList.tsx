@@ -76,6 +76,7 @@ function Letter({ folder, item: { garnishment }, letters }: { folder: Folder; it
   if (garnishment.documentId === null) return <span className="ez-missing">Yüklenmedi</span>;
   if (!letter) return "Arşivde";
   if (letter.withdrawal) return <span className="ez-missing">Geri çekilmiş</span>;
+  if (letter.unreadable) return <span className="ez-missing">Okunamıyor</span>;
   return (
     <>
       <button type="button" className="ez-link" aria-label={`Yazıyı aç: ${garnishment.fileNumber}`} disabled={open.busy} onClick={() => void open.submit()}>

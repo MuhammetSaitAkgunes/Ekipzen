@@ -110,7 +110,9 @@ function LetterOptions({ letters, linked, selected }: { letters: EmployeeDocumen
   const isUnlisted = (id: string) => id !== "" && id !== NEW_FILE && !active.some((letter) => String(letter.id) === id);
   return (
     <>
-      {active.map(({ id, fileName }) => <option key={id} value={id}>{fileName}</option>)}
+      {active.map(({ id, fileName, unreadable }) => (
+        <option key={id} value={id} disabled={unreadable && String(id) !== linked}>{unreadable ? "Okunamıyor" : fileName}</option>
+      ))}
       {isUnlisted(linked) && <option value={linked}>Bağlı yazı</option>}
       {selected !== linked && isUnlisted(selected) && <option value={selected}>Yüklenen yazı</option>}
     </>
