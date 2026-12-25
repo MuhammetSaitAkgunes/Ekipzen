@@ -225,7 +225,26 @@ public sealed class PersonelTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFi
         (await ofis.AraAsync(null)).Total.Should().Be(2);
     }
 
-    /// <summary>Firmanın ilk kayıtları: özet anahtarı da aynı anda üretilir, tek anahtar kalmalı.</summary>
+    /// <summary>Firmanın ilk iki personeli: ikisi de özet anahtarı üretir, önce yazılan ikisine de geçerli olmalı.</summary>
+    [Fact]
+    public async Task IlkIkiPersonelAyniAnda_TekOzetAnahtariKullanir()
+    {
+        var ofis = await OfisAsync();
+        var durak = new Durak();
+        await using var yavas = fikstur.Kimlik.YeniUygulama(servisler: s => s.ConfigureDbContext<TenantDbContext>(o =>
+            o.AddInterceptors(new KomutuBekleten(durak, "INSERT INTO [NationalIdKeys]"))));
+
+        var bekleyen = Task.Run(() => (ofis with { Uygulama = yavas }).EkleAsync(Ayse));
+        await durak.VarildiAsync();
+        await ofis.EkleAsync(Ayse with { NationalId = BaskaTc });
+        durak.Birak();
+        await bekleyen;
+
+        (await SayAsync(ofis, "NationalIdKeys")).Should().Be(1);
+        (await ofis.AraAsync(Tc)).Total.Should().Be(1);
+        (await ofis.AraAsync(BaskaTc)).Total.Should().Be(1);
+    }
+
     [Fact]
     public async Task AyniAndaAyniTc_TekKartAcilir()
     {
