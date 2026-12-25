@@ -24,6 +24,7 @@ public sealed class UretimBarindirmaTests : IDisposable
     public UretimBarindirmaTests()
     {
         Directory.CreateDirectory(Path.Combine(_kok, "keys"));
+        Directory.CreateDirectory(Path.Combine(_kok, "belgeler"));
         var sertifika = Path.Combine(_kok, "test.pfx");
         using var rsa = RSA.Create(2048);
         SertifikaYaz(sertifika, new CertificateRequest("CN=test", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1));
@@ -33,6 +34,7 @@ public sealed class UretimBarindirmaTests : IDisposable
             ["DataProtection:KeysPath"] = Path.Combine(_kok, "keys"),
             ["DataProtection:CertificatePath"] = sertifika,
             ["DataProtection:CertificatePassword"] = SertifikaParolasi,
+            ["Documents:Path"] = Path.Combine(_kok, "belgeler"),
         };
     }
 
@@ -52,15 +54,17 @@ public sealed class UretimBarindirmaTests : IDisposable
         Koruyucu(yeni).Unprotect(korunan).Should().Be("deneme");
     }
 
-    [Fact]
-    public async Task AnahtarKlasoruYoksa_SessizceAcilmaz_UygulamaBaslamaz()
+    [Theory]
+    [InlineData("DataProtection:KeysPath")]
+    [InlineData("Documents:Path")]
+    public async Task KaliciKlasorYoksa_SessizceAcilmaz_UygulamaBaslamaz(string ayar)
     {
-        Directory.Delete(_ayarlar["DataProtection:KeysPath"]!);
+        Directory.Delete(_ayarlar[ayar]!);
 
         var baslat = () => BaslatAsync("yayin");
 
-        await baslat.Should().ThrowAsync<InvalidOperationException>().WithMessage("*KeysPath*");
-        Directory.Exists(_ayarlar["DataProtection:KeysPath"]!).Should().BeFalse();
+        await baslat.Should().ThrowAsync<InvalidOperationException>().WithMessage($"*{ayar}*");
+        Directory.Exists(_ayarlar[ayar]!).Should().BeFalse();
     }
 
     [Fact]
@@ -122,6 +126,7 @@ public sealed class UretimBarindirmaTests : IDisposable
         builder.Configuration.AddInMemoryCollection(_ayarlar);
         builder.WebHost.UseTestServer();
         builder.AddPersistentKeys();
+        builder.AddDocumentStorage();
         builder.AddWebSecurity();
 
         var uygulama = builder.Build();
