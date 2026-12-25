@@ -64,6 +64,10 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
   eklemek: `Employee`, `EmployeeCard`, `EmployeeCardMapper`, uzunluğu `EmployeeConfiguration`, migration, ekran.
 - Yeni kayıt açan istek, formla birlikte üretilen bir gönderim numarası (`requestId`) taşır; yanıtı ulaşmayan istek
   aynı numarayla yinelenir ve ikinci kayıt açılmaz. Düzelten istek kaydın sürümünü (`version`) taşır.
+- Excel aktarımı (`Features/Personnel/Import`) kendi kuralını yazmaz: hücreyi karta çevirir, kararı kartın kuralları
+  verir. Yeni bir sütun yazımı yalnız `ColumnMatcher` listesine eklenir. Emin olunamayan hücre tahmin edilmez, hata olur.
+- Dosya alan uç dosyayı diske yazdırmaz (`RequestFormLimits` ile `MemoryBufferThreshold`) ve okunan dosyada boyutu,
+  açılmış boyutu ve satır sayısını sınırlar. Dosyadaki formül hesaplanmaz.
 - `Platform` bölümü (kullanıcı, firma, erişim, oturum) ayrı bir veritabanıdır ve özlük kodunu
   tanımaz. Firma veritabanında hesap tutulmaz. Aktif firma oturumda değil adrestedir.
 - Erişim token'ı yalnız kişinin kimliğini ve oturum numarasını taşır; firma, rol, ad ve e-posta eklenmez. Hesap yalnız

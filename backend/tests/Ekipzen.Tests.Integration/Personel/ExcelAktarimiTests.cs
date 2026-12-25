@@ -276,7 +276,7 @@ public sealed class ExcelAktarimiTests(FirmaFiksturu fikstur) : IClassFixture<Fi
     {
         var masa = await MasaAsync();
         var yazilanlar = new ConcurrentQueue<string>();
-        using var izleyen = new FileSystemWatcher(Path.GetTempPath(), "ASPNETCORE_*");
+        using var izleyen = new FileSystemWatcher(Path.GetTempPath(), "tmp*.tmp");
         izleyen.Created += (_, olay) => yazilanlar.Enqueue(olay.Name!);
         izleyen.EnableRaisingEvents = true;
 
