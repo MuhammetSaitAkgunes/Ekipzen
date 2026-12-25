@@ -8,9 +8,6 @@ public interface IExpiringDocuments
 {
     /// <param name="until">Son tarihi en geç bu gün olanlar; geçmiştekiler de gelir.</param>
     Task<IReadOnlyList<ExpiringDocument>> ListAsync(DateOnly until, CancellationToken cancellationToken);
-
-    /// <summary>Aynı belgeler, kişi ve belge bilgisi okunmadan.</summary>
-    Task<IReadOnlyList<ExpiryDate>> ListDatesAsync(DateOnly until, CancellationToken cancellationToken);
 }
 
 public sealed record ExpiringDocument(
@@ -18,5 +15,3 @@ public sealed record ExpiringDocument(
 {
     public override string ToString() => $"{nameof(ExpiringDocument)} {DocumentId}";
 }
-
-public sealed record ExpiryDate(int DocumentId, DateOnly ExpiresOn);

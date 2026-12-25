@@ -44,7 +44,7 @@ function Results({ data: { warningDays, companies, documents }, busy, onRetry }:
         : <Documents documents={documents} severalCompanies={companies.length > 1} />}
       {documents.length > 0 && (
         <p className="ez-hint">
-          Süresi geçenler ve son tarihine {warningDays} gün ya da daha az kalanlar. Yenisini daha ileri bir tarihle yüklediğinizde
+          Süresi geçenler ve son tarihine {warningDays} gün ya da daha az kalanlar. Yenisini yüklediğinizde
           ya da belgeyi geri çektiğinizde listeden düşer.
         </p>
       )}

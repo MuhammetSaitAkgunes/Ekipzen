@@ -6,34 +6,34 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Ekipzen.Infrastructure.Documents;
 
+/// <remarks>Tek sorgu; hangi belgenin ötekinin yenisi olduğuna bellekte <see cref="DocumentRenewal"/> karar verir.</remarks>
 public sealed class ExpiringDocuments(TenantDbContext db) : IExpiringDocuments
 {
-    private static readonly string[] MixedTypes =
-        [.. DocumentCatalog.Categories.SelectMany(c => c.Types).Where(t => t.IsMixed).Select(t => t.Code)];
+    public async Task<IReadOnlyList<ExpiringDocument>> ListAsync(DateOnly until, CancellationToken cancellationToken)
+    {
+        var active = db.Set<EmployeeDocument>().AsNoTracking().Where(d => d.WithdrawnAtUtc == null);
 
-    /// <summary>Personelin elde tutulan belgeleri.</summary>
-    private IQueryable<EmployeeDocument> Active =>
-        db.Set<EmployeeDocument>().AsNoTracking().Where(d => d.WithdrawnAtUtc == null);
-
-    private IQueryable<Employee> Working => db.Set<Employee>().Where(e => e.TerminationDate == null);
-
-    public async Task<IReadOnlyList<ExpiringDocument>> ListAsync(DateOnly until, CancellationToken cancellationToken) =>
-        await Expiring(until)
-            .Join(Working, d => d.EmployeeId, e => e.Id, (d, e) => new ExpiringDocument(
-                d.Id, e.Id, e.FirstName + " " + e.LastName, d.TypeCode, d.ExpiresOn!.Value))
+        // Süresi yaklaşan belgenin aynı türdeki kardeşleri de gelir: yenisi onların arasında olabilir.
+        var candidates = await active
+            .Where(d => active.Any(due =>
+                due.EmployeeId == d.EmployeeId && due.TypeCode == d.TypeCode && due.ExpiresOn <= until))
+            .Join(db.Set<Employee>().Where(e => e.TerminationDate == null), d => d.EmployeeId, e => e.Id, (d, e) => new
+            {
+                EmployeeId = e.Id,
+                EmployeeName = e.FirstName + " " + e.LastName,
+                OnFile = new DocumentOnFile(d.Id, d.TypeCode, d.ExpiresOn),
+            })
             .ToListAsync(cancellationToken);
 
-    public async Task<IReadOnlyList<ExpiryDate>> ListDatesAsync(DateOnly until, CancellationToken cancellationToken) =>
-        await Expiring(until)
-            .Join(Working, d => d.EmployeeId, e => e.Id, (d, _) => new ExpiryDate(d.Id, d.ExpiresOn!.Value))
-            .ToListAsync(cancellationToken);
-
-    /// <summary>
-    /// Yenilenen belge eskisinin yerine yazılmaz, yanına eklenir: aynı personelde aynı türün daha ileri tarihlisi
-    /// varsa eskisi için uyarılmaz.
-    /// </summary>
-    private IQueryable<EmployeeDocument> Expiring(DateOnly until) => Active
-        .Where(d => d.ExpiresOn <= until)
-        .Where(d => MixedTypes.Contains(d.TypeCode) || !Active.Any(newer =>
-            newer.EmployeeId == d.EmployeeId && newer.TypeCode == d.TypeCode && newer.ExpiresOn > d.ExpiresOn));
+        return
+        [
+            .. from candidate in candidates
+               group candidate.OnFile by (candidate.EmployeeId, candidate.EmployeeName, candidate.OnFile.TypeCode) into sameType
+               from document in DocumentRenewal.Watched(sameType.Key.TypeCode, sameType)
+               let expiresOn = document.ExpiresOn!.Value
+               where expiresOn <= until
+               select new ExpiringDocument(
+                   document.Id, sameType.Key.EmployeeId, sameType.Key.EmployeeName, document.TypeCode, expiresOn),
+        ];
+    }
 }

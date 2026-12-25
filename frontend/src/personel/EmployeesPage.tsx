@@ -3,10 +3,11 @@ import { useEmployees, type EmployeeListItem, type EmployeePage, type EmployeeSt
 import { useOpenCompany } from "../firma/CompanyFrame";
 import { paths } from "../paths";
 import { Badge } from "../ui/Badge";
-import { Button, ButtonLink } from "../ui/Button";
+import { ButtonLink } from "../ui/Button";
 import { formatDate } from "../ui/dates";
 import { Field, SelectField } from "../ui/Field";
 import { Loaded } from "../ui/Loaded";
+import { Pager } from "../ui/Pager";
 import { StatusBadge } from "./StatusBadge";
 import { useEmployeeSearch } from "./useEmployeeSearch";
 
@@ -21,7 +22,7 @@ export function EmployeesPage() {
         <h1>Personel</h1>
         <div className="ez-head__actions"><ButtonLink to={paths.newEmployee(companyId)}>Personel ekle</ButtonLink></div>
       </div>
-      <search className="ez-filters">
+      <div role="search" className="ez-filters">
         <Field
           label="Ara"
           type="search"
@@ -37,7 +38,7 @@ export function EmployeesPage() {
           <option value="Active">Çalışanlar</option>
           <option value="Left">Ayrılanlar</option>
         </SelectField>
-      </search>
+      </div>
       <Loaded query={employees}>
         {(page) => (page.total === 0
           ? <Nobody searching={current.search !== "" || current.status !== null} />
@@ -57,7 +58,6 @@ const Nobody = ({ searching }: { searching: boolean }) => (
 type ResultsProps = { companyId: number; page: EmployeePage; onPage: (page: number) => void };
 
 function Results({ companyId, page: { items, total, page, pageSize }, onPage }: ResultsProps) {
-  const pages = Math.ceil(total / pageSize);
   return (
     <>
       <div className="ez-table-wrap">
@@ -74,15 +74,7 @@ function Results({ companyId, page: { items, total, page, pageSize }, onPage }: 
           <tbody>{items.map((employee) => <Row key={employee.id} companyId={companyId} employee={employee} />)}</tbody>
         </table>
       </div>
-      <nav className="ez-pager" aria-label="Sayfalar">
-        <span role="status">{total} personel{pages > 1 && `, sayfa ${page} / ${pages}`}</span>
-        {pages > 1 && (
-          <>
-            <Button variant="secondary" disabled={page <= 1} onClick={() => onPage(page - 1)}>Önceki</Button>
-            <Button variant="secondary" disabled={page >= pages} onClick={() => onPage(page + 1)}>Sonraki</Button>
-          </>
-        )}
-      </nav>
+      <Pager page={page} pages={Math.ceil(total / pageSize)} onPage={onPage}>{total} personel</Pager>
     </>
   );
 }

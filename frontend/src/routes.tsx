@@ -5,6 +5,8 @@ import { LoginPage } from "./auth/LoginPage";
 import { ResetPasswordPage } from "./auth/ResetPasswordPage";
 import { TwoFactorSetupPage } from "./auth/TwoFactorSetupPage";
 import { RequireSession, RequireTwoFactor } from "./auth/guards";
+import { AllGapsPage } from "./eksikler/AllGapsPage";
+import { CompanyGapsPage } from "./eksikler/CompanyGapsPage";
 import { CompaniesPage } from "./firma/CompaniesPage";
 import { CompanyFrame } from "./firma/CompanyFrame";
 import { CompanyHome } from "./firma/CompanyHome";
@@ -42,12 +44,14 @@ export const routes: RouteObject[] = [
             element: <RequireTwoFactor />,
             children: [
               { path: paths.home, element: <CompaniesPage /> },
+              { path: paths.allGaps, element: <AllGapsPage /> },
               { path: paths.expiringDocuments, element: <ExpiringDocumentsPage /> },
               {
                 path: "/app/f/:companyId",
                 element: <CompanyFrame />,
                 children: [
                   { index: true, element: <CompanyHome /> },
+                  { path: "eksik-belgeler", element: <CompanyGapsPage /> },
                   { path: "personel", element: <EmployeesPage /> },
                   { path: "personel/yeni", element: <NewEmployeePage /> },
                   { path: "personel/:employeeId", element: <EmployeePage /> },

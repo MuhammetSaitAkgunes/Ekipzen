@@ -161,11 +161,16 @@ public sealed class SureBildirimiTests : IAsyncLifetime
         await BelgeAsync(firma, calisan, "health_report", 4);
         await BelgeAsync(firma, calisan, "health_report", 400);
         await BelgeAsync(firma, calisan, "work_permit", 5, geriCekildi: true);
+
+        // Eksik belge listesiyle aynı kural: sonradan yüklenen tarihsiz belge yenisidir, önceden yüklenen değildir.
+        await BelgeAsync(firma, calisan, "driving_license", 2);
         await BelgeAsync(firma, calisan, "driving_license", null);
+        await BelgeAsync(firma, calisan, "safety_training", null);
+        var egitim = await BelgeAsync(firma, calisan, "safety_training", 5);
         await BelgeAsync(firma, calisan, "military_status", 31);
 
         // Yenisi geri çekilmişse eskisi hâlâ izlenir.
-        var ehliyet = await BelgeAsync(firma, calisan, "vocational_certificate", 6);
+        var yeterlilik = await BelgeAsync(firma, calisan, "vocational_certificate", 6);
         await BelgeAsync(firma, calisan, "vocational_certificate", 500, geriCekildi: true);
 
         // Karışık türlerde ileri tarihli belge ötekinin yenisi sayılmaz.
@@ -174,9 +179,9 @@ public sealed class SureBildirimiTests : IAsyncLifetime
         var baskasi = await BelgeAsync(firma, await PersonelAsync(firma, "Başkası"), "health_report", 8);
 
         (await ListeAsync(await TokenAsync(eposta))).Documents.Select(d => d.DocumentId)
-            .Should().Equal(ehliyet, diger, baskasi);
+            .Should().Equal(egitim, yeterlilik, diger, baskasi);
         await GonderAsync();
-        Iletiler(eposta).Should().ContainSingle().Which.Body.Should().Contain("Süresi yaklaşan: 3\n");
+        Iletiler(eposta).Should().ContainSingle().Which.Body.Should().Contain("Süresi yaklaşan: 4\n");
     }
 
     [Fact]

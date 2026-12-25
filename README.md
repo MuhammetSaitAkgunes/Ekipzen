@@ -180,7 +180,7 @@ TC, IBAN, belgeler ve belge adları şifrelidir ve aşağıdaki Data Protection 
 ### Süresi dolan belgeler
 
 `GET /api/firmalar/belge-sureleri` kişinin girebildiği bütün firmalarda süresi yaklaşan (son 30 gün) ve geçen belgeleri tek
-listede verir. Geri çekilen, aynı türün daha ileri tarihlisi yüklenmiş olan ve ayrılan personele ait belge listeye girmez.
+listede verir. Geri çekilen, yenisi yüklenmiş olan (`DocumentRenewal`) ve ayrılan personele ait belge listeye girmez.
 
 E-postayı `POST /api/operator/bildirimler/belge-sureleri` gönderir ([operator.http](backend/src/Ekipzen.Api/operator.http)).
 Uygulama kendisi başlatmaz; istek her gün dışarıdan gönderilmelidir. Firmaya açık erişimi olan ve davetini kabul etmiş

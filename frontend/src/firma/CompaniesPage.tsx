@@ -40,7 +40,10 @@ function Companies({ items, busy, onRetry }: CompaniesProps) {
     <>
       <div className="ez-head">
         <h1>Firmalarım</h1>
-        <div className="ez-head__actions"><ButtonLink variant="secondary" to={paths.expiringDocuments}>Belge süreleri</ButtonLink></div>
+        <div className="ez-head__actions">
+          <ButtonLink variant="secondary" to={paths.expiringDocuments}>Belge süreleri</ButtonLink>
+          <ButtonLink to={paths.allGaps}>Eksik belgeler</ButtonLink>
+        </div>
       </div>
       <div className="ez-table-wrap">
         <table className="ez-table">

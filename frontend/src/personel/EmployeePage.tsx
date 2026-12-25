@@ -1,5 +1,6 @@
 import { useLocation } from "react-router";
 import type { Employee } from "../api/employees";
+import { DocumentsSection } from "../belgeler/DocumentsSection";
 import { paths } from "../paths";
 import { ButtonLink } from "../ui/Button";
 import { Section } from "../ui/Section";
@@ -38,6 +39,7 @@ function Card({ employee: { id, employee }, companyId }: { employee: Employee; c
           </dl>
         </Section>
       ))}
+      <DocumentsSection companyId={companyId} employeeId={id} />
     </>
   );
 }

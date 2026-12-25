@@ -81,7 +81,7 @@ public sealed class ExpiryReminderSender(
         {
             await using var scope = await tenants.OpenAsync(company.Id, cancellationToken);
             var documents = await scope.ServiceProvider.GetRequiredService<IExpiringDocuments>()
-                .ListDatesAsync(today.AddDays(ExpirySchedule.WarningDays), cancellationToken);
+                .ListAsync(today.AddDays(ExpirySchedule.WarningDays), cancellationToken);
             return new CompanyDue(
                 new ReminderCompanyDto(company.Id, company.Name, ReminderOutcome.Checked, Reason: null),
                 [.. documents.Select(d => new DueDocument(

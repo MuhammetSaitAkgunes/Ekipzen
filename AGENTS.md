@@ -67,8 +67,11 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
 - Özlük belgesi yalnız `IEmployeeDocumentStore` üzerinden yazılır ve okunur. Belge türü, zorunluluğu ve süresi
   `DocumentCatalog` içindedir; yayımlanan kod değişmez ve silinmez. Dosya `DocumentFiles` ile şifreli yazılır, yolu
   yalnız numaralardan kurulur. Belge silinmez, geri çekilir; belge sayan ya da süresine bakan sorgu geri çekilenleri dışlar.
+- Eksik belge elle kaydedilmez, tablosu da yoktur: `RequiredDocuments.Check` katalog ile arşivdeki belgelerden hesaplar.
+  Hangi belgenin ötekinin yenisi sayıldığı kuralı da oradadır.
 - Belgenin adı, açıklaması ve geri çekme nedeni de kişisel veri sayılır: veritabanında şifreli durur, günlüğe düşmez.
-- Belge süresinin kuralı tek yerdedir: hangi belge sayılır `IExpiringDocuments`, ne zaman haber verilir `ExpirySchedule`.
+- Belge süresinin kuralı tek yerdedir: hangi belge ötekinin yenisidir `DocumentRenewal` (eksik belge
+  listesi de kullanır), hangi belge sayılır `IExpiringDocuments`, ne zaman haber verilir `ExpirySchedule`.
   Kime haber verildiği platform veritabanındadır (`SentExpiryReminder`), yalnız numara ve tarih taşır. E-postaya personel,
   belge ya da firma adı yazılmaz. Uygulama içinde zamanlayıcı kurulmaz; gönderimi operatörün isteği başlatır.
 - `Platform` bölümü (kullanıcı, firma, erişim, oturum) ayrı bir veritabanıdır ve özlük kodunu

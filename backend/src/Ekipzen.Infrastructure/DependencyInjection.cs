@@ -84,6 +84,7 @@ public static class DependencyInjection
         services.AddScoped<DocumentFiles>();
         services.AddScoped<EmployeeDocumentMapper>();
         services.AddScoped<IEmployeeDocumentStore, EmployeeDocumentStore>();
+        services.AddScoped<IDocumentGapReader, DocumentGapReader>();
     }
 
     private static void AddExpiryReminders(IServiceCollection services)
