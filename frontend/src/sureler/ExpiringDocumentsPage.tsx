@@ -61,13 +61,13 @@ const Nothing = ({ warningDays, complete }: { warningDays: number; complete: boo
 
 const Documents = ({ documents, severalCompanies }: { documents: ExpiringDocument[]; severalCompanies: boolean }) => (
   <div className="ez-table-wrap">
-    <table className="ez-table">
+    <table className="ez-table ez-table--stack">
       <thead>
         <tr>
           <th scope="col">Personel</th>
           {severalCompanies && <th scope="col">Firma</th>}
           <th scope="col">Belge</th>
-          <th scope="col" className="ez-wide">Son tarih</th>
+          <th scope="col">Son tarih</th>
           <th scope="col">Durum</th>
         </tr>
       </thead>
@@ -77,7 +77,7 @@ const Documents = ({ documents, severalCompanies }: { documents: ExpiringDocumen
             <td><Link to={paths.employee(document.companyId, document.employeeId)}>{document.employeeName}</Link></td>
             {severalCompanies && <td>{document.companyName}</td>}
             <td>{document.typeName}</td>
-            <td className="ez-wide">{formatDate(document.expiresOn)}</td>
+            <td data-label="Son tarih">{formatDate(document.expiresOn)}</td>
             <td><TimeLeft days={document.daysLeft} /></td>
           </tr>
         ))}

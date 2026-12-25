@@ -101,7 +101,7 @@ function Nothing({ filtered, partial }: { filtered: boolean; partial: boolean })
 
 const Rows = ({ rows, types, showCompany }: { rows: GapRow[]; types: AllGaps["types"]; showCompany: boolean }) => (
   <div className="ez-table-wrap">
-    <table className="ez-table ez-table--top">
+    <table className="ez-table ez-table--top ez-table--stack">
       <thead>
         <tr>
           <th scope="col">Personel</th>

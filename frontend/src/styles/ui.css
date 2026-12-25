@@ -113,4 +113,12 @@
   .ez-wide { display: none; }
   .ez-filters { grid-template-columns: minmax(0, 1fr); }
   .ez-doc { grid-template-columns: minmax(0, 1fr); }
+  /* Sütunları sığmayan liste: her satır alt alta blok olur. Adı yetmeyen hücre etiketini data-label ile söyler. */
+  .ez-table--stack thead { display: none; }
+  .ez-table--stack :is(tbody, tr, td) { display: block; }
+  .ez-table--stack tr { padding: 0.75rem 1.25rem; }
+  .ez-table--stack tbody tr + tr { border-top: 1px solid var(--ez-border); }
+  .ez-table--stack tbody tr + tr td { border-top: 0; }
+  .ez-table--stack td { padding: 0.125rem 0; }
+  .ez-table--stack td[data-label]::before { content: attr(data-label) ": "; color: var(--ez-text-3); }
 }
