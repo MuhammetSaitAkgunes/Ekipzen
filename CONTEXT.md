@@ -37,7 +37,7 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 
 | Özellik | Yeni depo | Arşiv | Not |
 |---|---|---|---|
-| 1. Kayıt ve Excel aktarımı | Personel kartı var (ekleme, düzeltme, liste, arama); Excel yok | Yarım | Arşivinki yalnız kendi şablonunu okuyor |
+| 1. Kayıt ve Excel aktarımı | Personel kartı (ekleme, düzeltme, liste, arama) ve Excel aktarımı var | Yarım | Şablon şart değil; müşavirin gerçek dosyasıyla denenmedi |
 | 2. Özlük arşivi | Var: kategorili yükleme, son tarih, açma ve indirme, düzeltme, geri çekme | Yarım | Arşivinkinde kategori ve geçerlilik tarihi yok |
 | 3. Eksik belge listesi | Var (bütün firmalar tek listede, süresi dolanlar ayrı, süzgeçler) | Yarım, zayıf | Kayıt elle açılıyor, dosyayla bağı yok |
 | 4. Yetki | Sunucu tarafı ve ekranları var (giriş, davet, iki adımlı kurulum, Firmalarım); erişimi operatör istekle açar | Firma tarafı var, müşavir yok | En büyük iş; bir e-posta tek firmaya bağlı |
@@ -63,6 +63,7 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 - Personel: ayrılan silinmez, son çalışma günü yazılır. Zorunlu olan ad, soyad ve işe giriş tarihi; TC girilirse doğru ve firmada tek olmalı. Yanıtı ulaşmayan kayıt aynı gönderim numarasıyla yinelenir, ikinci kart açılmaz. İki kişinin düzeltmesi birbirini ezmez
 - Belge süreleri: son tarihine 30 gün kalan ve geçen belgeler kişinin bütün firmaları için tek ekranda (`/app/belge-sureleri`). E-postayı operatörün isteği gönderir (`operator.http`), içeride zamanlayıcı yok. 30 gün kala, 7 gün kala ve son tarih geçince birer kez; kişi başına tek ileti, yalnız sayı ve bağlantı. Kime haber verildiği platform veritabanında durur
 - İcra: personelin birden çok dosyası olur, sıra bütün olarak tek istekle verilir. Oran yazıdan gelir ve kesir olarak durur (1/3 yuvarlanmaz); kodda mevzuat oranı yoktur. Kapanan dosya silinmez, sıradan çıkar. Yazının dosyası özlük arşivindedir, icra kaydı yalnız belge numarasını tutar
+- Excel aktarımı: `.xlsx` ve `.xls`, en çok 5 MB ve 2000 kişi. Başlıklar bilinen adlara göre eşlenir, kalanını kişi seçer; kaydetmeden önce satır satır önizleme. Dosya sunucuda saklanmaz. Kayıtlı kişiye dokunulmaz, atlanır; TC yoksa aynı ad ve işe giriş tarihi aynı kişi sayılır
 - Barındırma: Turhost Windows hosting ile başlanır (10 veritabanı sınırı; biri platforma gider, en fazla 9 firma). Zorunluluk değil; öneri: 8. veritabanında VPS'e geçiş değerlendirilir.
 - Turhost'un cevabı (24 Aralık): .NET 11'e kadar destek; yetki verilen tek SQL kullanıcısı 10 veritabanının hepsine erişir; klasör açılır, yazma izni destekten istenebilir; uygulama en geç 60 dakika boşta kalınca durur.
 - Mevzuat (öneri, bordro modülü için): oranlar ve tutarlar kodda değil, yürürlük tarihli veri olarak durur; hesap kuralları da tarihli sürümlenir. Akış: resmî kaynak takibi, değişiklik taslağı, bizim onayımız, Luca sonuçlarıyla karşılaştırma testi, yayın.
@@ -77,8 +78,8 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 ## 6. Şu anki durum
 - **Konum:** şimdilik Pixmod'un bir modülü olarak sunulur. Firmaları biz kurarız. Müşavir erişimini biz açarız; firmanın onayı zorunludur, onay veren kişi ve tarih kayda geçer.
 - **Pilot:** bir mali müşavir ofisinde ve birkaç firmayla açılacak.
-- **Şu an üzerinde çalışılan:** 9. adım (personel kartı) `faz2/personel-karti` dalında. İlk sekiz adım (platform veritabanı, kimlik ve oturum, firma veritabanı ve kurulum, erişim kapısı, iki adımlı giriş, firmalar arası okuma, ilk ekranlar, kurulu firmaların tablolarını taşıma) ana dalda.
-- **Sıradaki adım:** personel kartının üstüne Excel aktarımı, özlük arşivi ve icra kaydı. Turhost'ta deneme kurulumu sona bırakıldı.
+- **Şu an üzerinde çalışılan:** pilotun altı maddesi (9–14. adımlar) `faz2/pilot-birlesik` dalında birlikte; ana dala alınmadı. İlk sekiz adım (platform veritabanı, kimlik ve oturum, firma veritabanı ve kurulum, erişim kapısı, iki adımlı giriş, firmalar arası okuma, ilk ekranlar, kurulu firmaların tablolarını taşıma) ana dalda.
+- **Sıradaki adım:** yerel kopyada uydurma verilerle baştan sona deneme. Turhost'ta deneme kurulumu sona bırakıldı.
 - **Gerçek veriden önce şart (öneri):** firma silme, yedekten dönüş denemesi.
 - **Açık sorular:**
   - TenantId (kod incelemesinin cevabı): girişi doğru veritabanına ve klasöre yönlendirir, yanlış bağlantıda ikinci savunma katmanıdır, ileride birkaç firmayı tek veritabanında tutma yolunu açık bırakır. Müşavir yetkisini tek başına çözmez.
@@ -109,6 +110,11 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 - **Ne yapıldı:** personele kategorili belge yükleme, son tarih, açma, indirme, düzeltme ve geri çekme. 40 tür 8 kategoride; hangisinin zorunlu ve süreli olduğu tek listede.
 - **Neden:** müşavirin listesi gösterimden sonra gelecek, bu yüzden tür eklemek bir satır. Yalnız sağlık dosyaları değil hepsi şifreli: tek yol hem daha basit hem yanlış türle yüklenen raporu da korur.
 - **Alternatif / ödün:** dosya adıyla arama yok. Türler firmaya göre değişmez. Belge klasörü, anahtarlar ve veritabanı birlikte yedeklenmeli.
+
+### 2026-12-25 — Excel aktarımı (10. adım)
+- **Ne yapıldı:** müşavirin kendi dosyası yüklenir, sütunlar eşlenir, sağlam satırlar tek seferde kaydedilir. Kurallar kartın kuralları. Excel'in bozduğu IBAN ve belirsiz tarih tahmin edilmez, hata olur.
+- **Neden:** her ofisin dosyası farklı, sabit şablon istemek işi müşavire geri verirdi. Arşivdeki okuyucu yerine formül hesaplamayan ve `.xls` de okuyan ExcelDataReader (MIT) alındı.
+- **Alternatif / ödün:** kayıtlı kişi dosyadan güncellenmez, kartından düzeltilir. Dosya her adımda yeniden gönderilir.
 
 ### 2026-12-25 — Personel kartı (9. adım)
 - **Ne yapıldı:** ilk firma tablosu: personel ekleme, düzeltme, sayfalı liste, ad ve TC ile arama. Alanlar işe giriş bildirgesi ve özlük dosyasının temel bilgileri; bordro ve sağlık alanı yok. TC ve IBAN şifreli.

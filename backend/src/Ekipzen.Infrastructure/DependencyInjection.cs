@@ -6,6 +6,7 @@ using Ekipzen.Application.Features.Documents;
 using Ekipzen.Application.Features.Expiry;
 using Ekipzen.Application.Features.Garnishments;
 using Ekipzen.Application.Features.Personnel;
+using Ekipzen.Application.Features.Personnel.Import;
 using Ekipzen.Application.Features.Tenancy;
 using Ekipzen.Infrastructure.Documents;
 using Ekipzen.Infrastructure.Email;
@@ -13,6 +14,7 @@ using Ekipzen.Infrastructure.Garnishments;
 using Ekipzen.Infrastructure.Identity;
 using Ekipzen.Infrastructure.Notifications;
 using Ekipzen.Infrastructure.Personnel;
+using Ekipzen.Infrastructure.Personnel.Import;
 using Ekipzen.Infrastructure.Platform;
 using Ekipzen.Infrastructure.Tenancy;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -79,6 +81,8 @@ public static class DependencyInjection
         services.AddScoped<EmployeeCardMapper>();
         services.AddScoped<IEmployeeStore, EmployeeStore>();
         services.AddScoped<IGarnishmentStore, GarnishmentStore>();
+        services.AddScoped<IEmployeeImportStore, EmployeeImportStore>();
+        services.AddSingleton<ISpreadsheetReader, ExcelFileReader>();
     }
 
     /// <remarks>Dosyaların klasörünü (<see cref="DocumentStorageFolder"/>) barındırma ayarı verir.</remarks>

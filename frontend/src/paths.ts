@@ -16,6 +16,7 @@ export const paths = {
   companyGaps: (companyId: number) => `/app/f/${companyId}/eksik-belgeler`,
   employees: (companyId: number) => `/app/f/${companyId}/personel`,
   newEmployee: (companyId: number) => `/app/f/${companyId}/personel/yeni`,
+  importEmployees: (companyId: number) => `/app/f/${companyId}/personel/aktar`,
   employee: (companyId: number, id: number) => `/app/f/${companyId}/personel/${id}`,
   editEmployee: (companyId: number, id: number) => `/app/f/${companyId}/personel/${id}/duzelt`,
 };

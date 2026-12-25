@@ -11,6 +11,7 @@ import { CompaniesPage } from "./firma/CompaniesPage";
 import { CompanyFrame } from "./firma/CompanyFrame";
 import { CompanyHome } from "./firma/CompanyHome";
 import { paths } from "./paths";
+import { ImportPage } from "./personel/aktar/ImportPage";
 import { EditEmployeePage } from "./personel/EditEmployeePage";
 import { EmployeePage } from "./personel/EmployeePage";
 import { EmployeesPage } from "./personel/EmployeesPage";
@@ -54,6 +55,7 @@ export const routes: RouteObject[] = [
                   { path: "eksik-belgeler", element: <CompanyGapsPage /> },
                   { path: "personel", element: <EmployeesPage /> },
                   { path: "personel/yeni", element: <NewEmployeePage /> },
+                  { path: "personel/aktar", element: <ImportPage /> },
                   { path: "personel/:employeeId", element: <EmployeePage /> },
                   { path: "personel/:employeeId/duzelt", element: <EditEmployeePage /> },
                   { path: "*", element: notFound },
