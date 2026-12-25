@@ -110,7 +110,7 @@
 .ez-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
 
 @media (max-width: 760px) {
-  .ez-wide { display: none; }
+  .ez-table .ez-wide { display: none; }
   .ez-filters { grid-template-columns: minmax(0, 1fr); }
   .ez-doc { grid-template-columns: minmax(0, 1fr); }
   /* Sütunları sığmayan liste: her satır alt alta blok olur. Adı yetmeyen hücre etiketini data-label ile söyler. */
