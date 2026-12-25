@@ -10,15 +10,18 @@ public interface ISpreadsheetReader
     /// <param name="content">Dosyanın içeriği.</param>
     /// <param name="maxRows">Sayfa başına okunacak dolu satır; fazlası varsa <see cref="Sheet.HasMore"/>.</param>
     /// <param name="sheet">Yazılırsa yalnız bu sayfa okunur.</param>
+    /// <param name="cancellationToken">Kişi vazgeçince okuma yarıda kesilir.</param>
     /// <exception cref="ValidationException">Dosya Excel dosyası değil, bozuk, parolalı ya da çok büyük.</exception>
-    IReadOnlyList<Sheet> Read(byte[] content, int maxRows, string? sheet = null);
+    IReadOnlyList<Sheet> Read(
+        byte[] content, int maxRows, string? sheet = null, CancellationToken cancellationToken = default);
 }
 
 public sealed record Sheet(string Name, IReadOnlyList<SheetRow> Rows, bool HasMore);
 
 /// <param name="Number">Excel'de görünen satır numarası.</param>
 /// <param name="Cells">Baştan başlayarak hücreler; sondaki boşlar bulunmayabilir.</param>
-public sealed record SheetRow(int Number, IReadOnlyList<SheetCell> Cells)
+/// <param name="IsHidden">Excel'de süzülmüş ya da gizlenmiş; dosyayı açan kişi bu satırı görmez.</param>
+public sealed record SheetRow(int Number, IReadOnlyList<SheetCell> Cells, bool IsHidden = false)
 {
     public SheetCell this[int column] => column < Cells.Count ? Cells[column] : default;
 

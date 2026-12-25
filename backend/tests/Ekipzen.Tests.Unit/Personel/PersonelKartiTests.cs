@@ -111,6 +111,54 @@ public sealed class PersonelKartiTests
             nameof(EmployeeCard.Department));
     }
 
+    /// <summary>TC ve IBAN yalnız kendi alanlarında şifrelenir; başka bir kutuda açık dururdu.</summary>
+    [Theory]
+    [InlineData("11111111110")]
+    [InlineData("111 111 111 10")]
+    [InlineData("1 Nolu Sok. 11111111110")]
+    [InlineData("0555 000 00 00 11111111110")]
+    [InlineData("TR330006100519786457841326")]
+    [InlineData("33 0006 1005 1978 6457 8413 26")]
+    public void SifresizAlanaYazilanTcYaDaIban_Reddedilir(string deger)
+    {
+        IdentityNumbers.AppearsIn(deger).Should().BeTrue();
+        string[] alanlar =
+        [
+            nameof(EmployeeCard.FirstName), nameof(EmployeeCard.LastName), nameof(EmployeeCard.Address),
+            nameof(EmployeeCard.EmergencyContactName), nameof(EmployeeCard.JobTitle), nameof(EmployeeCard.Department),
+        ];
+        Hatalar(Gecerli with
+        {
+            FirstName = deger, LastName = deger, Address = deger, EmergencyContactName = deger, JobTitle = deger, Department = deger,
+        }).Should().BeEquivalentTo(alanlar);
+        Hatalar(Gecerli with { Phone = "11111111110", EmergencyContactPhone = "33 0006 1005 1978 6457 8413 26" })
+            .Should().Equal(nameof(EmployeeCard.Phone), nameof(EmployeeCard.EmergencyContactPhone));
+    }
+
+    /// <summary>Karta yeni bir metin alanı eklenince kural unutulmasın.</summary>
+    [Fact]
+    public void ButunAcikMetinAlanlari_TcYiReddeder()
+    {
+        var kart = Gecerli with { };
+        var alanlar = typeof(EmployeeCard).GetProperties()
+            .Where(alan => alan.PropertyType == typeof(string) && alan.Name != nameof(EmployeeCard.NationalId)).ToList();
+        alanlar.ForEach(alan => alan.SetValue(kart, "11111111110"));
+
+        Hatalar(kart).Should().BeEquivalentTo(alanlar.Select(alan => alan.Name));
+    }
+
+    /// <summary>On bir haneli yurt dışı numarası rastlantıyla TC sağlamasına uyabilir; başındaki artı onu ayırır.</summary>
+    [Theory]
+    [InlineData("05551112233")]
+    [InlineData("5551112233")]
+    [InlineData("+11111111110")]
+    [InlineData("+1 111 111 1110")]
+    [InlineData("0555 111 22 33 dahili 12")]
+    [InlineData("+90 (212) 555-11-22")]
+    [InlineData("11111111111")]
+    [InlineData("Atatürk Cad. No: 111/11 D: 111 10 İzmit 41000")]
+    public void OlaganNumara_TcSanilmaz(string deger) => IdentityNumbers.AppearsIn(deger).Should().BeFalse();
+
     [Fact]
     public void Tarihler_GirisIleriOlabilir_AyrilisOlamaz()
     {

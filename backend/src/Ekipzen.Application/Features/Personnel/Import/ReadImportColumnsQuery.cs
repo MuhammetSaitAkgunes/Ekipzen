@@ -17,7 +17,7 @@ public sealed record ImportColumnsDto(
     IReadOnlyList<string> Sheets, string Sheet, int HeaderRow, IReadOnlyList<ImportColumnDto> Columns);
 
 /// <param name="Index">Sıfırdan başlayan sütun numarası; eşlemede geri gönderilir.</param>
-/// <param name="Example">Sütundaki ilk değer, uzun numaraların yalnız son iki hanesiyle.</param>
+/// <param name="Example">Sütundaki ilk değer, uzun numaraların yalnız son iki hanesiyle (başlıkta da).</param>
 /// <param name="Field">Tanınan karşılığı.</param>
 public sealed record ImportColumnDto(int Index, string? Header, string? Example, ImportField? Field);
 
@@ -38,7 +38,7 @@ public sealed partial class ReadImportColumnsQueryHandler(ISpreadsheetReader rea
 
     public Task<ImportColumnsDto> Handle(ReadImportColumnsQuery request, CancellationToken cancellationToken)
     {
-        var sheets = reader.Read(request.Content, ImportLimits.HeaderSearch + ExampleRows)
+        var sheets = reader.Read(request.Content, ImportLimits.HeaderSearch + ExampleRows, cancellationToken: cancellationToken)
             .Where(sheet => sheet.Rows.Count > 0).ToList();
         var candidates = sheets.Where(sheet => request.Sheet is null || sheet.Name == request.Sheet)
             .Select(sheet => (Sheet: sheet, Header: FindHeader(sheet, request.HeaderRow)))
@@ -83,21 +83,20 @@ public sealed partial class ReadImportColumnsQueryHandler(ISpreadsheetReader rea
             .Select(column => new ImportColumnDto(
                 column,
                 headers[column],
-                Example(data.Select(row => row[column]).FirstOrDefault(cell => cell.Kind != CellKind.Empty)),
+                Shown(data.Select(row => row[column]).FirstOrDefault(cell => cell.Kind != CellKind.Empty)),
                 fields[column]))
             .Where(column => column.Header is not null || column.Example is not null)];
     }
 
+    /// <summary>Sütunu tanımaya yeter; TC, IBAN ya da telefonun tamamını ekrana taşımaz.</summary>
     private static string? Shown(SheetCell cell) => cell.Kind switch
     {
         CellKind.Date => cell.Date.ToString("dd.MM.yyyy", TurkishText.Culture),
         CellKind.Unusable => "(okunamıyor)",
-        _ => InputText.Clean(CellReader.Text(cell).Value),
+        _ when InputText.Clean(CellReader.Text(cell).Value) is { } text =>
+            LongNumber().Replace(text, match => "…" + match.Value[^2..]),
+        _ => null,
     };
-
-    /// <summary>Sütunu tanımaya yeter; TC, IBAN ya da telefonun tamamını ekrana taşımaz.</summary>
-    private static string? Example(SheetCell cell) =>
-        Shown(cell) is { } text ? LongNumber().Replace(text, match => "…" + match.Value[^2..]) : null;
 
     [GeneratedRegex(@"\+?(\d[ ]?){9,}\d")]
     private static partial Regex LongNumber();

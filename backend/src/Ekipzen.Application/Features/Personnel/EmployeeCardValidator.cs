@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Ekipzen.Application.Common;
 using FluentValidation;
 
@@ -23,6 +24,7 @@ public sealed class EmployeeCardValidator : AbstractValidator<EmployeeCard>
         IdentityRules(clock);
         ContactRules();
         JobRules(clock);
+        MisplacedNumberRules();
     }
 
     /// <summary>
@@ -35,6 +37,25 @@ public sealed class EmployeeCardValidator : AbstractValidator<EmployeeCard>
             && value.Count(char.IsAsciiDigit) >= MinimumPhoneDigits
             && !value.Contains('@')
             && InputText.IsReadable(value));
+
+    /// <summary>
+    /// Yanlış kutuya yazılan ya da dosyada sütunu kayan TC ve IBAN şifrelenmeden kaydedilirdi. Yalnız sağlaması tutan
+    /// numara yakalanır; olağan bir telefon ya da adres takılmaz.
+    /// </summary>
+    private void MisplacedNumberRules()
+    {
+        Expression<Func<EmployeeCard, string?>>[] openTexts =
+        [
+            x => x.FirstName, x => x.LastName, x => x.Phone, x => x.Email, x => x.Address,
+            x => x.EmergencyContactName, x => x.EmergencyContactPhone, x => x.JobTitle, x => x.Department,
+        ];
+        foreach (var text in openTexts)
+        {
+            RuleFor(text)
+                .Must(value => value is null || !IdentityNumbers.AppearsIn(value))
+                .WithMessage("Buraya TC kimlik numarası ya da IBAN yazılmış. Kendi alanına yazın.");
+        }
+    }
 
     private void IdentityRules(TimeProvider clock)
     {

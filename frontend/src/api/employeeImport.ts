@@ -16,6 +16,8 @@ export type ImportSelection = { file: Blob; sheet: string; headerRow: number; ma
 
 export type ImportRow = {
   row: number;
+  /** Excel'de gizli ya da süzülmüş; dosyayı açan kişi bu satırı görmez. */
+  isHidden: boolean;
   status: "New" | "Added" | "Existing" | "Invalid";
   firstName: string | null;
   lastName: string | null;

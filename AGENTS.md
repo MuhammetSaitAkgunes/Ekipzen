@@ -62,6 +62,8 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
   arama da gövdeyle (`POST .../ara`) gider ve bu değerleri taşıyan kayıtların `ToString` metni boştur.
 - Personel yalnız `EmployeeCard` ve `EmployeeCardValidator` üzerinden yazılır (form da toplu aktarım da). Karta alan
   eklemek: `Employee`, `EmployeeCard`, `EmployeeCardMapper`, uzunluğu `EmployeeConfiguration`, migration, ekran.
+- TC ya da IBAN şifresiz bir alana yazılamaz: karttaki her açık metin alanı `EmployeeCardValidator` içindeki
+  `MisplacedNumberRules` listesindedir.
 - Yeni kayıt açan istek, formla birlikte üretilen bir gönderim numarası (`requestId`) taşır; yanıtı ulaşmayan istek
   aynı numarayla yinelenir ve ikinci kayıt açılmaz. Düzelten istek kaydın sürümünü (`version`) taşır.
 - Özlük belgesi yalnız `IEmployeeDocumentStore` üzerinden yazılır ve okunur. Belge türü, zorunluluğu ve süresi

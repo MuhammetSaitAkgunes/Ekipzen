@@ -38,7 +38,7 @@ export function ColumnsStep({ companyId, file, columns, mapping, onMap, onRead, 
       <div className="ez-grid">
         {columns.sheets.length > 1 && (
           <SelectField label="Sayfa" disabled={busy} value={columns.sheet} onChange={(event) => read(event.target.value)}>
-            {columns.sheets.map((sheet) => <option key={sheet}>{sheet}</option>)}
+            {columns.sheets.map((sheet) => <option key={sheet} value={sheet}>{sheet}</option>)}
           </SelectField>
         )}
         <SelectField label="Başlıkların satırı" disabled={busy} value={columns.headerRow} onChange={(event) => read(columns.sheet, Number(event.target.value))}>

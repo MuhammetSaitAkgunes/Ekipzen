@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO.Compression;
 using System.Text;
 using ClosedXML.Excel;
@@ -149,6 +150,62 @@ public sealed class ExcelOkumaTests
         Oku(uzun).Rows.Should().ContainSingle();
     }
 
+    /// <summary>Bozuk .xls hiç sütunu olmayan milyarlarca satır bildirir; sınır olmasa okumak 12 saniye sürerdi.</summary>
+    [Fact]
+    public void SutunsuzMilyarSatirBildirenDosya_OkunmadanReddedilir() =>
+        Hata(File.ReadAllBytes(Dosya("bozuk-satir-sayisi.xls"))).Should().StartWith("Dosyanın içeriği çok büyük.");
+
+    /// <summary>65 KB'lık dosya, 20 MB'a açılan tek sayfayı kırk kez gösterir; hepsini okumak yarım dakika sürerdi.</summary>
+    [Fact]
+    public void AyniBuyukSayfayiCokKezGosterenDosya_SuresiDoluncaBirakilir()
+    {
+        var sure = Stopwatch.StartNew();
+
+        Hata(AyniSayfaliDosya(40)).Should().StartWith("Dosyayı okumak çok uzun sürdü.");
+
+        sure.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(10));
+    }
+
+    [Fact]
+    public void KisiVazgecince_OkumaYaridaKesilir()
+    {
+        using var vazgecme = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
+
+        FluentActions.Invoking(() => _okuyucu.Read(AyniSayfaliDosya(40), 100, cancellationToken: vazgecme.Token))
+            .Should().Throw<OperationCanceledException>();
+    }
+
+    [Fact]
+    public void AyniAdliIkiSayfa_AciklamaylaReddedilir()
+    {
+        var dosya = Degistir(
+            DenemeDosyasi.Uret(k =>
+            {
+                DenemeDosyasi.Yaz(k.AddWorksheet("Ocak"), 1, ["a"]);
+                DenemeDosyasi.Yaz(k.AddWorksheet("Subat"), 1, ["b"]);
+            }),
+            "xl/workbook.xml",
+            xml => xml.Replace("\"Subat\"", "\"Ocak\""));
+
+        Hata(dosya).Should().StartWith("Dosyada aynı adlı birden çok sayfa var.");
+        FluentActions.Invoking(() => _okuyucu.Read(dosya, 100, "Ocak")).Should().Throw<ValidationException>();
+    }
+
+    [Fact]
+    public void GizliSatir_OkunurVeIsaretlenir()
+    {
+        var dosya = DenemeDosyasi.Uret(k =>
+        {
+            var sayfa = k.AddWorksheet("Personel");
+            DenemeDosyasi.Yaz(sayfa, 1, ["a"], ["b"], ["c"]);
+            sayfa.Row(2).Hide();
+            sayfa.Row(3).Height = 40;
+        });
+
+        Oku(dosya).Rows.Select(s => s.IsHidden).Should().Equal(false, true, false);
+        Oku(File.ReadAllBytes(Dosya("eski-bicim.xls"))).Rows.Should().OnlyContain(s => !s.IsHidden);
+    }
+
     [Fact]
     public void BozukYaDaCokUzunMetin_YalnizKendiHucresiniOkunamazYapar()
     {
@@ -168,6 +225,21 @@ public sealed class ExcelOkumaTests
             .Which.Errors.Should().ContainSingle(h => h.PropertyName == "File").Which.ErrorMessage;
 
     private static string Dosya(string ad) => Path.Combine(AppContext.BaseDirectory, "Personel", "Aktarim", "Dosyalar", ad);
+
+    private static byte[] AyniSayfaliDosya(int sayfa)
+    {
+        const string ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+        const string iliski = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+        var sayfalar = string.Concat(Enumerable.Range(1, sayfa).Select(i => $"""<sheet name="S{i}" sheetId="{i}" r:id="s"/>"""));
+        var satirlar = string.Concat(Enumerable.Repeat("<row><c><v>1</v></c></row>", 750_000));
+        return Zip(
+            ("xl/workbook.xml", $"""<workbook xmlns="{ns}" xmlns:r="{iliski}"><sheets>{sayfalar}</sheets></workbook>"""),
+            ("xl/_rels/workbook.xml.rels", $"""
+                <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+                <Relationship Id="s" Type="{iliski}/worksheet" Target="worksheets/s.xml"/></Relationships>
+                """),
+            ("xl/worksheets/s.xml", $"""<worksheet xmlns="{ns}"><sheetData>{satirlar}</sheetData></worksheet>"""));
+    }
 
     private static byte[] Zip(params (string Ad, string Icerik)[] girdiler)
     {

@@ -15,8 +15,10 @@ public sealed record EmployeeImportReport(IReadOnlyList<ImportRowDto> Rows);
 
 /// <summary>TC'nin kendisi yoktur, yalnız okunup okunmadığı görünür.</summary>
 /// <param name="Row">Excel'deki satır numarası.</param>
+/// <param name="IsHidden">Satır Excel'de gizli ya da süzülmüş; yine de aktarılır, kişi önizlemede görür.</param>
 public sealed record ImportRowDto(
     int Row,
+    bool IsHidden,
     ImportRowStatus Status,
     string? FirstName,
     string? LastName,
@@ -60,7 +62,7 @@ public sealed class EmployeeImportHandler(
         Func<IReadOnlyList<ImportEntry>, CancellationToken, Task<IReadOnlyList<ImportOutcome>>> run,
         CancellationToken cancellationToken)
     {
-        var rows = RepeatedRows.Mark(ReadRows(selection));
+        var rows = RepeatedRows.Mark(ReadRows(selection, cancellationToken));
         var rowId = selection.RowIds(requestId);
         var valid = rows.Where(row => row.Issues.Count == 0).ToList();
         var outcomes = await run(
@@ -71,10 +73,10 @@ public sealed class EmployeeImportHandler(
             [.. rows.Select(row => ToDto(row, byRow.GetValueOrDefault(row.Number) ?? new(ImportRowStatus.Invalid)))]);
     }
 
-    private List<ParsedRow> ReadRows(ImportSelection selection)
+    private List<ParsedRow> ReadRows(ImportSelection selection, CancellationToken cancellationToken)
     {
-        var sheet = reader.Read(selection.Content, ImportLimits.HeaderSearch + ImportLimits.Rows + 1, selection.Sheet)
-            .SingleOrDefault() ?? throw ImportFileRules.Rejected("Seçilen sayfa dosyada bulunamadı.");
+        var maxRows = ImportLimits.HeaderSearch + ImportLimits.Rows + 1;
+        var sheet = reader.Read(selection.Content, maxRows, selection.Sheet, cancellationToken).SingleOrDefault() ?? throw ImportFileRules.Rejected("Seçilen sayfa dosyada bulunamadı.");
         var parser = new EmployeeRowParser(selection.Columns.ToDictionary(c => c.Value, c => c.Key), rules);
         var rows = sheet.Rows.Where(row => row.Number > selection.HeaderRow && !parser.IsBlank(row)).ToList();
 
@@ -90,6 +92,7 @@ public sealed class EmployeeImportHandler(
 
     private static ImportRowDto ToDto(ParsedRow row, ImportOutcome outcome) => new(
         row.Number,
+        row.IsHidden,
         outcome.Status,
         row.Card.FirstName,
         row.Card.LastName,

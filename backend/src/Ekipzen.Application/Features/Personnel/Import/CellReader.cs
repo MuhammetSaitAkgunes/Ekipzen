@@ -35,6 +35,8 @@ public static partial class CellReader
     {
         CellKind.Empty => default,
         CellKind.Text => new(IsPlaceholder(cell.Text!) ? null : cell.Text),
+        CellKind.Number when Math.Abs(cell.Number) > LargestExact => CellReading<string>.Failed(
+            "Excel uzun bir numarayı sayıya çevirmiş, son haneleri kaybolmuş. Hücreyi Metin yapıp numarayı yeniden yazın."),
         CellKind.Number => new(cell.Number.ToString(CultureInfo.InvariantCulture)),
         CellKind.Date => CellReading<string>.Failed("Excel bu hücreyi tarihe çevirmiş. Hücreyi Metin yapıp yeniden yazın."),
         _ => CellReading<string>.Failed("Hücre okunamadı: hata, DOĞRU/YANLIŞ, saat, bozuk karakter ya da çok uzun metin içeriyor."),
