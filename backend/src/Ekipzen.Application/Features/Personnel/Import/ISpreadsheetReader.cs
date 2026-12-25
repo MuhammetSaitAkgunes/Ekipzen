@@ -1,3 +1,4 @@
+using Ekipzen.Application.Common;
 using FluentValidation;
 
 namespace Ekipzen.Application.Features.Personnel.Import;
@@ -65,23 +66,10 @@ public readonly struct SheetCell
             return default;
         }
 
-        return text.Length <= LongestText && IsWellFormed(text) ? new(CellKind.Text, text) : Unusable;
+        return text.Length <= LongestText && InputText.IsReadable(InputText.Clean(text)!) ? new(CellKind.Text, text) : Unusable;
     }
 
     public static SheetCell Of(double number) => new(CellKind.Number, number: number);
 
     public static SheetCell Of(DateTime date) => new(CellKind.Date, date: date);
-
-    /// <summary>Yarım kalmış ya da karakter olmayan bir kod taşıyan metin karşılaştırılırken istisna verir.</summary>
-    private static bool IsWellFormed(string text)
-    {
-        try
-        {
-            return text.Normalize() is not null;
-        }
-        catch (ArgumentException)
-        {
-            return false;
-        }
-    }
 }

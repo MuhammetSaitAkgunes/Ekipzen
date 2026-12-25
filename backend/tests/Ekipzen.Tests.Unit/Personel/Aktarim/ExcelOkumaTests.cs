@@ -157,6 +157,7 @@ public sealed class ExcelOkumaTests
 
         satir.Cells.Select(h => h.Kind).Should().Equal(CellKind.Unusable, CellKind.Text);
         SheetCell.Of("Ay\ud800").Kind.Should().Be(CellKind.Unusable);
+        SheetCell.Of("Deneme Mah.\r\nNo: 2\t").Kind.Should().Be(CellKind.Text, "hücrede satır sonu olağandır");
         SheetCell.Of(new string('a', 2001)).Kind.Should().Be(CellKind.Unusable);
     }
 
