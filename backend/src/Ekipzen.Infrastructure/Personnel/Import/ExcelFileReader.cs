@@ -12,7 +12,7 @@ namespace Ekipzen.Infrastructure.Personnel.Import;
 /// .xlsx ve .xls okur. Paket dosyayı satır satır okur ve formül hesaplamaz; sınırlar burada konur, çünkü
 /// dosya güvenilmeyen bir girdidir.
 /// </summary>
-public sealed class ExcelFileReader(ILogger<ExcelFileReader> logger) : ISpreadsheetReader
+public sealed class ExcelFileReader(TimeProvider clock, ILogger<ExcelFileReader> logger) : ISpreadsheetReader
 {
     /// <summary>.xlsx bir zip'tir; küçük bir dosya bellekte çok büyüyebilir.</summary>
     private const int MaxUnpackedBytes = 25 * 1024 * 1024;
@@ -41,7 +41,7 @@ public sealed class ExcelFileReader(ILogger<ExcelFileReader> logger) : ISpreadsh
     public IReadOnlyList<Sheet> Read(
         byte[] content, int maxRows, string? sheet = null, CancellationToken cancellationToken = default)
     {
-        var limit = new ReadingLimit(MaxReadingTime, cancellationToken);
+        var limit = new ReadingLimit(MaxReadingTime, clock, cancellationToken);
         try
         {
             EnsureUnpackedSize(content, limit);

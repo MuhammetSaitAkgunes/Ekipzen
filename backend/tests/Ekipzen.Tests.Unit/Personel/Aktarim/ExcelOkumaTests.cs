@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.IO.Compression;
 using System.Text;
 using ClosedXML.Excel;
@@ -13,7 +12,7 @@ namespace Ekipzen.Tests.Unit.Personel.Aktarim;
 /// <summary>Dosyanın okunması ve sınırları. Dosyalar gerçek Excel dosyasıdır, kişiler uydurma.</summary>
 public sealed class ExcelOkumaTests
 {
-    private readonly ExcelFileReader _okuyucu = new(NullLogger<ExcelFileReader>.Instance);
+    private readonly ExcelFileReader _okuyucu = new(TimeProvider.System, NullLogger<ExcelFileReader>.Instance);
 
     [Fact]
     public void Hucreler_ExceldekiTuruyleOkunur()
@@ -155,15 +154,23 @@ public sealed class ExcelOkumaTests
     public void SutunsuzMilyarSatirBildirenDosya_OkunmadanReddedilir() =>
         Hata(File.ReadAllBytes(Dosya("bozuk-satir-sayisi.xls"))).Should().StartWith("Dosyanın içeriği çok büyük.");
 
-    /// <summary>65 KB'lık dosya, 20 MB'a açılan tek sayfayı kırk kez gösterir; hepsini okumak yarım dakika sürerdi.</summary>
+    /// <summary>
+    /// 65 KB'lık dosya, 20 MB'a açılan tek sayfayı kırk kez gösterir. Saat gerçek değildir, her bakışta ilerler:
+    /// sonuç bilgisayarın hızına bağlı kalmaz.
+    /// </summary>
     [Fact]
     public void AyniBuyukSayfayiCokKezGosterenDosya_SuresiDoluncaBirakilir()
     {
-        var sure = Stopwatch.StartNew();
+        var saat = new IlerleyenSaat(TimeSpan.FromMilliseconds(10));
+        var okuyucu = new ExcelFileReader(saat, NullLogger<ExcelFileReader>.Instance);
 
-        Hata(AyniSayfaliDosya(40)).Should().StartWith("Dosyayı okumak çok uzun sürdü.");
+        FluentActions.Invoking(() => okuyucu.Read(AyniSayfaliDosya(1), 100)).Should().NotThrow();
+        var ilkDosyadan = saat.Bakis;
+        FluentActions.Invoking(() => okuyucu.Read(AyniSayfaliDosya(40), 100)).Should().Throw<ValidationException>()
+            .Which.Errors.Single().ErrorMessage.Should().StartWith("Dosyayı okumak çok uzun sürdü.");
 
-        sure.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(10));
+        // Beş saniye beş yüz bakıştır; dosyanın tamamı binlerce bakış ister.
+        (saat.Bakis - ilkDosyadan).Should().BeInRange(500, 510);
     }
 
     [Fact]
@@ -225,6 +232,16 @@ public sealed class ExcelOkumaTests
             .Which.Errors.Should().ContainSingle(h => h.PropertyName == "File").Which.ErrorMessage;
 
     private static string Dosya(string ad) => Path.Combine(AppContext.BaseDirectory, "Personel", "Aktarim", "Dosyalar", ad);
+
+    /// <summary>Her bakışta <paramref name="adim"/> kadar ilerler.</summary>
+    private sealed class IlerleyenSaat(TimeSpan adim) : TimeProvider
+    {
+        public int Bakis { get; private set; }
+
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
+        public override long GetTimestamp() => adim.Ticks * Bakis++;
+    }
 
     private static byte[] AyniSayfaliDosya(int sayfa)
     {
