@@ -20,4 +20,7 @@ public static class ErrorCodes
 
     /// <summary>Kayıt, form açıldıktan sonra başkası tarafından değiştirilmiş.</summary>
     public const string RecordChanged = "record_changed";
+
+    /// <summary>Bu icra dosyası bu personelde kayıtlı.</summary>
+    public const string GarnishmentExists = "garnishment_exists";
 }

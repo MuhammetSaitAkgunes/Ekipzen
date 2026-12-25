@@ -74,6 +74,9 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
   listesi de kullanır), hangi belge sayılır `IExpiringDocuments`, ne zaman haber verilir `ExpirySchedule`.
   Kime haber verildiği platform veritabanındadır (`SentExpiryReminder`), yalnız numara ve tarih taşır. E-postaya personel,
   belge ya da firma adı yazılmaz. Uygulama içinde zamanlayıcı kurulmaz; gönderimi operatörün isteği başlatır.
+- İcra kaydına (`Garnishments`) yazan her işlem `GarnishmentStore` üzerinden geçer ve önce personelin satırını kilitler;
+  sıra ve aynı dosya denetimi buna dayanır. Dosya no, tutar ve alacaklı günlüğe, hata mesajına ve adrese yazılmaz;
+  bu sütunlara benzersiz indeks konmaz, SQL Server hata metnine satırdaki değeri yazar.
 - `Platform` bölümü (kullanıcı, firma, erişim, oturum) ayrı bir veritabanıdır ve özlük kodunu
   tanımaz. Firma veritabanında hesap tutulmaz. Aktif firma oturumda değil adrestedir.
 - Erişim token'ı yalnız kişinin kimliğini ve oturum numarasını taşır; firma, rol, ad ve e-posta eklenmez. Hesap yalnız

@@ -4,10 +4,12 @@ using Ekipzen.Application.Features.Access;
 using Ekipzen.Application.Features.Auth;
 using Ekipzen.Application.Features.Documents;
 using Ekipzen.Application.Features.Expiry;
+using Ekipzen.Application.Features.Garnishments;
 using Ekipzen.Application.Features.Personnel;
 using Ekipzen.Application.Features.Tenancy;
 using Ekipzen.Infrastructure.Documents;
 using Ekipzen.Infrastructure.Email;
+using Ekipzen.Infrastructure.Garnishments;
 using Ekipzen.Infrastructure.Identity;
 using Ekipzen.Infrastructure.Notifications;
 using Ekipzen.Infrastructure.Personnel;
@@ -76,6 +78,7 @@ public static class DependencyInjection
         services.AddScoped<NationalIdHasher>();
         services.AddScoped<EmployeeCardMapper>();
         services.AddScoped<IEmployeeStore, EmployeeStore>();
+        services.AddScoped<IGarnishmentStore, GarnishmentStore>();
     }
 
     /// <remarks>Dosyaların klasörünü (<see cref="DocumentStorageFolder"/>) barındırma ayarı verir.</remarks>

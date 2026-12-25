@@ -83,6 +83,12 @@
 .ez-grid dt { font-size: var(--fs-14); color: var(--ez-text-3); }
 .ez-grid dd { color: var(--ez-text); font-weight: 500; overflow-wrap: anywhere; }
 .ez-grid .ez-missing { color: var(--ez-text-3); font-weight: 400; }
+.ez-section > :is(.ez-notice, .ez-form-error, .ez-hint) { margin-bottom: 1rem; }
+.ez-files { display: grid; margin: 0; padding: 0; list-style: none; }
+.ez-files > li { min-width: 0; padding: 1.25rem 0; border-top: 1px solid var(--ez-border); }
+.ez-files > li:last-child { padding-bottom: 0; }
+.ez-files h3 { min-width: 0; color: var(--ez-text); font-size: var(--fs-16); font-weight: 600; overflow-wrap: anywhere; }
+.ez-files .ez-grid { margin-top: 1rem; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); }
 .ez-panel { display: grid; gap: 1rem; padding: 1.125rem; background: var(--ez-bg); border: 1px solid var(--ez-border); border-radius: var(--r-md); }
 
 .ez-archive { display: grid; gap: 1.25rem; }

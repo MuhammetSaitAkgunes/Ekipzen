@@ -42,7 +42,7 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 | 3. Eksik belge listesi | Var (bütün firmalar tek listede, süresi dolanlar ayrı, süzgeçler) | Yarım, zayıf | Kayıt elle açılıyor, dosyayla bağı yok |
 | 4. Yetki | Sunucu tarafı ve ekranları var (giriş, davet, iki adımlı kurulum, Firmalarım); erişimi operatör istekle açar | Firma tarafı var, müşavir yok | En büyük iş; bir e-posta tek firmaya bağlı |
 | 5. Süre bildirimi | Var: bütün firmalar tek ekranda, operatörün isteğiyle e-posta | Yarım, zayıf | İsteği her gün gönderecek dış tetikleyici barındırmayla kurulacak |
-| 6. İcra kaydı | Yok | Yok | Sıfırdan |
+| 6. İcra kaydı | Var: dosyalar, sıra, durum, bağlı yazı; kesinti hesabı yok | Yok | Sıfırdan yazıldı |
 | TenantId | Var; ilk ürün tablosu personel | Var | Pixmod ortak çekirdeğine taşınacak |
 | Bordro motoru | Yok | Var | Pilottan sonra, ikincil modül |
 
@@ -62,6 +62,7 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 - Özlük belgeleri: türler, zorunlulukları ve süreleri kodda tek listede (`DocumentCatalog`); eksik belge listesi ve süre bildirimi oradan sorar. Dosyaların hepsi web klasörünün dışında, firmaya göre ayrılmış klasörde şifreli durur (`Documents:Path`); belge adı ve açıklaması da şifreli. PDF, JPG, PNG, Word; en çok 10 MB. Belge silinmez, nedeniyle geri çekilir
 - Personel: ayrılan silinmez, son çalışma günü yazılır. Zorunlu olan ad, soyad ve işe giriş tarihi; TC girilirse doğru ve firmada tek olmalı. Yanıtı ulaşmayan kayıt aynı gönderim numarasıyla yinelenir, ikinci kart açılmaz. İki kişinin düzeltmesi birbirini ezmez
 - Belge süreleri: son tarihine 30 gün kalan ve geçen belgeler kişinin bütün firmaları için tek ekranda (`/app/belge-sureleri`). E-postayı operatörün isteği gönderir (`operator.http`), içeride zamanlayıcı yok. 30 gün kala, 7 gün kala ve son tarih geçince birer kez; kişi başına tek ileti, yalnız sayı ve bağlantı. Kime haber verildiği platform veritabanında durur
+- İcra: personelin birden çok dosyası olur, sıra bütün olarak tek istekle verilir. Oran yazıdan gelir ve kesir olarak durur (1/3 yuvarlanmaz); kodda mevzuat oranı yoktur. Kapanan dosya silinmez, sıradan çıkar. Yazının dosyası özlük arşivindedir, icra kaydı yalnız belge numarasını tutar
 - Barındırma: Turhost Windows hosting ile başlanır (10 veritabanı sınırı; biri platforma gider, en fazla 9 firma). Zorunluluk değil; öneri: 8. veritabanında VPS'e geçiş değerlendirilir.
 - Turhost'un cevabı (24 Aralık): .NET 11'e kadar destek; yetki verilen tek SQL kullanıcısı 10 veritabanının hepsine erişir; klasör açılır, yazma izni destekten istenebilir; uygulama en geç 60 dakika boşta kalınca durur.
 - Mevzuat (öneri, bordro modülü için): oranlar ve tutarlar kodda değil, yürürlük tarihli veri olarak durur; hesap kuralları da tarihli sürümlenir. Akış: resmî kaynak takibi, değişiklik taslağı, bizim onayımız, Luca sonuçlarıyla karşılaştırma testi, yayın.
@@ -98,6 +99,11 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 - **Ne yapıldı:** girilebilen bütün firmaların eksik ve süresi dolmuş zorunlu belgeleri tek listede; firma, durum, belge ve çalışan/ayrılan süzgeçleri var. Satırdan personelin dosyasına gidilir. Firma yetkilisi aynı listeyi yalnız kendi firması için görür.
 - **Neden:** eksik elle kaydedilmez, zorunlu türlerle arşivin farkından çıkar; belge yüklenince ya da geri çekilince liste kendiliğinden doğru kalır.
 - **Alternatif / ödün:** kişiye göre "bu belge aranmasın" denemez. Liste bütünüyle okunur, süzme ve sayfalama ekrandadır.
+
+### 2026-12-25 — İcra kaydı (12. adım)
+- **Ne yapıldı:** personel sayfasına icra dosyaları eklendi: daire, dosya no, tebliğ tarihi, tür, borç, oran ya da aylık tutar, sıra, durum ve arşivdeki yazı. Bordro ileride bu alanları okuyacak.
+- **Neden:** oran ve sıra kuralı alacağın türüne göre değişiyor; belirleyici olan gelen yazı olduğu için sistem oran önermez ve denetlemez.
+- **Alternatif / ödün:** yanlış yazılan oranı sistem yakalamaz. Kalan borç tutulmaz, kesinti hesabıyla birlikte gelecek.
 
 ### 2026-12-25 — Özlük arşivi (11. adım)
 - **Ne yapıldı:** personele kategorili belge yükleme, son tarih, açma, indirme, düzeltme ve geri çekme. 40 tür 8 kategoride; hangisinin zorunlu ve süreli olduğu tek listede.
