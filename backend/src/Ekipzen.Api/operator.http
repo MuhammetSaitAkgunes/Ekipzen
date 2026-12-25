@@ -22,6 +22,13 @@ Content-Type: application/json
 POST {{adres}}/api/operator/firmalar/tablolar/guncelle
 X-Operator-Key: {{$processEnv EKIPZEN_OPERATOR_KEY}}
 
+### Süresi yaklaşan ve geçen belgeleri bildirme
+# Yayında her gün bir kez dışarıdan gönderilir; uygulama boşta kalınca durduğu için kendisi başlatmaz. Yinelenebilir:
+# kimse aynı haberi ikinci kez almaz. completed false ise okunamayan firma ya da gitmeyen ileti vardır, isteği yeniden
+# gönderin; yalnız eksik kalanlar gider. 409, önceki istek hâlâ sürüyor demektir.
+POST {{adres}}/api/operator/bildirimler/belge-sureleri
+X-Operator-Key: {{$processEnv EKIPZEN_OPERATOR_KEY}}
+
 ### Müşavire erişim açma
 # Firmanın yazılı onayını veren kişi ve onay tarihi olmadan açılmaz. Kişinin hesabı yoksa davet gider.
 # Kapatılan erişim aynı onayla yeniden açılmaz, firmadan yeni onay gerekir.

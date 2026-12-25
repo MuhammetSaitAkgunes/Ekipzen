@@ -41,7 +41,7 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 | 2. Özlük arşivi | Yok | Yarım | Dosya işi var; kategori ve geçerlilik tarihi yok |
 | 3. Eksik belge listesi | Yok | Yarım, zayıf | Kayıt elle açılıyor, dosyayla bağı yok |
 | 4. Yetki | Sunucu tarafı ve ekranları var (giriş, davet, iki adımlı kurulum, Firmalarım); erişimi operatör istekle açar | Firma tarafı var, müşavir yok | En büyük iş; bir e-posta tek firmaya bağlı |
-| 5. Süre bildirimi | Yok | Yarım, zayıf | Tarihi izleyen iş yok |
+| 5. Süre bildirimi | Var: bütün firmalar tek ekranda, operatörün isteğiyle e-posta | Yarım, zayıf | İsteği her gün gönderecek dış tetikleyici barındırmayla kurulacak |
 | 6. İcra kaydı | Yok | Yok | Sıfırdan |
 | TenantId | Var; ilk ürün tablosu personel | Var | Pixmod ortak çekirdeğine taşınacak |
 | Bordro motoru | Yok | Var | Pilottan sonra, ikincil modül |
@@ -59,6 +59,7 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 - Unutulan parola: e-postayla 1 saatlik tek kullanımlık bağlantı. Bütün oturumlar kapanır, girişte kod yine istenir. Kayıp telefonu operatör sıfırlar (`operator.http`)
 - Hassas veri: TC ve IBAN uygulamada şifrelenir (Data Protection, firmaya bağlı); sağlık notu ve sağlık dosyaları eklenince onlar da. TC araması ve mükerrer denetimi anahtarlı özetle, yalnız tam 11 hane; özetin anahtarı firmaya özeldir ve kendi veritabanında şifreli durur
 - Personel: ayrılan silinmez, son çalışma günü yazılır. Zorunlu olan ad, soyad ve işe giriş tarihi; TC girilirse doğru ve firmada tek olmalı. Yanıtı ulaşmayan kayıt aynı gönderim numarasıyla yinelenir, ikinci kart açılmaz. İki kişinin düzeltmesi birbirini ezmez
+- Belge süreleri: son tarihine 30 gün kalan ve geçen belgeler kişinin bütün firmaları için tek ekranda (`/app/belge-sureleri`). E-postayı operatörün isteği gönderir (`operator.http`), içeride zamanlayıcı yok. 30 gün kala, 7 gün kala ve son tarih geçince birer kez; kişi başına tek ileti, yalnız sayı ve bağlantı. Kime haber verildiği platform veritabanında durur
 - Barındırma: Turhost Windows hosting ile başlanır (10 veritabanı sınırı; biri platforma gider, en fazla 9 firma). Zorunluluk değil; öneri: 8. veritabanında VPS'e geçiş değerlendirilir.
 - Turhost'un cevabı (24 Aralık): .NET 11'e kadar destek; yetki verilen tek SQL kullanıcısı 10 veritabanının hepsine erişir; klasör açılır, yazma izni destekten istenebilir; uygulama en geç 60 dakika boşta kalınca durur.
 - Mevzuat (öneri, bordro modülü için): oranlar ve tutarlar kodda değil, yürürlük tarihli veri olarak durur; hesap kuralları da tarihli sürümlenir. Akış: resmî kaynak takibi, değişiklik taslağı, bizim onayımız, Luca sonuçlarıyla karşılaştırma testi, yayın.
@@ -85,6 +86,11 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 
 ## 7. Karar günlüğü
 > Kural: kayıt başına en fazla 3-4 satır. En yeni kayıt en üste.
+
+### 2026-12-25 — Süresi dolan belge bildirimi (14. adım)
+- **Ne yapıldı:** süresi yaklaşan ve geçen belgeler bütün firmalar için tek ekranda. Operatörün tek isteği, firmaya açık erişimi olan herkese tek ileti gönderir; istek yinelenince yalnız eksik kalanlar gider.
+- **Neden:** uygulama boşta kalınca durduğu için içerideki zamanlayıcıya güvenilmez. Kayıt platformda, çünkü bir ileti birden çok firmayı toplar.
+- **Alternatif / ödün:** e-posta şifresiz olduğu için firma, personel ve belge adı taşımaz. Uygulama tam gönderirken kapanırsa o ileti bir kez daha gidebilir.
 
 ### 2026-12-25 — Personel kartı (9. adım)
 - **Ne yapıldı:** ilk firma tablosu: personel ekleme, düzeltme, sayfalı liste, ad ve TC ile arama. Alanlar işe giriş bildirgesi ve özlük dosyasının temel bilgileri; bordro ve sağlık alanı yok. TC ve IBAN şifreli.

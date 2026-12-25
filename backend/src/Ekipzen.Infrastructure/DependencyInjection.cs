@@ -3,11 +3,13 @@ using Ekipzen.Application.Common.Email;
 using Ekipzen.Application.Features.Access;
 using Ekipzen.Application.Features.Auth;
 using Ekipzen.Application.Features.Documents;
+using Ekipzen.Application.Features.Expiry;
 using Ekipzen.Application.Features.Personnel;
 using Ekipzen.Application.Features.Tenancy;
 using Ekipzen.Infrastructure.Documents;
 using Ekipzen.Infrastructure.Email;
 using Ekipzen.Infrastructure.Identity;
+using Ekipzen.Infrastructure.Notifications;
 using Ekipzen.Infrastructure.Personnel;
 using Ekipzen.Infrastructure.Platform;
 using Ekipzen.Infrastructure.Tenancy;
@@ -30,6 +32,7 @@ public static class DependencyInjection
         AddTenantDatabases(services);
         AddPersonnel(services);
         AddDocuments(services);
+        AddExpiryReminders(services);
         AddIdentity(services);
         AddSessions(services, configuration);
         AddEmail(services, configuration);
@@ -81,6 +84,12 @@ public static class DependencyInjection
         services.AddScoped<DocumentFiles>();
         services.AddScoped<EmployeeDocumentMapper>();
         services.AddScoped<IEmployeeDocumentStore, EmployeeDocumentStore>();
+    }
+
+    private static void AddExpiryReminders(IServiceCollection services)
+    {
+        services.AddScoped<IExpiringDocuments, ExpiringDocuments>();
+        services.AddScoped<IExpiryReminderSender, ExpiryReminderSender>();
     }
 
     private static void AddIdentity(IServiceCollection services)

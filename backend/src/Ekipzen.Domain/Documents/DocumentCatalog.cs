@@ -44,7 +44,7 @@ public static class DocumentCatalog
             new("health_report", "Sağlık raporu (işe giriş ve periyodik)", Always, HasExpiry: true),
             new("sick_leave_report", "İstirahat raporu"),
             new("disability_report", "Engelli sağlık kurulu raporu", HasExpiry: true),
-            new("other_health", "Diğer sağlık belgesi", HasExpiry: true),
+            new("other_health", "Diğer sağlık belgesi", HasExpiry: true, IsMixed: true),
         ]),
         new("safety", "İş sağlığı ve güvenliği",
         [
@@ -76,7 +76,7 @@ public static class DocumentCatalog
         ]),
         new("other", "Diğer",
         [
-            new("other", "Diğer belge", HasExpiry: true),
+            new("other", "Diğer belge", HasExpiry: true, IsMixed: true),
         ]),
     ];
 

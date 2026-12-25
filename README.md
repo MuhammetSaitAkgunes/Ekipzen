@@ -177,6 +177,24 @@ Dosya kayıttan önce yazılır: arada bağlantı koparsa geriye kaydı olmayan 
 
 TC, IBAN, belgeler ve belge adları şifrelidir ve aşağıdaki Data Protection anahtarlarıyla açılır.
 
+### Süresi dolan belgeler
+
+`GET /api/firmalar/belge-sureleri` kişinin girebildiği bütün firmalarda süresi yaklaşan (son 30 gün) ve geçen belgeleri tek
+listede verir. Geri çekilen, aynı türün daha ileri tarihlisi yüklenmiş olan ve ayrılan personele ait belge listeye girmez.
+
+E-postayı `POST /api/operator/bildirimler/belge-sureleri` gönderir ([operator.http](backend/src/Ekipzen.Api/operator.http)).
+Uygulama kendisi başlatmaz; istek her gün dışarıdan gönderilmelidir. Firmaya açık erişimi olan ve davetini kabul etmiş
+herkes, bütün firmaları için tek ileti alır. Bir belge için 30 gün kala, 7 gün kala ve son tarih geçince birer kez haber
+verilir; günler `ExpirySchedule` içindedir. İleti yalnız sayı ve bağlantı taşır.
+
+| Yanıt | Anlamı |
+|---|---|
+| `completed` | `false` ise okunamayan firma ya da gitmeyen ileti var; istek yinelenince yalnız eksik kalanlar gider |
+| `emailsSent`, `emailsFailed` | Bu istekte giden ve gitmeyen ileti sayısı |
+| `companies` | Firma başına `outcome`: `Checked`, `Skipped` (kurulumu yarım ya da bakımda), `Failed` (nedeni `reason`) |
+
+Uygulama tam e-posta giderken kapanırsa o kişiye sıradaki istekte aynı ileti bir kez daha gidebilir.
+
 ## Üretim ayarları
 
 Eksik ya da güvensiz ayarla uygulama açılmaz; hata yalnız ayarın adını söyler. Kurallar

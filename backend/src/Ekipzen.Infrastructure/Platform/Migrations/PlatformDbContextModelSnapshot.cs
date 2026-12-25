@@ -66,6 +66,43 @@ namespace Ekipzen.Infrastructure.Platform.Migrations
                     b.ToTable("RefreshTokens");
                 });
 
+            modelBuilder.Entity("Ekipzen.Domain.Platform.SentExpiryReminder", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("DocumentId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("ExpiresOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("SentAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Stage")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("TenantId", "DocumentId", "UserId", "ExpiresOn", "Stage")
+                        .IsUnique();
+
+                    b.ToTable("SentExpiryReminders");
+                });
+
             modelBuilder.Entity("Ekipzen.Domain.Platform.Tenant", b =>
                 {
                     b.Property<int>("Id")
@@ -315,6 +352,21 @@ namespace Ekipzen.Infrastructure.Platform.Migrations
 
             modelBuilder.Entity("Ekipzen.Domain.Platform.RefreshToken", b =>
                 {
+                    b.HasOne("Ekipzen.Infrastructure.Platform.PlatformUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Ekipzen.Domain.Platform.SentExpiryReminder", b =>
+                {
+                    b.HasOne("Ekipzen.Domain.Platform.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.HasOne("Ekipzen.Infrastructure.Platform.PlatformUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")

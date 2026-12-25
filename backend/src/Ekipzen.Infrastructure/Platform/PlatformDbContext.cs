@@ -19,6 +19,8 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
 
     public DbSet<UsedTwoFactorCode> UsedTwoFactorCodes => Set<UsedTwoFactorCode>();
 
+    public DbSet<SentExpiryReminder> SentExpiryReminders => Set<SentExpiryReminder>();
+
     /// <summary>
     /// Kişi satırını işlem bitene kadar kilitler. Girişe, oturuma ya da doğrulama anahtarına dokunan
     /// her işlem buradan başlar; sıra aynı olduğu için aynı kişinin istekleri birbirini bekler ama
@@ -44,6 +46,7 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
         ConfigureTenantAccess(builder);
         ConfigureRefreshToken(builder);
         ConfigureUsedTwoFactorCode(builder);
+        ConfigureSentExpiryReminder(builder);
     }
 
     private static void ConfigureUser(ModelBuilder builder) => builder.Entity<PlatformUser>(user =>
@@ -98,5 +101,14 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
         code.Property(c => c.Code).HasMaxLength(6);
 
         code.HasOne<PlatformUser>().WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
+    });
+
+    private static void ConfigureSentExpiryReminder(ModelBuilder builder) => builder.Entity<SentExpiryReminder>(reminder =>
+    {
+        // Aynı haberin ikinci kez gitmesini kod unutsa bile veritabanı durdurur.
+        reminder.HasIndex(r => new { r.TenantId, r.DocumentId, r.UserId, r.ExpiresOn, r.Stage }).IsUnique();
+
+        reminder.HasOne<PlatformUser>().WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Cascade);
+        reminder.HasOne<Tenant>().WithMany().HasForeignKey(r => r.TenantId).OnDelete(DeleteBehavior.Cascade);
     });
 }
