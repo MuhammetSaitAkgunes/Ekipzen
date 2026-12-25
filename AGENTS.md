@@ -68,6 +68,9 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
   `DocumentCatalog` içindedir; yayımlanan kod değişmez ve silinmez. Dosya `DocumentFiles` ile şifreli yazılır, yolu
   yalnız numaralardan kurulur. Belge silinmez, geri çekilir; belge sayan ya da süresine bakan sorgu geri çekilenleri dışlar.
 - Belgenin adı, açıklaması ve geri çekme nedeni de kişisel veri sayılır: veritabanında şifreli durur, günlüğe düşmez.
+- İcra kaydına (`Garnishments`) yazan her işlem `GarnishmentStore` üzerinden geçer ve önce personelin satırını kilitler;
+  sıra ve aynı dosya denetimi buna dayanır. Dosya no, tutar ve alacaklı günlüğe, hata mesajına ve adrese yazılmaz;
+  bu sütunlara benzersiz indeks konmaz, SQL Server hata metnine satırdaki değeri yazar.
 - `Platform` bölümü (kullanıcı, firma, erişim, oturum) ayrı bir veritabanıdır ve özlük kodunu
   tanımaz. Firma veritabanında hesap tutulmaz. Aktif firma oturumda değil adrestedir.
 - Erişim token'ı yalnız kişinin kimliğini ve oturum numarasını taşır; firma, rol, ad ve e-posta eklenmez. Hesap yalnız

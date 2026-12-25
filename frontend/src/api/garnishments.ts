@@ -1,5 +1,6 @@
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { apiFetch } from "./client";
+import type { Folder as Owner } from "./documents";
 
 export type DeductionType = "Enforcement" | "Alimony" | "PublicDebt";
 export type GarnishmentStatus = "Open" | "Suspended" | "Closed";
@@ -9,6 +10,8 @@ export type GarnishmentCard = {
   office: string;
   fileNumber: string;
   creditor: string | null;
+  /** Yazının özlük arşivindeki belgesi. */
+  documentId: number | null;
   servedOn: string;
   deductionType: DeductionType;
   debtAmount: number | null;
@@ -18,13 +21,11 @@ export type GarnishmentCard = {
   closedOn: string | null;
 };
 
-/** Forma yazılan hali: boş kutu `null`, tutar metindir. Eksiği ve yanlışı sunucu söyler. */
+/** Forma yazılan hali: boş kutu `null`, tutar ve belge numarası metindir. Eksiği ve yanlışı sunucu söyler. */
 export type GarnishmentInput = Record<keyof GarnishmentCard, string | null>;
 
 /** @property version Düzeltirken geri gönderilir; kayıt arada değiştiyse sunucu reddeder. */
 export type Garnishment = { id: number; version: string; garnishment: GarnishmentCard };
-
-export type Owner = { companyId: number; employeeId: number };
 
 const root = ({ companyId, employeeId }: Owner) => `/firmalar/${companyId}/personel/${employeeId}/icra`;
 const listKey = ({ companyId, employeeId }: Owner) => ["garnishments", companyId, employeeId];

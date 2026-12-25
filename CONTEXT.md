@@ -42,7 +42,7 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 | 3. Eksik belge listesi | Yok | Yarım, zayıf | Kayıt elle açılıyor, dosyayla bağı yok |
 | 4. Yetki | Sunucu tarafı ve ekranları var (giriş, davet, iki adımlı kurulum, Firmalarım); erişimi operatör istekle açar | Firma tarafı var, müşavir yok | En büyük iş; bir e-posta tek firmaya bağlı |
 | 5. Süre bildirimi | Yok | Yarım, zayıf | Tarihi izleyen iş yok |
-| 6. İcra kaydı | Yok | Yok | Sıfırdan |
+| 6. İcra kaydı | Var: dosyalar, sıra, durum, bağlı yazı; kesinti hesabı yok | Yok | Sıfırdan yazıldı |
 | TenantId | Var; ilk ürün tablosu personel | Var | Pixmod ortak çekirdeğine taşınacak |
 | Bordro motoru | Yok | Var | Pilottan sonra, ikincil modül |
 
@@ -59,6 +59,7 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 - Unutulan parola: e-postayla 1 saatlik tek kullanımlık bağlantı. Bütün oturumlar kapanır, girişte kod yine istenir. Kayıp telefonu operatör sıfırlar (`operator.http`)
 - Hassas veri: TC ve IBAN uygulamada şifrelenir (Data Protection, firmaya bağlı); sağlık notu ve sağlık dosyaları eklenince onlar da. TC araması ve mükerrer denetimi anahtarlı özetle, yalnız tam 11 hane; özetin anahtarı firmaya özeldir ve kendi veritabanında şifreli durur
 - Personel: ayrılan silinmez, son çalışma günü yazılır. Zorunlu olan ad, soyad ve işe giriş tarihi; TC girilirse doğru ve firmada tek olmalı. Yanıtı ulaşmayan kayıt aynı gönderim numarasıyla yinelenir, ikinci kart açılmaz. İki kişinin düzeltmesi birbirini ezmez
+- İcra: personelin birden çok dosyası olur, sıra bütün olarak tek istekle verilir. Oran yazıdan gelir ve kesir olarak durur (1/3 yuvarlanmaz); kodda mevzuat oranı yoktur. Kapanan dosya silinmez, sıradan çıkar. Yazının dosyası özlük arşivindedir, icra kaydı yalnız belge numarasını tutar
 - Barındırma: Turhost Windows hosting ile başlanır (10 veritabanı sınırı; biri platforma gider, en fazla 9 firma). Zorunluluk değil; öneri: 8. veritabanında VPS'e geçiş değerlendirilir.
 - Turhost'un cevabı (24 Aralık): .NET 11'e kadar destek; yetki verilen tek SQL kullanıcısı 10 veritabanının hepsine erişir; klasör açılır, yazma izni destekten istenebilir; uygulama en geç 60 dakika boşta kalınca durur.
 - Mevzuat (öneri, bordro modülü için): oranlar ve tutarlar kodda değil, yürürlük tarihli veri olarak durur; hesap kuralları da tarihli sürümlenir. Akış: resmî kaynak takibi, değişiklik taslağı, bizim onayımız, Luca sonuçlarıyla karşılaştırma testi, yayın.
@@ -85,6 +86,11 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 
 ## 7. Karar günlüğü
 > Kural: kayıt başına en fazla 3-4 satır. En yeni kayıt en üste.
+
+### 2026-12-25 — İcra kaydı (12. adım)
+- **Ne yapıldı:** personel sayfasına icra dosyaları eklendi: daire, dosya no, tebliğ tarihi, tür, borç, oran ya da aylık tutar, sıra, durum ve arşivdeki yazı. Bordro ileride bu alanları okuyacak.
+- **Neden:** oran ve sıra kuralı alacağın türüne göre değişiyor; belirleyici olan gelen yazı olduğu için sistem oran önermez ve denetlemez.
+- **Alternatif / ödün:** yanlış yazılan oranı sistem yakalamaz. Kalan borç tutulmaz, kesinti hesabıyla birlikte gelecek.
 
 ### 2026-12-25 — Personel kartı (9. adım)
 - **Ne yapıldı:** ilk firma tablosu: personel ekleme, düzeltme, sayfalı liste, ad ve TC ile arama. Alanlar işe giriş bildirgesi ve özlük dosyasının temel bilgileri; bordro ve sağlık alanı yok. TC ve IBAN şifreli.

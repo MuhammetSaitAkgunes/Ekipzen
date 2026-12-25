@@ -3,7 +3,7 @@ const format = new Intl.NumberFormat("tr-TR", { minimumFractionDigits: 2, maximu
 export const formatMoney = (amount: number) => `${format.format(amount)} TL`;
 
 /** Kutuya yazıldığı biçim: `48.250,75`. */
-export const toMoneyInput = (amount: number) => format.format(amount);
+export const toMoneyInput = (amount: number | null) => (amount === null ? "" : format.format(amount));
 
 /**
  * Kutudaki tutarın sunucuya giden biçimi (`48250.75`). Sayıya çevrilmez; ondalık hatası kuruşu değiştirmesin.

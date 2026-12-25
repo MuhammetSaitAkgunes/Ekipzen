@@ -1,20 +1,31 @@
 import { screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
+import type { EmployeeDocument } from "../api/documents";
 import type { Garnishment, GarnishmentCard } from "../api/garnishments";
 import { startSession } from "../api/session";
 import { cardSections } from "../personel/fields";
 import { renderApp } from "../test/renderApp";
 import { fakeServer, person, problem, sessionOf } from "../test/server";
 import { formatMoney, parseMoney } from "../ui/money";
+import { openFile } from "../ui/openFile";
 import { formatRate } from "./fields";
 
+vi.mock("../ui/openFile");
+
 const ROOT = "/firmalar/12/personel/5/icra";
+const DOCUMENTS = "/firmalar/12/personel/5/belgeler";
 
 const card = (extra: Partial<GarnishmentCard> = {}): GarnishmentCard => ({
-  office: "Deneme 3. İcra Dairesi", fileNumber: "2026/90001", creditor: null, servedOn: "2026-10-05", deductionType: "Enforcement",
+  office: "Deneme 3. İcra Dairesi", fileNumber: "2026/90001", creditor: null, documentId: null, servedOn: "2026-10-05", deductionType: "Enforcement",
   debtAmount: 48250.75, rate: "1/4", monthlyAmount: null, status: "Open", closedOn: null, ...extra,
 });
 const file = (id: number, extra: Partial<GarnishmentCard> = {}): Garnishment => ({ id, version: `s${id}`, garnishment: card({ fileNumber: `2026/${id}`, ...extra }) });
+
+const letter = (id: number, extra: Partial<EmployeeDocument> = {}): EmployeeDocument => ({
+  id, version: "AAE=", document: { type: "wage_attachment", expiresOn: null, description: null }, fileName: `yazi-${id}.pdf`,
+  sizeBytes: 10, uploadedAtUtc: "2026-12-24T22:30:00Z", withdrawal: null, ...extra,
+});
+const withdrawal = { atUtc: "2026-12-25T08:00:00Z", reason: "Yanlış yazı" };
 
 const employee = { ...Object.fromEntries(cardSections.flatMap((s) => s.fields).map((f) => [f.name, null])), firstName: "Ayşe", lastName: "Yılmaz", hireDate: "2026-01-05" };
 
@@ -22,6 +33,8 @@ const serverWith = (handlers: Parameters<typeof fakeServer>[0]) =>
   fakeServer({
     "GET /firmalar": { body: [{ id: 12, name: "Defne A.Ş.", role: "Advisor", available: true }] },
     "GET /firmalar/12": { body: { id: 12, name: "Defne A.Ş.", role: "Advisor" } },
+    [`GET ${DOCUMENTS}`]: { body: [] },
+    "GET /firmalar/12/belge-turleri": { body: [] },
     "GET /firmalar/12/personel/5": { body: { id: 5, version: "AAE=", employee } },
     ...handlers,
   });
@@ -85,6 +98,81 @@ test("dosya eklenir; tutar kuruşu bozulmadan, boş kutu boş gider", async () =
     garnishment: { ...card({ fileNumber: "2026/1" }), debtAmount: "48250.75", rate: "%25" },
   } }]);
   expect(address()).toBe("/app/f/12/personel/5");
+});
+
+test("yazı kayıtla birlikte arşive yüklenir; kayıt reddedilirse dosya ikinci kez gönderilmez", async () => {
+  let documents: EmployeeDocument[] = [];
+  const answers = [problem(400, "Doğrulama hatası.", { errors: { "Garnishment.Rate": ["Oranı yazın."] } }), { body: file(1) }];
+  const server = serverWith({
+    [`GET ${ROOT}`]: { body: [file(1)] },
+    [`GET ${DOCUMENTS}`]: () => ({ body: documents }),
+    [`POST ${DOCUMENTS}`]: () => {
+      documents = [letter(31)];
+      return { body: documents[0] };
+    },
+    [`PUT ${ROOT}/1`]: () => answers.shift()!,
+  });
+  const { user, section } = openPage();
+  await user.click(await (await section()).findByRole("button", { name: "Düzelt: 2026/1" }));
+  await user.selectOptions(screen.getByLabelText("İcra yazısı"), "Yeni dosya yükle");
+
+  await user.click(screen.getByRole("button", { name: "Kaydet" }));
+  expect(await screen.findByText("Dosyayı seçin.")).toBeInTheDocument();
+
+  await user.upload(screen.getByLabelText("Yazının dosyası"), new File(["%PDF-"], "yazi-31.pdf", { type: "application/pdf" }));
+  await user.click(screen.getByRole("button", { name: "Kaydet" }));
+  expect(await screen.findByText("Oranı yazın.")).toBeInTheDocument();
+  expect(screen.getByLabelText("İcra yazısı")).toHaveDisplayValue("yazi-31.pdf");
+
+  await user.click(screen.getByRole("button", { name: "Kaydet" }));
+  await screen.findByText("İcra dosyası kaydedildi.");
+  const [upload, ...others] = server.sent(`POST ${DOCUMENTS}`);
+  expect(others).toEqual([]);
+  expect(Object.fromEntries(upload!.body as FormData)).toMatchObject({ type: "wage_attachment", requestId: expect.stringMatching(/^[0-9a-f-]{36}$/) });
+  expect(server.sent(`PUT ${ROOT}/1`)).toMatchObject([{ body: { garnishment: { documentId: "31" } } }, { body: { garnishment: { documentId: "31" } } }]);
+});
+
+test("yanıtı gelmeyen yükleme aynı numarayla yinelenir", async () => {
+  let reachable = false;
+  const server = serverWith({
+    [`GET ${ROOT}`]: { body: [file(1)] },
+    [`POST ${DOCUMENTS}`]: () => (reachable ? { body: letter(31) } : problem(500, "Server error")),
+    [`PUT ${ROOT}/1`]: { body: file(1) },
+  });
+  const { user, section } = openPage();
+  await user.click(await (await section()).findByRole("button", { name: "Düzelt: 2026/1" }));
+  await user.selectOptions(screen.getByLabelText("İcra yazısı"), "Yeni dosya yükle");
+  await user.upload(screen.getByLabelText("Yazının dosyası"), new File(["%PDF-"], "yazi.pdf", { type: "application/pdf" }));
+  await user.click(screen.getByRole("button", { name: "Kaydet" }));
+  await screen.findByText(/ikinci bir kayıt oluşmaz/);
+  expect(server.sent(`PUT ${ROOT}/1`)).toEqual([]);
+  reachable = true;
+  await user.click(screen.getByRole("button", { name: "Kaydet" }));
+  await screen.findByText("İcra dosyası kaydedildi.");
+
+  const ids = server.sent(`POST ${DOCUMENTS}`).map((call) => (call.body as FormData).get("requestId"));
+  expect(ids).toHaveLength(2);
+  expect(new Set(ids).size).toBe(1);
+});
+
+test("bağlı yazı listeden açılır; geri çekilen açılmaz ve yeniden seçilemez", async () => {
+  serverWith({
+    [`GET ${ROOT}`]: { body: [file(1, { documentId: 31 }), file(2, { documentId: 32 }), file(3)] },
+    [`GET ${DOCUMENTS}`]: { body: [letter(31), letter(32, { withdrawal }), letter(33, { document: { type: "health_report", expiresOn: null, description: null } })] },
+  });
+  const { user, section } = openPage();
+  const files = await section();
+
+  await user.click(await files.findByRole("button", { name: "Yazıyı aç: 2026/1" }));
+  expect(vi.mocked(openFile)).toHaveBeenCalledWith(expect.any(Function), "yazi-31.pdf");
+  expect(files.getAllByRole("listitem").map((item) => /İcra yazısı(.*)$/.exec(item.textContent ?? "")?.[1])).toEqual(["yazi-31.pdf", "Geri çekilmiş", "Yüklenmedi"]);
+
+  await user.click(files.getByRole("button", { name: "Düzelt: 2026/2" }));
+  const options = () => within(screen.getByLabelText("İcra yazısı")).getAllByRole("option").map((option) => option.textContent);
+  expect(options()).toEqual(["Bağlı değil", "Yeni dosya yükle", "yazi-31.pdf", "Bağlı yazı"]);
+  await user.click(screen.getByRole("button", { name: "Vazgeç" }));
+  await user.click(await (await section()).findByRole("button", { name: "Düzelt: 2026/3" }));
+  expect(options()).toEqual(["Bağlı değil", "Yeni dosya yükle", "yazi-31.pdf"]);
 });
 
 test("yanıtı gelmeyen kayıt aynı numarayla yinelenir", async () => {

@@ -2,6 +2,12 @@ import { ApiError } from "../api/client";
 import type { DeductionType, GarnishmentCard, GarnishmentInput, GarnishmentStatus } from "../api/garnishments";
 import { parseMoney, toMoneyInput } from "../ui/money";
 
+/** İcra yazısının belge kataloğundaki kodu. */
+export const LETTER = "wage_attachment";
+
+/** Belge seçiminde: yazı bu formla yüklenecek. */
+export const NEW_FILE = "new";
+
 export type Name = keyof GarnishmentCard;
 export type Values = Record<Name, string>;
 
@@ -29,11 +35,15 @@ export const formatRate = (rate: string) => {
 export const serverField = (name: Name) => `Garnishment.${name[0]!.toUpperCase()}${name.slice(1)}`;
 
 export const emptyValues: Values = {
-  office: "", fileNumber: "", creditor: "", servedOn: "", deductionType: "", debtAmount: "", rate: "", monthlyAmount: "", status: "Open", closedOn: "",
+  office: "", fileNumber: "", creditor: "", documentId: "", servedOn: "", deductionType: "", debtAmount: "", rate: "", monthlyAmount: "", status: "Open", closedOn: "",
 };
 
 export const toValues = (card: GarnishmentCard) =>
-  Object.fromEntries(Object.entries(card).map(([name, value]) => [name, typeof value === "number" ? toMoneyInput(value) : (value ?? "")])) as Values;
+  ({
+    ...Object.fromEntries(Object.entries(card).map(([name, value]) => [name, String(value ?? "")])),
+    debtAmount: toMoneyInput(card.debtAmount),
+    monthlyAmount: toMoneyInput(card.monthlyAmount),
+  }) as Values;
 
 /** @throws {ApiError} Tutar okunamıyorsa; kutusunun altında görünür. */
 export const toInput = (values: Values): GarnishmentInput => {

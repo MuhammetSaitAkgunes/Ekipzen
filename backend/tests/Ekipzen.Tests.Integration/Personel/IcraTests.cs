@@ -2,6 +2,7 @@ using System.Data.Common;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using Ekipzen.Application.Features.Documents;
 using Ekipzen.Application.Features.Garnishments;
 using Ekipzen.Application.Features.Personnel;
 using Ekipzen.Domain.Garnishments;
@@ -243,6 +244,52 @@ public sealed class IcraTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFikstu
             [HttpStatusCode.OK, .. Enumerable.Repeat(HttpStatusCode.Conflict, 7)]);
     }
 
+    /// <summary>Kabul ölçütü: kayda yalnız aynı personelin, geri çekilmemiş icra yazısı bağlanır.</summary>
+    [Fact]
+    public async Task Yazi_YalnizAyniPersonelinGecerliBelgesineBaglanir()
+    {
+        var (eposta, token) = await GirisYapmisKisiAsync();
+        var dosyalar = await MusavirinFirmasiAsync("A Ltd.", eposta, token);
+        var otekiFirma = await MusavirinFirmasiAsync("B Ltd.", eposta, token);
+        var yazi = await dosyalar.YaziYukleAsync();
+        await otekiFirma.YaziYukleAsync();
+        await otekiFirma.YaziYukleAsync();
+        var gecersizler = new Dictionary<string, int>
+        {
+            ["başka personelin"] = await (await PersonelEkleAsync(dosyalar)).YaziYukleAsync(),
+            ["başka türden"] = await dosyalar.YaziYukleAsync("health_report"),
+            ["geri çekilmiş"] = await dosyalar.YaziYukleAsync(),
+            ["olmayan"] = 9_999,
+        };
+        await dosyalar.YaziyiGeriCekAsync(gecersizler["geri çekilmiş"]);
+
+        foreach (var (neden, belge) in gecersizler)
+        {
+            await ReddedilirAsync(await dosyalar.EkleDeneAsync(Takip with { DocumentId = belge }), neden);
+        }
+
+        var kayit = await dosyalar.EkleAsync(Takip with { DocumentId = yazi });
+        kayit.Garnishment.DocumentId.Should().Be(yazi);
+        await ReddedilirAsync(
+            await dosyalar.DuzeltAsync(kayit, Takip with { DocumentId = gecersizler["başka personelin"] }), "düzeltirken de");
+        (await dosyalar.ListeleAsync()).Should().ContainSingle().Which.Garnishment.DocumentId.Should().Be(yazi);
+    }
+
+    [Fact]
+    public async Task BagliYaziGeriCekilince_KayitYineDuzeltilir_BagKaldirilincaYenidenKurulamaz()
+    {
+        var dosyalar = await DosyalarAsync();
+        var bagli = Takip with { DocumentId = await dosyalar.YaziYukleAsync() };
+        var kayit = await dosyalar.EkleAsync(bagli);
+        await dosyalar.YaziyiGeriCekAsync(bagli.DocumentId!.Value);
+
+        var duzelen = await KayitAsync(await dosyalar.DuzeltAsync(kayit, bagli with { DebtAmount = 1 }));
+        duzelen.Garnishment.DocumentId.Should().Be(bagli.DocumentId);
+
+        var bagsiz = await KayitAsync(await dosyalar.DuzeltAsync(duzelen, Takip));
+        await ReddedilirAsync(await dosyalar.DuzeltAsync(bagsiz, bagli), "geri çekilmiş");
+    }
+
     /// <summary>
     /// Bütün düzeyler açık günlükle: başarılı, reddedilen, çakışan ve beklenmedik hatayla biten isteklerin
     /// hiçbirinde borç bilgisi günlüğe, hata yanıtına ya da adrese düşmez.
@@ -295,6 +342,13 @@ public sealed class IcraTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFikstu
         (await yanit.Content.ReadFromJsonAsync<Microsoft.AspNetCore.Mvc.ValidationProblemDetails>())!.Errors.Keys.Should().BeEquivalentTo(
             "Garnishment.Office", "Garnishment.FileNumber", "Garnishment.ServedOn", "Garnishment.DebtAmount",
             "Garnishment.Rate", "Garnishment.Status");
+    }
+
+    private static async Task ReddedilirAsync(HttpResponseMessage yanit, string neden)
+    {
+        yanit.StatusCode.Should().Be(HttpStatusCode.BadRequest, neden);
+        (await yanit.Content.ReadFromJsonAsync<Microsoft.AspNetCore.Mvc.ValidationProblemDetails>())!.Errors.Keys
+            .Should().Equal("Garnishment.DocumentId");
     }
 
     private static async Task<int> EkleAsync(Dosyalar dosyalar, int no) =>
@@ -356,6 +410,8 @@ public sealed class IcraTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFikstu
 
         private string Adres => $"/api/firmalar/{Firma.Id}/personel/{Personel}/icra";
 
+        private string Belgeler => $"/api/firmalar/{Firma.Id}/personel/{Personel}/belgeler";
+
         public Task<HttpResponseMessage> GetirAsync() => GonderAsync(HttpMethod.Get, Adres, null);
 
         public async Task<List<GarnishmentDto>> ListeleAsync() => await OkuAsync<List<GarnishmentDto>>(await GetirAsync());
@@ -377,12 +433,28 @@ public sealed class IcraTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFikstu
         public async Task<List<GarnishmentDto>> SiralaAsync(int[] gorulen, int[] istenen) =>
             await OkuAsync<List<GarnishmentDto>>(await SiralaDeneAsync(gorulen, istenen));
 
+        /// <summary>Özlük arşivine uydurma bir belge yükler.</summary>
+        public async Task<int> YaziYukleAsync(string tur = GarnishmentCard.LetterDocumentType)
+        {
+            using var form = new MultipartFormDataContent
+            {
+                { new StringContent($"{Guid.NewGuid()}"), "requestId" },
+                { new StringContent(tur), "type" },
+                { new ByteArrayContent("%PDF-1.7 uydurma"u8.ToArray()), "file", "yazi.pdf" },
+            };
+            return (await OkuAsync<EmployeeDocumentDto>(await GonderAsync(HttpMethod.Post, Belgeler, form))).Id;
+        }
+
+        public async Task YaziyiGeriCekAsync(int belge) => await OkuAsync<EmployeeDocumentDto>(
+            await GonderAsync(HttpMethod.Post, $"{Belgeler}/{belge}/geri-cek", new { reason = "Yanlış yazı" }));
+
         public async Task<HttpResponseMessage> GonderAsync(HttpMethod yontem, string adres, object? govde)
         {
             using var istemci = (Uygulama ?? Fikstur.Kimlik.Uygulama).CreateClient();
             using var istek = new HttpRequestMessage(yontem, adres);
             istek.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Token);
-            istek.Content = govde is null ? null : JsonContent.Create(govde, options: FirmaFiksturu.Json);
+            istek.Content = govde as HttpContent
+                ?? (govde is null ? null : JsonContent.Create(govde, options: FirmaFiksturu.Json));
             return await istemci.SendAsync(istek);
         }
     }
