@@ -38,7 +38,7 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 | Özellik | Yeni depo | Arşiv | Not |
 |---|---|---|---|
 | 1. Kayıt ve Excel aktarımı | Personel kartı var (ekleme, düzeltme, liste, arama); Excel yok | Yarım | Arşivinki yalnız kendi şablonunu okuyor |
-| 2. Özlük arşivi | Yok | Yarım | Dosya işi var; kategori ve geçerlilik tarihi yok |
+| 2. Özlük arşivi | Var: kategorili yükleme, son tarih, açma ve indirme, düzeltme, geri çekme | Yarım | Arşivinkinde kategori ve geçerlilik tarihi yok |
 | 3. Eksik belge listesi | Yok | Yarım, zayıf | Kayıt elle açılıyor, dosyayla bağı yok |
 | 4. Yetki | Sunucu tarafı ve ekranları var (giriş, davet, iki adımlı kurulum, Firmalarım); erişimi operatör istekle açar | Firma tarafı var, müşavir yok | En büyük iş; bir e-posta tek firmaya bağlı |
 | 5. Süre bildirimi | Yok | Yarım, zayıf | Tarihi izleyen iş yok |
@@ -57,7 +57,8 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 - Oturum: 15 dakikalık erişim token'ı ve her kullanımda değişen 7 günlük yenileme token'ı; oturum en çok 30 gün sürer (`Jwt:MaxSessionDays`). Kullanılmış yenileme token'ı yeniden gelirse o oturum kapanır; arayüz oturumu IndexedDB'de tutar ve bütün sekmelerde tek yenileme yapar
 - İki adımlı giriş: doğrulama uygulaması kodu (TOTP, ASP.NET Core Identity). Kurmamış hesap ve kapanmış oturum firma verisine ulaşamaz, kapı her istekte bakar. Her kod bir kez geçer; beş hatalı kod girişi 15 dakika kapatır. Anahtar veritabanında Data Protection ile şifreli durur
 - Unutulan parola: e-postayla 1 saatlik tek kullanımlık bağlantı. Bütün oturumlar kapanır, girişte kod yine istenir. Kayıp telefonu operatör sıfırlar (`operator.http`)
-- Hassas veri: TC ve IBAN uygulamada şifrelenir (Data Protection, firmaya bağlı); sağlık notu ve sağlık dosyaları eklenince onlar da. TC araması ve mükerrer denetimi anahtarlı özetle, yalnız tam 11 hane; özetin anahtarı firmaya özeldir ve kendi veritabanında şifreli durur
+- Hassas veri: TC, IBAN ve özlük belgeleri uygulamada şifrelenir (Data Protection, firmaya bağlı); sağlık notu eklenince o da. TC araması ve mükerrer denetimi anahtarlı özetle, yalnız tam 11 hane; özetin anahtarı firmaya özeldir ve kendi veritabanında şifreli durur
+- Özlük belgeleri: türler, zorunlulukları ve süreleri kodda tek listede (`DocumentCatalog`); eksik belge listesi ve süre bildirimi oradan sorar. Dosyaların hepsi web klasörünün dışında, firmaya göre ayrılmış klasörde şifreli durur (`Documents:Path`); belge adı ve açıklaması da şifreli. PDF, JPG, PNG, Word; en çok 10 MB. Belge silinmez, nedeniyle geri çekilir
 - Personel: ayrılan silinmez, son çalışma günü yazılır. Zorunlu olan ad, soyad ve işe giriş tarihi; TC girilirse doğru ve firmada tek olmalı. Yanıtı ulaşmayan kayıt aynı gönderim numarasıyla yinelenir, ikinci kart açılmaz. İki kişinin düzeltmesi birbirini ezmez
 - Barındırma: Turhost Windows hosting ile başlanır (10 veritabanı sınırı; biri platforma gider, en fazla 9 firma). Zorunluluk değil; öneri: 8. veritabanında VPS'e geçiş değerlendirilir.
 - Turhost'un cevabı (24 Aralık): .NET 11'e kadar destek; yetki verilen tek SQL kullanıcısı 10 veritabanının hepsine erişir; klasör açılır, yazma izni destekten istenebilir; uygulama en geç 60 dakika boşta kalınca durur.
@@ -85,6 +86,11 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 
 ## 7. Karar günlüğü
 > Kural: kayıt başına en fazla 3-4 satır. En yeni kayıt en üste.
+
+### 2026-12-25 — Özlük arşivi (11. adım)
+- **Ne yapıldı:** personele kategorili belge yükleme, son tarih, açma, indirme, düzeltme ve geri çekme. 40 tür 8 kategoride; hangisinin zorunlu ve süreli olduğu tek listede.
+- **Neden:** müşavirin listesi gösterimden sonra gelecek, bu yüzden tür eklemek bir satır. Yalnız sağlık dosyaları değil hepsi şifreli: tek yol hem daha basit hem yanlış türle yüklenen raporu da korur.
+- **Alternatif / ödün:** dosya adıyla arama yok. Türler firmaya göre değişmez. Belge klasörü, anahtarlar ve veritabanı birlikte yedeklenmeli.
 
 ### 2026-12-25 — Personel kartı (9. adım)
 - **Ne yapıldı:** ilk firma tablosu: personel ekleme, düzeltme, sayfalı liste, ad ve TC ile arama. Alanlar işe giriş bildirgesi ve özlük dosyasının temel bilgileri; bordro ve sağlık alanı yok. TC ve IBAN şifreli.
