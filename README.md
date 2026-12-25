@@ -165,7 +165,7 @@ yanıt vermeyen firma `available: false` ile listede kalır, nedeni günlüktedi
 | İstek (`/api/firmalar/{firmaId}` altında) | Yaptığı |
 |---|---|
 | `GET /belge-turleri` | Kategoriler ve türler: `requirement` (`Optional`, `Always`, `AfterTermination`), `hasExpiry` |
-| `GET /personel/{personelId}/belgeler` | Personelin belgeleri; geri çekilenlerde `withdrawal` dolu |
+| `GET /personel/{personelId}/belgeler` | Personelin belgeleri; geri çekilenlerde `withdrawal` dolu, şifresi çözülemeyende `unreadable` doğru |
 | `POST /personel/{personelId}/belgeler` | Yükler (`multipart/form-data`): `requestId`, `type`, `expiresOn`, `description`, `file` |
 | `PUT /personel/{personelId}/belgeler/{belgeId}` | Türü, son tarihi ve açıklamayı düzeltir; `version` okunan belgedekidir |
 | `POST /personel/{personelId}/belgeler/{belgeId}/geri-cek` | `reason` ile geri çeker. Belge açılamaz, kaydı ve dosyası kalır; silme yoktur |
@@ -176,6 +176,8 @@ migration istemez. Dosyalar `Documents:Path` altında firma numarasıyla ayrılm
 Dosya kayıttan önce yazılır: arada bağlantı koparsa geriye kaydı olmayan şifreli bir dosya kalabilir, belge eksik kalmaz.
 
 TC, IBAN, belgeler ve belge adları şifrelidir ve aşağıdaki Data Protection anahtarlarıyla açılır.
+TC özetinin anahtarı `NationalIdKeys` tablosundaki tek satırdır. Silinirse TC'li işler 500 döner ve yenisi
+üretilmez; satır yedekten geri konur.
 
 ### Süresi dolan belgeler
 

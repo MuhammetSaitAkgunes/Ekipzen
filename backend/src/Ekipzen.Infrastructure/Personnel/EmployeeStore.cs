@@ -41,13 +41,11 @@ public sealed class EmployeeStore(
 
     public async Task<EmployeeDto> CreateAsync(Guid requestId, EmployeeCard card, CancellationToken cancellationToken)
     {
-        if (await FindSubmittedAsync(requestId, card, cancellationToken) is { } submitted)
+        var hash = await HashAsync(card, cancellationToken);
+        if (await FindSubmittedAsync(requestId, card, hash, cancellationToken) is { } submitted)
         {
             return submitted;
         }
-
-        var hash = await HashAsync(card, cancellationToken);
-        await EnsureNationalIdIsFreeAsync(hash, exceptId: null, cancellationToken);
 
         var employee = new Employee
         {
@@ -66,12 +64,11 @@ public sealed class EmployeeStore(
         {
             // Denetimden sonra araya giren istek: ya bu gönderimin kendisi ya da aynı numaralı başka bir kart.
             db.ChangeTracker.Clear();
-            if (await FindSubmittedAsync(requestId, card, cancellationToken) is { } concurrent)
+            if (await FindSubmittedAsync(requestId, card, hash, cancellationToken) is { } concurrent)
             {
                 return concurrent;
             }
 
-            await EnsureNationalIdIsFreeAsync(hash, exceptId: null, cancellationToken);
             throw;
         }
     }
@@ -148,14 +145,27 @@ public sealed class EmployeeStore(
         card.NationalId is null ? null : await hasher.HashAsync(card.NationalId, cancellationToken);
 
     /// <summary>Bu gönderim daha önce kaydedilmişse onun sonucu, kaydedilmemişse <c>null</c>.</summary>
+    /// <exception cref="ConflictException">Gönderim başka içerikle kaydedilmiş ya da TC başka bir kartta.</exception>
     private async Task<EmployeeDto?> FindSubmittedAsync(
-        Guid requestId, EmployeeCard card, CancellationToken cancellationToken)
+        Guid requestId, EmployeeCard card, byte[]? hash, CancellationToken cancellationToken)
     {
         var employee = await db.Set<Employee>().AsNoTracking()
-            .FirstOrDefaultAsync(e => e.CreationRequestId == requestId, cancellationToken);
-        if (employee is null || mapper.Read(employee) == card)
+            .FirstOrDefaultAsync(e => e.CreationRequestId == requestId, cancellationToken)
+            ?? await FindHolderAsync(hash, exceptId: null, cancellationToken);
+        if (employee is null)
         {
-            return employee is null ? null : ToDto(employee);
+            return null;
+        }
+
+        // Aynı gönderimin ilki iki okumanın arasında yazılmış olabilir; kişinin kendi kartı mükerrer değildir.
+        if (employee.CreationRequestId != requestId)
+        {
+            throw NationalIdInUse(employee);
+        }
+
+        if (mapper.Read(employee) == card)
+        {
+            return ToDto(employee);
         }
 
         // Sessizce ilkini dönmek, kişinin sonradan yaptığı düzeltmeyi kaydedilmiş gösterirdi.
@@ -165,24 +175,26 @@ public sealed class EmployeeStore(
             employee.Id);
     }
 
-    private async Task EnsureNationalIdIsFreeAsync(byte[]? hash, int? exceptId, CancellationToken cancellationToken)
+    private async Task EnsureNationalIdIsFreeAsync(byte[]? hash, int exceptId, CancellationToken cancellationToken)
     {
-        if (hash is null)
+        if (await FindHolderAsync(hash, exceptId, cancellationToken) is { } holder)
         {
-            return;
-        }
-
-        var holder = await db.Set<Employee>().AsNoTracking()
-            .FirstOrDefaultAsync(e => e.NationalIdHash == hash && e.Id != exceptId, cancellationToken);
-        if (holder is not null)
-        {
-            throw new ConflictException(
-                $"Bu TC kimlik numarasıyla kayıtlı bir personel var: {NameOf(holder)}"
-                + (holder.TerminationDate is null ? "." : " (işten ayrılmış)."),
-                ErrorCodes.NationalIdInUse,
-                holder.Id);
+            throw NationalIdInUse(holder);
         }
     }
+
+    /// <summary>Numaranın yazılı olduğu kart. Kartta numara yoksa (<paramref name="hash"/> boş) <c>null</c>.</summary>
+    private async Task<Employee?> FindHolderAsync(byte[]? hash, int? exceptId, CancellationToken cancellationToken) =>
+        hash is null
+            ? null
+            : await db.Set<Employee>().AsNoTracking()
+                .FirstOrDefaultAsync(e => e.NationalIdHash == hash && e.Id != exceptId, cancellationToken);
+
+    private static ConflictException NationalIdInUse(Employee holder) => new(
+        $"Bu TC kimlik numarasıyla kayıtlı bir personel var: {NameOf(holder)}"
+        + (holder.TerminationDate is null ? "." : " (işten ayrılmış)."),
+        ErrorCodes.NationalIdInUse,
+        holder.Id);
 
     private static string NameOf(Employee employee) => $"{employee.FirstName} {employee.LastName}";
 

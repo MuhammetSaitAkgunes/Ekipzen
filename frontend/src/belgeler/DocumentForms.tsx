@@ -2,20 +2,20 @@ import { useState } from "react";
 import { updateDocument, withdrawDocument, type DocumentCategory, type EmployeeDocument, type Folder } from "../api/documents";
 import { Button } from "../ui/Button";
 import { Field } from "../ui/Field";
-import { FormError, fieldError } from "../ui/form";
+import { FormError, fieldError, useSubmit } from "../ui/form";
 import { DetailFields, detailErrors } from "./DetailFields";
-import { useDocumentSubmit } from "./useDocumentSubmit";
+import type { Save } from "./save";
 
-type Props = { folder: Folder; document: EmployeeDocument; onSaved: () => void; onClose: () => void };
+type Props = { folder: Folder; document: EmployeeDocument; save: Save; onSaved: () => void; onClose: () => void };
 
 const MAX_REASON = 200;
 
-export function EditForm({ folder, document, categories, onSaved, onClose }: Props & { categories: DocumentCategory[] }) {
+export function EditForm({ folder, document, categories, save, onSaved, onClose }: Props & { categories: DocumentCategory[] }) {
   // Açılırken okunan sürüm tutulur: arkada tazelenen liste, başkasının değişikliğini görmeden ezdirirdi.
   const [opened] = useState(document);
   const [details, setDetails] = useState(opened.document);
-  const { busy, error, submit } = useDocumentSubmit(folder, async () => {
-    await updateDocument(folder, opened, details);
+  const { busy, error, submit } = useSubmit(async () => {
+    await save(() => updateDocument(folder, opened, details));
     onSaved();
   });
 
@@ -34,15 +34,15 @@ export function EditForm({ folder, document, categories, onSaved, onClose }: Pro
   );
 }
 
-export function WithdrawForm({ folder, document, onSaved, onClose }: Props) {
+export function WithdrawForm({ folder, document, save, onSaved, onClose }: Props) {
   const [reason, setReason] = useState("");
-  const { busy, error, submit } = useDocumentSubmit(folder, async () => {
-    await withdrawDocument(folder, document.id, reason);
+  const { busy, error, submit } = useSubmit(async () => {
+    await save(() => withdrawDocument(folder, document.id, reason));
     onSaved();
   });
 
   return (
-    <form className="ez-panel" aria-label={`${document.fileName}: geri çek`} onSubmit={submit}>
+    <form className="ez-panel" aria-label={`${document.fileName || "Okunamayan belge"}: geri çek`} onSubmit={submit}>
       <p className="ez-hint">Belge listeden düşer ve bir daha açılamaz. Kaydı ve nedeni aşağıdaki “Geri çekilenler” içinde kalır.</p>
       <Field label="Neden" required maxLength={MAX_REASON} autoComplete="off" value={reason} error={fieldError(error, "Reason")} onChange={(event) => setReason(event.target.value)} />
       <FormError error={error} shown={["Reason"]} />

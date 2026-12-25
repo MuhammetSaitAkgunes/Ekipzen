@@ -224,13 +224,15 @@ public sealed class PersonelTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFi
     }
 
     /// <summary>Firmanın ilk iki personeli: ikisi de özet anahtarı üretir, önce yazılan ikisine de geçerli olmalı.</summary>
-    [Fact]
-    public async Task IlkIkiPersonelAyniAnda_TekOzetAnahtariKullanir()
+    [Theory]
+    [InlineData("INSERT INTO [NationalIdKeys]")]
+    [InlineData("[NationalIdHash] IS NOT NULL")]
+    public async Task IlkIkiPersonelAyniAnda_TekOzetAnahtariKullanir(string bekleyenKomut)
     {
         var ofis = await OfisAsync();
         var durak = new Durak();
         await using var yavas = fikstur.Kimlik.YeniUygulama(servisler: s => s.ConfigureDbContext<TenantDbContext>(o =>
-            o.AddInterceptors(new KomutuBekleten(durak, "INSERT INTO [NationalIdKeys]"))));
+            o.AddInterceptors(new KomutuBekleten(durak, bekleyenKomut))));
 
         var bekleyen = Task.Run(() => (ofis with { Uygulama = yavas }).EkleAsync(Ayse));
         await durak.VarildiAsync();
@@ -241,6 +243,25 @@ public sealed class PersonelTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFi
         (await SayAsync(ofis, "NationalIdKeys")).Should().Be(1);
         (await ofis.AraAsync(Tc)).Total.Should().Be(1);
         (await ofis.AraAsync(BaskaTc)).Total.Should().Be(1);
+    }
+
+    /// <summary>
+    /// Anahtar satırı kaybolursa (elle silme, kısmi geri yükleme) yenisi eski özetleri tutmaz: aynı kişi ikinci kez
+    /// kaydedilir, arama da "yok" derdi.
+    /// </summary>
+    [Fact]
+    public async Task OzetAnahtariKaybolursa_YenisiUretilmez_HataVerilir()
+    {
+        var ofis = await OfisAsync();
+        await ofis.EkleAsync(Ayse);
+        await TestSunucusu.CalistirAsync(ofis.Firma.DatabaseName, "DELETE NationalIdKeys");
+
+        (await ofis.EkleDeneAsync(Ayse)).StatusCode.Should().Be(HttpStatusCode.InternalServerError);
+        (await ofis.AraDeneAsync(new { search = Tc })).StatusCode.Should().Be(HttpStatusCode.InternalServerError);
+
+        (await SayAsync(ofis, "Employees")).Should().Be(1);
+        (await SayAsync(ofis, "NationalIdKeys")).Should().Be(0);
+        (await ofis.AraAsync("ayşe")).Total.Should().Be(1, "TC'ye dokunmayan işler sürer");
     }
 
     [Fact]
@@ -293,17 +314,20 @@ public sealed class PersonelTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFi
         (await SayAsync(ofis, "Employees")).Should().Be(1);
     }
 
-    /// <summary>İkisi de denetimden geçti, yalnız biri yazabilir; geciken, öncekinin sonucuna göre yanıt almalı.</summary>
+    /// <summary>İki istek denetimlerin arasında ya da sonrasında karşılaşır; yalnız biri yazar ve geciken, öncekinin sonucuna göre yanıt almalı.</summary>
     [Theory]
-    [InlineData(true, HttpStatusCode.OK)]
-    [InlineData(false, HttpStatusCode.Conflict)]
-    public async Task YazmadanHemenOnceArayaGirilirse_IkinciKartAcilmaz(bool ayniGonderim, HttpStatusCode beklenen)
+    [InlineData("INSERT INTO [Employees]", true, HttpStatusCode.OK)]
+    [InlineData("INSERT INTO [Employees]", false, HttpStatusCode.Conflict)]
+    [InlineData("[NationalIdHash] = @", true, HttpStatusCode.OK)]
+    [InlineData("[NationalIdHash] = @", false, HttpStatusCode.Conflict)]
+    public async Task ArayaGirilirse_IkinciKartAcilmaz_KendiKartiMukerrerSayilmaz(
+        string bekleyenKomut, bool ayniGonderim, HttpStatusCode beklenen)
     {
         var ofis = await OfisAsync();
         var gonderim = Guid.NewGuid();
         var durak = new Durak();
         await using var yavas = fikstur.Kimlik.YeniUygulama(servisler: s => s.ConfigureDbContext<TenantDbContext>(o =>
-            o.AddInterceptors(new KomutuBekleten(durak, "INSERT INTO [Employees]"))));
+            o.AddInterceptors(new KomutuBekleten(durak, bekleyenKomut))));
 
         var bekleyen = Task.Run(() => (ofis with { Uygulama = yavas }).EkleDeneAsync(Ayse, gonderim));
         await durak.VarildiAsync();
@@ -393,6 +417,16 @@ public sealed class PersonelTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFi
         ilk.Items.Concat(son.Items).Select(p => p.FirstName)
             .Should().Equal("Cem", "Çınar", "Ilgaz", "İdil", "Ömer", "Şule", "Zeki");
         (await ofis.AraDeneAsync(new { pageSize = 101 })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    /// <summary>Bozuk dosyadan ya da yapıştırılan metinden gelir; Unicode birleştirmesi bunda hata verir.</summary>
+    [Fact]
+    public async Task OkunamayanKarakter_DogrulamaHatasidir()
+    {
+        var ofis = await OfisAsync();
+
+        (await ofis.EkleDeneAsync(Ayse with { FirstName = "Ay\uFFFEşe" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ofis.AraDeneAsync(new { search = "ay\uFFFE" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
     [Fact]

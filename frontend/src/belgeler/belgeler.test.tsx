@@ -114,6 +114,48 @@ test("yanıtı gelmeyen yükleme aynı numarayla yinelenir", async () => {
   expect(second).toEqual(first);
 });
 
+test("yükleme sürerken başka form açılamaz; hatası görünür, yazılanlar durur", async () => {
+  let fail = () => {};
+  const page = await openFolder({
+    [LIST]: { body: [report] },
+    [UPLOAD]: () => new Promise((resolve) => { fail = () => resolve(problem(400, "Doğrulama hatası.", { errors: { File: ["İçerik uyuşmuyor."] } })); }),
+  });
+  await fillUpload(page);
+
+  await page.user.click(page.section.getByRole("button", { name: "Yükle" }));
+  await page.section.findByRole("button", { name: "Yükleniyor…" });
+  const row = actionsOf(page, "Sağlık raporu: rapor.pdf");
+  expect(row.getByRole("button", { name: "Düzelt" })).toBeDisabled();
+  expect(row.getByRole("button", { name: "Geri çek" })).toBeDisabled();
+  expect(row.getByRole("button", { name: "Aç" })).toBeEnabled();
+  fail();
+
+  expect(await page.section.findByRole("alert")).toHaveTextContent("İçerik uyuşmuyor.");
+  expect(page.section.getByLabelText("Belge türü")).toHaveValue("health_report");
+  expect(row.getByRole("button", { name: "Düzelt" })).toBeEnabled();
+});
+
+test("düzeltme sürerken yükleme formu ve öteki satırların formu açılamaz", async () => {
+  const page = await openFolder({ [LIST]: { body: [report, card] }, [`PUT ${ROOT}/9`]: () => new Promise(() => {}) });
+
+  await page.user.click(actionsOf(page, "Sağlık raporu: rapor.pdf").getByRole("button", { name: "Düzelt" }));
+  await page.user.click(page.section.getByRole("button", { name: "Kaydet" }));
+  await page.section.findByRole("button", { name: "Kaydediliyor…" });
+
+  expect(page.section.getByRole("button", { name: "Belge yükle" })).toBeDisabled();
+  expect(actionsOf(page, "Kimlik fotokopisi: kimlik.jpg").getByRole("button", { name: "Düzelt" })).toBeDisabled();
+});
+
+test("okunamayan belge kaybolmaz: işaretlidir, açılmaz, geri çekilebilir", async () => {
+  const broken = { ...report, id: 13, fileName: "", document: { ...report.document, description: null }, unreadable: true };
+  const page = await openFolder({ [LIST]: { body: [broken, card] } });
+
+  expect(page.section.getByText("Okunamıyor")).toBeInTheDocument();
+  expect(page.section.getByText("1,5 MB · 25 Aralık 2026 tarihinde yüklendi")).toBeInTheDocument();
+  expect(actionsOf(page, "Sağlık raporu: okunamıyor").getAllByRole("button").map((b) => b.textContent)).toEqual(["Geri çek"]);
+  expect(actionsOf(page, "Kimlik fotokopisi: kimlik.jpg").getAllByRole("button")).toHaveLength(4);
+});
+
 test("çok büyük dosya gönderilmeden söylenir", async () => {
   const page = await openFolder({});
   const large = pdf();

@@ -1,3 +1,4 @@
+using Ekipzen.Application.Common;
 using Ekipzen.Domain.Documents;
 using FluentValidation;
 using MediatR;
@@ -34,6 +35,8 @@ public sealed class UploadDocumentCommandValidator : AbstractValidator<UploadDoc
             .Must(f => f.Content.Length > 0).WithMessage("Dosya boş.")
             .Must(f => f.Content.Length <= UploadedFile.MaxBytes).WithMessage("Dosya en fazla 10 MB olabilir.")
             .Must(f => f.FileName.Length <= UploadedFile.MaxFileNameLength).WithMessage("Dosyanın adı çok uzun, kısaltıp yeniden seçin.")
+            .Must(f => InputText.IsReadable(f.FileName))
+            .WithMessage("Dosyanın adında okunamayan bir karakter var. Adını değiştirip yeniden seçin.")
             .Must(f => DocumentFormat.Of(f.FileName) is not null).WithMessage("PDF, JPG, PNG ya da Word (.docx) dosyası yükleyin.")
             .Must(f => DocumentFormat.Of(f.FileName)!.Matches(f.Content))
             .WithMessage("Dosyanın içeriği uzantısıyla uyuşmuyor. Asıl programında açıp yeniden kaydedin.");

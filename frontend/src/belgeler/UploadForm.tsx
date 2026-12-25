@@ -3,24 +3,24 @@ import { ApiError, isOutcomeUnknown } from "../api/client";
 import { ACCEPTED_FILES, MAX_FILE_BYTES, uploadDocument, type DocumentCategory, type Folder } from "../api/documents";
 import { Button } from "../ui/Button";
 import { Field } from "../ui/Field";
-import { FormError, fieldError } from "../ui/form";
+import { FormError, fieldError, useSubmit } from "../ui/form";
 import { DetailFields, detailErrors } from "./DetailFields";
-import { useDocumentSubmit } from "./useDocumentSubmit";
+import type { Save } from "./save";
 
-type Props = { folder: Folder; categories: DocumentCategory[]; onSaved: () => void; onClose: () => void };
+type Props = { folder: Folder; categories: DocumentCategory[]; save: Save; onSaved: () => void; onClose: () => void };
 
 const fileProblem = (message: string) => new ApiError(400, message, { errors: { File: [message] } });
 
-export function UploadForm({ folder, categories, onSaved, onClose }: Props) {
+export function UploadForm({ folder, categories, save, onSaved, onClose }: Props) {
   // Formla birlikte doğar; bağlantı koptuğunda yinelenen yükleme aynı numarayı taşır.
   const [requestId] = useState(() => crypto.randomUUID());
   const [details, setDetails] = useState({ type: "", expiresOn: null as string | null, description: null as string | null });
   const [file, setFile] = useState<File>();
 
-  const { busy, error, submit } = useDocumentSubmit(folder, async () => {
+  const { busy, error, submit } = useSubmit(async () => {
     if (!file) throw fileProblem("Dosyayı seçin.");
     if (file.size > MAX_FILE_BYTES) throw fileProblem("Dosya en fazla 10 MB olabilir.");
-    await uploadDocument(folder, { requestId, details, file });
+    await save(() => uploadDocument(folder, { requestId, details, file }));
     onSaved();
   });
 

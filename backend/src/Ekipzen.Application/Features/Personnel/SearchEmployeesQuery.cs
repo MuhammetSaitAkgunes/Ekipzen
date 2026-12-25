@@ -40,6 +40,7 @@ public sealed class SearchEmployeesQueryValidator : AbstractValidator<SearchEmpl
     {
         RuleFor(x => x.Search)
             .MaximumLength(100).WithName("Arama")
+            .MustBeReadable()
             .Must((query, _) => query.NationalId() is not { } id || id.Length == IdentityNumbers.NationalIdLength)
             .WithMessage("TC kimlik numarasıyla aramak için 11 hanenin tamamını yazın.");
         RuleFor(x => x.Status).IsInEnum();

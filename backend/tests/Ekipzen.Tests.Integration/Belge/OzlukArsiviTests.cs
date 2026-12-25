@@ -16,6 +16,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Serilog.Core;
+using Serilog.Events;
 
 namespace Ekipzen.Tests.Integration.Belge;
 
@@ -157,6 +158,7 @@ public sealed class OzlukArsiviTests(FirmaFiksturu fikstur) : IClassFixture<Firm
     [InlineData("rapor", Icerik, "PDF, JPG, PNG")]
     [InlineData("rapor.pdf", "<html><script>alert(1)</script>", "uzantısıyla uyuşmuyor")]
     [InlineData("foto.png", Icerik, "uzantısıyla uyuşmuyor")]
+    [InlineData("kimlik.jpg", "\n\u00FF\u00D8\u00FF", "uzantısıyla uyuşmuyor")]
     [InlineData("rapor.pdf", "", "Dosya boş")]
     public async Task AlinmayanDosya_NedeniyleReddedilir(string ad, string icerik, string mesaj)
     {
@@ -167,6 +169,30 @@ public sealed class OzlukArsiviTests(FirmaFiksturu fikstur) : IClassFixture<Firm
         (await HatalarAsync(yanit)).Should().ContainKey("File").WhoseValue.Should().ContainMatch($"*{mesaj}*");
         dosya.Disktekiler().Should().BeEmpty();
         (await dosya.ListeleAsync()).Should().BeEmpty();
+    }
+
+    /// <summary>Bazı programlar imzadan önce boş satır ya da UTF-8 işareti yazar; okuyucular bunları açar.</summary>
+    [Theory]
+    [InlineData("\r\n", 0, true)]
+    [InlineData("\uFEFF", 0, true)]
+    [InlineData("", 1019, true)]
+    [InlineData("", 1020, false)]
+    public async Task PdfImzasi_Ilk1024BaytIcindeAranir(string onundeki, int bosluk, bool alinir)
+    {
+        var dosya = await OrtakDosyaAsync();
+        byte[] icerik = [.. Encoding.UTF8.GetBytes(onundeki), .. Enumerable.Repeat((byte)' ', bosluk), .. Pdf];
+
+        var yanit = await dosya.YukleAsync(Rapor, icerik);
+
+        if (alinir)
+        {
+            var inen = await dosya.IndirAsync((await BelgeAsync(yanit)).Id);
+            (await inen.Content.ReadAsByteArrayAsync()).Should().Equal(icerik);
+        }
+        else
+        {
+            (await HatalarAsync(yanit))["File"].Should().ContainMatch("*uzantısıyla uyuşmuyor*");
+        }
     }
 
     [Fact]
@@ -212,6 +238,20 @@ public sealed class OzlukArsiviTests(FirmaFiksturu fikstur) : IClassFixture<Firm
 
         var belge = await BelgeAsync(await dosya.YukleAsync(Rapor));
         (await HatalarAsync(await dosya.DuzeltAsync(belge, bozuk))).Keys.Should().BeEquivalentTo(alanlar);
+    }
+
+    [Fact]
+    public async Task OkunamayanKarakter_DogrulamaHatasidir()
+    {
+        var dosya = await DosyaAsync();
+        var bozuk = Rapor with { Description = "rapor\uFFFE" };
+
+        (await HatalarAsync(await dosya.YukleAsync(bozuk))).Keys.Should().Equal("Document.Description");
+        (await HatalarAsync(await dosya.YukleAsync(Rapor, ad: "rapor\uFFFE.pdf"))).Keys.Should().Equal("File");
+
+        var belge = await BelgeAsync(await dosya.YukleAsync(Rapor));
+        (await HatalarAsync(await dosya.DuzeltAsync(belge, bozuk))).Keys.Should().Equal("Document.Description");
+        (await HatalarAsync(await dosya.GeriCekAsync(belge.Id, "neden\uFFFE"))).Keys.Should().Equal("Reason");
     }
 
     /// <summary>
@@ -385,6 +425,43 @@ public sealed class OzlukArsiviTests(FirmaFiksturu fikstur) : IClassFixture<Firm
         yanit.StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await yanit.Content.ReadFromJsonAsync<ProblemDetails>())!.Title.Should().Contain("sunucuda bulunamadı");
         (await dosya.ListeleAsync()).Should().ContainSingle();
+    }
+
+    /// <summary>
+    /// Bir kaydın şifresi çözülemiyor (eksik anahtar, bozulan satır): ötekiler açılmalı, bozuk olan da sessizce
+    /// kaybolmamalı.
+    /// </summary>
+    [Theory]
+    [InlineData("DescriptionProtected")]
+    [InlineData("FileNameProtected")]
+    [InlineData("WithdrawalReasonProtected")]
+    public async Task SifresiCozulemeyenBelge_IsaretliGorunur_OtekilereEngelOlmaz(string sutun)
+    {
+        var gunluk = new Gunluk();
+        await using var uygulama = fikstur.Kimlik.YeniUygulama(servisler: s => s.AddSingleton<ILogEventSink>(gunluk));
+        var dosya = await DosyaAsync() with { Uygulama = uygulama };
+        var bozuk = await BelgeAsync(await dosya.YukleAsync(Rapor));
+        var saglam = await BelgeAsync(await dosya.YukleAsync(Rapor));
+        var cekilen = sutun == "WithdrawalReasonProtected";
+        if (cekilen)
+        {
+            await BelgeAsync(await dosya.GeriCekAsync(bozuk.Id, "neden"));
+        }
+
+        await TestSunucusu.CalistirAsync(
+            dosya.Firma.DatabaseName, $"UPDATE EmployeeDocuments SET {sutun} = N'bozuk' WHERE Id = {bozuk.Id}");
+
+        var liste = await dosya.ListeleAsync();
+        liste.Select(b => (b.Id, b.Unreadable)).Should().Equal((saglam.Id, false), (bozuk.Id, true));
+        liste[0].Should().BeEquivalentTo(saglam);
+        liste[1].Document.Should().Be(Rapor with { Description = null }, "tür ve son tarih şifreli değildir");
+        liste[1].FileName.Should().BeEmpty();
+        gunluk.Olaylar.Should().Contain(o => o.Level == LogEventLevel.Error && o.Exception != null
+            && o.RenderMessage(null).Contains($"{bozuk.Id} numaralı"));
+
+        // Yenisi yüklenince bozuk kayıt listeden kaldırılabilmeli.
+        (await BelgeAsync(await dosya.GeriCekAsync(bozuk.Id, "okunamıyor"))).Withdrawal.Should().NotBeNull();
+        (await dosya.IndirAsync(saglam.Id)).StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     /// <summary>Bütün düzeyler açık günlükle, başarılı ve hatalı isteklerde ad, açıklama, neden ve içerik görünmez.</summary>
