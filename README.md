@@ -165,7 +165,7 @@ yanıt vermeyen firma `available: false` ile listede kalır, nedeni günlüktedi
 | İstek (`/api/firmalar/{firmaId}` altında) | Yaptığı |
 |---|---|
 | `GET /belge-turleri` | Kategoriler ve türler: `requirement` (`Optional`, `Always`, `AfterTermination`), `hasExpiry` |
-| `GET /personel/{personelId}/belgeler` | Personelin belgeleri; geri çekilenlerde `withdrawal` dolu |
+| `GET /personel/{personelId}/belgeler` | Personelin belgeleri; geri çekilenlerde `withdrawal` dolu, şifresi çözülemeyende `unreadable` doğru |
 | `POST /personel/{personelId}/belgeler` | Yükler (`multipart/form-data`): `requestId`, `type`, `expiresOn`, `description`, `file` |
 | `PUT /personel/{personelId}/belgeler/{belgeId}` | Türü, son tarihi ve açıklamayı düzeltir; `version` okunan belgedekidir |
 | `POST /personel/{personelId}/belgeler/{belgeId}/geri-cek` | `reason` ile geri çeker. Belge açılamaz, kaydı ve dosyası kalır; silme yoktur |

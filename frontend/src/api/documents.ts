@@ -17,6 +17,8 @@ export type EmployeeDocument = {
   sizeBytes: number;
   uploadedAtUtc: string;
   withdrawal: { atUtc: string; reason: string } | null;
+  /** Kaydın şifresi çözülemedi: türü ve son tarihi doğru, adı ve metinleri boştur. */
+  unreadable?: boolean;
 };
 
 export type DocumentUpload = { requestId: string; details: DocumentDetails; file: File };

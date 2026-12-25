@@ -5,7 +5,7 @@ namespace Ekipzen.Application.Features.Documents;
 /// <summary>Adresteki firmanın özlük belgeleri. Şifreleme ve dosyanın diskteki yeri bunun arkasında kalır.</summary>
 public interface IEmployeeDocumentStore
 {
-    /// <summary>Geri çekilenler de gelir; en yeni belge başta.</summary>
+    /// <summary>Geri çekilenler de, okunamayanlar da gelir; en yeni belge başta.</summary>
     /// <exception cref="NotFoundException">Bu firmada böyle bir personel yok.</exception>
     Task<IReadOnlyList<EmployeeDocumentDto>> ListAsync(int employeeId, CancellationToken cancellationToken);
 
@@ -30,6 +30,9 @@ public interface IEmployeeDocumentStore
 
 /// <param name="Version">Düzeltirken geri gönderilir.</param>
 /// <param name="Withdrawal">Doluysa belge geri çekilmiştir ve açılamaz.</param>
+/// <param name="Unreadable">
+/// Kaydın şifresi çözülemedi. Türü ve son tarihi doğrudur, metinleri boştur; dosyası büyük olasılıkla açılmaz.
+/// </param>
 public sealed record EmployeeDocumentDto(
     int Id,
     byte[] Version,
@@ -37,7 +40,8 @@ public sealed record EmployeeDocumentDto(
     string FileName,
     int SizeBytes,
     DateTime UploadedAtUtc,
-    DocumentWithdrawal? Withdrawal)
+    DocumentWithdrawal? Withdrawal,
+    bool Unreadable = false)
 {
     public override string ToString() => $"{nameof(EmployeeDocumentDto)} {Id}";
 }
