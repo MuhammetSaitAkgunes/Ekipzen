@@ -30,6 +30,6 @@ public sealed class DocumentDetailsValidator : AbstractValidator<DocumentDetails
         RuleFor(x => x.Type).Must(code => DocumentCatalog.Find(code) is not null).WithMessage("Belge türünü seçin.");
         RuleFor(x => x.ExpiresOn).InclusiveBetween(Earliest, Latest)
             .WithMessage("Son tarihi kontrol edin; yıl dört haneli olmalı.");
-        RuleFor(x => x.Description).MaximumLength(MaxDescriptionLength).WithName("Açıklama");
+        RuleFor(x => x.Description).MaximumLength(MaxDescriptionLength).MustBeReadable().WithName("Açıklama");
     }
 }

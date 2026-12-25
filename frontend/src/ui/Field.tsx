@@ -5,11 +5,14 @@ type FieldProps = Described & Omit<InputHTMLAttributes<HTMLInputElement>, "id">;
 type SelectProps = Described & Omit<SelectHTMLAttributes<HTMLSelectElement>, "id">;
 type Control = { id: string; "aria-describedby": string | undefined; "aria-invalid": true | undefined };
 
+/** Sınır yazılmazsa tarayıcı altı haneli yıl da alır; sunucu onu okuyamaz. */
+const LAST_DATE = "9999-12-31";
+
 /** Etiketi, açıklaması ve hatası ekran okuyucuya bağlı giriş kutusu. */
 export function Field({ label, hint, error, ...input }: FieldProps) {
   return (
     <Labelled label={label} hint={hint} error={error}>
-      {(control) => <input className="ez-input" {...input} {...control} />}
+      {(control) => <input className="ez-input" max={input.type === "date" ? LAST_DATE : undefined} {...input} {...control} />}
     </Labelled>
   );
 }
