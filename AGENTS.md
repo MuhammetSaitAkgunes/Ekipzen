@@ -55,6 +55,15 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
   Tabloları geride olan firma kapıda kapalıdır. Firma migration'ı `suppressTransaction` kullanmaz: yarıda kalırsa
   geri alınabilmeli.
 - Kapıdan sonra kopan veritabanı bağlantısı 503'e yalnız `TenantAccessMiddleware` içinde çevrilir; uç kendisi yakalamaz.
+- Firma tablosunun ayarı `IEntityTypeConfiguration` sınıfıyla, tablonun kendi klasöründe durur; `TenantDbContext`
+  onu kendisi bulur. Personele bağlı tablo `EmployeeId` ile `Employees` tablosuna bağlanır.
+- TC, IBAN ve sağlık bilgisi veritabanına yalnız `PersonalDataProtector` ile şifreli yazılır. TC'yle arama ve mükerrer
+  denetimi `NationalIdHasher` özetiyledir. Açık değer adrese, günlüğe, hata mesajına ve istisnaya yazılmaz; bu yüzden
+  arama da gövdeyle (`POST .../ara`) gider ve bu değerleri taşıyan kayıtların `ToString` metni boştur.
+- Personel yalnız `EmployeeCard` ve `EmployeeCardValidator` üzerinden yazılır (form da toplu aktarım da). Karta alan
+  eklemek: `Employee`, `EmployeeCard`, `EmployeeCardMapper`, uzunluğu `EmployeeConfiguration`, migration, ekran.
+- Yeni kayıt açan istek, formla birlikte üretilen bir gönderim numarası (`requestId`) taşır; yanıtı ulaşmayan istek
+  aynı numarayla yinelenir ve ikinci kayıt açılmaz. Düzelten istek kaydın sürümünü (`version`) taşır.
 - `Platform` bölümü (kullanıcı, firma, erişim, oturum) ayrı bir veritabanıdır ve özlük kodunu
   tanımaz. Firma veritabanında hesap tutulmaz. Aktif firma oturumda değil adrestedir.
 - Erişim token'ı yalnız kişinin kimliğini ve oturum numarasını taşır; firma, rol, ad ve e-posta eklenmez. Hesap yalnız

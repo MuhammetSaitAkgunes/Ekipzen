@@ -61,6 +61,31 @@ public sealed class TabloGuncellemeTests : IAsyncLifetime
         (await KayitlarAsync(yeni, firma, token)).Should().Equal("eski kayıt", "yeni kayıt");
     }
 
+    /// <summary>Deneme tablosuyla değil gerçek migration'larla: önceki sürümde kurulan firma bu sürüme geçer.</summary>
+    [Fact]
+    public async Task PersonelTablosundanOnceKurulmusFirma_OperatorIstegiyleBuSurumeGecer()
+    {
+        var eposta = await _fikstur.Kimlik.KisiAsync();
+        var veritabani = await _fikstur.BosVeritabaniAsync();
+        await using (var onceki = Surum<TablosuzSurum>())
+        {
+            (await _fikstur.KurAsync(veritabani, eposta: eposta, uygulama: onceki)).EnsureSuccessStatusCode();
+        }
+
+        var firma = (await _fikstur.KayitAsync(veritabani))!;
+        var token = (await _fikstur.Kimlik.IkiAdimliGirisAsync(eposta)).AccessToken;
+        Task<HttpResponseMessage> AraAsync() =>
+            _fikstur.Kimlik.GonderAsync($"/api/firmalar/{firma.Id}/personel/ara", new { }, token);
+        (await SayAsync(firma, "sys.tables WHERE name = N'Employees'")).Should().Be(0);
+        (await AraAsync()).StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+
+        var sonuc = await GuncelleAsync(_fikstur.Kimlik.Uygulama);
+
+        sonuc.Companies.Single().Outcome.Should().Be(TenantUpgradeOutcome.Upgraded);
+        sonuc.Companies.Single().AppliedMigrations.Should().Equal(DenemeSurumu.Uretimdekiler.Skip(1));
+        (await AraAsync()).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
     [Fact]
     public async Task BirFirmadakiHata_OtekileriDurdurmaz_DuzelinceYalnizKalanTasinir()
     {
@@ -160,7 +185,7 @@ public sealed class TabloGuncellemeTests : IAsyncLifetime
 
         await AcilirAsync(duzeltilmis, firma);
         (await SayAsync(firma, "sys.columns WHERE name = N'Aciklama'")).Should().Be(1);
-        (await SayAsync(firma, "__EFMigrationsHistory")).Should().Be(3);
+        (await SayAsync(firma, "__EFMigrationsHistory")).Should().Be(DenemeSurumu.Uretimdekiler.Count + 2);
     }
 
     /// <summary>Veritabanı taşımanın ortasında kapanırsa boş liste "hiçbiri uygulanmadı" diye okunmamalı.</summary>
@@ -378,7 +403,7 @@ public sealed class TabloGuncellemeTests : IAsyncLifetime
     private static async Task DokunulmamisAsync(Tenant firma)
     {
         (await SayAsync(firma, "sys.tables WHERE name = N'DenemeKaydi'")).Should().Be(0);
-        (await SayAsync(firma, "__EFMigrationsHistory")).Should().Be(1);
+        (await SayAsync(firma, "__EFMigrationsHistory")).Should().Be(DenemeSurumu.Uretimdekiler.Count);
     }
 
     private static Task<int> SayAsync(Tenant firma, string kaynak) =>

@@ -43,11 +43,11 @@ public sealed class GlobalExceptionHandler(
                 Status = StatusCodes.Status503ServiceUnavailable,
                 Title = "Firmanın verisine şu an ulaşılamıyor. Biraz sonra yeniden deneyin.",
             },
-            ConflictException => new ProblemDetails
+            ConflictException conflict => WithRecord(WithCode(new ProblemDetails
             {
                 Status = StatusCodes.Status409Conflict,
                 Title = exception.Message,
-            },
+            }, conflict.Code), conflict.RecordId),
             _ => null,
         };
 
@@ -75,6 +75,16 @@ public sealed class GlobalExceptionHandler(
         if (code is not null)
         {
             problem.Extensions["code"] = code;
+        }
+
+        return problem;
+    }
+
+    private static ProblemDetails WithRecord(ProblemDetails problem, int? recordId)
+    {
+        if (recordId is not null)
+        {
+            problem.Extensions["recordId"] = recordId;
         }
 
         return problem;

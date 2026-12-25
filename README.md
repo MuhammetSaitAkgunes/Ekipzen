@@ -148,6 +148,20 @@ Veritabanı bağlantısı istek sürerken koparsa da yanıt 503'tür; hatalı so
 `GET /api/firmalar` kişinin girebildiği firmaları ada göre sıralı verir. O an açılamayan ya da 5 saniyede
 yanıt vermeyen firma `available: false` ile listede kalır, nedeni günlüktedir.
 
+### Personel
+
+| İstek (`/api/firmalar/{firmaId}/personel` altında) | Yaptığı |
+|---|---|
+| `POST /ara` | Sayfalı liste. `search` adın parçaları ya da TC'nin 11 hanesi, `status` `Active` / `Left` |
+| `GET /{personelId}` | Kart: `id`, `version`, `employee` |
+| `POST /` | Ekler. `requestId` form başına üretilir; yanıt ulaşmazsa aynı numarayla yinelenir, ikinci kart açılmaz |
+| `PUT /{personelId}` | Düzeltir. `version` okunan karttakidir; kart arada değiştiyse 409 |
+
+409 yanıtındaki `code`: `national_id_in_use` (bu TC kayıtlı), `already_submitted` (aynı `requestId` başka içerikle),
+`record_changed` (kart değişmiş). `recordId` ilgili karttır. Silme yoktur; ayrılana `terminationDate` yazılır.
+
+TC ve IBAN veritabanında şifrelidir ve aşağıdaki Data Protection anahtarlarıyla açılır.
+
 ## Üretim ayarları
 
 Eksik ya da güvensiz ayarla uygulama açılmaz; hata yalnız ayarın adını söyler. Kurallar
@@ -164,8 +178,8 @@ Eksik ya da güvensiz ayarla uygulama açılmaz; hata yalnız ayarın adını s�
 | `Operator:Key` | İsteğe bağlı, en az 32 rastgele karakter. Yoksa firma kurulumu ve erişim açma kapalıdır |
 
 Anahtar klasörü ve sertifika yedeklenir, eski anahtar silinmez: kaybolurlarsa gönderilmiş davetler
-açılmaz, doğrulama uygulamalarının anahtarı okunamaz (operatörün herkesi sıfırlaması gerekir), ileride şifrelenecek
-veri de kaybolur.
+açılmaz, doğrulama uygulamalarının anahtarı okunamaz (operatörün herkesi sıfırlaması gerekir), kayıtlı TC ve IBAN'lar
+bir daha açılamaz. Yedekten dönen veritabanı da ancak o günkü anahtarlarla okunur.
 
 ## Platform veritabanı
 

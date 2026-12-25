@@ -1,0 +1,125 @@
+using Ekipzen.Application;
+using Ekipzen.Application.Features.Personnel;
+using FluentAssertions;
+using FluentValidation;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Ekipzen.Tests.Unit.Personel;
+
+/// <summary>Kartın kuralları. Numaralar uydurmadır, yalnız sağlama kuralına uyarlar.</summary>
+public sealed class PersonelKartiTests
+{
+    private static readonly EmployeeCard Gecerli = new()
+    {
+        FirstName = "Ayşe",
+        LastName = "Yılmaz",
+        HireDate = new DateOnly(2026, 1, 5),
+    };
+
+    private readonly IValidator<EmployeeCard> _kurallar;
+
+    public PersonelKartiTests()
+    {
+        var servisler = new ServiceCollection().AddApplication();
+        servisler.AddSingleton<TimeProvider>(new SabitSaat());
+        _kurallar = servisler.BuildServiceProvider().GetRequiredService<IValidator<EmployeeCard>>();
+    }
+
+    [Theory]
+    [InlineData("11111111110", true)]
+    [InlineData("10000000146", true)]
+    [InlineData("99999999990", true)]
+    [InlineData("11111111111", false)]
+    [InlineData("10000000164", false)]
+    [InlineData("01111111110", false)]
+    [InlineData("1111111111", false)]
+    [InlineData("111111111100", false)]
+    [InlineData("1111111111a", false)]
+    [InlineData("١١١١١١١١١١٠", false)]
+    public void TcKimlikNumarasi_SaglamasiylaDenetlenir(string numara, bool gecerli) =>
+        IdentityNumbers.IsNationalId(numara).Should().Be(gecerli);
+
+    [Theory]
+    [InlineData("TR330006100519786457841326", true)]
+    [InlineData("TR330006100519786457841327", false)]
+    [InlineData("TR33000610051978645784132", false)]
+    [InlineData("DE330006100519786457841326", false)]
+    [InlineData("TR33000610051978645784132X", false)]
+    public void Iban_SaglamasiylaDenetlenir(string iban, bool gecerli) =>
+        IdentityNumbers.IsTurkishIban(iban).Should().Be(gecerli);
+
+    [Fact]
+    public void YalnizAdSoyadVeGirisTarihi_Yeter() => Hatalar(Gecerli).Should().BeEmpty();
+
+    [Fact]
+    public void BosKart_ZorunluAlanlariTurkceSoyler() =>
+        _kurallar.Validate(new EmployeeCard()).Errors.Select(h => h.ErrorMessage).Should().Equal(
+            "'Ad' boş olmamalı.", "'Soyad' boş olmamalı.", "İşe giriş tarihi yazılmalı.");
+
+    [Fact]
+    public void HataliAlanlar_KendiAdiylaReddedilir()
+    {
+        Hatalar(Gecerli with { NationalId = "12345678901" }).Should().Equal(nameof(EmployeeCard.NationalId));
+        Hatalar(Gecerli with { Iban = "TR00" }).Should().Equal(nameof(EmployeeCard.Iban));
+        Hatalar(Gecerli with { Phone = "yok" }).Should().Equal(nameof(EmployeeCard.Phone));
+        Hatalar(Gecerli with { Email = "ayse" }).Should().Equal(nameof(EmployeeCard.Email));
+        Hatalar(Gecerli with { OccupationCode = "2411" }).Should().Equal(nameof(EmployeeCard.OccupationCode));
+        Hatalar(Gecerli with { BirthDate = SabitSaat.Bugun }).Should().Equal(nameof(EmployeeCard.BirthDate));
+        Hatalar(Gecerli with { FirstName = new string('a', 101) }).Should().Equal(nameof(EmployeeCard.FirstName));
+    }
+
+    [Fact]
+    public void Tarihler_GirisIleriOlabilir_AyrilisOlamaz()
+    {
+        Hatalar(Gecerli with { HireDate = SabitSaat.Bugun.AddDays(1) }).Should().BeEmpty();
+        Hatalar(Gecerli with { HireDate = SabitSaat.Bugun.AddYears(2) }).Should().Equal(nameof(EmployeeCard.HireDate));
+
+        Hatalar(Gecerli with { TerminationDate = SabitSaat.Bugun }).Should().BeEmpty();
+        Hatalar(Gecerli with { TerminationDate = SabitSaat.Bugun.AddDays(1) })
+            .Should().Equal(nameof(EmployeeCard.TerminationDate));
+        Hatalar(Gecerli with { TerminationDate = new DateOnly(2026, 1, 4) })
+            .Should().Equal(nameof(EmployeeCard.TerminationDate));
+    }
+
+    /// <summary>Biçimi farklı yazılmış aynı kart aynı sayılır; tekrar gönderim bununla tanınır.</summary>
+    [Fact]
+    public void Metinler_TekBicimeGetirilir()
+    {
+        var kart = Gecerli with
+        {
+            FirstName = "  Ays\u0327e   Nur ",
+            NationalId = "111 111 111 10",
+            Iban = "tr33 0006 1005 1978 6457 8413 26",
+            Phone = " ",
+        };
+
+        kart.Should().Be(Gecerli with
+        {
+            FirstName = "Ayşe Nur",
+            NationalId = "11111111110",
+            Iban = "TR330006100519786457841326",
+        });
+    }
+
+    /// <summary>Record'un üretilen metni bütün alanları yazardı.</summary>
+    [Fact]
+    public void KartinVeAramaninMetni_DegerTasimaz()
+    {
+        var kart = Gecerli with { NationalId = "11111111110", Iban = "TR330006100519786457841326" };
+
+        new CreateEmployeeCommand(Guid.NewGuid(), kart).ToString().Should().NotContain("1111").And.NotContain("TR33");
+        new EmployeeDto(1, [], kart).ToString().Should().NotContain("1111").And.NotContain("TR33");
+        new SearchEmployeesQuery { Search = "11111111110" }.ToString().Should().NotContain("1111");
+    }
+
+    private IEnumerable<string> Hatalar(EmployeeCard kart) =>
+        _kurallar.Validate(kart).Errors.Select(h => h.PropertyName).Distinct();
+
+    /// <summary>UTC'de 24 Aralık akşamı, Türkiye'de 25 Aralık.</summary>
+    private sealed class SabitSaat : TimeProvider
+    {
+        public static readonly DateOnly Bugun = new(2026, 12, 25);
+
+        public override DateTimeOffset GetUtcNow() => new(2026, 12, 24, 22, 0, 0, TimeSpan.Zero);
+    }
+}

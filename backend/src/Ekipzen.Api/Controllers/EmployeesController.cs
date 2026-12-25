@@ -1,0 +1,48 @@
+using Ekipzen.Api.Hosting;
+using Ekipzen.Application.Common;
+using Ekipzen.Application.Features.Personnel;
+using MediatR;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Ekipzen.Api.Controllers;
+
+/// <summary>Adresteki firmanın personeli. Firma yetkilisi de müşavir de ekler ve düzeltir; silme yoktur.</summary>
+[ApiController]
+[Route(TenantRoute.Prefix + "/personel")]
+[ProducesResponseType(StatusCodes.Status401Unauthorized)]
+[ProducesResponseType(StatusCodes.Status404NotFound)]
+[ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
+public sealed class EmployeesController(ISender sender) : ControllerBase
+{
+    /// <summary>Sayfalı liste ve arama.</summary>
+    /// <remarks>GET değildir: adres, barındırıcının erişim günlüğüne yazılır; aranan ad ya da TC oraya düşmemeli.</remarks>
+    [HttpPost("ara")]
+    [ProducesResponseType<PagedResult<EmployeeListItemDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public Task<PagedResult<EmployeeListItemDto>> Search(
+        SearchEmployeesQuery query, CancellationToken cancellationToken) => sender.Send(query, cancellationToken);
+
+    [HttpGet("{personelId:int}")]
+    [ProducesResponseType<EmployeeDto>(StatusCodes.Status200OK)]
+    public Task<EmployeeDto> Get(int personelId, CancellationToken cancellationToken) =>
+        sender.Send(new GetEmployeeQuery(personelId), cancellationToken);
+
+    /// <summary>Yanıt ulaşmazsa aynı <c>requestId</c> ile yinelenir; ikinci bir personel açılmaz.</summary>
+    [HttpPost]
+    [ProducesResponseType<EmployeeDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public Task<EmployeeDto> Create(CreateEmployeeCommand command, CancellationToken cancellationToken) =>
+        sender.Send(command, cancellationToken);
+
+    [HttpPut("{personelId:int}")]
+    [ProducesResponseType<EmployeeDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public Task<EmployeeDto> Update(
+        int personelId, UpdateEmployeeRequest request, CancellationToken cancellationToken) =>
+        sender.Send(new UpdateEmployeeCommand(personelId, request.Version, request.Employee), cancellationToken);
+}
+
+/// <param name="Version">Kart okunurken gelen değer.</param>
+public sealed record UpdateEmployeeRequest(byte[] Version, EmployeeCard Employee);

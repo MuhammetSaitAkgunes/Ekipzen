@@ -1,3 +1,4 @@
+using Ekipzen.Application.Common;
 using Ekipzen.Domain.Platform;
 using FluentValidation;
 using MediatR;
@@ -16,8 +17,6 @@ public sealed record GrantAccessResult(bool AccessOpened, bool InvitationSent);
 
 public sealed class GrantAccessCommandValidator : AbstractValidator<GrantAccessCommand>
 {
-    private static readonly TimeSpan TurkeyOffset = TimeSpan.FromHours(3);
-
     public GrantAccessCommandValidator(TimeProvider clock)
     {
         RuleFor(x => x.Name).NotEmpty().MaximumLength(128);
@@ -37,13 +36,9 @@ public sealed class GrantAccessCommandValidator : AbstractValidator<GrantAccessC
                 .MaximumLength(200);
             RuleFor(x => x.ConsentDate)
                 .Must(date => date.GetValueOrDefault() != default).WithMessage("Firmanın onay tarihi yazılmalı.")
-                .Must(date => date is null || date <= Today(clock)).WithMessage("Onay tarihi ileride olamaz.");
+                .Must(date => date is null || date <= clock.TodayInTurkey()).WithMessage("Onay tarihi ileride olamaz.");
         });
     }
-
-    /// <summary>Sunucu UTC'de çalışır; gece yarısından sonra bugünün onayı ileride sayılmasın.</summary>
-    private static DateOnly Today(TimeProvider clock) =>
-        DateOnly.FromDateTime(clock.GetUtcNow().ToOffset(TurkeyOffset).DateTime);
 }
 
 public sealed class GrantAccessCommandHandler(IAccessManager accesses)

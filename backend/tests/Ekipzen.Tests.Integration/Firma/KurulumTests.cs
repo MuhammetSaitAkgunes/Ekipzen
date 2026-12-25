@@ -18,7 +18,18 @@ namespace Ekipzen.Tests.Integration.Firma;
 public sealed class KurulumTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFiksturu>
 {
     private const string DamgaSil = "EXEC sys.sp_dropextendedproperty N'Ekipzen.DatabaseStamp';";
-    private const string TablolariSil = "DROP TABLE __EFMigrationsHistory;";
+
+    /// <summary>Migration'ların açtığı bütün tablolar; yeni tablo için değişmez.</summary>
+    private const string UrunTablolariniSil =
+        """
+        DECLARE @sil nvarchar(max) = N'';
+        SELECT @sil += N'ALTER TABLE ' + QUOTENAME(OBJECT_NAME(parent_object_id)) + N' DROP CONSTRAINT ' + QUOTENAME(name) + N';'
+        FROM sys.foreign_keys;
+        SELECT @sil += N'DROP TABLE ' + QUOTENAME(name) + N';' FROM sys.tables WHERE name <> N'__EFMigrationsHistory';
+        EXEC sys.sp_executesql @sil;
+        """;
+
+    private const string TablolariSil = UrunTablolariniSil + "DROP TABLE __EFMigrationsHistory;";
 
     [Fact]
     public async Task BosVeritabani_Kurulur_FirmaAcilir_VeYetkiliDavetleGirer()
@@ -155,7 +166,7 @@ public sealed class KurulumTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFik
     [Theory]
     [InlineData("kayıt yazıldı", DamgaSil + TablolariSil)]
     [InlineData("damga yazıldı", TablolariSil)]
-    [InlineData("tablolar yarım", "DELETE __EFMigrationsHistory;")]
+    [InlineData("tablolar yarım", UrunTablolariniSil + "DELETE __EFMigrationsHistory;")]
     [InlineData("davet gitmedi", "SELECT 1;")]
     public async Task YarimKurulum_AyniIstekleSurer(string kesilenAn, string geriAl)
     {
