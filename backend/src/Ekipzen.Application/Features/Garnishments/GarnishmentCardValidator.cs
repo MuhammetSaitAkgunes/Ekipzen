@@ -25,9 +25,9 @@ public sealed class GarnishmentCardValidator : AbstractValidator<GarnishmentCard
 
     private void LetterRules(TimeProvider clock)
     {
-        RuleFor(x => x.Office).NotEmpty().MaximumLength(200).WithName("İcra dairesi ya da kurum");
-        RuleFor(x => x.FileNumber).NotEmpty().MaximumLength(50).WithName("Dosya no");
-        RuleFor(x => x.Creditor).MaximumLength(200).WithName("Alacaklı");
+        RuleFor(x => x.Office).NotEmpty().MaximumLength(200).MustBeReadable().WithName("İcra dairesi ya da kurum");
+        RuleFor(x => x.FileNumber).NotEmpty().MaximumLength(50).MustBeReadable().WithName("Dosya no");
+        RuleFor(x => x.Creditor).MaximumLength(200).MustBeReadable().WithName("Alacaklı");
         RuleFor(x => x.ServedOn)
             .NotNull().WithMessage("Tebliğ tarihi yazılmalı.")
             .Must(date => date is null || (date >= Earliest && date <= clock.TodayInTurkey()))

@@ -40,6 +40,9 @@ public sealed class IcraKartiTests
     [InlineData("%12.05", "241/2000")]
     [InlineData("%100", "1/1")]
     [InlineData("1/3", "1/3")]
+    [InlineData("%33,33", "3333/10000")]
+    [InlineData("%8,33", "833/10000")]
+    [InlineData("%0,01", "1/10000")]
     [InlineData("25", null)]
     [InlineData("0/4", null)]
     [InlineData("1/0", null)]
@@ -71,6 +74,11 @@ public sealed class IcraKartiTests
             .Should().Equal(nameof(GarnishmentCard.DebtAmount));
         Hatalar(Gecerli with { DebtAmount = null, DeductionType = DeductionType.Alimony }).Should().BeEmpty();
     }
+
+    [Fact]
+    public void OkunamayanKarakter_AlaninAdiylaReddedilir() =>
+        Hatalar(Gecerli with { Office = "D\uFFFE", FileNumber = "1\u0000", Creditor = "\uFFFD" }).Should().Equal(
+            nameof(GarnishmentCard.Office), nameof(GarnishmentCard.FileNumber), nameof(GarnishmentCard.Creditor));
 
     [Fact]
     public void Kesinti_OranSabitTutarYaDaIkisi()

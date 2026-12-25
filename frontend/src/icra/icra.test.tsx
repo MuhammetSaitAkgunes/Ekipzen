@@ -132,6 +132,42 @@ test("yazı kayıtla birlikte arşive yüklenir; kayıt reddedilirse dosya ikinc
   expect(server.sent(`PUT ${ROOT}/1`)).toMatchObject([{ body: { garnishment: { documentId: "31" } } }, { body: { garnishment: { documentId: "31" } } }]);
 });
 
+test("seçilen dosyadan vazgeçilirse unutulur", async () => {
+  const server = serverWith({ [`GET ${ROOT}`]: { body: [file(1)] } });
+  const { user, section } = openPage();
+  await user.click(await (await section()).findByRole("button", { name: "Düzelt: 2026/1" }));
+  const choice = screen.getByLabelText("İcra yazısı");
+  await user.selectOptions(choice, "Yeni dosya yükle");
+  await user.upload(screen.getByLabelText("Yazının dosyası"), new File(["%PDF-"], "yanlis.pdf", { type: "application/pdf" }));
+  await user.selectOptions(choice, "Bağlı değil");
+  await user.selectOptions(choice, "Yeni dosya yükle");
+  await user.click(screen.getByRole("button", { name: "Kaydet" }));
+
+  expect(await screen.findByText("Dosyayı seçin.")).toBeInTheDocument();
+  expect(server.sent(`POST ${DOCUMENTS}`)).toEqual([]);
+});
+
+test("yazı yüklenip liste tazelenemezse seçim yine yüklenen yazıyı gösterir", async () => {
+  let uploaded = false;
+  serverWith({
+    [`GET ${ROOT}`]: { body: [file(1)] },
+    [`GET ${DOCUMENTS}`]: () => (uploaded ? problem(400, "Olmadı.") : { body: [] }),
+    [`POST ${DOCUMENTS}`]: () => {
+      uploaded = true;
+      return { body: letter(31) };
+    },
+    [`PUT ${ROOT}/1`]: problem(400, "Doğrulama hatası.", { errors: { "Garnishment.Rate": ["Oranı yazın."] } }),
+  });
+  const { user, section } = openPage();
+  await user.click(await (await section()).findByRole("button", { name: "Düzelt: 2026/1" }));
+  await user.selectOptions(screen.getByLabelText("İcra yazısı"), "Yeni dosya yükle");
+  await user.upload(screen.getByLabelText("Yazının dosyası"), new File(["%PDF-"], "yazi.pdf", { type: "application/pdf" }));
+  await user.click(screen.getByRole("button", { name: "Kaydet" }));
+  await screen.findByText("Oranı yazın.");
+
+  expect(screen.getByLabelText("İcra yazısı")).toHaveDisplayValue("Yüklenen yazı");
+});
+
 test("yanıtı gelmeyen yükleme aynı numarayla yinelenir", async () => {
   let reachable = false;
   const server = serverWith({

@@ -181,16 +181,22 @@ public sealed class GarnishmentStore(TenantDbContext db, ICurrentUser user, Time
     private async Task<GarnishmentDto?> FindSubmittedAsync(
         int employeeId, Guid requestId, GarnishmentCard card, CancellationToken cancellationToken)
     {
-        var garnishment = await Of(employeeId).AsNoTracking()
+        // Bütün firmada aranır: numara firmada tektir, başka bir personele gelen aynı gönderim de tanınmalı.
+        var garnishment = await db.Set<Garnishment>().AsNoTracking()
             .FirstOrDefaultAsync(g => g.CreationRequestId == requestId, cancellationToken);
-        if (garnishment is null || GarnishmentCardMapper.Read(garnishment) == card)
+        if (garnishment is null)
         {
-            return garnishment is null ? null : ToDto(garnishment);
+            return null;
+        }
+
+        if (garnishment.EmployeeId == employeeId && GarnishmentCardMapper.Read(garnishment) == card)
+        {
+            return ToDto(garnishment);
         }
 
         // Sessizce ilkini dönmek, kişinin sonradan yaptığı düzeltmeyi kaydedilmiş gösterirdi.
         throw new ConflictException(
-            "Bu form daha önce kaydedildi. Son değişiklikleriniz kaydedilmedi, listedeki kaydı düzeltin.",
+            "Bu form daha önce kaydedildi. Son değişiklikleriniz kaydedilmedi, var olan kaydı düzeltin.",
             ErrorCodes.AlreadySubmitted,
             garnishment.Id);
     }

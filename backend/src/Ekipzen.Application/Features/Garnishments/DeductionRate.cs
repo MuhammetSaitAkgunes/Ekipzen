@@ -52,7 +52,10 @@ public readonly partial record struct DeductionRate(int Numerator, int Denominat
     private static int Number(Match match, string group) =>
         int.Parse(match.Groups[group].ValueSpan, CultureInfo.InvariantCulture);
 
-    /// <remarks>Yalın "25" kabul edilmez: 1/25 mi yüzde 25 mi olduğu belli değildir.</remarks>
-    [GeneratedRegex(@"^\s*(?:(?<top>[0-9]{1,4})\s*/\s*(?<bottom>[0-9]{1,4})|%\s*(?<whole>[0-9]{1,3})(?:[.,](?<decimals>[0-9]{1,2}))?)\s*$")]
+    /// <remarks>
+    /// Yalın "25" kabul edilmez: 1/25 mi yüzde 25 mi olduğu belli değildir. Payda beş hanelidir: %33,33 kesre
+    /// çevrilince 3333/10000 olur ve bu biçimiyle yeniden okunur.
+    /// </remarks>
+    [GeneratedRegex(@"^\s*(?:(?<top>[0-9]{1,4})\s*/\s*(?<bottom>[0-9]{1,5})|%\s*(?<whole>[0-9]{1,3})(?:[.,](?<decimals>[0-9]{1,2}))?)\s*$")]
     private static partial Regex Pattern();
 }

@@ -59,6 +59,8 @@ export function GarnishmentForm({ folder, letters, initial, save, onSaved, onLea
     autoComplete: "off",
     onChange: (event: { target: { value: string } }) => {
       const { value } = event.target;
+      // Dosya kutusu kapanıp açılınca boş görünür; önceki seçim de unutulmalı.
+      if (name === "documentId") setLetter(undefined);
       setValues((current): Values => ({ ...current, [name]: value }));
     },
   });
@@ -83,7 +85,7 @@ export function GarnishmentForm({ folder, letters, initial, save, onSaved, onLea
         <SelectField label="İcra yazısı" {...bind("documentId")}>
           <option value="">Bağlı değil</option>
           <option value={NEW_FILE}>Yeni dosya yükle</option>
-          <LetterOptions letters={letters} linked={initial?.documentId ?? null} />
+          <LetterOptions letters={letters} linked={String(initial?.documentId ?? "")} selected={values.documentId} />
         </SelectField>
         {values.documentId === NEW_FILE && (
           <Field label="Yazının dosyası" type="file" accept={ACCEPTED_FILES} hint="PDF, JPG, PNG ya da Word (.docx), en çok 10 MB. Belgeler bölümüne de eklenir." error={fieldError(error, "File")} onChange={({ target: { files } }) => setLetter(files?.[0] && { file: files[0], requestId: crypto.randomUUID() })} />
@@ -99,13 +101,18 @@ export function GarnishmentForm({ folder, letters, initial, save, onSaved, onLea
   );
 }
 
-/** Geri çekilen yazı yeniden seçilemez; zaten bağlıysa bağ, kişi değiştirmedikçe görünür kalır. */
-function LetterOptions({ letters, linked }: { letters: EmployeeDocument[]; linked: number | null }) {
+/**
+ * Geri çekilen yazı yeniden seçilemez; zaten bağlıysa seçenek olarak kalır. Az önce yüklenen yazı, liste
+ * tazelenemese de görünür: kutu, kayda gideni göstermeli.
+ */
+function LetterOptions({ letters, linked, selected }: { letters: EmployeeDocument[]; linked: string; selected: string }) {
   const active = letters.filter(({ withdrawal }) => !withdrawal);
+  const isUnlisted = (id: string) => id !== "" && id !== NEW_FILE && !active.some((letter) => String(letter.id) === id);
   return (
     <>
       {active.map(({ id, fileName }) => <option key={id} value={id}>{fileName}</option>)}
-      {linked !== null && !active.some(({ id }) => id === linked) && <option value={linked}>Bağlı yazı</option>}
+      {isUnlisted(linked) && <option value={linked}>Bağlı yazı</option>}
+      {selected !== linked && isUnlisted(selected) && <option value={selected}>Yüklenen yazı</option>}
     </>
   );
 }

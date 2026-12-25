@@ -198,6 +198,29 @@ public sealed class IcraTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFikstu
         (await dosyalar.ListeleAsync()).Should().ContainSingle().Which.Garnishment.Should().Be(Takip);
     }
 
+    [Fact]
+    public async Task AyniGonderim_BaskaPersoneleGelirse_Reddedilir()
+    {
+        var dosyalar = await DosyalarAsync();
+        var gonderim = Guid.NewGuid();
+        await KayitAsync(await dosyalar.EkleDeneAsync(Takip, gonderim));
+        var komsu = await PersonelEkleAsync(dosyalar);
+
+        var sorun = await SorunAsync(await komsu.EkleDeneAsync(Takip, gonderim));
+
+        (sorun.Status, sorun.Code).Should().Be((409, "already_submitted"));
+        (await komsu.ListeleAsync()).Should().BeEmpty();
+    }
+
+    /// <summary>Paydası sadeleşmeyen yüzde veritabanı kısıtından da geçer ve aynı okunur.</summary>
+    [Fact]
+    public async Task SadelesmeyenYuzde_KaydedilirVeAyniOkunur()
+    {
+        var kayit = await (await OrtakDosyalarAsync()).EkleAsync(Takip with { FileNumber = "yüzde", Rate = "%33,33" });
+
+        kayit.Garnishment.Rate.Should().Be("3333/10000");
+    }
+
     /// <summary>Aynı yazıyı iki kişi ayrı ayrı girer.</summary>
     [Fact]
     public async Task AyniDosya_AyniPersoneleIkinciKezGirilemez()
