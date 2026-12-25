@@ -35,6 +35,7 @@
 .ez-badge--neutral { background: var(--ez-surface-2); color: var(--ez-text-2); }
 .ez-badge--success { background: var(--ez-success-soft); color: var(--ez-success); }
 .ez-badge--warning { background: var(--ez-warning-soft); color: var(--ez-warning); }
+.ez-badge--danger { background: var(--ez-danger-soft); color: var(--ez-danger); }
 
 .ez-logo { display: inline-flex; align-items: center; gap: 0.625rem; }
 .ez-logo__bg { fill: var(--indigo-700); }

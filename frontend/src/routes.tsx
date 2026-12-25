@@ -13,6 +13,7 @@ import { EditEmployeePage } from "./personel/EditEmployeePage";
 import { EmployeePage } from "./personel/EmployeePage";
 import { EmployeesPage } from "./personel/EmployeesPage";
 import { NewEmployeePage } from "./personel/NewEmployeePage";
+import { ExpiringDocumentsPage } from "./sureler/ExpiringDocumentsPage";
 import { Button, ButtonLink } from "./ui/Button";
 import { Message } from "./ui/Message";
 
@@ -41,6 +42,7 @@ export const routes: RouteObject[] = [
             element: <RequireTwoFactor />,
             children: [
               { path: paths.home, element: <CompaniesPage /> },
+              { path: paths.expiringDocuments, element: <ExpiringDocumentsPage /> },
               {
                 path: "/app/f/:companyId",
                 element: <CompanyFrame />,

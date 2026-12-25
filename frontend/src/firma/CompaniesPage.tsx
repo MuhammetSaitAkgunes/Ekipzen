@@ -2,7 +2,7 @@ import { Link, Navigate } from "react-router";
 import { roleLabels, useCompanies, type CompanyListItem } from "../api/companies";
 import { paths } from "../paths";
 import { Badge } from "../ui/Badge";
-import { Button } from "../ui/Button";
+import { Button, ButtonLink } from "../ui/Button";
 import { Loaded } from "../ui/Loaded";
 import { Message } from "../ui/Message";
 import { AppBar } from "./AppBar";
@@ -38,7 +38,10 @@ function Companies({ items, busy, onRetry }: CompaniesProps) {
 
   return (
     <>
-      <h1>Firmalarım</h1>
+      <div className="ez-head">
+        <h1>Firmalarım</h1>
+        <div className="ez-head__actions"><ButtonLink variant="secondary" to={paths.expiringDocuments}>Belge süreleri</ButtonLink></div>
+      </div>
       <div className="ez-table-wrap">
         <table className="ez-table">
           <thead>

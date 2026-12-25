@@ -9,6 +9,7 @@ export const paths = {
   forgotPassword: "/parolami-unuttum",
   resetPassword: "/parola-sifirla",
   home: "/app",
+  expiringDocuments: "/app/belge-sureleri",
   twoFactorSetup: "/app/iki-adimli-giris",
   company: (id: number) => `/app/f/${id}`,
   employees: (companyId: number) => `/app/f/${companyId}/personel`,
