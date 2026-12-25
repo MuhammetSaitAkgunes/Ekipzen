@@ -3,10 +3,12 @@ using Ekipzen.Application.Common.Email;
 using Ekipzen.Application.Features.Access;
 using Ekipzen.Application.Features.Auth;
 using Ekipzen.Application.Features.Personnel;
+using Ekipzen.Application.Features.Personnel.Import;
 using Ekipzen.Application.Features.Tenancy;
 using Ekipzen.Infrastructure.Email;
 using Ekipzen.Infrastructure.Identity;
 using Ekipzen.Infrastructure.Personnel;
+using Ekipzen.Infrastructure.Personnel.Import;
 using Ekipzen.Infrastructure.Platform;
 using Ekipzen.Infrastructure.Tenancy;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -70,6 +72,8 @@ public static class DependencyInjection
         services.AddScoped<NationalIdHasher>();
         services.AddScoped<EmployeeCardMapper>();
         services.AddScoped<IEmployeeStore, EmployeeStore>();
+        services.AddScoped<IEmployeeImportStore, EmployeeImportStore>();
+        services.AddSingleton<ISpreadsheetReader, ExcelFileReader>();
     }
 
     private static void AddIdentity(IServiceCollection services)

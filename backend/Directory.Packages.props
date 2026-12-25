@@ -20,7 +20,6 @@
   <ItemGroup Label="Uygulama">
     <PackageVersion Include="MediatR" Version="[12.4.1,13.0.0)" />
     <PackageVersion Include="FluentValidation.DependencyInjectionExtensions" Version="11.11.0" />
-    <PackageVersion Include="ClosedXML" Version="0.104.2" />
   </ItemGroup>
 
   <ItemGroup Label="EF Core / Identity">
@@ -31,6 +30,12 @@
     <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="10.0.16" />
     <!-- Dolaylı bağımlılık (IdentityModel 10.0.2 ister). 10.0.16: GHSA-jhxf-6qff-p2jg yaması, düşürmeyin. -->
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+  </ItemGroup>
+
+  <ItemGroup Label="Excel">
+    <!-- İkisi de MIT. Uygulama yalnız okur (ExcelDataReader); ClosedXML testlerde dosya üretir. -->
+    <PackageVersion Include="ExcelDataReader" Version="3.9.0" />
+    <PackageVersion Include="ClosedXML" Version="0.104.2" />
   </ItemGroup>
 
   <ItemGroup Label="E-posta">
