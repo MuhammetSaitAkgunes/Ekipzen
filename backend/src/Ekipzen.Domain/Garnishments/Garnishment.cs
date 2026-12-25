@@ -27,6 +27,11 @@ public sealed class Garnishment : ITenantScoped
 
     public string? Creditor { get; set; }
 
+    /// <summary>
+    /// Yazının özlük arşivindeki kaydı; dosya burada saklanmaz. Belge sonradan geri çekilirse bağ kalır, dosya açılmaz.
+    /// </summary>
+    public int? DocumentId { get; set; }
+
     /// <summary>Yazının işverene tebliğ edildiği gün.</summary>
     public DateOnly ServedOn { get; set; }
 

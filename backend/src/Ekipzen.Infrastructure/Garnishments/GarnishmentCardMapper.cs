@@ -15,6 +15,7 @@ internal static class GarnishmentCardMapper
         garnishment.Office = card.Office!;
         garnishment.FileNumber = card.FileNumber!;
         garnishment.Creditor = card.Creditor;
+        garnishment.DocumentId = card.DocumentId;
         garnishment.ServedOn = card.ServedOn!.Value;
         garnishment.DeductionType = card.DeductionType!.Value;
         garnishment.DebtAmount = card.DebtAmount;
@@ -30,6 +31,7 @@ internal static class GarnishmentCardMapper
         Office = garnishment.Office,
         FileNumber = garnishment.FileNumber,
         Creditor = garnishment.Creditor,
+        DocumentId = garnishment.DocumentId,
         ServedOn = garnishment.ServedOn,
         DeductionType = garnishment.DeductionType,
         DebtAmount = garnishment.DebtAmount,

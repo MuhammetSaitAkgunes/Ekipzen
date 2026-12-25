@@ -1,3 +1,4 @@
+using Ekipzen.Domain.Documents;
 using Ekipzen.Domain.Garnishments;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -36,6 +37,7 @@ internal sealed class GarnishmentConfiguration : IEntityTypeConfiguration<Garnis
         garnishment.Property(g => g.Version).IsRowVersion();
 
         garnishment.HasOne(g => g.Employee).WithMany().HasForeignKey(g => g.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+        garnishment.HasOne<EmployeeDocument>().WithMany().HasForeignKey(g => g.DocumentId).OnDelete(DeleteBehavior.Restrict);
 
         garnishment.HasIndex(g => new { g.TenantId, g.CreationRequestId }).IsUnique();
         garnishment.HasIndex(g => new { g.EmployeeId, g.SortOrder })

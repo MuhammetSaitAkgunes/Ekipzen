@@ -1,6 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { fakeServer, person, problem, sessionOf } from "../test/server";
-import { ApiError, apiFetch } from "./client";
+import { ApiError, apiDownload, apiFetch } from "./client";
 import { clearSession, getSession, startSession } from "./session";
 
 const ayse = person("ayse");
@@ -133,4 +133,43 @@ test("sunucu kurulum isterse oturum kurulmamış sayılır", async () => {
 
   await expect(apiFetch("/firmalar")).rejects.toMatchObject({ status: 403 });
   expect(getSession()?.user.twoFactorEnabled).toBe(false);
+});
+
+test("dosyalı form olduğu gibi gider, türünü tarayıcı yazar", async () => {
+  const server = fakeServer({ "POST /yukle": onlyFor(second.accessToken), "POST /auth/refresh": { body: second } });
+  const form = new FormData();
+  form.set("dosya", new File(["icerik"], "deneme.pdf"));
+
+  await apiFetch("/yukle", { method: "POST", body: form });
+
+  const uploads = server.sent("POST /yukle");
+  expect(uploads.map((call) => call.body)).toEqual([form, form]);
+  const headers = vi.mocked(fetch).mock.calls.map(([, init]) => new Headers(init?.headers).get("Content-Type"));
+  expect(headers).toEqual([null, "application/json", null]);
+});
+
+test("dosya oturumla iner, süresi dolan token yenilenir", async () => {
+  const file = new Blob(["icerik"], { type: "application/pdf" });
+  fakeServer({
+    "GET /dosya": ({ token }) => (token === second.accessToken ? { body: file } : problem(401, "Yetkisiz")),
+    "POST /auth/refresh": { body: second },
+  });
+
+  const downloaded = await apiDownload("/dosya");
+
+  expect(downloaded.type).toBe("application/pdf");
+  expect(downloaded.size).toBe(file.size);
+});
+
+test("inmeyen dosyada sunucunun açıklaması okunur", async () => {
+  fakeServer({ "GET /dosya": problem(404, "Belge bulunamadı.") });
+
+  await expect(apiDownload("/dosya")).rejects.toMatchObject({ status: 404, message: "Belge bulunamadı." });
+});
+
+test("yarıda kesilen indirme, ulaşılamayan sunucu sayılır", async () => {
+  const cut = new ReadableStream({ start: (stream) => stream.error(new TypeError("network error")) });
+  vi.stubGlobal("fetch", async () => new Response(cut));
+
+  await expect(apiDownload("/dosya")).rejects.toMatchObject({ status: 0 });
 });

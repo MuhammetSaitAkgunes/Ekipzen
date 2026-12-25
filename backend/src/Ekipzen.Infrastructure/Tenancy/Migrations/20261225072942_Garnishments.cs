@@ -23,6 +23,7 @@ namespace Ekipzen.Infrastructure.Tenancy.Migrations
                     Office = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: false),
                     FileNumber = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
                     Creditor = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: true),
+                    DocumentId = table.Column<int>(type: "int", nullable: true),
                     ServedOn = table.Column<DateOnly>(type: "date", nullable: false),
                     DeductionType = table.Column<string>(type: "nvarchar(32)", maxLength: 32, nullable: false),
                     DebtAmount = table.Column<decimal>(type: "decimal(18,2)", precision: 18, scale: 2, nullable: true),
@@ -44,12 +45,23 @@ namespace Ekipzen.Infrastructure.Tenancy.Migrations
                     table.CheckConstraint("CK_Garnishments_Closed", "([Status] = N'Closed' AND [ClosedOn] IS NOT NULL AND [SortOrder] IS NULL) OR ([Status] <> N'Closed' AND [ClosedOn] IS NULL AND [SortOrder] IS NOT NULL)");
                     table.CheckConstraint("CK_Garnishments_Rate", "([RateNumerator] IS NULL AND [RateDenominator] IS NULL AND [MonthlyAmount] IS NOT NULL) OR ([RateNumerator] > 0 AND [RateDenominator] IS NOT NULL AND [RateDenominator] >= [RateNumerator])");
                     table.ForeignKey(
+                        name: "FK_Garnishments_EmployeeDocuments_DocumentId",
+                        column: x => x.DocumentId,
+                        principalTable: "EmployeeDocuments",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
                         name: "FK_Garnishments_Employees_EmployeeId",
                         column: x => x.EmployeeId,
                         principalTable: "Employees",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
                 });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Garnishments_DocumentId",
+                table: "Garnishments",
+                column: "DocumentId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Garnishments_EmployeeId_SortOrder",

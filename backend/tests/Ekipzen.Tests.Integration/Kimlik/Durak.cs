@@ -163,3 +163,21 @@ internal sealed class KomutuDegistiren(string parca, string sql) : DbCommandInte
         }
     }
 }
+
+/// <summary>Komutun yazdığı kalıcı olur, hemen ardından sunucu bağlantıyı keser.</summary>
+internal sealed class YazdiktanSonraKoparan(string parca) : DbCommandInterceptor
+{
+    public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+        DbCommand command,
+        CommandEventData eventData,
+        InterceptionResult<DbDataReader> result,
+        CancellationToken cancellationToken = default)
+    {
+        if (command.CommandText.Contains(parca, StringComparison.Ordinal))
+        {
+            command.CommandText += "\nRAISERROR(N'Bağlantı kesildi.', 20, 1) WITH LOG;";
+        }
+
+        return ValueTask.FromResult(result);
+    }
+}

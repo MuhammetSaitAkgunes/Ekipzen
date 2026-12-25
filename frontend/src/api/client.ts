@@ -3,6 +3,7 @@ import { getSession, loadSession, replaceSession, type Session, type User } from
 export type AuthResponse = { accessToken: string; refreshToken: string; user: User };
 
 type Problem = { title?: string; code?: string; recordId?: number; errors?: Record<string, string[]> };
+/** `body` bir `FormData` ise dosyasıyla birlikte olduğu gibi, değilse JSON olarak gider. */
 type RequestOptions = { method?: "GET" | "POST" | "PUT"; body?: unknown; signal?: AbortSignal };
 
 const RENEWAL_LOCK = "ekipzen-renewal";
@@ -34,22 +35,31 @@ export const toSession = ({ accessToken, refreshToken, user }: AuthResponse): Se
   user,
 });
 
+const unreachable = (error: unknown) =>
+  error instanceof Error && error.name === "AbortError"
+    ? error
+    : new ApiError(0, "Sunucuya ulaşılamadı. Bağlantınızı kontrol edip yeniden deneyin.");
+
 const send = async (path: string, { method = "GET", body, signal }: RequestOptions, accessToken?: string) => {
   const headers = new Headers();
-  if (body !== undefined) headers.set("Content-Type", "application/json");
+  const form = body instanceof FormData;
+  // Dosyalı formun türünü, içindeki ayraçla birlikte tarayıcı yazar.
+  if (body !== undefined && !form) headers.set("Content-Type", "application/json");
   if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
   try {
-    return await fetch(`/api${path}`, { method, headers, body: JSON.stringify(body), signal });
+    return await fetch(`/api${path}`, { method, headers, body: form ? body : JSON.stringify(body), signal });
   } catch (error) {
-    if (error instanceof Error && error.name === "AbortError") throw error;
-    throw new ApiError(0, "Sunucuya ulaşılamadı. Bağlantınızı kontrol edip yeniden deneyin.");
+    throw unreachable(error);
   }
 };
 
+const fallbackMessages: Record<number, string> = {
+  413: "Dosya çok büyük.",
+  429: "Çok fazla deneme yapıldı. Bir dakika bekleyip yeniden deneyin.",
+};
+
 const fallbackMessage = (status: number) =>
-  status === 429
-    ? "Çok fazla deneme yapıldı. Bir dakika bekleyip yeniden deneyin."
-    : `İşlem tamamlanamadı (${status}). Biraz sonra yeniden deneyin.`;
+  fallbackMessages[status] ?? `İşlem tamamlanamadı (${status}). Biraz sonra yeniden deneyin.`;
 
 const toError = async (response: Response) => {
   const problem: Problem = await response.json().catch(() => ({}));
@@ -96,7 +106,7 @@ export const anonymousPost = async <T>(path: string, body: unknown) =>
   readAnswer<T>(await send(path, { method: "POST", body }));
 
 /** Oturumla istek. Süresi dolan erişim token'ı yenilenir ve istek bir kez yinelenir. */
-export const apiFetch = async <T>(path: string, options: RequestOptions = {}) => {
+const sendWithSession = async (path: string, options: RequestOptions) => {
   let session = getSession();
   if (!session) throw new ApiError(401, "Oturum sona erdi, yeniden giriş yapın.");
 
@@ -108,16 +118,27 @@ export const apiFetch = async <T>(path: string, options: RequestOptions = {}) =>
       if (response.status === 401) await replaceSession(session.refreshToken, null);
     }
   }
+  if (response.ok) return response;
 
+  const error = await toError(response);
+  if (session && error.code === "two_factor_setup_required") {
+    await replaceSession(session.refreshToken, {
+      ...session,
+      user: { ...session.user, twoFactorEnabled: false },
+    });
+  }
+  throw error;
+};
+
+export const apiFetch = async <T>(path: string, options: RequestOptions = {}) =>
+  readAnswer<T>(await sendWithSession(path, options));
+
+/** Dosya indirir. Bağlantıyla açılamaz: erişim token'ı istek başlığındadır, adrese yazılmaz. */
+export const apiDownload = async (path: string, options: RequestOptions = {}) => {
+  const response = await sendWithSession(path, options);
   try {
-    return await readAnswer<T>(response);
+    return await response.blob();
   } catch (error) {
-    if (session && error instanceof ApiError && error.code === "two_factor_setup_required") {
-      await replaceSession(session.refreshToken, {
-        ...session,
-        user: { ...session.user, twoFactorEnabled: false },
-      });
-    }
-    throw error;
+    throw unreachable(error);
   }
 };

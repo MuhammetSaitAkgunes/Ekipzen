@@ -15,19 +15,22 @@ export const sessionOf = (user: User, no = 1): Session => ({
 
 export const problem = (status: number, title: string, extra: object = {}): Answer => ({ status, body: { title, status, ...extra } });
 
-/** Sunucunun yerini tutar. Anahtar: "GET /firmalar". Tanımsız istek testi düşürecek bir 500 alır. */
+const bodyOf = ({ body }: RequestInit): unknown => (typeof body === "string" ? JSON.parse(body) : (body ?? undefined));
+
+/** Sunucunun yerini tutar. Anahtar: "GET /firmalar". Tanımsız istek testi düşürecek bir 500 alır. Yanıtın gövdesi `Blob` ise dosya döner. */
 export function fakeServer(handlers: Record<string, Handler>) {
   const calls: Call[] = [];
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
     const call: Call = {
       method: init.method ?? "GET",
       path: url.replace(/^\/api/, ""),
-      body: init.body ? JSON.parse(String(init.body)) : undefined,
+      body: bodyOf(init),
       token: new Headers(init.headers).get("Authorization")?.replace("Bearer ", "") ?? null,
     };
     calls.push(call);
     const handler = handlers[`${call.method} ${call.path}`] ?? problem(500, "Tanımsız istek");
     const { status = 200, body } = typeof handler === "function" ? await handler(call) : handler;
+    if (body instanceof Blob) return new Response(await body.arrayBuffer(), { status, headers: { "Content-Type": body.type } });
     return new Response(body === undefined ? null : JSON.stringify(body), { status });
   }));
   return { calls, sent: (key: string) => calls.filter((call) => `${call.method} ${call.path}` === key) };

@@ -1,9 +1,12 @@
 using Ekipzen.Application.Common;
 using Ekipzen.Application.Common.Exceptions;
 using Ekipzen.Application.Features.Garnishments;
+using Ekipzen.Domain.Documents;
 using Ekipzen.Domain.Garnishments;
 using Ekipzen.Domain.Personnel;
 using Ekipzen.Infrastructure.Tenancy;
+using FluentValidation;
+using FluentValidation.Results;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
@@ -119,10 +122,33 @@ public sealed class GarnishmentStore(TenantDbContext db, ICurrentUser user, Time
 
     private async Task WriteAsync(GarnishmentCard card, Garnishment garnishment, CancellationToken cancellationToken)
     {
+        // Bağlı belge sonradan geri çekildiyse kaydın öteki alanları yine düzeltilebilmeli.
+        if (card.DocumentId is { } documentId && documentId != garnishment.DocumentId)
+        {
+            await EnsureLetterAsync(garnishment.EmployeeId, documentId, cancellationToken);
+        }
+
         GarnishmentCardMapper.Write(card, garnishment);
         garnishment.SortOrder = card.Status == GarnishmentStatus.Closed
             ? null
             : garnishment.SortOrder ?? await NextOrderAsync(garnishment.EmployeeId, cancellationToken);
+    }
+
+    /// <summary>Kayda başka bir personelin belgesi, geri çekilmiş ya da başka türden bir belge bağlanamaz.</summary>
+    private async Task EnsureLetterAsync(int employeeId, int documentId, CancellationToken cancellationToken)
+    {
+        var usable = await db.Set<EmployeeDocument>().AnyAsync(
+            d => d.Id == documentId
+                && d.EmployeeId == employeeId
+                && d.TypeCode == GarnishmentCard.LetterDocumentType
+                && d.WithdrawnAtUtc == null,
+            cancellationToken);
+        if (!usable)
+        {
+            throw new ValidationException([new ValidationFailure(
+                $"{nameof(CreateGarnishmentCommand.Garnishment)}.{nameof(GarnishmentCard.DocumentId)}",
+                "Seçilen yazı bu personelin arşivinde yok ya da geri çekilmiş. Başka bir yazı seçin.")]);
+        }
     }
 
     private async Task<int> NextOrderAsync(int employeeId, CancellationToken cancellationToken) =>

@@ -9,12 +9,18 @@ namespace Ekipzen.Application.Features.Garnishments;
 /// </summary>
 public sealed record GarnishmentCard
 {
+    /// <summary>İcra yazısının belge kataloğundaki kodu.</summary>
+    public const string LetterDocumentType = "wage_attachment";
+
     /// <summary>Yazıyı gönderen icra dairesi ya da kurum.</summary>
     public string? Office { get; init => field = InputText.Clean(value); }
 
     public string? FileNumber { get; init => field = InputText.Clean(value); }
 
     public string? Creditor { get; init => field = InputText.Clean(value); }
+
+    /// <summary>Yazının özlük arşivindeki belge numarası (<see cref="LetterDocumentType"/> türünde).</summary>
+    public int? DocumentId { get; init; }
 
     /// <summary>Yazının işverene tebliğ edildiği gün.</summary>
     public DateOnly? ServedOn { get; init; }
