@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
@@ -273,20 +272,17 @@ public sealed class ExcelAktarimiTests(FirmaFiksturu fikstur) : IClassFixture<Fi
             HttpStatusCode.BadRequest, HttpStatusCode.RequestEntityTooLarge);
     }
 
-    /// <summary>Kabul ölçütü: dosya sunucuda kalmaz. Çerçeve büyük dosyayı kendiliğinden geçici klasöre yazardı.</summary>
+    /// <summary>
+    /// Kabul ölçütü: dosya sunucuda kalmaz. Çerçeve büyük dosyayı kendiliğinden geçici klasöre yazardı; testlerde o
+    /// klasör yoktur (<c>GeciciKlasorYok</c>), yazmaya kalkan istek dosyanın içeriğine gelemez.
+    /// </summary>
     [Fact]
     public async Task BuyukDosya_SunucununDiskineYazilmaz()
     {
         var masa = await MasaAsync();
-        var yazilanlar = new ConcurrentQueue<string>();
-        using var izleyen = new FileSystemWatcher(Path.GetTempPath(), "tmp*.tmp");
-        izleyen.Created += (_, olay) => yazilanlar.Enqueue(olay.Name!);
-        izleyen.EnableRaisingEvents = true;
 
-        (await masa.SutunlarDeneAsync(new byte[ImportLimits.FileBytes])).StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        await Task.Delay(TimeSpan.FromMilliseconds(300));
-
-        yazilanlar.Should().BeEmpty();
+        // Yalnız 400 yetmez, geçici klasör hatası da 400 döner; bu ileti içerik okununca verilir.
+        (await FormHatasiAsync(await masa.SutunlarDeneAsync(new byte[ImportLimits.FileBytes]))).Should().StartWith("Dosya okunamadı.");
     }
 
     [Fact]
