@@ -1,0 +1,203 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, expect, test } from "vitest";
+import type { Employee, EmployeeCard, EmployeeListItem } from "../api/employees";
+import { startSession } from "../api/session";
+import { renderApp } from "../test/renderApp";
+import { fakeServer, person, problem, sessionOf } from "../test/server";
+import { cardSections } from "./fields";
+
+const LIST = "POST /firmalar/12/personel/ara";
+const CREATE = "POST /firmalar/12/personel";
+
+const empty = Object.fromEntries(cardSections.flatMap((s) => s.fields).map((f) => [f.name, null])) as EmployeeCard;
+const ayse: Employee = {
+  id: 5,
+  version: "AAE=",
+  employee: { ...empty, firstName: "Ayşe", lastName: "Yılmaz", nationalId: "11111111110", hireDate: "2026-01-05", contractType: "Indefinite", iban: "TR330006100519786457841326" },
+};
+const row = (id: number, firstName: string, extra: Partial<EmployeeListItem> = {}): EmployeeListItem => ({
+  id, firstName, lastName: "Deneme", jobTitle: null, department: null, hireDate: "2026-01-05", terminationDate: null, hasNationalId: true, ...extra,
+});
+const page = (items: EmployeeListItem[], total = items.length, no = 1) => ({ body: { items, total, page: no, pageSize: 25 } });
+
+const serverWith = (handlers: Parameters<typeof fakeServer>[0]) =>
+  fakeServer({
+    "GET /firmalar": { body: [{ id: 12, name: "Defne A.Ş.", role: "Advisor", available: true }] },
+    "GET /firmalar/12": { body: { id: 12, name: "Defne A.Ş.", role: "Advisor" } },
+    [LIST]: page([]),
+    ...handlers,
+  });
+
+const fillRequired = async (user: ReturnType<typeof renderApp>["user"]) => {
+  await user.type(await screen.findByLabelText("Ad"), "Ayşe");
+  await user.type(screen.getByLabelText("Soyad"), "Yılmaz");
+  await user.type(screen.getByLabelText("İşe giriş tarihi"), "2026-01-05");
+};
+
+beforeEach(() => startSession(sessionOf(person("ayse"))));
+
+test("liste çalışanı ve ayrılanı durumuyla gösterir, menüden açılır", async () => {
+  serverWith({ [LIST]: page([row(1, "Zeynep", { hasNationalId: false }), row(2, "Ali", { terminationDate: "2026-11-30" })]) });
+  const { user, address } = renderApp("/app/f/12");
+
+  await user.click(await screen.findByRole("link", { name: "Personel" }));
+
+  expect(await screen.findByRole("row", { name: /Zeynep Deneme.*TC eksik.*5 Ocak 2026.*Çalışıyor/ })).toBeInTheDocument();
+  expect(screen.getByRole("row", { name: /Ali Deneme.*5 Ocak 2026.*Ayrıldı: 30 Kasım 2026/ })).toBeInTheDocument();
+  expect(screen.getAllByText("TC eksik")).toHaveLength(1);
+  expect(screen.getByRole("link", { name: "Ali Deneme" })).toHaveAttribute("href", "/app/f/12/personel/2");
+  expect(address()).toBe("/app/f/12/personel");
+});
+
+test("arama gövdeyle gider, adrese yazılmaz; TC'nin parçasıyla aranmaz", async () => {
+  const server = serverWith({
+    [LIST]: ({ body }) => ((body as { search: string }).search ? page([]) : page([row(1, "Zeynep")])),
+  });
+  const { user, router } = renderApp("/app/f/12/personel");
+  await screen.findByText("Zeynep Deneme");
+
+  await user.type(screen.getByLabelText("Ara"), "111 111");
+  expect(screen.getByText("TC ile aramak için 11 hanenin tamamını yazın.")).toBeInTheDocument();
+  await user.type(screen.getByLabelText("Ara"), " 111 10");
+
+  expect(await screen.findByText("Uyan personel yok")).toBeInTheDocument();
+  expect(server.sent(LIST).map((call) => (call.body as { search: string }).search)).toEqual(["", "111 111 111 10"]);
+  expect(router.state.location).toMatchObject({ pathname: "/app/f/12/personel", search: "", hash: "" });
+});
+
+test("karttan geri dönünce arama, durum ve sayfa yerinde durur", async () => {
+  const server = serverWith({
+    [LIST]: ({ body }) => page([row(5, "Ayşe")], 60, (body as { page: number }).page),
+    "GET /firmalar/12/personel/5": { body: ayse },
+  });
+  const { user, router } = renderApp("/app/f/12/personel");
+  await user.type(await screen.findByLabelText("Ara"), "ay");
+  await waitFor(() => expect(server.sent(LIST).at(-1)?.body).toEqual({ search: "ay", status: null, page: 1 }));
+  await user.selectOptions(screen.getByLabelText("Durum"), "Çalışanlar");
+  await user.click(await screen.findByRole("button", { name: "Sonraki" }));
+  await screen.findByText("60 personel, sayfa 2 / 3");
+  expect(server.sent(LIST).at(-1)?.body).toEqual({ search: "ay", status: "Active", page: 2 });
+
+  await user.click(screen.getByRole("link", { name: "Ayşe Deneme" }));
+  await screen.findByRole("heading", { name: "Ayşe Yılmaz" });
+  await router.navigate(-1);
+
+  expect(await screen.findByText("60 personel, sayfa 2 / 3")).toBeInTheDocument();
+  expect(screen.getByLabelText("Ara")).toHaveValue("ay");
+  expect(screen.getByLabelText("Durum")).toHaveValue("Active");
+});
+
+test("personel eklenir ve kartı açılır; boş alanlar boş gider", async () => {
+  const server = serverWith({ [CREATE]: { body: ayse } });
+  const { user, address } = renderApp("/app/f/12/personel");
+  await user.click(await screen.findByRole("link", { name: "Personel ekle" }));
+
+  await fillRequired(user);
+  await user.selectOptions(screen.getByLabelText("Sözleşme türü"), "Belirsiz süreli");
+  await user.click(screen.getByRole("button", { name: "Kaydet" }));
+
+  expect(await screen.findByRole("heading", { name: "Ayşe Yılmaz" })).toBeInTheDocument();
+  expect(screen.getByText("Kaydedildi.")).toBeInTheDocument();
+  expect(address()).toBe("/app/f/12/personel/5");
+  expect(server.sent(CREATE)[0]!.body).toEqual({
+    requestId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+    employee: { ...empty, firstName: "Ayşe", lastName: "Yılmaz", hireDate: "2026-01-05", contractType: "Indefinite" },
+  });
+});
+
+test("bağlantı koparsa kişi yeniden gönderir, gönderim aynı numarayı taşır", async () => {
+  let broken = true;
+  const server = serverWith({ [CREATE]: () => (broken ? problem(503, "Firmanın verisine şu an ulaşılamıyor.") : { body: ayse }) });
+  const { user } = renderApp("/app/f/12/personel/yeni");
+  await fillRequired(user);
+
+  await user.click(screen.getByRole("button", { name: "Kaydet" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("ikinci bir kayıt oluşmaz");
+  expect(screen.getByLabelText("Ad")).toHaveValue("Ayşe");
+  broken = false;
+  await user.click(screen.getByRole("button", { name: "Kaydet" }));
+
+  await screen.findByRole("heading", { name: "Ayşe Yılmaz" });
+  const [first, second] = server.sent(CREATE).map((call) => (call.body as { requestId: string }).requestId);
+  expect(second).toBe(first);
+});
+
+test("her yeni form kendi gönderim numarasını alır", async () => {
+  const server = serverWith({ [CREATE]: { body: ayse } });
+  const { user, router } = renderApp("/app/f/12/personel/yeni");
+  await fillRequired(user);
+  await user.click(screen.getByRole("button", { name: "Kaydet" }));
+  await screen.findByText("Kaydedildi.");
+
+  await router.navigate("/app/f/12/personel/yeni");
+  await fillRequired(user);
+  await user.click(screen.getByRole("button", { name: "Kaydet" }));
+  await screen.findByText("Kaydedildi.");
+
+  const [first, second] = server.sent(CREATE).map((call) => (call.body as { requestId: string }).requestId);
+  expect(second).not.toBe(first);
+});
+
+test("doğrulama hatası kendi kutusunun altında görünür ve kutu odaklanır", async () => {
+  serverWith({ [CREATE]: problem(400, "Doğrulama hatası.", { errors: { "Employee.NationalId": ["TC kimlik numarası geçersiz."] } }) });
+  const { user } = renderApp("/app/f/12/personel/yeni");
+  await fillRequired(user);
+  await user.type(screen.getByLabelText("TC kimlik no"), "12345678901");
+  await user.click(screen.getByRole("button", { name: "Kaydet" }));
+
+  const box = await screen.findByRole("textbox", { name: "TC kimlik no" });
+  await waitFor(() => expect(box).toHaveFocus());
+  expect(box).toHaveAccessibleDescription(expect.stringContaining("TC kimlik numarası geçersiz."));
+});
+
+test("kayıtlı TC'de var olan karta bağlantı verilir", async () => {
+  serverWith({ [CREATE]: problem(409, "Bu TC kimlik numarasıyla kayıtlı bir personel var: Ayşe Yılmaz.", { code: "national_id_in_use", recordId: 5 }) });
+  const { user } = renderApp("/app/f/12/personel/yeni");
+  await fillRequired(user);
+  await user.click(screen.getByRole("button", { name: "Kaydet" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("kayıtlı bir personel var: Ayşe Yılmaz.");
+  expect(screen.getByRole("link", { name: "Kartı aç" })).toHaveAttribute("href", "/app/f/12/personel/5");
+});
+
+test("kart okunur, düzeltme okunan sürümle gider", async () => {
+  const fixed: Employee = { ...ayse, version: "AAI=", employee: { ...ayse.employee, terminationDate: "2026-11-30" } };
+  const server = serverWith({ "GET /firmalar/12/personel/5": { body: ayse }, "PUT /firmalar/12/personel/5": { body: fixed } });
+  const { user } = renderApp("/app/f/12/personel/5");
+
+  const identity = within(await screen.findByRole("region", { name: "Kimlik" }));
+  expect(identity.getByText("11111111110")).toBeInTheDocument();
+  expect(screen.getByText("TR33 0006 1005 1978 6457 8413 26")).toBeInTheDocument();
+  expect(screen.getByText("Belirsiz süreli")).toBeInTheDocument();
+  await user.click(screen.getByRole("link", { name: "Düzelt" }));
+  await user.type(await screen.findByLabelText("İşten ayrılış tarihi"), "2026-11-30");
+  await user.click(screen.getByRole("button", { name: "Kaydet" }));
+
+  expect(await screen.findByText("Ayrıldı: 30 Kasım 2026")).toBeInTheDocument();
+  expect(server.sent("PUT /firmalar/12/personel/5")[0]!.body).toEqual({ version: "AAE=", employee: fixed.employee });
+});
+
+test("başkası değiştirdiyse form ezmez, güncel kart yeniden okunur", async () => {
+  let current = ayse;
+  const server = serverWith({
+    "GET /firmalar/12/personel/5": () => ({ body: current }),
+    "PUT /firmalar/12/personel/5": problem(409, "Bu kart siz düzeltirken başkası tarafından değiştirildi.", { code: "record_changed", recordId: 5 }),
+  });
+  const { user } = renderApp("/app/f/12/personel/5/duzelt");
+  await user.type(await screen.findByLabelText("Görev"), "Uzman");
+  current = { ...ayse, version: "AAI=", employee: { ...ayse.employee, department: "Depo" } };
+  await user.click(screen.getByRole("button", { name: "Kaydet" }));
+
+  await screen.findByRole("alert");
+  await user.click(screen.getByRole("link", { name: "Kartı aç" }));
+
+  expect(await screen.findByText("Depo")).toBeInTheDocument();
+  expect(server.sent("PUT /firmalar/12/personel/5")).toHaveLength(1);
+});
+
+test.each(["99", "abc"])("firmada olmayan personel (%s) bulunamadı der", async (id) => {
+  serverWith({ "GET /firmalar/12/personel/99": problem(404, "Personel bulunamadı.") });
+  renderApp(`/app/f/12/personel/${id}`);
+
+  expect(await screen.findByRole("heading", { name: "Personel bulunamadı" })).toBeInTheDocument();
+});
