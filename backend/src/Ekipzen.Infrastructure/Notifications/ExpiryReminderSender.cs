@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Ekipzen.Application.Common;
 using Ekipzen.Application.Common.Email;
 using Ekipzen.Application.Features.Expiry;
@@ -39,6 +40,10 @@ public sealed class ExpiryReminderSender(
         var today = clock.TodayInTurkey();
         var readings = await ReadCompaniesAsync(today, cancellationToken);
         var reminders = await FindUnsentAsync([.. readings.SelectMany(r => r.Due)], cancellationToken);
+
+        // Sıra her istekte değişir: yavaş ve hatalı bir adres hep başta kalsaydı, o sırada bırakılan her istek aynı kişide
+        // biter, ötekilere hiç sıra gelmezdi.
+        Random.Shared.Shuffle(CollectionsMarshal.AsSpan(reminders));
 
         var failed = 0;
         foreach (var reminder in reminders)
@@ -133,8 +138,7 @@ public sealed class ExpiryReminderSender(
                 .SelectMany(companyId => dueByCompany[companyId])
                 .Where(d => !sent[(person.Key.UserId, d.TenantId, d.DocumentId, d.ExpiresOn)]
                     .Any(stage => stage <= d.Stage))]))
-            .Where(reminder => reminder.Documents.Count > 0)
-            .OrderBy(reminder => reminder.Person.UserId, StringComparer.Ordinal)];
+            .Where(reminder => reminder.Documents.Count > 0)];
     }
 
     /// <remarks>
