@@ -19,7 +19,7 @@ const columns: ImportColumns = {
 };
 
 const row = (no: number, extra: Partial<ImportRow>): ImportRow => ({
-  row: no, status: "New", firstName: "Ayşe", lastName: `Kişi${no}`, birthDate: null, hireDate: "2026-01-05",
+  row: no, isHidden: false, status: "New", firstName: "Ayşe", lastName: `Kişi${no}`, birthDate: null, hireDate: "2026-01-05",
   jobTitle: null, hasNationalId: true, employeeId: null, note: null, issues: [], ...extra,
 });
 const rows = [
@@ -120,6 +120,34 @@ test("sayfa ya da başlık satırı değişince sütunlar yeniden okunur; önizl
   await user.click(await screen.findByRole("button", { name: "Sütunlara dön" }));
 
   expect(screen.getByLabelText("Resmî No karşılığı")).toHaveValue("Iban");
+});
+
+test("adında fazla boşluk olan sayfa seçili görünür ve adı değişmeden gider", async () => {
+  const sheets = ["Ocak", "Personel ", "Eski  Liste"];
+  const server = serverWith({
+    [`POST ${root}/sutunlar`]: ({ body }) => ({ body: { ...columns, sheets, sheet: (body as FormData).get("sheet") ?? "Personel " } }),
+  });
+  const { user } = await openFile();
+  await user.click(screen.getByRole("button", { name: "Devam" }));
+  expect(await screen.findByLabelText("Sayfa")).toHaveValue("Personel ");
+
+  await user.selectOptions(screen.getByLabelText("Sayfa"), "Eski  Liste");
+  await waitFor(() => expect(screen.getByLabelText("Sayfa")).toHaveValue("Eski  Liste"));
+  await user.click(screen.getByRole("button", { name: "Önizle" }));
+
+  await screen.findByText(/satır okundu/);
+  expect(formOf(server.sent(`POST ${root}/onizleme`)[0])["sheet"]).toBe("Eski  Liste");
+});
+
+test("Excel'de gizli satır önizlemede belli olur", async () => {
+  serverWith({ [`POST ${root}/onizleme`]: { body: { rows: [row(4, {}), row(5, { isHidden: true })] } } });
+  const { user } = await openFile();
+  await user.click(screen.getByRole("button", { name: "Devam" }));
+  await user.click(await screen.findByRole("button", { name: "Önizle" }));
+
+  expect(await screen.findByText(/^1 satır Excel'de gizli ya da süzülmüş/)).toBeInTheDocument();
+  expect(screen.getByRole("row", { name: /^5 Gizli Ayşe Kişi5/ })).toBeInTheDocument();
+  expect(screen.getAllByText("Gizli")).toHaveLength(1);
 });
 
 test("zorunlu sütun seçilmeden önizlenemez", async () => {

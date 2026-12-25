@@ -1,7 +1,9 @@
+using System.Text.RegularExpressions;
+
 namespace Ekipzen.Application.Features.Personnel;
 
 /// <summary>TC kimlik numarası ve IBAN'ın kendi sağlama kuralları; bir hanesi yanlış yazılanı yakalar.</summary>
-public static class IdentityNumbers
+public static partial class IdentityNumbers
 {
     public const int NationalIdLength = 11;
 
@@ -41,4 +43,19 @@ public static class IdentityNumbers
 
         return remainder == 1;
     }
+
+    /// <summary>Metnin içinde, bitişik ya da gruplanarak yazılmış geçerli bir TC ya da (TR'si olmasa da) IBAN var.</summary>
+    /// <remarks>Artıyla başlayan rakamlar yabancı bir telefondur; 11 haneli olanı rastlantıyla TC'ye benzeyebilirdi.</remarks>
+    public static bool AppearsIn(string text) =>
+        NumberGroups().Matches(text).Where(group => group.Value[0] != '+').Any(group =>
+            IsIdentity(string.Concat(group.Value.Where(char.IsAsciiDigit)))
+            || DigitRuns().Matches(group.Value).Any(run => IsIdentity(run.Value)));
+
+    private static bool IsIdentity(string digits) => IsNationalId(digits) || IsTurkishIban("TR" + digits);
+
+    [GeneratedRegex(@"\+?[0-9]+(?:[ .-][0-9]+)*")]
+    private static partial Regex NumberGroups();
+
+    [GeneratedRegex("[0-9]+")]
+    private static partial Regex DigitRuns();
 }

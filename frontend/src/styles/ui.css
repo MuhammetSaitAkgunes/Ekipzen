@@ -26,8 +26,9 @@
 .ez-input:read-only { background: transparent; color: var(--ez-text-3); }
 .ez-field--error .ez-input { border-color: var(--ez-danger); }
 
-.ez-form-error, .ez-notice { padding: 0.75rem 1rem; border-radius: var(--r-md); font-size: var(--fs-14); font-weight: 500; }
+.ez-form-error, .ez-form-warning, .ez-notice { padding: 0.75rem 1rem; border-radius: var(--r-md); font-size: var(--fs-14); font-weight: 500; }
 .ez-form-error { background: var(--ez-danger-soft); color: var(--ez-danger); }
+.ez-form-warning { background: var(--ez-warning-soft); color: var(--ez-warning); }
 .ez-notice { background: var(--ez-success-soft); color: var(--ez-success); }
 .ez-hint { font-size: var(--fs-14); color: var(--ez-text-3); }
 

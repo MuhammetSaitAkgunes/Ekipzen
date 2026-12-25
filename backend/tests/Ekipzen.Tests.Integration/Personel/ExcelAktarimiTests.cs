@@ -267,6 +267,8 @@ public sealed class ExcelAktarimiTests(FirmaFiksturu fikstur) : IClassFixture<Fi
             .Should().StartWith("Başlık satırının altında");
         (await FormHatasiAsync(await masa.OnizleDeneAsync(await masa.TaninanAsync(IkiKisi) with { Sayfa = "Yok" })))
             .Should().Be("Seçilen sayfa dosyada bulunamadı.");
+        var baslikYerineKisi = await masa.SutunlarAsync(DenemeDosyasi.Uret(["Ayşe Yılmaz", Tc], ["Işık Kaya", BaskaTc]));
+        baslikYerineKisi.Columns[1].Header.Should().Be("…10", "başlıksız dosyada ilk kişinin numarası açık dönmez");
         (await masa.SutunlarDeneAsync(new byte[ImportLimits.FileBytes + (2 * 1024 * 1024)])).StatusCode.Should().BeOneOf(
             HttpStatusCode.BadRequest, HttpStatusCode.RequestEntityTooLarge);
     }

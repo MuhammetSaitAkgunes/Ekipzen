@@ -19,6 +19,7 @@ export function PreviewStep({ companyId, selection, rows, onSaved, onBack }: Pro
   const [requestId] = useState(() => crypto.randomUUID());
   const queryClient = useQueryClient();
   const added = withStatus(rows, "New");
+  const hidden = rows.filter((row) => row.isHidden).length;
   const { busy, error, submit } = useSubmit(async () => {
     const saved = await importEmployees(companyId, selection, requestId);
     void queryClient.invalidateQueries({ queryKey: ["employees", companyId] });
@@ -28,6 +29,11 @@ export function PreviewStep({ companyId, selection, rows, onSaved, onBack }: Pro
   return (
     <>
       <p role="status">{rows.length} satır okundu, {added.length} kişi eklenecek. Henüz hiçbir şey kaydedilmedi.</p>
+      {hidden > 0 && (
+        <p className="ez-form-warning">
+          {hidden} satır Excel'de gizli ya da süzülmüş; aşağıda "Gizli" diye işaretli, onlar da aktarılır. İstemiyorsanız dosyadan silip yeniden seçin.
+        </p>
+      )}
       <SkippedRows companyId={companyId} rows={rows} />
       {added.length > 0 && <NewRows rows={added} />}
       {error && isOutcomeUnknown(error)

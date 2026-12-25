@@ -8,7 +8,7 @@ namespace Ekipzen.Application.Features.Personnel.Import;
 public sealed record ImportIssue(ImportField Field, string Message);
 
 /// <summary>Karta çevrilmiş satır. Sorunu olan satır kaydedilmez.</summary>
-public sealed record ParsedRow(int Number, EmployeeCard Card, IReadOnlyList<ImportIssue> Issues)
+public sealed record ParsedRow(int Number, EmployeeCard Card, IReadOnlyList<ImportIssue> Issues, bool IsHidden = false)
 {
     public override string ToString() => nameof(ParsedRow);
 }
@@ -20,21 +20,25 @@ public sealed class EmployeeRowParser(IReadOnlyDictionary<ImportField, int> colu
 {
     private static readonly Dictionary<string, EducationLevel> EducationLevels = Choices(
         (EducationLevel.NotLiterate, ["Okur yazar değil", "Okuma yazma bilmiyor"]),
-        (EducationLevel.PrimarySchool, ["İlkokul"]),
-        (EducationLevel.MiddleSchool, ["Ortaokul", "İlköğretim", "Ortaokul ya da İÖO", "Ortaokul veya İÖO"]),
-        (EducationLevel.HighSchool, ["Lise", "Meslek lisesi", "Lise ve dengi", "Lise veya dengi okul"]),
-        (EducationLevel.University, ["Üniversite", "Yüksekokul", "Yüksekokul ya da üniversite", "Yüksekokul veya fakülte", "Lisans", "Ön lisans"]),
-        (EducationLevel.Masters, ["Yüksek lisans", "Master"]),
+        (EducationLevel.PrimarySchool, ["İlkokul", "İlk"]),
+        (EducationLevel.MiddleSchool, ["Ortaokul", "Orta", "İlköğretim", "İlköğretim okulu", "İÖO", "Ortaokul ya da İÖO", "Ortaokul veya İÖO"]),
+        (EducationLevel.HighSchool, ["Lise", "Ortaöğretim", "Lise ve dengi", "Lise ve dengi okul", "Lise veya dengi okul", "Düz lise", "Genel lise",
+            "Anadolu lisesi", "Fen lisesi", "Meslek lisesi", "Teknik lise", "Endüstri meslek lisesi", "EML", "Ticaret lisesi",
+            "Ticaret meslek lisesi", "Kız meslek lisesi", "Sağlık meslek lisesi", "Mesleki ve teknik anadolu lisesi", "İmam hatip lisesi",
+            "Açık lise", "Açıköğretim lisesi"]),
+        (EducationLevel.University, ["Üniversite", "Yüksekokul", "Yüksekokul ya da üniversite", "Yüksekokul veya fakülte", "Lisans", "Ön lisans",
+            "Fakülte", "Meslek yüksekokulu", "MYO", "Açıköğretim fakültesi", "AÖF"]),
+        (EducationLevel.Masters, ["Yüksek lisans", "Y. lisans", "Master"]),
         (EducationLevel.Doctorate, ["Doktora"]));
 
     private static readonly Dictionary<string, ContractType> ContractTypes = Choices(
-        (ContractType.Indefinite, ["Belirsiz süreli", "Belirsiz", "Süresiz"]),
-        (ContractType.FixedTerm, ["Belirli süreli", "Belirli", "Süreli"]));
+        (ContractType.Indefinite, ["Belirsiz süreli", "Belirsiz", "Süresiz", "Belirsiz süreli sözleşme", "Belirsiz süreli iş sözleşmesi"]),
+        (ContractType.FixedTerm, ["Belirli süreli", "Belirli", "Süreli", "Belirli süreli sözleşme", "Belirli süreli iş sözleşmesi"]));
 
     private static readonly Dictionary<string, WorkType> WorkTypes = Choices(
-        (WorkType.FullTime, ["Tam zamanlı", "Tam süreli", "Tam", "Full time"]),
-        (WorkType.PartTime, ["Kısmi zamanlı", "Kısmi süreli", "Yarı zamanlı", "Kısmi", "Part time"]),
-        (WorkType.Remote, ["Uzaktan", "Uzaktan çalışma", "Evden"]));
+        (WorkType.FullTime, ["Tam zamanlı", "Tam süreli", "Tam zaman", "Tam gün", "Tam", "Full time"]),
+        (WorkType.PartTime, ["Kısmi zamanlı", "Kısmi süreli", "Yarı zamanlı", "Yarım gün", "Kısmi", "Part time"]),
+        (WorkType.Remote, ["Uzaktan", "Uzaktan çalışma", "Evden", "Evden çalışma", "Home office"]));
 
     /// <summary>Eşlenmiş sütunların hepsi boş; "sıra no" gibi aktarılmayan bir sütun dolu olabilir.</summary>
     public bool IsBlank(SheetRow row) => columns.Values.All(column => row[column].Kind == CellKind.Empty);
@@ -73,7 +77,7 @@ public sealed class EmployeeRowParser(IReadOnlyDictionary<ImportField, int> colu
         issues.AddRange(rules.Validate(card).Errors
             .Select(error => new ImportIssue(FieldOf(error.PropertyName), error.ErrorMessage))
             .Where(issue => !unread.Contains(issue.Field)));
-        return new ParsedRow(row.Number, card, issues);
+        return new ParsedRow(row.Number, card, issues, row.IsHidden);
 
         T? Take<T>(ImportField field, Func<SheetCell, CellReading<T>> read) => this.Take(row, field, read, issues);
     }

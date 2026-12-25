@@ -9,6 +9,10 @@ import { labelOf } from "./mapping";
 
 export const withStatus = (rows: ImportRow[], status: ImportRow["status"]) => rows.filter((row) => row.status === status);
 
+const RowNumber = ({ row }: { row: ImportRow }) => (
+  <td className="ez-row-no">{row.row} {row.isHidden && <Badge tone="warning">Gizli</Badge>}</td>
+);
+
 const nameOf = ({ firstName, lastName }: ImportRow) => [firstName, lastName].filter(Boolean).join(" ") || "Adı okunamadı";
 
 /** Kaydedilmeyen satırlar ve nedenleri: önce hatalı, sonra zaten kayıtlı olanlar. */
@@ -23,7 +27,7 @@ export function SkippedRows({ companyId, rows }: { companyId: number; rows: Impo
           <Table heads={["Satır", "Kişi", "Sorun"]}>
             {invalid.map((row) => (
               <tr key={row.row}>
-                <td className="ez-row-no">{row.row}</td>
+                <RowNumber row={row} />
                 <td>{nameOf(row)}</td>
                 <td>{row.issues.map(({ field, message }) => <p key={field + message}><strong>{labelOf(field)}:</strong> {message}</p>)}</td>
               </tr>
@@ -37,7 +41,7 @@ export function SkippedRows({ companyId, rows }: { companyId: number; rows: Impo
           <Table heads={["Satır", "Kişi", "Neden"]}>
             {existing.map((row) => (
               <tr key={row.row}>
-                <td className="ez-row-no">{row.row}</td>
+                <RowNumber row={row} />
                 <td>{nameOf(row)}</td>
                 <td>{row.note} <Link to={paths.employee(companyId, row.employeeId!)} target="_blank">Kartı aç</Link></td>
               </tr>
@@ -55,7 +59,7 @@ export const NewRows = ({ rows }: { rows: ImportRow[] }) => (
     <Table heads={["Satır", "Ad", "Soyad", "İşe giriş", "Doğum tarihi", "Görev"]} wideFrom={4}>
       {rows.map((row) => (
         <tr key={row.row}>
-          <td className="ez-row-no">{row.row}</td>
+          <RowNumber row={row} />
           <td>{row.firstName}</td>
           <td>{row.lastName} {!row.hasNationalId && <Badge tone="warning">TC eksik</Badge>}</td>
           <td>{row.hireDate && formatDate(row.hireDate)}</td>

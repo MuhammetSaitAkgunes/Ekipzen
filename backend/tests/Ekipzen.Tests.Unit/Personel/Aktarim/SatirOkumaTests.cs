@@ -28,7 +28,8 @@ public sealed class SatirOkumaTests
 
         Hata(ImportField.NationalId, SheetCell.Of(11111111110.5)).Should().Contain("geçersiz");
         Hata(ImportField.NationalId, SheetCell.Of("1,11111E+10")).Should().Contain("geçersiz");
-        Hata(ImportField.NationalId, SheetCell.Of(1e300)).Should().Contain("geçersiz");
+        Hata(ImportField.NationalId, SheetCell.Of(1e300)).Should().Contain("son haneleri kaybolmuş");
+        Hata(ImportField.Phone, SheetCell.Of(3.30006100519786e23)).Should().Contain("son haneleri kaybolmuş");
         Hata(ImportField.NationalId, SheetCell.Of(new DateTime(2026, 1, 5))).Should().Contain("tarihe çevirmiş");
     }
 
@@ -90,9 +91,12 @@ public sealed class SatirOkumaTests
     {
         Kart(ImportField.EducationLevel, SheetCell.Of("LİSE MEZUNU")).EducationLevel.Should().Be(EducationLevel.HighSchool);
         Kart(ImportField.EducationLevel, SheetCell.Of("Önlisans")).EducationLevel.Should().Be(EducationLevel.University);
+        Kart(ImportField.EducationLevel, SheetCell.Of("MYO")).EducationLevel.Should().Be(EducationLevel.University);
+        Kart(ImportField.EducationLevel, SheetCell.Of("Açıköğretim Lisesi")).EducationLevel.Should().Be(EducationLevel.HighSchool);
         Kart(ImportField.ContractType, SheetCell.Of("belirsiz süreli")).ContractType.Should().Be(ContractType.Indefinite);
         Kart(ImportField.WorkType, SheetCell.Of("Part-time")).WorkType.Should().Be(WorkType.PartTime);
 
+        Hata(ImportField.EducationLevel, SheetCell.Of("Lise terk")).Should().StartWith("Tanınmadı.");
         Hata(ImportField.WorkType, SheetCell.Of("Stajyer")).Should().Be("Tanınmadı. Şunlardan biri yazılmalı: Tam zamanlı, Kısmi zamanlı, Uzaktan.");
     }
 
@@ -129,6 +133,14 @@ public sealed class SatirOkumaTests
         satir.Issues.Should().BeEquivalentTo(_kurallar.Validate(satir.Card).Errors
             .Select(h => new ImportIssue(Enum.Parse<ImportField>(h.PropertyName), h.ErrorMessage)));
         satir.Issues.Select(s => s.Field).Should().Equal(ImportField.LastName, ImportField.Email);
+    }
+
+    /// <summary>Sütunu kaymış dosya: numara şifresiz bir alana yazılmadan reddedilir.</summary>
+    [Fact]
+    public void YanlisSutunaDusenTcYaDaIban_Reddedilir()
+    {
+        Hata(ImportField.Phone, SheetCell.Of(11111111110d)).Should().Contain("Kendi alanına yazın");
+        Hata(ImportField.Address, SheetCell.Of(Iban)).Should().Contain("Kendi alanına yazın");
     }
 
     [Fact]
