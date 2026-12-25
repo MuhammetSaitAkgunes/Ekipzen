@@ -327,7 +327,7 @@ public sealed class ExcelAktarimiTests(FirmaFiksturu fikstur) : IClassFixture<Fi
         sonuc.Should().HaveCount(ImportLimits.Rows).And.AllSatisfy(s => s.Status.Should().Be(ImportRowStatus.Added));
         (await masa.SayAsync()).Should().Be(ImportLimits.Rows);
         gunluk.Olaylar.Count(o => o.RenderMessage(CultureInfo.InvariantCulture).Contains("FROM [Employees]"))
-            .Should().Be(1, "kayıtlı olanlar bir kez okunur");
+            .Should().Be(2, "özet anahtarı ve kayıtlı olanlar birer kez okunur");
     }
 
     private static byte[] Dosya(params object?[][] satirlar) => DenemeDosyasi.Uret([DenemeDosyasi.Basliklar, .. satirlar]);
