@@ -49,6 +49,11 @@ public sealed partial class PersonelTests
         (await ofis.AraAsync(null, EmploymentStatus.Left)).Total.Should().Be(0);
         (await ofis.AraAsync(Tc)).Total.Should().Be(1);
 
+        (await (await ofis.GetirAsync(donen.Id)).Content.ReadAsStringAsync()).Should().Contain(
+            $$"""
+            "pastEmployments":[{"id":{{ilk.Id}},"hireDate":"2026-01-05","terminationDate":"2026-03-31","jobTitle":"Muhasebe elemanı","department":"Muhasebe","occupationCode":"3313.03","contractType":"Indefinite","workType":"FullTime"}]
+            """, "ekran bu biçimi okur");
+
         var ikinciAyrilis = new DateOnly(2026, 9, 30);
         var yineAyrilan = await KartAsync(await ofis.DuzeltAsync(donen, IkinciDonem with { TerminationDate = ikinciAyrilis }));
         yineAyrilan.PastEmployments.Should().Equal([ilk], "ayrılış yazmak dönem açmaz");

@@ -102,11 +102,6 @@ public sealed class EmployeeStore(
     public async Task<EmployeeDto> RehireAsync(
         int id, Guid requestId, byte[] version, EmployeeCard card, CancellationToken cancellationToken)
     {
-        if (await FindRehiredAsync(id, requestId, card, cancellationToken) is { } submitted)
-        {
-            return submitted;
-        }
-
         try
         {
             var employee = await FindAsync(id, cancellationToken);
@@ -120,11 +115,11 @@ public sealed class EmployeeStore(
         }
         catch (ConflictException)
         {
-            // Denetimden sonra araya giren istek bu gönderimin kendisi olabilir.
+            // Kartı değiştiren bu gönderimin kendisi olabilir: yanıtı ulaşmamış ya da aynı anda ikinci kez gelmiştir.
             db.ChangeTracker.Clear();
-            if (await FindRehiredAsync(id, requestId, card, cancellationToken) is { } concurrent)
+            if (await FindRehiredAsync(id, requestId, card, cancellationToken) is { } submitted)
             {
-                return concurrent;
+                return submitted;
             }
 
             throw;
