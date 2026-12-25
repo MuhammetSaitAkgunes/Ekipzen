@@ -22,6 +22,108 @@ namespace Ekipzen.Infrastructure.Tenancy.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("Ekipzen.Domain.Garnishments.Garnishment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateOnly?>("ClosedOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<Guid>("CreationRequestId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Creditor")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<decimal?>("DebtAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("DeductionType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<int>("EmployeeId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("FileNumber")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<decimal?>("MonthlyAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Office")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int?>("RateDenominator")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("RateNumerator")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("ServedOn")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmployeeId", "SortOrder")
+                        .IsUnique()
+                        .HasFilter("[SortOrder] IS NOT NULL");
+
+                    b.HasIndex("TenantId", "CreationRequestId")
+                        .IsUnique();
+
+                    b.ToTable("Garnishments", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Garnishments_Closed", "([Status] = N'Closed' AND [ClosedOn] IS NOT NULL AND [SortOrder] IS NULL) OR ([Status] <> N'Closed' AND [ClosedOn] IS NULL AND [SortOrder] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_Garnishments_Rate", "([RateNumerator] IS NULL AND [RateDenominator] IS NULL AND [MonthlyAmount] IS NOT NULL) OR ([RateNumerator] > 0 AND [RateDenominator] IS NOT NULL AND [RateDenominator] >= [RateNumerator])");
+                        });
+                });
+
             modelBuilder.Entity("Ekipzen.Domain.Personnel.Employee", b =>
                 {
                     b.Property<int>("Id")
@@ -168,6 +270,17 @@ namespace Ekipzen.Infrastructure.Tenancy.Migrations
                         .IsUnique();
 
                     b.ToTable("NationalIdKeys", (string)null);
+                });
+
+            modelBuilder.Entity("Ekipzen.Domain.Garnishments.Garnishment", b =>
+                {
+                    b.HasOne("Ekipzen.Domain.Personnel.Employee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Employee");
                 });
 #pragma warning restore 612, 618
         }
