@@ -37,7 +37,7 @@ export function SkippedRows({ companyId, rows }: { companyId: number; rows: Impo
       )}
       {existing.length > 0 && (
         <Section title={`Zaten kayıtlı (${existing.length})`}>
-          <p className="ez-hint">Kartlarına dokunulmaz. Dosyadaki bilgi daha yeniyse kartı açıp düzeltin.</p>
+          <p className="ez-hint">Kartlarına dokunulmaz. Dosyadaki bilgi daha yeniyse kartı açıp düzeltin; ayrılıp geri dönen kişiyi kartından yeniden işe alın.</p>
           <Table heads={["Satır", "Kişi", "Neden"]}>
             {existing.map((row) => (
               <tr key={row.row}>

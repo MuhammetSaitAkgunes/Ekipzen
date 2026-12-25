@@ -1,5 +1,5 @@
-import { screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, expect, test } from "vitest";
+import { act, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, expect, test, vi } from "vitest";
 import type { Employee, EmployeeCard, EmployeeListItem } from "../api/employees";
 import { startSession } from "../api/session";
 import { renderApp } from "../test/renderApp";
@@ -292,7 +292,7 @@ test("düzeltme biten dönemi silecekse sorulur; kişi yanlış yazıldığını
     [PUT]: ({ body }) =>
       (body as { datesWereWrong: boolean }).datesWereWrong
         ? { body: { ...left, employee: { ...left.employee, terminationDate: null } } }
-        : problem(409, "Bu değişiklik biten çalışma dönemini siler. Kaydedilmedi.", { code: "erases_finished_employment" }),
+        : problem(409, "Bu değişiklik biten çalışma dönemini değiştirir ya da siler. Kaydedilmedi.", { code: "erases_finished_employment" }),
   });
   const { user } = renderApp("/app/f/12/personel/5/duzelt");
   expect(await screen.findByRole("link", { name: "yeniden işe alın" })).toHaveAttribute("href", "/app/f/12/personel/5/yeniden-ise-al");
@@ -300,7 +300,7 @@ test("düzeltme biten dönemi silecekse sorulur; kişi yanlış yazıldığını
   await user.clear(screen.getByLabelText("İşten ayrılış tarihi"));
   await user.click(screen.getByRole("button", { name: "Kaydet" }));
 
-  expect(await screen.findByRole("alert")).toHaveTextContent("biten çalışma dönemini siler");
+  expect(await screen.findByRole("alert")).toHaveTextContent("biten çalışma dönemini değiştirir ya da siler");
   const box = screen.getByRole("checkbox", { name: /^Kişi geri dönmedi, tarih yanlış yazılmıştı/ });
   expect(box).not.toBeChecked();
   await user.click(screen.getByRole("button", { name: "Kaydet" }));
@@ -318,4 +318,65 @@ test("çalışan personelin düzeltme formunda yeniden işe alma önerilmez", as
 
   await screen.findByLabelText("Ad");
   expect(screen.queryByRole("link", { name: "yeniden işe alın" })).toBeNull();
+});
+
+test.each([false, true])("onay yalnız sorulan tarihler içindir; tarih değişince yeniden sorulur (arada başka hata: %s)", async (otherErrorFirst) => {
+  const PUT = "PUT /firmalar/12/personel/5";
+  let phoneError = false;
+  const server = serverWith({
+    "GET /firmalar/12/personel/5": { body: left },
+    [PUT]: ({ body }) => {
+      if (!(body as { datesWereWrong: boolean }).datesWereWrong) return problem(409, "Biten dönem.", { code: "erases_finished_employment" });
+      return phoneError ? problem(400, "Doğrulama hatası.", { errors: { "Employee.Phone": ["Telefon geçersiz."] } }) : { body: left };
+    },
+  });
+  const { user } = renderApp("/app/f/12/personel/5/duzelt");
+  const save = () => user.click(screen.getByRole("button", { name: "Kaydet" }));
+  await user.clear(await screen.findByLabelText("İşten ayrılış tarihi"));
+  await save();
+  await user.click(await screen.findByRole("checkbox"));
+  if (otherErrorFirst) {
+    phoneError = true;
+    await save();
+    await screen.findByText("Telefon geçersiz.");
+    phoneError = false;
+  }
+  await user.clear(screen.getByLabelText("İşe giriş tarihi"));
+  await user.type(screen.getByLabelText("İşe giriş tarihi"), "2026-06-01");
+  await save();
+
+  await waitFor(() => expect(screen.getByRole("checkbox")).not.toBeChecked());
+  expect(screen.queryByText("Kaydedildi.")).toBeNull();
+  expect(server.sent(PUT).at(-1)!.body).toMatchObject({ datesWereWrong: false, employee: { hireDate: "2026-06-01", terminationDate: null } });
+
+  await user.click(screen.getByRole("checkbox"));
+  await save();
+  expect(await screen.findByText("Kaydedildi.")).toBeInTheDocument();
+  expect(server.sent(PUT).at(-1)!.body).toMatchObject({ datesWereWrong: true, employee: { hireDate: "2026-06-01" } });
+});
+
+test("yeniden işe alma formu, açıkken yapılan düzeltmeyi ezmez", async () => {
+  let current = left;
+  const server = serverWith({
+    "GET /firmalar/12/personel/5": () => ({ body: current }),
+    [REHIRE]: ({ body }) =>
+      (body as { version: string }).version === current.version
+        ? { body: current }
+        : problem(409, "Bu kart siz düzeltirken başkası tarafından değiştirildi.", { code: "record_changed", recordId: 5 }),
+  });
+  const { user } = renderApp("/app/f/12/personel/5/yeniden-ise-al");
+  await user.type(await screen.findByLabelText("İşe giriş tarihi"), "2026-06-01");
+  current = { ...left, version: "AAI=", employee: { ...left.employee, phone: "0555 000 00 01" } };
+  const reads = server.sent("GET /firmalar/12/personel/5").length;
+  // Bir dakika sonra sekmeye dönünce kart arkada yeniden okunur; form eski sürümle gitmeli ki sunucu farkı görsün.
+  const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 60_000);
+  act(() => window.dispatchEvent(new Event("visibilitychange")));
+  await waitFor(() => expect(server.sent("GET /firmalar/12/personel/5").length).toBeGreaterThan(reads));
+  clock.mockRestore();
+  await user.click(screen.getByRole("button", { name: "Kaydet" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("başkası tarafından değiştirildi");
+  expect(server.sent(REHIRE)[0]!.body).toMatchObject({ version: "AAE=" });
+  await user.click(screen.getByRole("link", { name: "Kartı aç" }));
+  expect(await screen.findByText("0555 000 00 01")).toBeInTheDocument();
 });

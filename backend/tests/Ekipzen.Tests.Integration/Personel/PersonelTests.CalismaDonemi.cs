@@ -130,7 +130,9 @@ public sealed partial class PersonelTests
         var ayrilan = await ofis.EkleAsync(Ayrilan);
         var geriDonusGibi = Ayse with { HireDate = new DateOnly(2026, 6, 1) };
 
-        foreach (var silen in new[] { Ayse, geriDonusGibi })
+        var yineAyrilmisGibi = Ayrilan with { TerminationDate = new DateOnly(2026, 11, 30) };
+
+        foreach (var silen in new[] { Ayse, geriDonusGibi, yineAyrilmisGibi })
         {
             var sorun = await SorunAsync(await ofis.DuzeltAsync(ayrilan, silen));
             (sorun.Status, sorun.Code).Should().Be((409, "erases_finished_employment"));
@@ -261,7 +263,7 @@ public sealed partial class PersonelTests
         var gonderim = Guid.NewGuid();
         await KartAsync(await ofis.YenidenIseAlAsync(guncel, IkinciDonem, gonderim));
 
-        foreach (var (kim, kart) in new[] { (guncel, IkinciDonem with { JobTitle = "Müdür" }), (digeri, IkinciDonem) })
+        foreach (var (kim, kart) in new[] { (guncel, IkinciDonem with { JobTitle = "Müdür" }), (digeri, IkinciDonem with { NationalId = BaskaTc }) })
         {
             var sorun = await SorunAsync(await ofis.YenidenIseAlAsync(kim, kart, gonderim));
             (sorun.Status, sorun.Code, sorun.RecordId).Should().Be((409, "already_submitted", acilan.Id));

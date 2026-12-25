@@ -9,6 +9,9 @@ namespace Ekipzen.Domain.Personnel;
 /// </summary>
 public sealed class Employee : ITenantScoped
 {
+    /// <summary>Ayrılış bundan çok ileri alınırsa yazım hatası değil, kişinin dönüp yeniden ayrılması olabilir.</summary>
+    private const int OrdinaryCorrectionDays = 30;
+
     private readonly List<PastEmployment> _pastEmployments = [];
 
     public int Id { get; private set; }
@@ -74,11 +77,15 @@ public sealed class Employee : ITenantScoped
     public IReadOnlyList<PastEmployment> PastEmployments => _pastEmployments;
 
     /// <summary>
-    /// Yeni tarihler biten dönemi düzeltmek yerine yok eder mi? Ayrılışın silinmesi ve eskisiyle hiç kesişmeyen
-    /// tarihler böyledir: kişi geri dönmüş, form üstüne yazılıyor olabilir.
+    /// Yeni tarihler biten dönemi düzeltmek yerine yok eder mi? Ayrılışın silinmesi, çok ileri alınması ve eskisiyle
+    /// hiç kesişmeyen tarihler böyledir: kişi geri dönmüş, form üstüne yazılıyor olabilir.
     /// </summary>
     public bool ErasesFinishedEmployment(DateOnly hireDate, DateOnly? terminationDate) =>
-        TerminationDate is { } left && (terminationDate is null || hireDate > left || terminationDate < HireDate);
+        TerminationDate is { } left
+        && (terminationDate is null
+            || terminationDate > left.AddDays(OrdinaryCorrectionDays)
+            || terminationDate < HireDate
+            || hireDate > left);
 
     /// <summary>Biten dönemi iş bilgileriyle saklar. Ardından satıra yeni dönem yazılır.</summary>
     public void KeepFinishedEmployment(Guid rehireRequestId, DateTime nowUtc, string userId) =>

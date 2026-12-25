@@ -93,7 +93,7 @@ public sealed class EmployeeStore(
         if (!datesWereWrong && employee.ErasesFinishedEmployment(card.HireDate!.Value, card.TerminationDate))
         {
             throw new ConflictException(
-                "Bu değişiklik biten çalışma dönemini siler. Kaydedilmedi.", ErrorCodes.ErasesFinishedEmployment);
+                "Bu değişiklik biten çalışma dönemini değiştirir ya da siler. Kaydedilmedi.", ErrorCodes.ErasesFinishedEmployment);
         }
 
         return await WriteAsync(employee, card, rehireRequestId: null, cancellationToken);
@@ -162,7 +162,7 @@ public sealed class EmployeeStore(
                 throw;
             }
 
-            // Tek başka benzersiz değer gönderimin numarasıdır: bu form aynı anda kaydedildi.
+            // Tek başka benzersiz değer gönderimin numarasıdır: bu form başka bir personelde kaydedilmiş.
             throw Changed(employee.Id);
         }
     }

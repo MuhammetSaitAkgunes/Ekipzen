@@ -24,7 +24,8 @@ type Props = {
   initial?: EmployeeCard;
   cancelTo: string;
   save: (card: EmployeeCard) => Promise<Employee>;
-  onError?: (error: ApiError) => void;
+  /** @param card Kaydedilemeyen kart. */
+  onError?: (error: ApiError, card: EmployeeCard) => void;
   /** Kaydet düğmesinin üstünde. */
   children?: ReactNode;
 };
@@ -37,14 +38,15 @@ export function EmployeeForm({ companyId, initial, cancelTo, save, onError, chil
   const queryClient = useQueryClient();
 
   const { busy, error, submit } = useSubmit(async () => {
+    const card = toCard(values);
     try {
-      const saved = await save(toCard(values));
+      const saved = await save(card);
       rememberEmployee(queryClient, companyId, saved);
       await navigate(paths.employee(companyId, saved.id), { replace: true, state: { saved: true } });
     } catch (cause) {
       if (cause instanceof ApiError) {
         if (cause.recordId) forgetEmployee(queryClient, companyId, cause.recordId);
-        onError?.(cause);
+        onError?.(cause, card);
       }
       throw cause;
     }
