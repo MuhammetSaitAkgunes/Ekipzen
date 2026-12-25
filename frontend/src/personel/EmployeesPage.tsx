@@ -21,7 +21,7 @@ export function EmployeesPage() {
         <h1>Personel</h1>
         <div className="ez-head__actions"><ButtonLink to={paths.newEmployee(companyId)}>Personel ekle</ButtonLink></div>
       </div>
-      <search className="ez-filters">
+      <div role="search" className="ez-filters">
         <Field
           label="Ara"
           type="search"
@@ -37,7 +37,7 @@ export function EmployeesPage() {
           <option value="Active">Çalışanlar</option>
           <option value="Left">Ayrılanlar</option>
         </SelectField>
-      </search>
+      </div>
       <Loaded query={employees}>
         {(page) => (page.total === 0
           ? <Nobody searching={current.search !== "" || current.status !== null} />
