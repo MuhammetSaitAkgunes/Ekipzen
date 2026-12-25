@@ -75,9 +75,25 @@
 .ez-grid dt { font-size: var(--fs-14); color: var(--ez-text-3); }
 .ez-grid dd { color: var(--ez-text); font-weight: 500; overflow-wrap: anywhere; }
 .ez-grid .ez-missing { color: var(--ez-text-3); font-weight: 400; }
+.ez-panel { display: grid; gap: 1rem; padding: 1.125rem; background: var(--ez-bg); border: 1px solid var(--ez-border); border-radius: var(--r-md); }
+
+.ez-archive { display: grid; gap: 1.25rem; }
+.ez-archive :is(.ez-loading, .ez-message) { margin-top: 0; }
+.ez-archive h3 { font-size: var(--fs-14); font-weight: 600; color: var(--ez-text-3); }
+.ez-archive summary { width: fit-content; cursor: pointer; font-size: var(--fs-14); font-weight: 600; color: var(--ez-text-2); }
+.ez-docs { list-style: none; }
+.ez-doc { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem 1.25rem; padding: 0.875rem 0; }
+.ez-doc + .ez-doc { border-top: 1px solid var(--ez-border); }
+.ez-doc > :not(.ez-doc__main, .ez-doc__actions) { grid-column: 1 / -1; }
+.ez-doc__main { overflow-wrap: anywhere; }
+.ez-doc__title { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.625rem; color: var(--ez-text); font-weight: 600; }
+.ez-doc__actions { display: flex; flex-wrap: wrap; align-items: start; gap: 0.25rem 1rem; font-size: var(--fs-14); }
+.ez-doc__actions .ez-link { padding: 0.25rem 0; }
+
 .ez-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
 
 @media (max-width: 760px) {
   .ez-wide { display: none; }
   .ez-filters { grid-template-columns: minmax(0, 1fr); }
+  .ez-doc { grid-template-columns: minmax(0, 1fr); }
 }
