@@ -10,8 +10,11 @@ namespace Ekipzen.Application.Features.Personnel;
 /// <remarks>Mesajlar girilen değeri yinelemez; yanıta ve günlüğe TC ya da IBAN düşmez.</remarks>
 public sealed class EmployeeCardValidator : AbstractValidator<EmployeeCard>
 {
-    private const string PhonePattern = @"^\+?[0-9 ()/-]{7,31}$";
-    private const string PhoneMessage = "Telefon yalnız rakam, boşluk ve + ( ) - / içerebilir.";
+    private const int MinimumPhoneDigits = 7;
+    private const int MaximumPhoneLength = 32;
+
+    private static readonly string PhoneMessage =
+        $"Telefon rakamla başlamalı, en az {MinimumPhoneDigits} rakam içermeli ve en çok {MaximumPhoneLength} karakter olmalı.";
 
     private static readonly DateOnly Earliest = new(1920, 1, 1);
 
@@ -22,10 +25,21 @@ public sealed class EmployeeCardValidator : AbstractValidator<EmployeeCard>
         JobRules(clock);
     }
 
+    /// <summary>
+    /// Numara nasıl yazıldıysa öyle kalır: nokta, "dahili 12", "(eşi)" gibi ekler olağandır. Baştaki rakam şartı
+    /// kaymış bir sütunu ayırır; IBAN buraya girse şifresiz dururdu.
+    /// </summary>
+    private static bool IsPhone(string? value) => value is null
+        || (value.Length <= MaximumPhoneLength
+            && (char.IsAsciiDigit(value[0]) || value[0] is '+' or '(')
+            && value.Count(char.IsAsciiDigit) >= MinimumPhoneDigits
+            && !value.Contains('@')
+            && InputText.IsReadable(value));
+
     private void IdentityRules(TimeProvider clock)
     {
-        RuleFor(x => x.FirstName).NotEmpty().MaximumLength(100).WithName("Ad");
-        RuleFor(x => x.LastName).NotEmpty().MaximumLength(100).WithName("Soyad");
+        RuleFor(x => x.FirstName).NotEmpty().MaximumLength(100).MustBeReadable().WithName("Ad");
+        RuleFor(x => x.LastName).NotEmpty().MaximumLength(100).MustBeReadable().WithName("Soyad");
         RuleFor(x => x.NationalId)
             .Must(id => id is null || IdentityNumbers.IsNationalId(id))
             .WithMessage("TC kimlik numarası geçersiz. 11 haneyi kontrol edin.");
@@ -40,11 +54,13 @@ public sealed class EmployeeCardValidator : AbstractValidator<EmployeeCard>
 
     private void ContactRules()
     {
-        RuleFor(x => x.Phone).Matches(PhonePattern).WithMessage(PhoneMessage);
-        RuleFor(x => x.Email).EmailAddress().WithMessage("E-posta adresi geçersiz.").MaximumLength(256).WithName("E-posta");
-        RuleFor(x => x.Address).MaximumLength(500).WithName("Adres");
-        RuleFor(x => x.EmergencyContactName).MaximumLength(200).WithName("Acil durumda aranacak kişi");
-        RuleFor(x => x.EmergencyContactPhone).Matches(PhonePattern).WithMessage(PhoneMessage);
+        RuleFor(x => x.Phone).Must(IsPhone).WithMessage(PhoneMessage);
+        RuleFor(x => x.Email)
+            .EmailAddress().WithMessage("E-posta adresi geçersiz.")
+            .MaximumLength(256).MustBeReadable().WithName("E-posta");
+        RuleFor(x => x.Address).MaximumLength(500).MustBeReadable().WithName("Adres");
+        RuleFor(x => x.EmergencyContactName).MaximumLength(200).MustBeReadable().WithName("Acil durumda aranacak kişi");
+        RuleFor(x => x.EmergencyContactPhone).Must(IsPhone).WithMessage(PhoneMessage);
     }
 
     private void JobRules(TimeProvider clock)
@@ -59,8 +75,8 @@ public sealed class EmployeeCardValidator : AbstractValidator<EmployeeCard>
             .WithMessage("İşten ayrılış tarihi işe giriş tarihinden önce olamaz.")
             .Must(date => date is null || date <= clock.TodayInTurkey())
             .WithMessage("İşten ayrılış tarihi ileride olamaz. Kişi ayrılınca yazın.");
-        RuleFor(x => x.JobTitle).MaximumLength(150).WithName("Görev");
-        RuleFor(x => x.Department).MaximumLength(150).WithName("Bölüm");
+        RuleFor(x => x.JobTitle).MaximumLength(150).MustBeReadable().WithName("Görev");
+        RuleFor(x => x.Department).MaximumLength(150).MustBeReadable().WithName("Bölüm");
         RuleFor(x => x.OccupationCode)
             .Matches(@"^[0-9]{4}\.[0-9]{2}$").WithMessage("SGK meslek kodu 2411.05 biçiminde yazılmalı.");
         RuleFor(x => x.ContractType).IsInEnum().WithMessage("Sözleşme türü geçersiz.");
