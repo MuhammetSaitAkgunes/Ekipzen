@@ -131,6 +131,35 @@ public sealed class ExcelOkumaTests
         Hata(dosya).Should().StartWith("Dosyanın içeriği çok büyük.");
     }
 
+    /// <summary>
+    /// Boş yerler de okunurken zaman alır; sınır olmasa bu 7 KB'lık dosya sunucuyu 16 saniye meşgul ederdi.
+    /// Yalnız biçimi uzayan olağan liste ise okunur.
+    /// </summary>
+    [Fact]
+    public void SonHucresineYazilmisDosya_OkunmadanReddedilir_UzunBicimliListeOkunur()
+    {
+        var genis = DenemeDosyasi.Uret(k => k.AddWorksheet("a").Cell(XLHelper.MaxRowNumber, XLHelper.MaxColumnNumber).Value = 1);
+        var uzun = DenemeDosyasi.Uret(k =>
+        {
+            DenemeDosyasi.Yaz(k.AddWorksheet("a"), 1, DenemeDosyasi.Basliklar);
+            k.Worksheet("a").Cell(XLHelper.MaxRowNumber, 20).Style.Fill.BackgroundColor = XLColor.Red;
+        });
+
+        Hata(genis).Should().StartWith("Dosyanın içeriği çok büyük.");
+        Oku(uzun).Rows.Should().ContainSingle();
+    }
+
+    [Fact]
+    public void BozukYaDaCokUzunMetin_YalnizKendiHucresiniOkunamazYapar()
+    {
+        var satir = Oku(Degistir(DenemeDosyasi.Uret(["BOZUK", "Yılmaz"]), "xl/sharedStrings.xml", xml =>
+            xml.Replace("BOZUK", "Ay_xFFFE_e"))).Rows.Single();
+
+        satir.Cells.Select(h => h.Kind).Should().Equal(CellKind.Unusable, CellKind.Text);
+        SheetCell.Of("Ay\ud800").Kind.Should().Be(CellKind.Unusable);
+        SheetCell.Of(new string('a', 2001)).Kind.Should().Be(CellKind.Unusable);
+    }
+
     private Sheet Oku(byte[] dosya) => _okuyucu.Read(dosya, 100).Single();
 
     private string Hata(byte[] dosya) =>

@@ -32,13 +32,19 @@ public enum CellKind
     Number,
     Date,
 
-    /// <summary>Hata (#YOK), DOĞRU/YANLIŞ ya da saat: hiçbir alanın değeri olamaz.</summary>
+    /// <summary>Hata (#YOK), DOĞRU/YANLIŞ, saat, bozuk karakterli ya da çok uzun metin: hiçbir alanın değeri olamaz.</summary>
     Unusable,
 }
 
 /// <summary>Hücrenin Excel'deki türü. TC ya da IBAN'ın sayıya dönüp dönmediği yalnız buradan anlaşılır.</summary>
 public readonly struct SheetCell
 {
+    /// <summary>
+    /// En uzun alanın dört katı. Dosya aynı metni bir kez taşıyıp binlerce hücrede gösterebilir; sınır olmasa
+    /// küçük bir dosyanın yanıtı bellekten taşardı.
+    /// </summary>
+    private const int LongestText = 2000;
+
     private SheetCell(CellKind kind, string? text = null, double number = 0, DateTime date = default) =>
         (Kind, Text, Number, Date) = (kind, text, number, date);
 
@@ -52,9 +58,30 @@ public readonly struct SheetCell
 
     public DateTime Date { get; }
 
-    public static SheetCell Of(string text) => string.IsNullOrWhiteSpace(text) ? default : new(CellKind.Text, text);
+    public static SheetCell Of(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return default;
+        }
+
+        return text.Length <= LongestText && IsWellFormed(text) ? new(CellKind.Text, text) : Unusable;
+    }
 
     public static SheetCell Of(double number) => new(CellKind.Number, number: number);
 
     public static SheetCell Of(DateTime date) => new(CellKind.Date, date: date);
+
+    /// <summary>Yarım kalmış ya da karakter olmayan bir kod taşıyan metin karşılaştırılırken istisna verir.</summary>
+    private static bool IsWellFormed(string text)
+    {
+        try
+        {
+            return text.Normalize() is not null;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+    }
 }

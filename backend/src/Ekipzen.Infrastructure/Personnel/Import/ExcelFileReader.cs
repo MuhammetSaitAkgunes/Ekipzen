@@ -17,7 +17,16 @@ public sealed class ExcelFileReader(ILogger<ExcelFileReader> logger) : ISpreadsh
     /// <summary>.xlsx bir zip'tir; küçük bir dosya bellekte çok büyüyebilir.</summary>
     private const int MaxUnpackedBytes = 25 * 1024 * 1024;
 
+    /// <summary>
+    /// Boş yerler de okunurken zaman alır: son hücresine tek değer yazılmış 1 KB'lık bir sayfa 17 milyar yerdir.
+    /// Bu sınır, bir milyon satırı biçimlenmiş olağan bir listeye yeter.
+    /// </summary>
+    private const long MaxCellSlots = 100_000_000;
+
     private const int MaxColumns = 100;
+
+    private const string TooLarge =
+        "Dosyanın içeriği çok büyük. Yalnız personel listesini yeni bir dosyaya kopyalayıp onu seçin.";
 
     private const string Unreadable = "Dosya okunamadı. Excel'de açıp .xlsx olarak farklı kaydedin ve yeniden seçin.";
 
@@ -62,8 +71,7 @@ public sealed class ExcelFileReader(ILogger<ExcelFileReader> logger) : ISpreadsh
                 total += read;
                 if (total > MaxUnpackedBytes)
                 {
-                    throw ImportFileRules.Rejected(
-                        "Dosyanın içeriği çok büyük. Yalnız personel listesini yeni bir dosyaya kopyalayıp onu seçin.");
+                    throw ImportFileRules.Rejected(TooLarge);
                 }
             }
         }
@@ -72,10 +80,17 @@ public sealed class ExcelFileReader(ILogger<ExcelFileReader> logger) : ISpreadsh
     private static List<Sheet> ReadSheets(IExcelDataReader reader, int maxRows, string? wanted)
     {
         var sheets = new List<Sheet>();
+        var slots = 0L;
         do
         {
             if (wanted is null ? reader.VisibleState == "visible" : reader.Name == wanted)
             {
+                slots += (long)reader.RowCount * reader.FieldCount;
+                if (slots > MaxCellSlots)
+                {
+                    throw ImportFileRules.Rejected(TooLarge);
+                }
+
                 sheets.Add(ReadSheet(reader, maxRows));
             }
         }

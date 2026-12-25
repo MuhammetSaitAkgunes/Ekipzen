@@ -37,7 +37,7 @@ public static partial class CellReader
         CellKind.Text => new(IsPlaceholder(cell.Text!) ? null : cell.Text),
         CellKind.Number => new(cell.Number.ToString(CultureInfo.InvariantCulture)),
         CellKind.Date => CellReading<string>.Failed("Excel bu hücreyi tarihe çevirmiş. Hücreyi Metin yapıp yeniden yazın."),
-        _ => CellReading<string>.Failed("Hücre okunamadı: hata, DOĞRU/YANLIŞ ya da saat içeriyor."),
+        _ => CellReading<string>.Failed("Hücre okunamadı: hata, DOĞRU/YANLIŞ, saat, bozuk karakter ya da çok uzun metin içeriyor."),
     };
 
     /// <summary>Sayıya dönmüş TC'nin 11 hanesi eksiksizdir; "1,23E+10" yalnız görünüştür.</summary>

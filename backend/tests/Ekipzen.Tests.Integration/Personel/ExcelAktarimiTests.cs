@@ -169,6 +169,7 @@ public sealed class ExcelAktarimiTests(FirmaFiksturu fikstur) : IClassFixture<Fi
         var sonuclar = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => masa.AktarAsync(secim, gonderim)));
 
         sonuclar.Select(s => string.Join(',', s.Select(r => r.EmployeeId))).Distinct().Should().ContainSingle();
+        sonuclar.SelectMany(s => s).Should().AllSatisfy(s => s.Status.Should().Be(ImportRowStatus.Added));
         (await masa.SayAsync()).Should().Be(2);
     }
 
