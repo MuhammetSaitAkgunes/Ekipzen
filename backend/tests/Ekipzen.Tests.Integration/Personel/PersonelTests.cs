@@ -295,6 +295,27 @@ public sealed class PersonelTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFi
         (await SayAsync(ofis, "Employees")).Should().Be(1);
     }
 
+    /// <summary>İkisi de denetimden geçti, yalnız biri yazabilir; geciken, öncekinin sonucuna göre yanıt almalı.</summary>
+    [Theory]
+    [InlineData(true, HttpStatusCode.OK)]
+    [InlineData(false, HttpStatusCode.Conflict)]
+    public async Task YazmadanHemenOnceArayaGirilirse_IkinciKartAcilmaz(bool ayniGonderim, HttpStatusCode beklenen)
+    {
+        var ofis = await OfisAsync();
+        var gonderim = Guid.NewGuid();
+        var durak = new Durak();
+        await using var yavas = fikstur.Kimlik.YeniUygulama(servisler: s => s.ConfigureDbContext<TenantDbContext>(o =>
+            o.AddInterceptors(new KomutuBekleten(durak, "INSERT INTO [Employees]"))));
+
+        var bekleyen = Task.Run(() => (ofis with { Uygulama = yavas }).EkleDeneAsync(Ayse, gonderim));
+        await durak.VarildiAsync();
+        await KartAsync(await ofis.EkleDeneAsync(Ayse, ayniGonderim ? gonderim : null));
+        durak.Birak();
+
+        (await bekleyen).StatusCode.Should().Be(beklenen);
+        (await SayAsync(ofis, "Employees")).Should().Be(1);
+    }
+
     /// <summary>Kişi hatayı görünce formu değiştirip yeniden gönderdi; değişikliği kaydedilmiş sanmamalı.</summary>
     [Fact]
     public async Task AyniGonderim_BaskaIcerikle_Reddedilir_IlkKayitDurur()
