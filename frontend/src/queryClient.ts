@@ -1,11 +1,11 @@
 import { QueryClient } from "@tanstack/react-query";
-import { ApiError } from "./api/client";
+import { ApiError, isOutcomeUnknown } from "./api/client";
 
 const MAX_RETRIES = 2;
 
 /** 4xx yinelenmez: aynı istek aynı yanıtı alır, kişi boşuna bekler. */
 const shouldRetry = (failures: number, error: Error) =>
-  failures < MAX_RETRIES && error instanceof ApiError && (error.status === 0 || error.status >= 500);
+  failures < MAX_RETRIES && error instanceof ApiError && isOutcomeUnknown(error);
 
 export const createQueryClient = () =>
   new QueryClient({

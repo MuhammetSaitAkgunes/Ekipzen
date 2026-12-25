@@ -2,8 +2,8 @@ import { getSession, loadSession, replaceSession, type Session, type User } from
 
 export type AuthResponse = { accessToken: string; refreshToken: string; user: User };
 
-type Problem = { title?: string; code?: string; errors?: Record<string, string[]> };
-type RequestOptions = { method?: "GET" | "POST"; body?: unknown; signal?: AbortSignal };
+type Problem = { title?: string; code?: string; recordId?: number; errors?: Record<string, string[]> };
+type RequestOptions = { method?: "GET" | "POST" | "PUT"; body?: unknown; signal?: AbortSignal };
 
 const RENEWAL_LOCK = "ekipzen-renewal";
 const RENEWAL_TIMEOUT_MS = 30_000;
@@ -11,6 +11,8 @@ const RENEWAL_TIMEOUT_MS = 30_000;
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string | undefined;
+  /** Çakışılan kayıt (409); ekran ona bağlantı verir. */
+  readonly recordId: number | undefined;
   /** Alan adına göre hatalar; adlar sunucudaki gibidir (`Password`). */
   readonly fields: Record<string, string[]>;
 
@@ -18,9 +20,13 @@ export class ApiError extends Error {
     super(message);
     this.status = status;
     this.code = problem.code;
+    this.recordId = problem.recordId;
     this.fields = problem.errors ?? {};
   }
 }
+
+/** İstek sunucuda tamamlanmış olabilir: yanıt gelmedi ya da işin ortasında hata oldu. */
+export const isOutcomeUnknown = (error: ApiError) => error.status === 0 || error.status >= 500;
 
 export const toSession = ({ accessToken, refreshToken, user }: AuthResponse): Session => ({
   accessToken,

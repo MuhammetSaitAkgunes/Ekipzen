@@ -1,9 +1,29 @@
-import { useId, type InputHTMLAttributes } from "react";
+import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
 
-type FieldProps = { label: string; hint?: string; error?: string } & Omit<InputHTMLAttributes<HTMLInputElement>, "id">;
+type Described = { label: string; hint?: string; error?: string };
+type FieldProps = Described & Omit<InputHTMLAttributes<HTMLInputElement>, "id">;
+type SelectProps = Described & Omit<SelectHTMLAttributes<HTMLSelectElement>, "id">;
+type Control = { id: string; "aria-describedby": string | undefined; "aria-invalid": true | undefined };
 
 /** Etiketi, açıklaması ve hatası ekran okuyucuya bağlı giriş kutusu. */
 export function Field({ label, hint, error, ...input }: FieldProps) {
+  return (
+    <Labelled label={label} hint={hint} error={error}>
+      {(control) => <input className="ez-input" {...input} {...control} />}
+    </Labelled>
+  );
+}
+
+/** Seçenekleri `option` olarak alan aynı kutu. */
+export function SelectField({ label, hint, error, children, ...select }: SelectProps) {
+  return (
+    <Labelled label={label} hint={hint} error={error}>
+      {(control) => <select className="ez-input" {...select} {...control}>{children}</select>}
+    </Labelled>
+  );
+}
+
+function Labelled({ label, hint, error, children }: Described & { children: (control: Control) => ReactNode }) {
   const id = useId();
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
@@ -12,7 +32,7 @@ export function Field({ label, hint, error, ...input }: FieldProps) {
   return (
     <div className={error ? "ez-field ez-field--error" : "ez-field"}>
       <label className="ez-field__label" htmlFor={id}>{label}</label>
-      <input className="ez-input" {...input} id={id} aria-describedby={describedBy} aria-invalid={error ? true : undefined} />
+      {children({ id, "aria-describedby": describedBy, "aria-invalid": error ? true : undefined })}
       {hint && <p id={hintId} className="ez-field__hint">{hint}</p>}
       {error && <p id={errorId} className="ez-field__error" role="alert">{error}</p>}
     </div>

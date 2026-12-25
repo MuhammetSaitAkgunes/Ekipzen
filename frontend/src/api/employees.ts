@@ -1,0 +1,78 @@
+import { keepPreviousData, useQuery, type QueryClient } from "@tanstack/react-query";
+import { apiFetch } from "./client";
+
+/** Karttaki alanlar; tarihler `2026-01-05` biçimindedir. Boş alan `null` gelir. */
+export type EmployeeCard = {
+  firstName: string | null;
+  lastName: string | null;
+  nationalId: string | null;
+  birthDate: string | null;
+  educationLevel: string | null;
+  phone: string | null;
+  email: string | null;
+  address: string | null;
+  emergencyContactName: string | null;
+  emergencyContactPhone: string | null;
+  hireDate: string | null;
+  terminationDate: string | null;
+  jobTitle: string | null;
+  department: string | null;
+  occupationCode: string | null;
+  contractType: string | null;
+  workType: string | null;
+  iban: string | null;
+};
+
+/** @property version Düzeltirken geri gönderilir; kart arada değiştiyse sunucu reddeder. */
+export type Employee = { id: number; version: string; employee: EmployeeCard };
+
+/** @property terminationDate Boşsa personel çalışıyordur. */
+export type EmployeeListItem = {
+  id: number;
+  firstName: string;
+  lastName: string;
+  jobTitle: string | null;
+  department: string | null;
+  hireDate: string;
+  terminationDate: string | null;
+  hasNationalId: boolean;
+};
+
+export type EmployeeStatus = "Active" | "Left";
+export type EmployeeSearch = { search: string; status: EmployeeStatus | null; page: number };
+export type EmployeePage = { items: EmployeeListItem[]; total: number; page: number; pageSize: number };
+
+const root = (companyId: number) => `/firmalar/${companyId}/personel`;
+const listKey = (companyId: number) => ["employees", companyId];
+const cardKey = (companyId: number, id: number) => ["employee", companyId, id];
+
+/** Aranan ad ya da TC adrese yazılmaz, gövdeyle gider: adresler sunucu günlüklerinde kalır. */
+export const useEmployees = (companyId: number, search: EmployeeSearch) =>
+  useQuery({
+    queryKey: [...listKey(companyId), search],
+    queryFn: ({ signal }) => apiFetch<EmployeePage>(`${root(companyId)}/ara`, { method: "POST", body: search, signal }),
+    placeholderData: keepPreviousData,
+  });
+
+export const useEmployee = (companyId: number, id: number) =>
+  useQuery({
+    queryKey: cardKey(companyId, id),
+    queryFn: ({ signal }) => apiFetch<Employee>(`${root(companyId)}/${id}`, { signal }),
+  });
+
+/** @param requestId Form başına bir kez üretilir; yinelenen gönderim ikinci bir kart açmaz. */
+export const createEmployee = (companyId: number, requestId: string, employee: EmployeeCard) =>
+  apiFetch<Employee>(root(companyId), { method: "POST", body: { requestId, employee } });
+
+export const updateEmployee = (companyId: number, { id, version }: Employee, employee: EmployeeCard) =>
+  apiFetch<Employee>(`${root(companyId)}/${id}`, { method: "PUT", body: { version, employee } });
+
+/** Kaydedilen kart hemen görünür, listeler yeniden okunur. */
+export const rememberEmployee = (client: QueryClient, companyId: number, saved: Employee) => {
+  client.setQueryData(cardKey(companyId, saved.id), saved);
+  void client.invalidateQueries({ queryKey: listKey(companyId) });
+};
+
+/** Eldeki kart eskimiş; sıradaki açılışta sunucudan okunur. */
+export const forgetEmployee = (client: QueryClient, companyId: number, id: number) =>
+  client.removeQueries({ queryKey: cardKey(companyId, id) });

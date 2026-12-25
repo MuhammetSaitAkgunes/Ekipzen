@@ -1,3 +1,8 @@
+const MAX_ID = 2_147_483_647;
+
+/** Adresteki kayıt numarası. Sunucuda `int` olmayan adres hiçbir uca uymaz. */
+export const parseId = (text = "") => (/^[1-9]\d{0,9}$/.test(text) && Number(text) <= MAX_ID ? Number(text) : null);
+
 export const paths = {
   login: "/giris",
   invite: "/davet",
@@ -6,4 +11,8 @@ export const paths = {
   home: "/app",
   twoFactorSetup: "/app/iki-adimli-giris",
   company: (id: number) => `/app/f/${id}`,
+  employees: (companyId: number) => `/app/f/${companyId}/personel`,
+  newEmployee: (companyId: number) => `/app/f/${companyId}/personel/yeni`,
+  employee: (companyId: number, id: number) => `/app/f/${companyId}/personel/${id}`,
+  editEmployee: (companyId: number, id: number) => `/app/f/${companyId}/personel/${id}/duzelt`,
 };

@@ -33,6 +33,7 @@
 
 .ez-badge { display: inline-block; padding: 0.25rem 0.625rem; border-radius: var(--r-full); font-size: var(--fs-12); font-weight: 600; line-height: 1.2; }
 .ez-badge--neutral { background: var(--ez-surface-2); color: var(--ez-text-2); }
+.ez-badge--success { background: var(--ez-success-soft); color: var(--ez-success); }
 .ez-badge--warning { background: var(--ez-warning-soft); color: var(--ez-warning); }
 
 .ez-logo { display: inline-flex; align-items: center; gap: 0.625rem; }
@@ -56,3 +57,27 @@
 .ez-message { display: grid; gap: 0.75rem; justify-items: center; max-width: 34rem; margin: clamp(2rem, 12vh, 7rem) auto 0; text-align: center; overflow-wrap: anywhere; }
 .ez-message__actions { margin-top: 0.75rem; }
 .ez-loading { color: var(--ez-text-3); text-align: center; margin-top: clamp(2rem, 12vh, 7rem); }
+
+.ez-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; }
+.ez-head h1 { min-width: 0; overflow-wrap: anywhere; }
+.ez-head__actions { margin-left: auto; display: flex; flex-wrap: wrap; gap: 0.75rem; }
+
+.ez-filters { display: grid; grid-template-columns: minmax(0, 1fr) 12rem; align-items: start; gap: 1rem; }
+.ez-pager { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; font-size: var(--fs-14); }
+
+.ez-card-form { display: grid; gap: 1.25rem; }
+.ez-section { min-width: 0; padding: 1.25rem; background: var(--ez-surface); border: 1px solid var(--ez-border); border-radius: var(--r-lg); }
+.ez-section > .ez-head { margin-bottom: 1rem; }
+/* Yüzdürülen başlık, çerçevenin üstüne değil içine oturur. */
+.ez-section > legend { float: left; width: 100%; margin-bottom: 1rem; color: var(--ez-text); font-size: var(--fs-18); font-weight: 600; }
+.ez-section > .ez-grid { clear: both; }
+.ez-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: 1.125rem 1.25rem; align-items: start; }
+.ez-grid dt { font-size: var(--fs-14); color: var(--ez-text-3); }
+.ez-grid dd { color: var(--ez-text); font-weight: 500; overflow-wrap: anywhere; }
+.ez-grid .ez-missing { color: var(--ez-text-3); font-weight: 400; }
+.ez-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+
+@media (max-width: 760px) {
+  .ez-wide { display: none; }
+  .ez-filters { grid-template-columns: minmax(0, 1fr); }
+}

@@ -9,6 +9,10 @@ import { CompaniesPage } from "./firma/CompaniesPage";
 import { CompanyFrame } from "./firma/CompanyFrame";
 import { CompanyHome } from "./firma/CompanyHome";
 import { paths } from "./paths";
+import { EditEmployeePage } from "./personel/EditEmployeePage";
+import { EmployeePage } from "./personel/EmployeePage";
+import { EmployeesPage } from "./personel/EmployeesPage";
+import { NewEmployeePage } from "./personel/NewEmployeePage";
 import { Button, ButtonLink } from "./ui/Button";
 import { Message } from "./ui/Message";
 
@@ -42,6 +46,10 @@ export const routes: RouteObject[] = [
                 element: <CompanyFrame />,
                 children: [
                   { index: true, element: <CompanyHome /> },
+                  { path: "personel", element: <EmployeesPage /> },
+                  { path: "personel/yeni", element: <NewEmployeePage /> },
+                  { path: "personel/:employeeId", element: <EmployeePage /> },
+                  { path: "personel/:employeeId/duzelt", element: <EditEmployeePage /> },
                   { path: "*", element: notFound },
                 ],
               },

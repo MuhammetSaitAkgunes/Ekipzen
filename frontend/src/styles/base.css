@@ -6,7 +6,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-button, input { font: inherit; }
+button, input, select { font: inherit; }
 button { cursor: pointer; }
 h1, h2 { color: var(--ez-text); letter-spacing: -0.02em; line-height: 1.25; }
 h1 { font-size: var(--fs-24); font-weight: 700; }
