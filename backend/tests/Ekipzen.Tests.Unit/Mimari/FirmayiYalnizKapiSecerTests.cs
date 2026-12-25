@@ -1,3 +1,4 @@
+using Ekipzen.Infrastructure.Notifications;
 using Ekipzen.Infrastructure.Tenancy;
 using FluentAssertions;
 
@@ -13,7 +14,8 @@ public sealed class FirmayiYalnizKapiSecerTests
 
     [Theory]
     [InlineData(typeof(TenantSelector), Kayit, nameof(TenantAccessGate), nameof(TenantScopeFactory))]
-    [InlineData(typeof(TenantScopeFactory), Kayit)]
+    // Süre bildirimi kişinin isteği değildir: operatörün isteğiyle bütün firmalara bakar, dışarı yalnız sayı verir.
+    [InlineData(typeof(TenantScopeFactory), Kayit, nameof(ExpiryReminderSender))]
     [InlineData(typeof(TenantAccessGate), Kayit, "TenantAccessMiddleware", nameof(AccessibleCompanies))]
     [InlineData(typeof(CurrentAccess), Kayit, nameof(TenantAccessGate))]
     [InlineData(typeof(CurrentTenant), Kayit, nameof(TenantSelector), nameof(TenantDatabase), nameof(TenantDbContextFactory))]

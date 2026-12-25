@@ -1,6 +1,9 @@
 using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
+using Ekipzen.Api.Controllers;
+using Ekipzen.Application.Features.Personnel;
 using Ekipzen.Application.Features.Tenancy;
 using Ekipzen.Domain.Platform;
 using Ekipzen.Infrastructure.Tenancy;
@@ -59,6 +62,81 @@ public sealed class TabloGuncellemeTests : IAsyncLifetime
         (await GuncelleAsync(yeni)).Companies.Single().Should().BeEquivalentTo(
             new { Outcome = TenantUpgradeOutcome.AlreadyCurrent, AppliedMigrations = Array.Empty<string>() });
         (await KayitlarAsync(yeni, firma, token)).Should().Equal("eski kayıt", "yeni kayıt");
+    }
+
+    /// <summary>Deneme tablosuyla değil gerçek migration'larla: önceki sürümde kurulan firma bu sürüme geçer.</summary>
+    [Fact]
+    public async Task PersonelTablosundanOnceKurulmusFirma_OperatorIstegiyleBuSurumeGecer()
+    {
+        var eposta = await _fikstur.Kimlik.KisiAsync();
+        var veritabani = await _fikstur.BosVeritabaniAsync();
+        await using (var onceki = Surum<TablosuzSurum>())
+        {
+            (await _fikstur.KurAsync(veritabani, eposta: eposta, uygulama: onceki)).EnsureSuccessStatusCode();
+        }
+
+        var firma = (await _fikstur.KayitAsync(veritabani))!;
+        var token = (await _fikstur.Kimlik.IkiAdimliGirisAsync(eposta)).AccessToken;
+        Task<HttpResponseMessage> AraAsync() =>
+            _fikstur.Kimlik.GonderAsync($"/api/firmalar/{firma.Id}/personel/ara", new { }, token);
+        (await SayAsync(firma, "sys.tables WHERE name = N'Employees'")).Should().Be(0);
+        (await AraAsync()).StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+
+        var sonuc = await GuncelleAsync(_fikstur.Kimlik.Uygulama);
+
+        sonuc.Companies.Single().Outcome.Should().Be(TenantUpgradeOutcome.Upgraded);
+        sonuc.Companies.Single().AppliedMigrations.Should().Equal(DenemeSurumu.Uretimdekiler.Skip(1));
+        (await AraAsync()).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    /// <summary>
+    /// Kabul ölçütü: önceki sürümle yazılmış kartlar taşımada hiçbir şey kaybetmez. Ayrılmış kişi sonra yeniden işe
+    /// alınınca eski dönemi kartta kalır.
+    /// </summary>
+    [Fact]
+    public async Task DonemTablosundanOnceYazilmisKartlar_Tasimada_OlduguGibiKalir()
+    {
+        var eposta = await _fikstur.Kimlik.KisiAsync();
+        var veritabani = await _fikstur.BosVeritabaniAsync();
+        await using (var onceki = Surum<DonemsizSurum>())
+        {
+            (await _fikstur.KurAsync(veritabani, eposta: eposta, uygulama: onceki)).EnsureSuccessStatusCode();
+        }
+
+        var firma = (await _fikstur.KayitAsync(veritabani))!;
+        const string Satirlar = "SELECT (SELECT * FROM Employees ORDER BY Id FOR XML PATH)";
+        await TestSunucusu.CalistirAsync(
+            veritabani,
+            $"""
+             INSERT INTO Employees (TenantId, CreationRequestId, FirstName, LastName, HireDate, TerminationDate, JobTitle, ContractType, CreatedAtUtc, CreatedByUserId)
+             VALUES ({firma.Id}, NEWID(), N'Ayşe', N'Uydurma', '2024-01-05', '2025-06-30', N'Uzman', N'Indefinite', SYSUTCDATETIME(), N'x'),
+                    ({firma.Id}, NEWID(), N'Mehmet', N'Uydurma', '2024-01-05', NULL, NULL, NULL, SYSUTCDATETIME(), N'x')
+             """);
+        var once = await TestSunucusu.OkuAsync<string>(veritabani, Satirlar);
+
+        var sonuc = await GuncelleAsync(_fikstur.Kimlik.Uygulama);
+
+        sonuc.Companies.Single().AppliedMigrations.Should().ContainSingle().Which.Should().EndWith("_PastEmployments");
+        (await TestSunucusu.OkuAsync<string>(veritabani, Satirlar)).Should().Be(once);
+
+        var token = (await _fikstur.Kimlik.IkiAdimliGirisAsync(eposta)).AccessToken;
+        var adres = $"/api/firmalar/{firma.Id}/personel/1";
+        var kart = await KartAsync(await _fikstur.Kimlik.GetirAsync(adres, token));
+        var donen = await KartAsync(await _fikstur.Kimlik.GonderAsync(
+            $"{adres}/yeniden-ise-al",
+            JsonSerializer.SerializeToNode(
+                new RehireEmployeeRequest(
+                    Guid.NewGuid(), kart.Version, kart.Employee with { HireDate = new(2026, 1, 5), TerminationDate = null }),
+                FirmaFiksturu.Json)!,
+            token));
+        donen.PastEmployments.Select(d => (d.HireDate, d.TerminationDate, d.JobTitle)).Should().Equal(
+            (new DateOnly(2024, 1, 5), new DateOnly(2025, 6, 30), "Uzman"));
+
+        static async Task<EmployeeDto> KartAsync(HttpResponseMessage yanit)
+        {
+            yanit.StatusCode.Should().Be(HttpStatusCode.OK, await yanit.Content.ReadAsStringAsync());
+            return (await yanit.Content.ReadFromJsonAsync<EmployeeDto>(FirmaFiksturu.Json))!;
+        }
     }
 
     [Fact]
@@ -160,7 +238,7 @@ public sealed class TabloGuncellemeTests : IAsyncLifetime
 
         await AcilirAsync(duzeltilmis, firma);
         (await SayAsync(firma, "sys.columns WHERE name = N'Aciklama'")).Should().Be(1);
-        (await SayAsync(firma, "__EFMigrationsHistory")).Should().Be(3);
+        (await SayAsync(firma, "__EFMigrationsHistory")).Should().Be(DenemeSurumu.Uretimdekiler.Count + 2);
     }
 
     /// <summary>Veritabanı taşımanın ortasında kapanırsa boş liste "hiçbiri uygulanmadı" diye okunmamalı.</summary>
@@ -378,7 +456,7 @@ public sealed class TabloGuncellemeTests : IAsyncLifetime
     private static async Task DokunulmamisAsync(Tenant firma)
     {
         (await SayAsync(firma, "sys.tables WHERE name = N'DenemeKaydi'")).Should().Be(0);
-        (await SayAsync(firma, "__EFMigrationsHistory")).Should().Be(1);
+        (await SayAsync(firma, "__EFMigrationsHistory")).Should().Be(DenemeSurumu.Uretimdekiler.Count);
     }
 
     private static Task<int> SayAsync(Tenant firma, string kaynak) =>

@@ -55,6 +55,38 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
   Tabloları geride olan firma kapıda kapalıdır. Firma migration'ı `suppressTransaction` kullanmaz: yarıda kalırsa
   geri alınabilmeli.
 - Kapıdan sonra kopan veritabanı bağlantısı 503'e yalnız `TenantAccessMiddleware` içinde çevrilir; uç kendisi yakalamaz.
+- Firma tablosunun ayarı `IEntityTypeConfiguration` sınıfıyla, tablonun kendi klasöründe durur; `TenantDbContext`
+  onu kendisi bulur. Personele bağlı tablo `EmployeeId` ile `Employees` tablosuna bağlanır.
+- TC, IBAN ve sağlık bilgisi veritabanına yalnız `PersonalDataProtector` ile şifreli yazılır. TC'yle arama ve mükerrer
+  denetimi `NationalIdHasher` özetiyledir. Açık değer adrese, günlüğe, hata mesajına ve istisnaya yazılmaz; bu yüzden
+  arama da gövdeyle (`POST .../ara`) gider ve bu değerleri taşıyan kayıtların `ToString` metni boştur.
+- Personel yalnız `EmployeeCard` ve `EmployeeCardValidator` üzerinden yazılır (form da toplu aktarım da). Karta alan
+  eklemek: `Employee`, `EmployeeCard`, `EmployeeCardMapper`, uzunluğu `EmployeeConfiguration`, migration, ekran.
+- `Employee` satırı süren ya da en son çalışma dönemidir; liste, arama, belge ve icra yalnız ona bakar. Önceki dönemler
+  `PastEmployments` tablosundadır, yalnız yeniden işe alırken yazılır ve değişmez. Biten dönemi silen ya da ayrılışını
+  30 günden çok ileri alan düzeltme onaysız kaydedilmez (`ErasesFinishedEmployment`). İş bilgisi olan yeni bir kart
+  alanı `PastEmployment` içine de eklenir.
+- TC ya da IBAN şifresiz bir alana yazılamaz: karttaki her açık metin alanı `EmployeeCardValidator` içindeki
+  `MisplacedNumberRules` listesindedir.
+- Yeni kayıt açan istek, formla birlikte üretilen bir gönderim numarası (`requestId`) taşır; yanıtı ulaşmayan istek
+  aynı numarayla yinelenir ve ikinci kayıt açılmaz. Düzelten istek kaydın sürümünü (`version`) taşır.
+- Özlük belgesi yalnız `IEmployeeDocumentStore` üzerinden yazılır ve okunur. Belge türü, zorunluluğu ve süresi
+  `DocumentCatalog` içindedir; yayımlanan kod değişmez ve silinmez. Dosya `DocumentFiles` ile şifreli yazılır, yolu
+  yalnız numaralardan kurulur. Belge silinmez, geri çekilir; belge sayan ya da süresine bakan sorgu geri çekilenleri dışlar.
+- Eksik belge elle kaydedilmez, tablosu da yoktur: `RequiredDocuments.Check` katalog ile arşivdeki belgelerden hesaplar.
+  Hangi belgenin ötekinin yenisi sayıldığı kuralı da oradadır.
+- Belgenin adı, açıklaması ve geri çekme nedeni de kişisel veri sayılır: veritabanında şifreli durur, günlüğe düşmez.
+- Belge süresinin kuralı tek yerdedir: hangi belge ötekinin yenisidir `DocumentRenewal` (eksik belge
+  listesi de kullanır), hangi belge sayılır `IExpiringDocuments`, ne zaman haber verilir `ExpirySchedule`.
+  Kime haber verildiği platform veritabanındadır (`SentExpiryReminder`), yalnız numara ve tarih taşır. E-postaya personel,
+  belge ya da firma adı yazılmaz. Uygulama içinde zamanlayıcı kurulmaz; gönderimi operatörün isteği başlatır.
+- İcra kaydına (`Garnishments`) yazan her işlem `GarnishmentStore` üzerinden geçer ve önce personelin satırını kilitler;
+  sıra ve aynı dosya denetimi buna dayanır. Dosya no, tutar ve alacaklı günlüğe, hata mesajına ve adrese yazılmaz;
+  bu sütunlara benzersiz indeks konmaz, SQL Server hata metnine satırdaki değeri yazar.
+- Excel aktarımı (`Features/Personnel/Import`) kendi kuralını yazmaz: hücreyi karta çevirir, kararı kartın kuralları
+  verir. Yeni bir sütun yazımı yalnız `ColumnMatcher` listesine eklenir. Emin olunamayan hücre tahmin edilmez, hata olur.
+- Dosya alan uç dosyayı diske yazdırmaz (`RequestFormLimits` ile `MemoryBufferThreshold`) ve okunan dosyada boyutu,
+  açılmış boyutu ve satır sayısını sınırlar. Dosyadaki formül hesaplanmaz.
 - `Platform` bölümü (kullanıcı, firma, erişim, oturum) ayrı bir veritabanıdır ve özlük kodunu
   tanımaz. Firma veritabanında hesap tutulmaz. Aktif firma oturumda değil adrestedir.
 - Erişim token'ı yalnız kişinin kimliğini ve oturum numarasını taşır; firma, rol, ad ve e-posta eklenmez. Hesap yalnız

@@ -3,7 +3,6 @@ using Ekipzen.Application.Features.Access;
 using Ekipzen.Application.Features.Auth;
 using Ekipzen.Domain.Platform;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -16,8 +15,6 @@ public sealed class AccessManager(
     TimeProvider clock,
     ILogger<AccessManager> logger) : IAccessManager
 {
-    private const int DuplicateKey = 2601;
-
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
     public async Task<GrantAccessResult> GrantAsync(GrantAccessCommand request, CancellationToken cancellationToken)
@@ -111,7 +108,7 @@ public sealed class AccessManager(
         {
             await platform.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: DuplicateKey })
+        catch (DbUpdateException ex) when (SqlErrors.IsDuplicateKey(ex))
         {
             throw new ConflictException("Bu kişiye aynı anda başka bir istekle erişim açıldı.");
         }

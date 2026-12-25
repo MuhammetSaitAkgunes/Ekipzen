@@ -1,6 +1,8 @@
 using System.Data.Common;
+using Ekipzen.Domain.Personnel;
 using Ekipzen.Infrastructure.Platform;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace Ekipzen.Tests.Integration.Kimlik;
@@ -132,9 +134,11 @@ internal sealed class KomutuBekleten(Durak durak, string parca) : DbCommandInter
         command.CommandText.Contains(parca, StringComparison.Ordinal) ? durak.BekleAsync() : Task.CompletedTask;
 }
 
-/// <summary>Metninde belli bir parça geçen komutların yerine verilen SQL'i çalıştırır.</summary>
-internal sealed class KomutuDegistiren(string parca, string sql) : DbCommandInterceptor
+/// <summary>Metninde belli bir parça geçen ilk <paramref name="kez"/> komutun yerine verilen SQL'i çalıştırır.</summary>
+internal sealed class KomutuDegistiren(string parca, string sql, int kez = int.MaxValue) : DbCommandInterceptor
 {
+    private int _kalan = kez;
+
     public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
         DbCommand command,
         CommandEventData eventData,
@@ -157,9 +161,43 @@ internal sealed class KomutuDegistiren(string parca, string sql) : DbCommandInte
 
     private void Degistir(DbCommand command)
     {
-        if (command.CommandText.Contains(parca, StringComparison.Ordinal))
+        if (command.CommandText.Contains(parca, StringComparison.Ordinal) && Interlocked.Decrement(ref _kalan) >= 0)
         {
             command.CommandText = sql;
         }
+    }
+}
+
+/// <summary>Komutun yazdığı kalıcı olur, hemen ardından sunucu bağlantıyı keser.</summary>
+internal sealed class YazdiktanSonraKoparan(string parca) : DbCommandInterceptor
+{
+    public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+        DbCommand command,
+        CommandEventData eventData,
+        InterceptionResult<DbDataReader> result,
+        CancellationToken cancellationToken = default)
+    {
+        if (command.CommandText.Contains(parca, StringComparison.Ordinal))
+        {
+            command.CommandText += "\nRAISERROR(N'Bağlantı kesildi.', 20, 1) WITH LOG;";
+        }
+
+        return ValueTask.FromResult(result);
+    }
+}
+
+/// <summary>Personele yazılan kalıcı olur, sonucu uygulamaya ulaşmadan bağlantı kopar.</summary>
+internal sealed class KaydettiktenSonraKoparan : SaveChangesInterceptor
+{
+    public override async ValueTask<int> SavedChangesAsync(
+        SaveChangesCompletedEventData eventData, int result, CancellationToken cancellationToken = default)
+    {
+        if (eventData.Context!.ChangeTracker.Entries<Employee>().Any())
+        {
+            await eventData.Context.Database.ExecuteSqlRawAsync(
+                "RAISERROR(N'Bağlantı kesildi.', 20, 1) WITH LOG;", cancellationToken);
+        }
+
+        return result;
     }
 }

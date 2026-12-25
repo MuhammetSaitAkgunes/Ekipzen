@@ -33,6 +33,8 @@ public sealed class TenantDbContext(DbContextOptions<TenantDbContext> options, I
     /// <remarks>Süzgeç tek tek tablolara değil hepsine buradan eklenir; yeni tabloda unutulamaz.</remarks>
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(TenantDbContext).Assembly, IsTenantTable);
+
         foreach (var entity in modelBuilder.Model.GetEntityTypes().Where(e => !e.IsOwned()).ToList())
         {
             if (!typeof(ITenantScoped).IsAssignableFrom(entity.ClrType))
@@ -48,6 +50,12 @@ public sealed class TenantDbContext(DbContextOptions<TenantDbContext> options, I
             }
         }
     }
+
+    /// <summary>Firma tablosunun ayarı, tablonun kendi klasöründeki sınıftadır; buraya eklenmesi gerekmez.</summary>
+    private static bool IsTenantTable(Type configuration) => configuration.GetInterfaces().Any(i =>
+        i.IsGenericType
+        && i.GetGenericTypeDefinition() == typeof(IEntityTypeConfiguration<>)
+        && typeof(ITenantScoped).IsAssignableFrom(i.GenericTypeArguments[0]));
 
     private void AddFilter<TEntity>(ModelBuilder builder)
         where TEntity : class, ITenantScoped =>

@@ -5,10 +5,19 @@ import { LoginPage } from "./auth/LoginPage";
 import { ResetPasswordPage } from "./auth/ResetPasswordPage";
 import { TwoFactorSetupPage } from "./auth/TwoFactorSetupPage";
 import { RequireSession, RequireTwoFactor } from "./auth/guards";
+import { AllGapsPage } from "./eksikler/AllGapsPage";
+import { CompanyGapsPage } from "./eksikler/CompanyGapsPage";
 import { CompaniesPage } from "./firma/CompaniesPage";
 import { CompanyFrame } from "./firma/CompanyFrame";
 import { CompanyHome } from "./firma/CompanyHome";
 import { paths } from "./paths";
+import { ImportPage } from "./personel/aktar/ImportPage";
+import { EditEmployeePage } from "./personel/EditEmployeePage";
+import { EmployeePage } from "./personel/EmployeePage";
+import { EmployeesPage } from "./personel/EmployeesPage";
+import { NewEmployeePage } from "./personel/NewEmployeePage";
+import { RehirePage } from "./personel/RehirePage";
+import { ExpiringDocumentsPage } from "./sureler/ExpiringDocumentsPage";
 import { Button, ButtonLink } from "./ui/Button";
 import { Message } from "./ui/Message";
 
@@ -37,11 +46,20 @@ export const routes: RouteObject[] = [
             element: <RequireTwoFactor />,
             children: [
               { path: paths.home, element: <CompaniesPage /> },
+              { path: paths.allGaps, element: <AllGapsPage /> },
+              { path: paths.expiringDocuments, element: <ExpiringDocumentsPage /> },
               {
                 path: "/app/f/:companyId",
                 element: <CompanyFrame />,
                 children: [
                   { index: true, element: <CompanyHome /> },
+                  { path: "eksik-belgeler", element: <CompanyGapsPage /> },
+                  { path: "personel", element: <EmployeesPage /> },
+                  { path: "personel/yeni", element: <NewEmployeePage /> },
+                  { path: "personel/aktar", element: <ImportPage /> },
+                  { path: "personel/:employeeId", element: <EmployeePage /> },
+                  { path: "personel/:employeeId/duzelt", element: <EditEmployeePage /> },
+                  { path: "personel/:employeeId/yeniden-ise-al", element: <RehirePage /> },
                   { path: "*", element: notFound },
                 ],
               },

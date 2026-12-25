@@ -59,6 +59,28 @@ public sealed class PlatformVeritabaniTests(PlatformVeritabaniFiksturu fikstur)
     }
 
     [Fact]
+    public async Task AyniSureHaberi_AyniKisiyeIkinciKezYazilamaz()
+    {
+        var (kisi, firma) = await KisiVeFirmaAsync();
+        await HaberEkleAsync(basamak: 30);
+        await HaberEkleAsync(basamak: 7);
+
+        var ekle = () => HaberEkleAsync(basamak: 7);
+
+        await VeritabaniReddederAsync(ekle, "IX_SentExpiryReminders");
+
+        async Task HaberEkleAsync(int basamak)
+        {
+            await using var baglam = fikstur.YeniBaglam();
+            baglam.Add(new SentExpiryReminder
+            {
+                UserId = kisi, TenantId = firma, DocumentId = 1, ExpiresOn = OnayTarihi, Stage = basamak, SentAtUtc = Simdi,
+            });
+            await baglam.SaveChangesAsync();
+        }
+    }
+
+    [Fact]
     public async Task ErisimKapatilinca_AyniKisiyeYenisiAcilabilir()
     {
         var (kisi, firma) = await KisiVeFirmaAsync();

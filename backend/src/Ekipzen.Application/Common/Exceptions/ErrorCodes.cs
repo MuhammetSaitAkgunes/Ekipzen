@@ -11,4 +11,19 @@ public static class ErrorCodes
 
     /// <summary>Oturum var ama iki adımlı giriş kurulmamış.</summary>
     public const string TwoFactorSetupRequired = "two_factor_setup_required";
+
+    /// <summary>Bu TC kimlik numarasıyla kayıtlı bir personel var.</summary>
+    public const string NationalIdInUse = "national_id_in_use";
+
+    /// <summary>Aynı form daha önce kaydedilmiş, bu gönderimin içeriği ise farklı.</summary>
+    public const string AlreadySubmitted = "already_submitted";
+
+    /// <summary>Kayıt, form açıldıktan sonra başkası tarafından değiştirilmiş.</summary>
+    public const string RecordChanged = "record_changed";
+
+    /// <summary>Bu icra dosyası bu personelde kayıtlı.</summary>
+    public const string GarnishmentExists = "garnishment_exists";
+
+    /// <summary>Düzeltme biten çalışma dönemini değiştirir ya da siler; kişi bunun düzeltme olduğunu ayrıca onaylamalı.</summary>
+    public const string ErasesFinishedEmployment = "erases_finished_employment";
 }

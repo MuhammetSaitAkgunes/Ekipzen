@@ -5,7 +5,7 @@
 > Alt bölüm (7) karar günlüğüdür: sadece eklenir, hiç silinmez.
 > Bu, herkese açık depo kopyasıdır; ticari satırlar bilerek çıkarılmıştır.
 
-Son güncelleme: 2026-12-24
+Son güncelleme: 2026-12-25
 
 ---
 
@@ -37,13 +37,13 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 
 | Özellik | Yeni depo | Arşiv | Not |
 |---|---|---|---|
-| 1. Kayıt ve Excel aktarımı | Yok | Yarım | Hazıra en yakın; yalnız kendi şablonunu okuyor |
-| 2. Özlük arşivi | Yok | Yarım | Dosya işi var; kategori ve geçerlilik tarihi yok |
-| 3. Eksik belge listesi | Yok | Yarım, zayıf | Kayıt elle açılıyor, dosyayla bağı yok |
+| 1. Kayıt ve Excel aktarımı | Personel kartı (ekleme, düzeltme, liste, arama, yeniden işe alma) ve Excel aktarımı var | Yarım | Şablon şart değil; müşavirin gerçek dosyasıyla denenmedi |
+| 2. Özlük arşivi | Var: kategorili yükleme, son tarih, açma ve indirme, düzeltme, geri çekme | Yarım | Arşivinkinde kategori ve geçerlilik tarihi yok |
+| 3. Eksik belge listesi | Var (bütün firmalar tek listede, süresi dolanlar ayrı, süzgeçler) | Yarım, zayıf | Kayıt elle açılıyor, dosyayla bağı yok |
 | 4. Yetki | Sunucu tarafı ve ekranları var (giriş, davet, iki adımlı kurulum, Firmalarım); erişimi operatör istekle açar | Firma tarafı var, müşavir yok | En büyük iş; bir e-posta tek firmaya bağlı |
-| 5. Süre bildirimi | Yok | Yarım, zayıf | Tarihi izleyen iş yok |
-| 6. İcra kaydı | Yok | Yok | Sıfırdan |
-| TenantId | Var; ürün tablosu henüz yok | Var | Pixmod ortak çekirdeğine taşınacak |
+| 5. Süre bildirimi | Var: bütün firmalar tek ekranda, operatörün isteğiyle e-posta | Yarım, zayıf | İsteği her gün gönderecek dış tetikleyici barındırmayla kurulacak |
+| 6. İcra kaydı | Var: dosyalar, sıra, durum, bağlı yazı; kesinti hesabı yok | Yok | Sıfırdan yazıldı |
+| TenantId | Var; ilk ürün tablosu personel | Var | Pixmod ortak çekirdeğine taşınacak |
 | Bordro motoru | Yok | Var | Pilottan sonra, ikincil modül |
 
 ## 4. Mimari ve teknoloji
@@ -52,12 +52,19 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 - Veritabanı: her müşteri firma için ayrı veritabanı. Panelden elle açılır; uygulama doğrular, kurar, oluşturmaz ve silmez. Her veritabanı sahibinin damgasını taşır, damga tutmazsa firma açılmaz. Kurulum yarıda kalırsa aynı istekle sürer.
 - Kurulu firmaların tablolarını yeni sürüme operatörün tek isteği taşır (`operator.http`), uygulama açılırken kendisi taşımaz. Tabloları geride olan firma o ana kadar 503 döner. Firmalar sırayla ve birbirinden bağımsız güncellenir, istek tekrarlanabilir. Yedek panelden, taşımadan önce alınır
 - Kimlik ve yetki (plan: https://claude.ai/artifact/5eQztYfwz3SoJKSDKHkWr5): kullanıcı, firma ve erişim kaydı platform veritabanında; firma veritabanında hesap yok; aktif firma oturumda değil adreste (`/api/firmalar/12/...`); erişim her istekte önbelleksiz kontrol edilir. Açık erişim yoksa 404, firmanın veritabanı açılamıyorsa ya da bağlantı istek sürerken koparsa 503
-- Firmalar arası okuma tek yoldan geçer (`IAccessibleCompanies`): firmalar açık erişim kayıtlarından bulunur, her birine sırayla kapıdan girilir, sonuç bellekte birleşir. Açılamayan ya da 5 saniyede yanıt vermeyen firma "okunamadı" diye görünür. İlk kullanan `GET /api/firmalar`, eksik belge ekranı da bunu kullanacak
+- Firmalar arası okuma tek yoldan geçer (`IAccessibleCompanies`): firmalar açık erişim kayıtlarından bulunur, her birine sırayla kapıdan girilir, sonuç bellekte birleşir. Açılamayan ya da 5 saniyede yanıt vermeyen firma "okunamadı" diye görünür. İlk kullanan `GET /api/firmalar`, ikincisi eksik belge listesi
+- Eksik belge listesi (`GET /api/eksik-belgeler`, tek firma için `/api/firmalar/{no}/eksik-belgeler`) her okumada zorunlu türlerden ve arşivdeki belgelerden hesaplanır, tablosu yoktur. Süresi dolmuş zorunlu belge ayrı görünür; daha ileri tarihli ya da sonradan yüklenmiş tarihsiz belge onun yenisi sayılır. İşten ayrılanın eksiği aranır, süresi dolanı aranmaz
 - Erişimi operatör açar ve kapatır (`operator.http`, ekranı yok). Müşavirde onay veren kişi ve tarih zorunlu. Aynı istek tekrarlanınca davet yenilenir; kapatılan müşavir erişimi aynı onayla yeniden açılmaz
 - Oturum: 15 dakikalık erişim token'ı ve her kullanımda değişen 7 günlük yenileme token'ı; oturum en çok 30 gün sürer (`Jwt:MaxSessionDays`). Kullanılmış yenileme token'ı yeniden gelirse o oturum kapanır; arayüz oturumu IndexedDB'de tutar ve bütün sekmelerde tek yenileme yapar
 - İki adımlı giriş: doğrulama uygulaması kodu (TOTP, ASP.NET Core Identity). Kurmamış hesap ve kapanmış oturum firma verisine ulaşamaz, kapı her istekte bakar. Her kod bir kez geçer; beş hatalı kod girişi 15 dakika kapatır. Anahtar veritabanında Data Protection ile şifreli durur
 - Unutulan parola: e-postayla 1 saatlik tek kullanımlık bağlantı. Bütün oturumlar kapanır, girişte kod yine istenir. Kayıp telefonu operatör sıfırlar (`operator.http`)
-- Hassas veri: TC, IBAN, sağlık notu ve sağlık dosyaları uygulamada şifrelenir; TC araması anahtarlı özetle, yalnız tam 11 hane
+- Hassas veri: TC, IBAN ve özlük belgeleri uygulamada şifrelenir (Data Protection, firmaya bağlı); sağlık notu eklenince o da. TC araması ve mükerrer denetimi anahtarlı özetle, yalnız tam 11 hane; özetin anahtarı firmaya özeldir ve kendi veritabanında şifreli durur
+- Özlük belgeleri: türler, zorunlulukları ve süreleri kodda tek listede (`DocumentCatalog`); eksik belge listesi ve süre bildirimi oradan sorar. Dosyaların hepsi web klasörünün dışında, firmaya göre ayrılmış klasörde şifreli durur (`Documents:Path`); belge adı ve açıklaması da şifreli. PDF, JPG, PNG, Word; en çok 10 MB. Belge silinmez, nedeniyle geri çekilir
+- Personel: ayrılan silinmez, son çalışma günü yazılır. Zorunlu olan ad, soyad ve işe giriş tarihi; TC girilirse doğru ve firmada tek olmalı. Yanıtı ulaşmayan kayıt aynı gönderim numarasıyla yinelenir, ikinci kart açılmaz. İki kişinin düzeltmesi birbirini ezmez
+- Çalışma dönemleri: kart süren ya da en son dönemi anlatır. Ayrılan kişi kartından yeniden işe alınır; biten dönem tarihleri ve iş bilgileriyle `PastEmployments` tablosunda saklanır, kartta okunur. Dönemler kesişemez. Biten dönemi silen ya da ayrılışını 30 günden çok ileri alan düzeltme ancak kişi "tarih yanlış yazılmıştı" derse kaydedilir; onay yalnız sorulan tarihler için geçerlidir. Excel aktarımı dönem açmaz, geri dönmüş görünen kişiyi atlayıp karta yönlendirir
+- Belge süreleri: son tarihine 30 gün kalan ve geçen belgeler kişinin bütün firmaları için tek ekranda (`/app/belge-sureleri`). E-postayı operatörün isteği gönderir (`operator.http`), içeride zamanlayıcı yok. 30 gün kala, 7 gün kala ve son tarih geçince birer kez; kişi başına tek ileti, yalnız sayı ve bağlantı. Kime haber verildiği platform veritabanında durur
+- İcra: personelin birden çok dosyası olur, sıra bütün olarak tek istekle verilir. Oran yazıdan gelir ve kesir olarak durur (1/3 yuvarlanmaz); kodda mevzuat oranı yoktur. Kapanan dosya silinmez, sıradan çıkar. Yazının dosyası özlük arşivindedir, icra kaydı yalnız belge numarasını tutar
+- Excel aktarımı: `.xlsx` ve `.xls`, en çok 5 MB ve 2000 kişi. Başlıklar bilinen adlara göre eşlenir, kalanını kişi seçer; kaydetmeden önce satır satır önizleme. Dosya sunucuda saklanmaz. Kayıtlı kişiye dokunulmaz, atlanır; TC yoksa aynı ad ve işe giriş tarihi aynı kişi sayılır
 - Barındırma: Turhost Windows hosting ile başlanır (10 veritabanı sınırı; biri platforma gider, en fazla 9 firma). Zorunluluk değil; öneri: 8. veritabanında VPS'e geçiş değerlendirilir.
 - Turhost'un cevabı (24 Aralık): .NET 11'e kadar destek; yetki verilen tek SQL kullanıcısı 10 veritabanının hepsine erişir; klasör açılır, yazma izni destekten istenebilir; uygulama en geç 60 dakika boşta kalınca durur.
 - Mevzuat (öneri, bordro modülü için): oranlar ve tutarlar kodda değil, yürürlük tarihli veri olarak durur; hesap kuralları da tarihli sürümlenir. Akış: resmî kaynak takibi, değişiklik taslağı, bizim onayımız, Luca sonuçlarıyla karşılaştırma testi, yayın.
@@ -72,8 +79,8 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 ## 6. Şu anki durum
 - **Konum:** şimdilik Pixmod'un bir modülü olarak sunulur. Firmaları biz kurarız. Müşavir erişimini biz açarız; firmanın onayı zorunludur, onay veren kişi ve tarih kayda geçer.
 - **Pilot:** bir mali müşavir ofisinde ve birkaç firmayla açılacak.
-- **Şu an üzerinde çalışılan:** 8. adım (kurulu firmaların tablolarını yeni sürüme taşıma) `faz1/tablo-surumu` dalında incelemede. İlk yedi adım (platform veritabanı, kimlik ve oturum, firma veritabanı ve kurulum, erişim kapısı, iki adımlı giriş, firmalar arası okuma, ilk ekranlar) ana dalda.
-- **Sıradaki adım:** personel kaydı; ilk firma tablosu onunla gelir. Turhost'ta deneme kurulumu sona bırakıldı, önce yerel ortamda denendi.
+- **Şu an üzerinde çalışılan:** pilotun altı maddesi (9–14. adımlar) `faz2/pilot-birlesik` dalında birlikte, çalışma dönemleri (15. adım) onun üstünde `faz2/calisma-donemleri` dalında; ana dala alınmadı. İlk sekiz adım (platform veritabanı, kimlik ve oturum, firma veritabanı ve kurulum, erişim kapısı, iki adımlı giriş, firmalar arası okuma, ilk ekranlar, kurulu firmaların tablolarını taşıma) ana dalda.
+- **Sıradaki adım:** yerel kopyada uydurma verilerle baştan sona deneme. Turhost'ta deneme kurulumu sona bırakıldı.
 - **Gerçek veriden önce şart (öneri):** firma silme, yedekten dönüş denemesi.
 - **Açık sorular:**
   - TenantId (kod incelemesinin cevabı): girişi doğru veritabanına ve klasöre yönlendirir, yanlış bağlantıda ikinci savunma katmanıdır, ileride birkaç firmayı tek veritabanında tutma yolunu açık bırakır. Müşavir yetkisini tek başına çözmez.
@@ -84,6 +91,41 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 
 ## 7. Karar günlüğü
 > Kural: kayıt başına en fazla 3-4 satır. En yeni kayıt en üste.
+
+### 2026-12-25 — Çalışma dönemleri (15. adım)
+- **Ne yapıldı:** ayrılan personel kartından yeniden işe alınır, biten dönem tarihleri ve iş bilgileriyle kartta kalır. Düzeltme formu biten dönemi sormadan silemez.
+- **Neden:** yeniden işe giren kişinin eski dönemi üstüne yazılıp kayboluyordu. Yalnız bitenler ayrı tabloda: var olan kartlar taşınmadı, liste, belge ve icra kodu değişmedi.
+- **Alternatif / ödün:** saklanan dönem düzeltilemez, yanlışlıkla yapılan yeniden işe alma geri alınamaz. İletişim bilgisi, TC ve IBAN kişiye aittir, dönemle birlikte saklanmaz.
+
+### 2026-12-25 — Süresi dolan belge bildirimi (14. adım)
+- **Ne yapıldı:** süresi yaklaşan ve geçen belgeler bütün firmalar için tek ekranda. Operatörün tek isteği, firmaya açık erişimi olan herkese tek ileti gönderir; istek yinelenince yalnız eksik kalanlar gider.
+- **Neden:** uygulama boşta kalınca durduğu için içerideki zamanlayıcıya güvenilmez. Kayıt platformda, çünkü bir ileti birden çok firmayı toplar.
+- **Alternatif / ödün:** e-posta şifresiz olduğu için firma, personel ve belge adı taşımaz. Uygulama tam gönderirken kapanırsa o ileti bir kez daha gidebilir.
+
+### 2026-12-25 — Eksik belge listesi (13. adım)
+- **Ne yapıldı:** girilebilen bütün firmaların eksik ve süresi dolmuş zorunlu belgeleri tek listede; firma, durum, belge ve çalışan/ayrılan süzgeçleri var. Satırdan personelin dosyasına gidilir. Firma yetkilisi aynı listeyi yalnız kendi firması için görür.
+- **Neden:** eksik elle kaydedilmez, zorunlu türlerle arşivin farkından çıkar; belge yüklenince ya da geri çekilince liste kendiliğinden doğru kalır.
+- **Alternatif / ödün:** kişiye göre "bu belge aranmasın" denemez. Liste bütünüyle okunur, süzme ve sayfalama ekrandadır.
+
+### 2026-12-25 — İcra kaydı (12. adım)
+- **Ne yapıldı:** personel sayfasına icra dosyaları eklendi: daire, dosya no, tebliğ tarihi, tür, borç, oran ya da aylık tutar, sıra, durum ve arşivdeki yazı. Bordro ileride bu alanları okuyacak.
+- **Neden:** oran ve sıra kuralı alacağın türüne göre değişiyor; belirleyici olan gelen yazı olduğu için sistem oran önermez ve denetlemez.
+- **Alternatif / ödün:** yanlış yazılan oranı sistem yakalamaz. Kalan borç tutulmaz, kesinti hesabıyla birlikte gelecek.
+
+### 2026-12-25 — Özlük arşivi (11. adım)
+- **Ne yapıldı:** personele kategorili belge yükleme, son tarih, açma, indirme, düzeltme ve geri çekme. 40 tür 8 kategoride; hangisinin zorunlu ve süreli olduğu tek listede.
+- **Neden:** müşavirin listesi gösterimden sonra gelecek, bu yüzden tür eklemek bir satır. Yalnız sağlık dosyaları değil hepsi şifreli: tek yol hem daha basit hem yanlış türle yüklenen raporu da korur.
+- **Alternatif / ödün:** dosya adıyla arama yok. Türler firmaya göre değişmez. Belge klasörü, anahtarlar ve veritabanı birlikte yedeklenmeli.
+
+### 2026-12-25 — Excel aktarımı (10. adım)
+- **Ne yapıldı:** müşavirin kendi dosyası yüklenir, sütunlar eşlenir, sağlam satırlar tek seferde kaydedilir. Kurallar kartın kuralları. Excel'in bozduğu IBAN ve belirsiz tarih tahmin edilmez, hata olur.
+- **Neden:** her ofisin dosyası farklı, sabit şablon istemek işi müşavire geri verirdi. Arşivdeki okuyucu yerine formül hesaplamayan ve `.xls` de okuyan ExcelDataReader (MIT) alındı.
+- **Alternatif / ödün:** kayıtlı kişi dosyadan güncellenmez, kartından düzeltilir. Dosya her adımda yeniden gönderilir.
+
+### 2026-12-25 — Personel kartı (9. adım)
+- **Ne yapıldı:** ilk firma tablosu: personel ekleme, düzeltme, sayfalı liste, ad ve TC ile arama. Alanlar işe giriş bildirgesi ve özlük dosyasının temel bilgileri; bordro ve sağlık alanı yok. TC ve IBAN şifreli.
+- **Neden:** müşavirin istekleri gösterimden sonra gelecek, bu yüzden genel yapı; zorunlu alan azaltıldı ki eksik bilgili personel de kaydedilsin.
+- **Alternatif / ödün:** TC'nin parçasıyla arama yok. Aynı TC firmada tek kart; yeniden işe giren kişinin eski dönemi ayrı tutulmaz.
 
 ### 2026-12-24 — Kurulu firmaların tablolarını taşıma (8. adım)
 - **Ne yapıldı:** operatörün tek isteği bütün kurulu firmaları yeni tablo sürümüne taşır ve her firmanın sonucunu döner. Birinin hatası ötekileri durdurmaz, istek yinelenince kalan sürer. Süzgeç testi artık modeldeki her tabloya bakar.

@@ -9,18 +9,26 @@ namespace Ekipzen.Tests.Integration.Firma;
 /// Uygulamanın ileride yayımlanacak bir sürümü: üretimin migration'larına yalnız testte var olanları
 /// ekler. Migration'ları seçen, sıralayan ve uygulayan yine üretim kodudur.
 /// </summary>
-public abstract class DenemeSurumu(params Type[] eklenenler) : IMigrationsAssembly
+public abstract class DenemeSurumu(Func<string, bool> uretimden, params Type[] eklenenler) : IMigrationsAssembly
 {
+    protected DenemeSurumu(params Type[] eklenenler)
+        : this(_ => true, eklenenler)
+    {
+    }
+
+    /// <summary>Üretimin migration'ları, eskiden yeniye.</summary>
+    public static IReadOnlyList<string> Uretimdekiler { get; } =
+        [.. UretimTipleri().Select(Kimlik).Order(StringComparer.Ordinal)];
+
     public Assembly Assembly => typeof(TenantDbContext).Assembly;
 
     public ModelSnapshot? ModelSnapshot => null;
 
     public IReadOnlyDictionary<string, TypeInfo> Migrations { get; } = new SortedDictionary<string, TypeInfo>(
-        typeof(TenantDbContext).Assembly.GetTypes()
-            .Where(t => t.GetCustomAttribute<DbContextAttribute>()?.ContextType == typeof(TenantDbContext)
-                && t.IsAssignableTo(typeof(Migration)))
+        UretimTipleri()
+            .Where(t => uretimden(Kimlik(t)))
             .Concat(eklenenler)
-            .ToDictionary(t => t.GetCustomAttribute<MigrationAttribute>()!.Id, t => t.GetTypeInfo()));
+            .ToDictionary(Kimlik, t => t.GetTypeInfo()));
 
     public string? FindMigrationId(string nameOrId) => Migrations.Keys.SingleOrDefault(id => id == nameOrId);
 
@@ -30,7 +38,20 @@ public abstract class DenemeSurumu(params Type[] eklenenler) : IMigrationsAssemb
         migration.ActiveProvider = activeProvider;
         return migration;
     }
+
+    private static string Kimlik(Type migration) => migration.GetCustomAttribute<MigrationAttribute>()!.Id;
+
+    private static IEnumerable<Type> UretimTipleri() => typeof(TenantDbContext).Assembly.GetTypes()
+        .Where(t => t.GetCustomAttribute<DbContextAttribute>()?.ContextType == typeof(TenantDbContext)
+            && t.IsAssignableTo(typeof(Migration)));
 }
+
+/// <summary>Personel tablosundan önce yayımlanmış sürüm; firma tablosu yoktur.</summary>
+public sealed class TablosuzSurum() : DenemeSurumu(id => id == Uretimdekiler[0]);
+
+/// <summary>Önceki çalışma dönemleri tablosundan önce yayımlanmış sürüm: altı pilot işi, dönemsiz.</summary>
+public sealed class DonemsizSurum() : DenemeSurumu(
+    id => string.CompareOrdinal(id, Uretimdekiler.Single(u => u.EndsWith("_PastEmployments", StringComparison.Ordinal))) < 0);
 
 public sealed class TabloluSurum() : DenemeSurumu(typeof(DenemeTablosu));
 

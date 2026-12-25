@@ -56,7 +56,7 @@ npm run dev
 Denetimler CI'dakiyle aynıdır: `npm run typecheck`, `npm run lint`, `npm test`.
 
 Geliştirmede e-postalar `src/Ekipzen.Api/App_Data/outbox`, Data Protection anahtarları
-`src/Ekipzen.Api/App_Data/keys` klasörüne yazılır.
+`src/Ekipzen.Api/App_Data/keys`, özlük belgeleri `src/Ekipzen.Api/App_Data/belgeler` klasörüne yazılır.
 
 Entegrasyon testleri yerel SQL Server'a bağlanır (`Server=localhost;Trusted_Connection=True`).
 Başka bir sunucu için `EKIPZEN_TEST_SQL` ortam değişkenini ayarlayın.
@@ -148,6 +148,56 @@ Veritabanı bağlantısı istek sürerken koparsa da yanıt 503'tür; hatalı so
 `GET /api/firmalar` kişinin girebildiği firmaları ada göre sıralı verir. O an açılamayan ya da 5 saniyede
 yanıt vermeyen firma `available: false` ile listede kalır, nedeni günlüktedir.
 
+### Personel
+
+| İstek (`/api/firmalar/{firmaId}/personel` altında) | Yaptığı |
+|---|---|
+| `POST /ara` | Sayfalı liste. `search` adın parçaları ya da TC'nin 11 hanesi, `status` `Active` / `Left` |
+| `GET /{personelId}` | Kart: `id`, `version`, `employee` ve önceki dönemler: `pastEmployments` |
+| `POST /` | Ekler. `requestId` form başına üretilir; yanıt ulaşmazsa aynı numarayla yinelenir, ikinci kart açılmaz |
+| `PUT /{personelId}` | Düzeltir. `version` okunan karttakidir; kart arada değiştiyse 409. Biten çalışma dönemini silen ya da ayrılışını 30 günden çok ileri alan düzeltme, `datesWereWrong` doğru değilse 409 |
+| `POST /{personelId}/yeniden-ise-al` | Ayrılmış personeli yeniden işe alır: biten dönem saklanır, `employee` yeni dönemi anlatır. `requestId` ve `version` taşır |
+
+409 yanıtındaki `code`: `national_id_in_use` (bu TC kayıtlı), `already_submitted` (aynı `requestId` başka içerikle),
+`record_changed` (kart değişmiş), `erases_finished_employment` (onaysız düzeltme biten dönemi değiştiriyor ya da siliyor). `recordId` ilgili karttır. Silme yoktur; ayrılana `terminationDate` yazılır.
+
+### Özlük belgeleri
+
+| İstek (`/api/firmalar/{firmaId}` altında) | Yaptığı |
+|---|---|
+| `GET /belge-turleri` | Kategoriler ve türler: `requirement` (`Optional`, `Always`, `AfterTermination`), `hasExpiry` |
+| `GET /personel/{personelId}/belgeler` | Personelin belgeleri; geri çekilenlerde `withdrawal` dolu, şifresi çözülemeyende `unreadable` doğru |
+| `POST /personel/{personelId}/belgeler` | Yükler (`multipart/form-data`): `requestId`, `type`, `expiresOn`, `description`, `file` |
+| `PUT /personel/{personelId}/belgeler/{belgeId}` | Türü, son tarihi ve açıklamayı düzeltir; `version` okunan belgedekidir |
+| `POST /personel/{personelId}/belgeler/{belgeId}/geri-cek` | `reason` ile geri çeker. Belge açılamaz, kaydı ve dosyası kalır; silme yoktur |
+| `GET /personel/{personelId}/belgeler/{belgeId}/dosya` | Dosyayı ek olarak indirir |
+
+PDF, JPG, PNG ve Word (`.docx`) alınır, en çok 10 MB. Türler `DocumentCatalog` içindedir; tür eklemek bir satırdır,
+migration istemez. Dosyalar `Documents:Path` altında firma numarasıyla ayrılmış klasörlerde, hepsi şifreli durur.
+Dosya kayıttan önce yazılır: arada bağlantı koparsa geriye kaydı olmayan şifreli bir dosya kalabilir, belge eksik kalmaz.
+
+TC, IBAN, belgeler ve belge adları şifrelidir ve aşağıdaki Data Protection anahtarlarıyla açılır.
+TC özetinin anahtarı `NationalIdKeys` tablosundaki tek satırdır. Silinirse TC'li işler 500 döner ve yenisi
+üretilmez; satır yedekten geri konur.
+
+### Süresi dolan belgeler
+
+`GET /api/firmalar/belge-sureleri` kişinin girebildiği bütün firmalarda süresi yaklaşan (son 30 gün) ve geçen belgeleri tek
+listede verir. Geri çekilen, yenisi yüklenmiş olan (`DocumentRenewal`) ve ayrılan personele ait belge listeye girmez.
+
+E-postayı `POST /api/operator/bildirimler/belge-sureleri` gönderir ([operator.http](backend/src/Ekipzen.Api/operator.http)).
+Uygulama kendisi başlatmaz; istek her gün dışarıdan gönderilmelidir. Firmaya açık erişimi olan ve davetini kabul etmiş
+herkes, bütün firmaları için tek ileti alır. Bir belge için 30 gün kala, 7 gün kala ve son tarih geçince birer kez haber
+verilir; günler `ExpirySchedule` içindedir. İleti yalnız sayı ve bağlantı taşır.
+
+| Yanıt | Anlamı |
+|---|---|
+| `completed` | `false` ise okunamayan firma ya da gitmeyen ileti var; istek yinelenince yalnız eksik kalanlar gider. Yineleme sayısı sınırlı olmalı: kalıcı hata veren tek bir adres onu hep `false` tutar |
+| `emailsSent`, `emailsFailed` | Bu istekte giden ve gitmeyen ileti sayısı |
+| `companies` | Firma başına `outcome`: `Checked`, `Skipped` (kurulumu yarım ya da bakımda), `Failed` (nedeni `reason`) |
+
+Uygulama tam e-posta giderken kapanırsa o kişiye sıradaki istekte aynı ileti bir kez daha gidebilir.
+
 ## Üretim ayarları
 
 Eksik ya da güvensiz ayarla uygulama açılmaz; hata yalnız ayarın adını söyler. Kurallar
@@ -161,11 +211,13 @@ Eksik ya da güvensiz ayarla uygulama açılmaz; hata yalnız ayarın adını s�
 | `Email:Mode`, `Smtp:*` | `smtp`; `Host`, `Port`, `User`, `Password`, `From` |
 | `DataProtection:KeysPath` | Yayın klasörünün dışında, önceden açılmış kalıcı klasör |
 | `DataProtection:CertificatePath`, `CertificatePassword` | Anahtarları şifreleyen RSA sertifikası (PFX) |
+| `Documents:Path` | Özlük belgelerinin klasörü: yayın klasörünün dışında, önceden açılmış, kalıcı |
 | `Operator:Key` | İsteğe bağlı, en az 32 rastgele karakter. Yoksa firma kurulumu ve erişim açma kapalıdır |
 
 Anahtar klasörü ve sertifika yedeklenir, eski anahtar silinmez: kaybolurlarsa gönderilmiş davetler
-açılmaz, doğrulama uygulamalarının anahtarı okunamaz (operatörün herkesi sıfırlaması gerekir), ileride şifrelenecek
-veri de kaybolur.
+açılmaz, doğrulama uygulamalarının anahtarı okunamaz (operatörün herkesi sıfırlaması gerekir), kayıtlı TC, IBAN
+ve belgeler bir daha açılamaz. Yedekten dönen veritabanı da ancak o günkü anahtarlarla okunur. Belge klasörü firma
+veritabanlarıyla birlikte yedeklenir: biri ötekinden eskiyse bazı belgelerin dosyası bulunamaz.
 
 ## Platform veritabanı
 
