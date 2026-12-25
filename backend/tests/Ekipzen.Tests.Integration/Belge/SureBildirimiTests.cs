@@ -93,7 +93,9 @@ public sealed class SureBildirimiTests : IAsyncLifetime
         var gidenGunler = new List<int>();
         for (var kalan = 32; kalan >= -3; kalan--)
         {
-            if ((await GonderAsync()).EmailsSent > 0)
+            var sonuc = await GonderAsync();
+            sonuc.Completed.Should().BeTrue("haber verilmiş belge yeniden denenip veritabanına takılmamalı");
+            if (sonuc.EmailsSent > 0)
             {
                 gidenGunler.Add(kalan);
             }
@@ -279,11 +281,14 @@ public sealed class SureBildirimiTests : IAsyncLifetime
     public async Task GitmeyenIleti_OtekileriDurdurmaz_YinelenirseYalnizOGider()
     {
         var (bir, iki, _) = await IkiYetkiliAsync();
-        await using var bozuk = Uygulama(outbox => new DenetlenenEposta(outbox, ileti => ileti.To == bir
-            ? throw new InvalidOperationException($"{ileti.To} reddedildi")
-            : Task.CompletedTask));
+        string? gitmeyen = null;
+        await using var bozuk = Uygulama(outbox => new DenetlenenEposta(outbox, ileti =>
+            (gitmeyen ??= ileti.To) == ileti.To
+                ? throw new InvalidOperationException("Sunucu reddetti.")
+                : Task.CompletedTask));
 
         var ilk = await GonderAsync(bozuk);
+        Iletiler(gitmeyen!).Should().BeEmpty();
         var ikinci = await GonderAsync();
 
         (ilk.Completed, ilk.EmailsSent, ilk.EmailsFailed).Should().Be((false, 1, 1));
@@ -292,19 +297,25 @@ public sealed class SureBildirimiTests : IAsyncLifetime
         Iletiler(iki).Should().ContainSingle();
     }
 
-    /// <summary>Haber verildiği yazılamayacaksa ileti hiç gitmez; yoksa her istekte yinelenirdi.</summary>
+    /// <summary>
+    /// Haber verildiği yazılamayacaksa ileti hiç gitmez, yoksa her istekte yinelenirdi. Yazılamayan kayıt sıradaki
+    /// kişininkiyle de yazılmaz, yoksa ilk kişi haberi almış sayılır ve atlanırdı.
+    /// </summary>
     [Fact]
-    public async Task KayitYazilamiyorsa_IletiGitmez()
+    public async Task KayitYazilamiyorsa_IletiGitmez_KisiSonraAlir()
     {
         var (bir, iki, _) = await IkiYetkiliAsync();
+        var bozan = new KomutuDegistiren(KayitYazma, "SELECT 1/0", kez: 1);
         await using var bozuk = _fikstur.Kimlik.YeniUygulama(servisler: s =>
-            s.ConfigureDbContext<PlatformDbContext>(o =>
-                o.AddInterceptors(new KomutuDegistiren(KayitYazma, "SELECT 1/0"))));
+            s.ConfigureDbContext<PlatformDbContext>(o => o.AddInterceptors(bozan)));
 
-        (await GonderAsync(bozuk)).EmailsFailed.Should().Be(2);
-        Iletiler(bir).Concat(Iletiler(iki)).Should().BeEmpty();
+        var ilk = await GonderAsync(bozuk);
 
-        (await GonderAsync()).EmailsSent.Should().Be(2);
+        (ilk.Completed, ilk.EmailsSent, ilk.EmailsFailed).Should().Be((false, 1, 1));
+        Iletiler(bir).Concat(Iletiler(iki)).Should().ContainSingle();
+        (await GonderAsync()).EmailsSent.Should().Be(1);
+        Iletiler(bir).Should().ContainSingle();
+        Iletiler(iki).Should().ContainSingle();
     }
 
     /// <summary>Dışarıdaki tetikleyici beklemeyi bırakırsa başlanmış kişi tamamlanır, kalanlar sonraki isteğe kalır.</summary>

@@ -132,9 +132,11 @@ internal sealed class KomutuBekleten(Durak durak, string parca) : DbCommandInter
         command.CommandText.Contains(parca, StringComparison.Ordinal) ? durak.BekleAsync() : Task.CompletedTask;
 }
 
-/// <summary>Metninde belli bir parça geçen komutların yerine verilen SQL'i çalıştırır.</summary>
-internal sealed class KomutuDegistiren(string parca, string sql) : DbCommandInterceptor
+/// <summary>Metninde belli bir parça geçen ilk <paramref name="kez"/> komutun yerine verilen SQL'i çalıştırır.</summary>
+internal sealed class KomutuDegistiren(string parca, string sql, int kez = int.MaxValue) : DbCommandInterceptor
 {
+    private int _kalan = kez;
+
     public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
         DbCommand command,
         CommandEventData eventData,
@@ -157,7 +159,7 @@ internal sealed class KomutuDegistiren(string parca, string sql) : DbCommandInte
 
     private void Degistir(DbCommand command)
     {
-        if (command.CommandText.Contains(parca, StringComparison.Ordinal))
+        if (command.CommandText.Contains(parca, StringComparison.Ordinal) && Interlocked.Decrement(ref _kalan) >= 0)
         {
             command.CommandText = sql;
         }
