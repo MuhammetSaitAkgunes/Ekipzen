@@ -77,8 +77,10 @@ public sealed class LucaDosyasiTests
 
         Luca.Check(new EmployeeFileRow { EmployeeId = 1, Card = new() { FirstName = "Ali", LastName = "Kaya", HireDate = Ayse.HireDate } })
             .Should().BeEquivalentTo(new FileRowCheck(
-                ["TC kimlik no", "Ücret", "Öğrenim durumu", "Cinsiyet"],
-                ["Sigorta durumu girilmemiş; kanun no ve engellilik derecesi boş gider."]));
+                ["TC kimlik no", "Ücret (yok ya da okunamıyor)", "Öğrenim durumu", "Cinsiyet"],
+                ["Sigorta ve vergi durumu yok ya da okunamıyor; kanun no ve engellilik derecesi boş gider."]));
+        Luca.Check(PersonelSatiri() with { Status = Olagan with { Incentive = null, Disability = null } }).Notes.Should().Equal(
+            ["Teşvik kanun no girilmemiş, boş gider.", "Engellilik derecesi girilmemiş, boş gider."], "\"teşvik yok\" da boş hücredir, karışmamalı");
         Luca.Check(PersonelSatiri(Ayse with { EducationLevel = EducationLevel.HigherEducation })).Missing
             .Should().Equal("Öğrenim durumu: yüksekokul mu, üniversite mi seçilmeli");
         Luca.Check(PersonelSatiri(Ayse with { TerminationDate = Ayse.HireDate }) with { Status = Olagan with { Insurance = InsuranceStatus.SupportPremium } })
@@ -138,7 +140,7 @@ public sealed class LucaDosyasiTests
     {
         var satir = PuantajSatiri(Kasim, toplam: t => t with
             {
-                OvertimeMinutes = 150, RestDayWorkDays = 1, RestDayWorkMinutes = 300, HolidayWorkDays = 1, HolidayWorkHalfDays = 1, MealDays = 14,
+                OvertimeMinutes = 150, RestDayWorkDays = 1, RestDayWorkMinutes = 300, HolidayWorkDays = 1, HolidayWorkHalfDays = 1, MealDays = 14, MealDaysEntered = true,
             },
             gunler:
             [
@@ -200,15 +202,19 @@ public sealed class LucaDosyasiTests
     {
         var satir = PuantajSatiri(Kasim, Ayse with { HireDate = new(2025, 1, 6), NationalId = null }, t => t with
         {
-            ExtraHoursMinutes = 90, RestDayWorkDays = 1, HolidayWorkDays = 1, PremiumDays = null, IsPartTime = true,
+            ExtraHoursMinutes = 90, RestDayWorkDays = 1, HolidayWorkDays = 1, RestWorkExcessMinutes = 180, PremiumDays = null, IsPartTime = true,
+            MealDays = 21, MealDaysEntered = false,
         });
 
         Luca.Check(satir).Should().BeEquivalentTo(new FileRowCheck(["TC kimlik no"],
         [
             "1,5 saat fazla süreli çalışma dosyada yer almaz, programda girin.",
             "Hafta tatili ve resmî tatil çalışması tek sütunda toplandı; oranları farklıysa programda ayırın.",
+            "Tatil çalışmasının günlük süreyi aşan kısmı dosyada yer almaz, programda girin.",
+            "Yemek günü yazılmamış, boş gider.",
             "Kısmi süreli çalışanın prim günü hesaplanmaz; boş gider, programda girin.",
         ]));
+        Kisi(Kasim, satir)[46].Should().BeNull("yazılmamış yemek günü yerine çalışılan gün gitmez");
         Kisi(Kasim, satir)[37].Should().BeNull("kapanışta bulunamayan sayı dosyada uydurulmaz");
         FluentActions.Invoking(() => Kisi(Kasim, PuantajSatiri(Kasim, gunler: new TimesheetDay(new(2026, 11, 3), TimesheetDayKind.Unknown))))
             .Should().Throw<InvalidOperationException>();

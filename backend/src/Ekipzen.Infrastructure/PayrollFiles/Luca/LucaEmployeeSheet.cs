@@ -78,14 +78,16 @@ internal static class LucaEmployeeSheet
         (string Field, bool Applies)[] missing =
         [
             ("TC kimlik no", card.NationalId is null),
-            ("Ücret", row.Wage is null),
+            ("Ücret (yok ya da okunamıyor)", row.Wage is null),
             ("Öğrenim durumu", card.EducationLevel is null),
             ("Öğrenim durumu: yüksekokul mu, üniversite mi seçilmeli", card.EducationLevel == EducationLevel.HigherEducation),
             ("Cinsiyet", card.Gender is null),
         ];
         (string Note, bool Applies)[] notes =
         [
-            ("Sigorta durumu girilmemiş; kanun no ve engellilik derecesi boş gider.", row.Status is null),
+            ("Sigorta ve vergi durumu yok ya da okunamıyor; kanun no ve engellilik derecesi boş gider.", row.Status is null),
+            ("Teşvik kanun no girilmemiş, boş gider.", row.Status is { Incentive: null }),
+            ("Engellilik derecesi girilmemiş, boş gider.", row.Status is { Disability: null }),
             ("Tüm sigorta kollarına tabi değil. SSK grubu dosyaya yazılmaz, programda seçin.",
                 row.Status?.Insurance is InsuranceStatus.SupportPremium or InsuranceStatus.ApprenticeOrIntern or InsuranceStatus.Other),
             ("Ayrılış nedeni girilmemiş, boş gider.", card is { TerminationDate: not null, TerminationReason: null }),

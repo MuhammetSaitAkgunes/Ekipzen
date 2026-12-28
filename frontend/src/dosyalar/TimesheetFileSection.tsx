@@ -14,7 +14,7 @@ export function TimesheetFileSection({ companyId, format, month }: { companyId: 
   return (
     <Section title="Puantaj dosyası">
       <MonthLoaded query={preview}>
-        {({ closingId, closedAtUtc, people }) => (closingId === null || closedAtUtc === null
+        {({ closingId, closedAtUtc, addedLater, people }) => (closingId === null || closedAtUtc === null
           ? (
             <p role="status">
               {formatMonth(month)} kapalı değil. Puantaj dosyası, firma yetkilisi ayı onaylayıp kapatınca buradan iner.{" "}
@@ -24,6 +24,9 @@ export function TimesheetFileSection({ companyId, format, month }: { companyId: 
           : (
             <>
               <p className="ez-hint">Sayılar {formatMoment(closedAtUtc)} tarihinde kapatılan ayındır; sonradan yapılan değişiklikler girmez.</p>
+              {addedLater > 0 && (
+                <p role="status">Kapanıştan sonra eklenen {addedLater} kişi bu dosyada yok. Girmesi için ayın geri açılıp yeniden kapatılması gerekir.</p>
+              )}
               <PeopleToFile
                 key={closingId}
                 companyId={companyId}

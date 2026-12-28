@@ -105,6 +105,8 @@ public sealed class GeneralFormat : IPayrollFileFormat
         [
             ("Kısmi süreli çalışanın prim günü hesaplanmaz, boş gider.", row.Totals.PremiumDays is null),
             ("SGK eksik gün kodu bilinmiyor, boş gider; nedeni adıyla yazılır.", MissingReasonCodes.IsUnknown(row.Totals)),
+            ("Tatil çalışmasının günlük süreyi aşan kısmı fazla çalışma yazılmamış; ek kazançta yoktur.",
+                row.Totals.RestWorkExcessMinutes > 0),
             ("Ek kazancın tutarı hesaplanamadı; miktarı ve oranı yazılır, tutarı boş gider.",
                 row.ExtraPay.Any(line => line.Amount is null)),
         ];
@@ -150,6 +152,7 @@ public sealed class GeneralFormat : IPayrollFileFormat
         [],
         [OutputCell.Of("Prim günü"), OutputCell.Of("SGK'ya bildirilecek gün. Kısmi süreli çalışanda hesaplanmaz, boş gelir.")],
         [OutputCell.Of("SGK eksik gün kodu"), OutputCell.Of("Birden çok neden varsa 12. \"Diğer\" nedeninin kodu kaynaklarda farklı olduğu için boş bırakılır.")],
+        [OutputCell.Of("Yemek günü"), OutputCell.Of("Yazılmamışsa çalışılan gün sayısıdır.")],
         [OutputCell.Of("Ek kazançlar"), OutputCell.Of("Firmanın uyguladığı oranla, aylık ücrete eklenen tutar. Yemek dışında net/brüt, kişinin ücretininkiyle aynıdır.")],
         [OutputCell.Of("Ücret"), OutputCell.Of("Ay için kararlaştırılan ücret. Fazla çalışma, tatil çalışması ve kesintiler içinde değildir.")],
     ])
@@ -160,9 +163,18 @@ public sealed class GeneralFormat : IPayrollFileFormat
 
     private static IEnumerable<string> BlankNotes(EmployeeCard card, WageTerms? wage, PayrollStatusValues? status)
     {
-        (string Field, bool IsBlank)[] fields =
-            [("TC kimlik no", card.NationalId is null), ("Ücret", wage is null), ("Sigorta durumu", status is null)];
-        return fields.Where(f => f.IsBlank).Select(f => $"{f.Field} girilmemiş, boş gider.");
+        (string Problem, bool Applies)[] blanks =
+        [
+            ("TC kimlik no girilmemiş", card.NationalId is null),
+            ("Ücret yok ya da okunamıyor", wage is null),
+            ("Sigorta ve vergi durumu yok ya da okunamıyor", status is null),
+            ("Sigorta durumu girilmemiş", status is { Insurance: null }),
+            ("Teşvik kanun no girilmemiş", status is { Incentive: null }),
+            ("Engellilik derecesi girilmemiş", status is { Disability: null }),
+            ("Asgari ücret istisnası girilmemiş", status is { AppliesMinimumWageExemption: null }),
+            ("SGK ayrılış nedeni girilmemiş", card is { TerminationDate: not null, TerminationReason: null }),
+        ];
+        return blanks.Where(b => b.Applies).Select(b => $"{b.Problem}, boş gider.");
     }
 
     private static Column<T>[] WageColumns<T>(Func<T, WageTerms?> wageOf) =>

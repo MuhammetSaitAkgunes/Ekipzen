@@ -10,6 +10,10 @@ import { FormError, useSubmit } from "../ui/form";
 import { saveFile } from "../ui/saveFile";
 
 const keyOf = ({ employeeId, hireDate }: FilePerson) => `${employeeId} ${hireDate}`;
+/** Herkeste aynı olan notlar; satır satır yinelenince ötekiler arada kaybolur. */
+const sharedNotes = (people: FilePerson[]) =>
+  (people.length > 1 ? people[0]!.notes.filter((note) => people.every(({ notes }) => notes.includes(note))) : []);
+
 const isReady = ({ missing }: FilePerson) => missing.length === 0;
 
 /** Kişinin elle değiştirdiği seçimler; ötekiler sunucunun önerdiği gibidir. */
@@ -30,6 +34,7 @@ export function PeopleToFile({ companyId, file, people, download, reload }: Prop
   const queryClient = useQueryClient();
   const isChosen = (person: FilePerson) => isReady(person) && (choices[keyOf(person)] ?? person.preselected);
   const ready = people.filter(isReady);
+  const shared = sharedNotes(people);
   const chosen = ready.filter(isChosen);
   const allChosen = ready.length > 0 && chosen.length === ready.length;
 
@@ -49,6 +54,7 @@ export function PeopleToFile({ companyId, file, people, download, reload }: Prop
       {ready.length < people.length && (
         <p role="status">Eksik bilgisi olan {people.length - ready.length} kişi seçilemez. Eksiği personel kartında tamamlayıp bu sayfaya dönün.</p>
       )}
+      {shared.map((note) => <p key={note} className="ez-hint">Herkeste: {note}</p>)}
       <div className="ez-table-wrap">
         <table className="ez-table ez-table--top">
           <caption className="ez-sr">{file}</caption>
@@ -75,6 +81,7 @@ export function PeopleToFile({ companyId, file, people, download, reload }: Prop
                 key={keyOf(person)}
                 companyId={companyId}
                 person={person}
+                notes={person.notes.filter((note) => !shared.includes(note))}
                 chosen={isChosen(person)}
                 onChoose={(next) => setChoices({ ...choices, [keyOf(person)]: next })}
               />
@@ -92,9 +99,9 @@ export function PeopleToFile({ companyId, file, people, download, reload }: Prop
   );
 }
 
-type RowProps = { companyId: number; person: FilePerson; chosen: boolean; onChoose: (chosen: boolean) => void };
+type RowProps = { companyId: number; person: FilePerson; notes: string[]; chosen: boolean; onChoose: (chosen: boolean) => void };
 
-const Row = ({ companyId, person, chosen, onChoose }: RowProps) => (
+const Row = ({ companyId, person, notes, chosen, onChoose }: RowProps) => (
   <tr>
     <td>
       <label className="ez-check">
@@ -112,7 +119,7 @@ const Row = ({ companyId, person, chosen, onChoose }: RowProps) => (
             <div><Link to={paths.employee(companyId, person.employeeId)}>Personel kartını aç</Link></div>
           </>
         )}
-      {person.notes.map((note) => <p key={note} className="ez-hint">{note}</p>)}
+      {notes.map((note) => <p key={note} className="ez-hint">{note}</p>)}
     </td>
   </tr>
 );

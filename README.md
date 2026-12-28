@@ -256,7 +256,7 @@ Müşavir ya da firma yetkilisi indirir (`/app/f/{firmaId}/dosyalar`), çalışa
 | `GET /bicimler` | Dosya biçimleri: programdan bağımsız Genel Excel ve program çevirileri |
 | `GET /personel?format=&year=&month=` | O ay çalışanlar; `preselected` o ay işe gireni, `missing` biçimin istediği boş alanları söyler |
 | `POST /personel` | Seçilen kişilerin (`people`) dosyasını indirir. Birinin eksiği varsa 409, dosya üretilmez |
-| `GET /puantaj?format=&year=&month=` | Kapanmış ayın dönemleri ve kapanışın numarası (`closingId`); ay kapalı değilse ikisi de boş |
+| `GET /puantaj?format=&year=&month=` | Kapanmış ayın dönemleri ve kapanışın numarası (`closingId`); ay kapalı değilse ikisi de boş. `addedLater` kapanıştan sonra eklendiği için dosyada olmayanların sayısı |
 | `POST /puantaj` | Kapanmış ayın dosyası (`closingId`, `people`). Ay kapalı değilse ya da arada yeniden kapatıldıysa 409 |
 | `GET /indirmeler` | Kimin hangi ayın dosyasını ne zaman indirdiği; yalnız firma yetkilisi |
 

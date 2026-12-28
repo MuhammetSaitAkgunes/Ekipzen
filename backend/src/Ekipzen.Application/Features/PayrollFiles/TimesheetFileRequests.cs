@@ -1,5 +1,6 @@
 using Ekipzen.Application.Common;
 using Ekipzen.Application.Common.Exceptions;
+using Ekipzen.Application.Features.Closing;
 using Ekipzen.Domain.PayrollFiles;
 using Ekipzen.Domain.Timesheets;
 using MediatR;
@@ -19,16 +20,23 @@ public sealed class PreviewTimesheetFileQueryValidator : PayrollFileRequestValid
 public sealed class DownloadTimesheetFileCommandValidator : PayrollFileDownloadValidator<DownloadTimesheetFileCommand>;
 
 public sealed class TimesheetFileHandler(
-    PayrollFileFormats formats, IPayrollFileReader reader, IPayrollFileLog log, ICurrentAccess access) :
+    PayrollFileFormats formats, IPayrollFileReader reader, IMonthClosingReader closings, IPayrollFileLog log, ICurrentAccess access) :
     IRequestHandler<PreviewTimesheetFileQuery, TimesheetFilePreviewDto>,
     IRequestHandler<DownloadTimesheetFileCommand, PayrollFile>
 {
     public async Task<TimesheetFilePreviewDto> Handle(PreviewTimesheetFileQuery request, CancellationToken cancellationToken)
     {
         var format = formats.Get(request.Format);
-        return await reader.FindClosedMonthAsync(new TimesheetMonth(request.Year, request.Month), cancellationToken) is { } closed
-            ? new(closed.ClosingId, closed.ClosedAtUtc, [.. closed.Rows.Select(row => row.ToDto(preselected: true, format.Check(row)))])
-            : new(null, null, []);
+        var month = new TimesheetMonth(request.Year, request.Month);
+        if (await reader.FindClosedMonthAsync(month, cancellationToken) is not { } closed)
+        {
+            return new(null, null, 0, []);
+        }
+
+        var changes = (await closings.OfMonthAsync(month, cancellationToken)).LaterChanges;
+        return new(
+            closed.ClosingId, closed.ClosedAtUtc, changes.Count(c => c.Change == LaterChange.EmployeeAdded),
+            [.. closed.Rows.Select(row => row.ToDto(preselected: true, format.Check(row)))]);
     }
 
     public async Task<PayrollFile> Handle(DownloadTimesheetFileCommand request, CancellationToken cancellationToken)

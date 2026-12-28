@@ -28,7 +28,11 @@ public sealed record PayrollFilePersonDto(
 }
 
 /// <param name="ClosingId">Listenin okunduğu kapanış; indirirken geri gelir. Ay kapalı değilse boş, kişi listesi de boştur.</param>
-public sealed record TimesheetFilePreviewDto(int? ClosingId, DateTime? ClosedAtUtc, IReadOnlyList<PayrollFilePersonDto> People);
+/// <param name="ClosedAtUtc">Kapanışın anı.</param>
+/// <param name="AddedLater">Kartına göre o ay çalışan ama kapanıştan sonra eklendiği için dosyada olmayan kişi sayısı.</param>
+/// <param name="People">Dosyaya girebilecekler.</param>
+public sealed record TimesheetFilePreviewDto(
+    int? ClosingId, DateTime? ClosedAtUtc, int AddedLater, IReadOnlyList<PayrollFilePersonDto> People);
 
 /// <summary>Kapanmış ayın dosya satırları, ada göre.</summary>
 public sealed record ClosedMonthRows(int ClosingId, DateTime ClosedAtUtc, IReadOnlyList<TimesheetFileRow> Rows)

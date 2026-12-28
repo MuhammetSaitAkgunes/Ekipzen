@@ -33,7 +33,7 @@ public sealed class PuantajDosyasiTests(FirmaFiksturu fikstur) : IClassFixture<F
         var ayse = await HazirAsync();
         foreach (var bicim in await BicimlerAsync(ayse))
         {
-            (await BakAsync(ayse, bicim)).Should().BeEquivalentTo(new TimesheetFilePreviewDto(null, null, []));
+            (await BakAsync(ayse, bicim)).Should().BeEquivalentTo(new TimesheetFilePreviewDto(null, null, 0, []));
             await Kapanislar.ReddedilirAsync(IndirAsync(ayse, bicim, 1, (ayse.Izin.Personel, "2025-01-06")), HttpStatusCode.Conflict, "month_not_closed");
         }
 
@@ -58,6 +58,7 @@ public sealed class PuantajDosyasiTests(FirmaFiksturu fikstur) : IClassFixture<F
         var ayse = await HazirAsync(tc: null);
         await ayse.Puantaj.YazAsync(Puantajlar.Eksik("2026-11-10"));
         await ayse.Puantaj.YazAsync(Puantajlar.Calisma("2026-11-12", 150));
+        await ayse.Puantaj.YazAsync(Puantajlar.Yemek("2026-11-01", "2026-11-30", 24));
         var kapanis = await ayse.KapatAsync();
         var musavir = await ayse.MusavirAsync();
         var program = (await BicimlerAsync(ayse)).Single(b => b != "general");
@@ -79,7 +80,7 @@ public sealed class PuantajDosyasiTests(FirmaFiksturu fikstur) : IClassFixture<F
             yanit.StatusCode.Should().Be(HttpStatusCode.OK, await yanit.Content.ReadAsStringAsync());
             yanit.Content.Headers.ContentDisposition!.FileNameStar.Should().StartWith("deneme-ltd-sti-puantaj-2026-11.xls");
             var satir = Oku(await yanit.Content.ReadAsByteArrayAsync()).Single(s => s.Contains(Tc));
-            satir.Should().Contain([29d, 1d, "15", 2.5], "prim günü, eksik gün, nedeni ve fazla çalışma saati").And.NotContain(99_999d);
+            satir.Should().Contain([29d, 1d, "15", 2.5, 24d], "prim günü, eksik gün, nedeni, fazla çalışma saati ve yemek günü").And.NotContain(99_999d);
         }
 
         var kayitlar = (await KayitlarAsync(ayse)).Items;
@@ -98,13 +99,28 @@ public sealed class PuantajDosyasiTests(FirmaFiksturu fikstur) : IClassFixture<F
 
         kisiler.Select(k => (k.HireDate, k.TerminationDate, k.Notes.Count)).Should().Equal(
             (new(2025, 1, 6), new DateOnly(2026, 11, 10), 0), (new(2026, 11, 16), null, 2));
-        kisiler[1].Notes.Should().Equal("Ücret girilmemiş, boş gider.", "Sigorta durumu girilmemiş, boş gider.");
+        kisiler[1].Notes.Should().Equal("Ücret yok ya da okunamıyor, boş gider.", "Sigorta ve vergi durumu yok ya da okunamıyor, boş gider.");
         var yanit = await IndirAsync(ayse, "general", kapanis, (ayse.Izin.Personel, "2025-01-06"), (ayse.Izin.Personel, "2026-11-16"));
         var satirlar = Oku(await yanit.Content.ReadAsByteArrayAsync()).Where(s => s.Contains(Tc)).ToList();
         satirlar.Select(s => (s[3], s[4], s[5], s[6])).Should().Equal(
             (new DateTime(2025, 1, 6), new DateTime(2026, 11, 10), "03 - Belirsiz süreli iş sözleşmesinin işçi tarafından feshi (istifa)", 10d),
             (new DateTime(2026, 11, 16), null, null, 15d));
         satirlar.Select(s => s.Contains(45_000d)).Should().Equal(true, false);
+    }
+
+    /// <summary>Kapanıştan sonra eklenen kişi donmuş ayda yoktur; dosyada olmadığı indirmeden önce söylenir.</summary>
+    [Fact]
+    public async Task KapanistanSonraEklenen_DosyadaYoktur_SayisiSoylenir()
+    {
+        var ayse = await HazirAsync();
+        await ayse.KapatAsync();
+        (await BakAsync(ayse, "general")).AddedLater.Should().Be(0);
+        await ayse.Izin.PersonelEkleAsync("2026-11-05", "Burak");
+
+        var liste = await BakAsync(ayse, "general");
+
+        liste.AddedLater.Should().Be(1);
+        liste.People.Select(k => k.FirstName).Should().Equal("Ayşe");
     }
 
     /// <summary>Kısmi süreli çalışanın prim günü kapanışta boştur; dosyada da boş kalır ve önceden söylenir.</summary>

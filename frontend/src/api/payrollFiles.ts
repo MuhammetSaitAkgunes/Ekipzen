@@ -17,8 +17,11 @@ export type FilePerson = {
 };
 type EmploymentKey = Pick<FilePerson, "employeeId" | "hireDate">;
 
-/** @property closingId Listenin okunduğu kapanış, indirirken geri gider. Ay kapalı değilse boştur. */
-export type TimesheetFilePreview = { closingId: number | null; closedAtUtc: string | null; people: FilePerson[] };
+/**
+ * @property closingId Listenin okunduğu kapanış, indirirken geri gider. Ay kapalı değilse boştur.
+ * @property addedLater Kapanıştan sonra eklendiği için dosyada olmayan kişi sayısı.
+ */
+export type TimesheetFilePreview = { closingId: number | null; closedAtUtc: string | null; addedLater: number; people: FilePerson[] };
 
 export type FileDownload = {
   id: number; downloadedAtUtc: string; role: Role; name: string; email: string; kind: "Employees" | "Timesheet"; format: string; month: string;

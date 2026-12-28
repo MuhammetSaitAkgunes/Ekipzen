@@ -36,7 +36,7 @@ public sealed class GenelExcelTests
         });
         Satir(sayfa, 3).Values.Count(deger => deger is not null).Should().Be(3, "eksik bilgi boş görünür, uydurulmaz");
         Genel.Check(bos).Should().BeEquivalentTo(
-            new FileRowCheck([], ["TC kimlik no girilmemiş, boş gider.", "Ücret girilmemiş, boş gider.", "Sigorta durumu girilmemiş, boş gider."]),
+            new FileRowCheck([], ["TC kimlik no girilmemiş, boş gider.", "Ücret yok ya da okunamıyor, boş gider.", "Sigorta ve vergi durumu yok ya da okunamıyor, boş gider."]),
             "genel Excel hiçbir alanı zorunlu tutmaz ama boş gideni söyler");
     }
 
@@ -74,7 +74,7 @@ public sealed class GenelExcelTests
     [Fact]
     public void EkKazancSayfasi_UygulananOraniVeTutariYazar_BulunamayaniBosBirakir()
     {
-        var satir = PuantajSatiri(Kasim, toplam: t => t with { PremiumDays = null }) with
+        var satir = PuantajSatiri(Kasim, toplam: t => t with { PremiumDays = null, RestWorkExcessMinutes = 180 }) with
         {
             ExtraPay =
             [
@@ -95,7 +95,12 @@ public sealed class GenelExcelTests
         Satir(sayfalar[0], 2)["Prim günü"].Should().BeNull();
         Genel.Check(satir).Notes.Should().Equal(
             "Kısmi süreli çalışanın prim günü hesaplanmaz, boş gider.",
+            "Tatil çalışmasının günlük süreyi aşan kısmı fazla çalışma yazılmamış; ek kazançta yoktur.",
             "Ek kazancın tutarı hesaplanamadı; miktarı ve oranı yazılır, tutarı boş gider.");
+        Genel.Check(PersonelSatiri(Ayse with { TerminationDate = new(2026, 11, 20) }) with { Status = new(null, null, null, null) })
+            .Notes.Should().Equal(
+                "Sigorta durumu girilmemiş, boş gider.", "Teşvik kanun no girilmemiş, boş gider.", "Engellilik derecesi girilmemiş, boş gider.",
+                "Asgari ücret istisnası girilmemiş, boş gider.", "SGK ayrılış nedeni girilmemiş, boş gider.");
     }
 
     /// <summary>Satırlar günlüğe düşse de kişinin bilgisi düşmez.</summary>

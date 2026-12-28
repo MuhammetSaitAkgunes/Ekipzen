@@ -76,7 +76,7 @@ internal static class DosyaKisileri
             PremiumDays = eksik + disarida == 0 ? 30 : Math.Min(30, ay.Length - eksik - disarida),
             WorkedDays = Say(TimesheetDayKind.Work, TimesheetDayKind.HalfHoliday),
             MealDays = 0,
-            MealDaysEntered = false,
+            MealDaysEntered = true,
             WeeklyRestDays = Say(TimesheetDayKind.WeeklyRest),
             OffDays = Say(TimesheetDayKind.Off),
             HolidayDays = Say(TimesheetDayKind.Holiday),

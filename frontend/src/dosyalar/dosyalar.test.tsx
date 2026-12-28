@@ -15,7 +15,7 @@ const worker = (employeeId: number, firstName: string, extra: Partial<FilePerson
   employeeId, firstName, lastName: "Yılmaz", hireDate: "2026-11-02", terminationDate: null, preselected: true, missing: [], notes: [], ...extra,
 });
 const TIMESHEET = `${ROOT}/puantaj?format=genel&year=2026&month=11`;
-const open11 = { closingId: null, closedAtUtc: null, people: [] };
+const open11 = { closingId: null, closedAtUtc: null, addedLater: 0, people: [] };
 const old = { hireDate: "2025-01-06", preselected: false };
 const download: FileDownload = {
   id: 1, downloadedAtUtc: "2026-12-01T20:30:00Z", role: "Advisor", name: "Mehmet Kaya", email: "mehmet@ornek.test", kind: "Employees",
@@ -141,17 +141,19 @@ test("kapanmamış ayın puantaj dosyası yoktur, nedeni ve puantajın yolu gör
 
 test("kapanan ayda herkes seçili gelir, dosya bakılan kapanıştan iner", async () => {
   const server = serverWith({
-    [`GET ${TIMESHEET}`]: { body: { closingId: 7, closedAtUtc: "2026-12-01T09:00:00Z", people: [
+    [`GET ${TIMESHEET}`]: { body: { closingId: 7, closedAtUtc: "2026-12-01T09:00:00Z", addedLater: 2, people: [
       worker(5, "Ayşe", { ...old, terminationDate: "2026-11-10" }), worker(5, "Ayşe", { hireDate: "2026-11-16", notes: ["Ücret girilmemiş, boş gider."] }),
       worker(6, "Burak", { missing: ["TC kimlik no"] }),
-    ].map((row) => ({ ...row, preselected: true })) } },
+    ].map((row) => ({ ...row, preselected: true, notes: [...row.notes, "Yemek günü yazılmamış, boş gider."] })) } },
     [`POST ${ROOT}/puantaj`]: { body: new Blob(["dosya"]) },
   });
   const { user } = open();
 
   const section = within(await screen.findByRole("region", { name: "Puantaj dosyası" }));
   expect(await section.findByText(/1 Aralık 2026 12:00 tarihinde kapatılan/)).toBeInTheDocument();
+  expect(section.getByText(/Kapanıştan sonra eklenen 2 kişi bu dosyada yok/)).toBeInTheDocument();
   expect(section.getByText("Ücret girilmemiş, boş gider.")).toBeInTheDocument();
+  expect(section.getAllByText(/Yemek günü yazılmamış/).map((note) => note.textContent)).toEqual(["Herkeste: Yemek günü yazılmamış, boş gider."]);
   expect(section.getByRole("checkbox", { name: "Burak Yılmaz" })).toBeDisabled();
   await user.click(section.getByRole("button", { name: "Puantaj dosyasını indir (2 satır)" }));
 

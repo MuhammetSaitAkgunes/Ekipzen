@@ -112,7 +112,7 @@ public sealed class PersonelDosyasiTests(FirmaFiksturu fikstur) : IClassFixture<
         kisiler.Select(k => (k.EmployeeId, k.HireDate, k.TerminationDate, k.Preselected)).Should().Equal(
             (ayse, new(2025, 1, 6), new DateOnly(2026, 11, 10), false), (ayse, new(2026, 11, 16), null, true));
         kisiler[0].Missing.Should().BeEmpty();
-        kisiler[1].Missing.Should().Equal(["Ücret"], "biten dönemin ücreti yeni döneme taşınmaz");
+        kisiler[1].Missing.Should().Equal(["Ücret (yok ya da okunamıyor)"], "biten dönemin ücreti yeni döneme taşınmaz");
     }
 
     /// <summary>Kabul ölçütü: çalışan ve başka firmanın insanları ne listeyi ne dosyayı ne kaydı görür.</summary>

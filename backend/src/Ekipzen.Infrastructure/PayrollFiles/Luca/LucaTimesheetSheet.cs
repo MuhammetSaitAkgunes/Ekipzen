@@ -65,6 +65,8 @@ internal static class LucaTimesheetSheet
             ($"{Hours(totals.ExtraHoursMinutes)} saat fazla süreli çalışma dosyada yer almaz, programda girin.", totals.ExtraHoursMinutes > 0),
             ("Hafta tatili ve resmî tatil çalışması tek sütunda toplandı; oranları farklıysa programda ayırın.",
                 totals is { RestDayWorkDays: > 0, HolidayWorkDays: > 0 }),
+            ("Tatil çalışmasının günlük süreyi aşan kısmı dosyada yer almaz, programda girin.", totals.RestWorkExcessMinutes > 0),
+            ("Yemek günü yazılmamış, boş gider.", !totals.MealDaysEntered),
             ("Eksik gün nedeninin kodu yazılamadı, programda seçin.", MissingReasonCodes.IsUnknown(totals)),
             ("Kısmi süreli çalışanın prim günü hesaplanmaz; boş gider, programda girin.", totals.PremiumDays is null),
         ];
@@ -122,7 +124,7 @@ internal static class LucaTimesheetSheet
             Quantity(null),
             Quantity(totals.RestDayWorkDays + totals.HolidayWorkDays - (totals.HolidayWorkHalfDays / 2m)),
             Quantity(null),
-            Quantity(totals.MealDays),
+            Quantity(totals.MealDaysEntered ? totals.MealDays : null),
         ];
     }
 
