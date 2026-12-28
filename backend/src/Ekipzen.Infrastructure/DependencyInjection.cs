@@ -129,6 +129,8 @@ public static class DependencyInjection
     private static void AddDocuments(IServiceCollection services)
     {
         services.AddScoped<DocumentFiles>();
+        services.AddScoped<DocumentOpener>();
+        services.AddScoped<IDocumentOpeningReader, DocumentOpeningReader>();
         services.AddScoped<EmployeeDocumentMapper>();
         services.AddScoped<IEmployeeDocumentStore, EmployeeDocumentStore>();
         services.AddScoped<IDocumentSubmissionStore, DocumentSubmissionStore>();

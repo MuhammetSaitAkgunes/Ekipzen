@@ -22,6 +22,68 @@ namespace Ekipzen.Infrastructure.Tenancy.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("Ekipzen.Domain.Documents.DocumentOpening", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("DocumentId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("EmployeeId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("OpenedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("OpenedByEmail")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("OpenedByName")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("OpenedByRole")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("OpenedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int?>("SubmissionId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DocumentId");
+
+                    b.HasIndex("SubmissionId");
+
+                    b.HasIndex("EmployeeId", "TenantId");
+
+                    b.ToTable("DocumentOpenings", null, t =>
+                        {
+                            t.HasTrigger("TR_DocumentOpenings_Immutable");
+
+                            t.HasCheckConstraint("CK_DocumentOpenings_File", "([DocumentId] IS NOT NULL AND [SubmissionId] IS NULL) OR ([DocumentId] IS NULL AND [SubmissionId] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_DocumentOpenings_Name", "([OpenedByRole] = N'Employee' AND [OpenedByName] IS NULL) OR ([OpenedByRole] <> N'Employee' AND [OpenedByName] IS NOT NULL)");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+                });
+
             modelBuilder.Entity("Ekipzen.Domain.Documents.DocumentSubmission", b =>
                 {
                     b.Property<int>("Id")
@@ -1009,6 +1071,31 @@ namespace Ekipzen.Infrastructure.Tenancy.Migrations
 
                             t.HasCheckConstraint("CK_TimesheetEntries_Kind", "([Kind] = N'Absence' AND [ReasonProtected] IS NOT NULL AND [Minutes] IS NULL AND [MealDays] IS NULL) OR ([Kind] IN (N'Overtime', N'ExtraHours', N'RestDayWork', N'HolidayWork') AND [StartDate] = [EndDate] AND [Minutes] IS NOT NULL AND [Minutes] > 0 AND [ReasonProtected] IS NULL AND [MealDays] IS NULL) OR ([Kind] = N'MealDays' AND [MealDays] IS NOT NULL AND [MealDays] >= 0 AND [ReasonProtected] IS NULL AND [Minutes] IS NULL)");
                         });
+                });
+
+            modelBuilder.Entity("Ekipzen.Domain.Documents.DocumentOpening", b =>
+                {
+                    b.HasOne("Ekipzen.Domain.Documents.EmployeeDocument", "Document")
+                        .WithMany()
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Ekipzen.Domain.Personnel.Employee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Ekipzen.Domain.Documents.DocumentSubmission", "Submission")
+                        .WithMany()
+                        .HasForeignKey("SubmissionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Document");
+
+                    b.Navigation("Employee");
+
+                    b.Navigation("Submission");
                 });
 
             modelBuilder.Entity("Ekipzen.Domain.Documents.DocumentSubmission", b =>

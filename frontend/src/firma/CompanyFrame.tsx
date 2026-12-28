@@ -1,6 +1,7 @@
 import { NavLink, Outlet, useOutletContext, useParams } from "react-router";
 import { ApiError } from "../api/client";
 import { useCompanies, useCompany, type Company } from "../api/companies";
+import { canReadOpenings } from "../api/documentOpenings";
 import { parseId, paths } from "../paths";
 import { Loaded } from "../ui/Loaded";
 import { AppBar } from "./AppBar";
@@ -36,6 +37,7 @@ function Frame({ id }: { id: number }) {
           <NavLink to={paths.payRules(id)}>Hesap kuralları</NavLink>
           <NavLink to={paths.companyGaps(id)}>Eksik belgeler</NavLink>
           <NavLink to={paths.expiringDocuments}>Belge süreleri</NavLink>
+          <OpeningsLink company={company.data} />
           {companies.length > 1 && <NavLink to={paths.home} end className="ez-menu__switch">Firmalarım</NavLink>}
         </nav>
         <main className="ez-page__main">
@@ -45,6 +47,9 @@ function Frame({ id }: { id: number }) {
     </div>
   );
 }
+
+const OpeningsLink = ({ company }: { company: Company | undefined }) =>
+  company && canReadOpenings(company.role) ? <NavLink to={paths.documentOpenings(company.id)}>Belge erişim kaydı</NavLink> : null;
 
 /** Çerçevenin içindeki ekranların okuduğu firma. */
 export const useOpenCompany = () => useOutletContext<Company>();

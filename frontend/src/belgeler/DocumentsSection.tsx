@@ -1,7 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { canReadOpenings } from "../api/documentOpenings";
 import { refreshDocuments, useDocumentCategories, useDocuments, type DocumentCategory, type EmployeeDocument, type Folder } from "../api/documents";
-import { Button } from "../ui/Button";
+import { useOpenCompany } from "../firma/CompanyFrame";
+import { paths } from "../paths";
+import { Button, ButtonLink } from "../ui/Button";
 import { formatDay } from "../ui/dates";
 import { Loaded } from "../ui/Loaded";
 import { Section } from "../ui/Section";
@@ -23,6 +26,7 @@ export function DocumentsSection({ companyId, employeeId }: Folder) {
   const [notice, setNotice] = useState<string>();
   const [saving, setSaving] = useState(false);
   const queryClient = useQueryClient();
+  const readsOpenings = canReadOpenings(useOpenCompany().role);
 
   const show = (next: OpenForm | undefined, message?: string) => {
     setForm(next);
@@ -40,7 +44,15 @@ export function DocumentsSection({ companyId, employeeId }: Folder) {
   };
 
   return (
-    <Section title="Belgeler" actions={form?.kind !== "upload" && <Button disabled={saving} onClick={() => show({ kind: "upload", no: 0 })}>Belge yükle</Button>}>
+    <Section
+      title="Belgeler"
+      actions={(
+        <>
+          {readsOpenings && <ButtonLink variant="secondary" to={paths.documentOpenings(companyId, employeeId)}>Kimler açtı</ButtonLink>}
+          {form?.kind !== "upload" && <Button disabled={saving} onClick={() => show({ kind: "upload", no: 0 })}>Belge yükle</Button>}
+        </>
+      )}
+    >
       <Loaded query={categories}>
         {(types) => (
           <div className="ez-archive">

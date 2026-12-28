@@ -93,6 +93,10 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
 - Özlük belgesi yalnız `IEmployeeDocumentStore` üzerinden yazılır ve okunur. Belge türü, zorunluluğu ve süresi
   `DocumentCatalog` içindedir; yayımlanan kod değişmez ve silinmez. Dosya `DocumentFiles` ile şifreli yazılır, yolu
   yalnız numaralardan kurulur. Belge silinmez, geri çekilir; belge sayan ya da süresine bakan sorgu geri çekilenleri dışlar.
+- Belgenin dosyası dışarı yalnız `DocumentOpener` ile çıkar; o, içerik dönmeden önce kimin aldığını `DocumentOpenings`
+  tablosuna yazar. `DocumentFiles.ReadAsync` başka yerden çağrılmaz (`BelgeYalnizKayitlaAcilirTests`), dosya veren her uç da
+  `DosyaVerenHerUc_BirSatirYazar_OtekilerYazmaz` ile denenir. Satır değişmez ve silinmez, veritabanındaki tetikleyici `UPDATE` ve
+  `DELETE`i reddeder; satırda belgenin adı durmaz. Kaydı kimin okuduğu `ListDocumentOpeningsQueryHandler` içindedir.
 - Çalışanın gördüğü ve gönderdiği belge türleri katalogdadır (`ForEmployee`); yeni tür kapalı doğar. Gönderdiği belge
   `DocumentSubmissions` içinde bekler, firma kabul edince arşive geçer; arşivi okuyan sorgu gönderileri bilmez.
 - Eksik belge elle kaydedilmez, tablosu da yoktur: `RequiredDocuments.Check` katalog ile arşivdeki belgelerden hesaplar.
@@ -140,7 +144,8 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
 - `Platform` bölümü (kullanıcı, firma, erişim, oturum) ayrı bir veritabanıdır ve özlük kodunu
   tanımaz. Firma veritabanında hesap tutulmaz. Aktif firma oturumda değil adrestedir.
 - Erişim token'ı yalnız kişinin kimliğini ve oturum numarasını taşır; firma, rol, ad ve e-posta eklenmez. Hesap yalnız
-  davetle açılır (`IInvitationService`), kayıt ucu yoktur.
+  davetle açılır (`IInvitationService`), kayıt ucu yoktur. Hesabın adını operatörün isteği belirler; firmanın davetindeki ad
+  var olan hesabı değiştirmez.
 - Firma verisine yalnız iki adımlı girişi açık kişinin açık oturumu ulaşır; kapı ikisine de her istekte
   bakar. Tek istisna `TwoFactorPolicy` içindedir: yalnız çalışan olan hesap kendi kaydına kodsuz girebilir; aynı hesap bir
   firmada yetkili ya da müşavirse kod her yerde şarttır. İki adımlı girişi açan, sıfırlayan ya da parolayı değiştiren her işlem kişinin bütün oturumlarını
