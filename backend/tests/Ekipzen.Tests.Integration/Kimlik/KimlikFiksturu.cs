@@ -89,7 +89,7 @@ public sealed class KimlikFiksturu : IAsyncLifetime
 
     public IReadOnlyList<EmailMessage> Epostalar(string eposta) =>
         Directory.Exists(Path.Combine(_klasor, "outbox"))
-            ? Directory.GetFiles(Path.Combine(_klasor, "outbox"))
+            ? Directory.GetFiles(Path.Combine(_klasor, "outbox"), "*.json")
                 .Order()
                 .Select(dosya => JsonSerializer.Deserialize<EmailMessage>(File.ReadAllText(dosya), JsonSerializerOptions.Web)!)
                 .Where(ileti => ileti.To == eposta)

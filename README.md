@@ -161,6 +161,23 @@ yanıt vermeyen firma `available: false` ile listede kalır, nedeni günlüktedi
 409 yanıtındaki `code`: `national_id_in_use` (bu TC kayıtlı), `already_submitted` (aynı `requestId` başka içerikle),
 `record_changed` (kart değişmiş), `erases_finished_employment` (onaysız düzeltme biten dönemi değiştiriyor ya da siliyor). `recordId` ilgili karttır. Silme yoktur; ayrılana `terminationDate` yazılır.
 
+### İzin ve çalışma düzeni
+
+| İstek (`/api/firmalar/{firmaId}` altında) | Yaptığı |
+|---|---|
+| `GET /calisma-duzeni`, `PUT` ve `DELETE /calisma-duzeni/{tarih}` | Firmanın haftalık düzeni, geçerli olduğu ilk günle. Gün türleri `Work`, `WeeklyRest` (hafta tatili), `Off` (çalışılmayan gün, yıllık izinden sayılır) |
+| `.../personel/{personelId}/calisma-duzeni` | Aynı istekler, kişinin kendi düzeni için; boşsa firmanınki geçerlidir |
+| `GET /resmi-tatiller?yil=2026`, `GET /izin-turleri` | Takvim ve izin türleri |
+| `GET /izinler`, `GET /izin-bakiyeleri` | Bütün personelin izinleri (`status` süzgeci) ve çalışanların bakiyeleri, sayfalı |
+| `GET /personel/{personelId}/izinler` | Talepler ve çalışma dönemi başına izin defteri |
+| `POST /personel/{personelId}/izinler` | Bekleyen talep açar (`requestId`, `leave`) |
+| `POST .../izinler/{izinId}/onay` | Onaylar; bakiye yetmiyorsa `allowOverdraft` doğru değilse 409 |
+| `POST .../izinler/{izinId}/ret`, `/iptal` | `reason` ile reddeder ya da iptal eder; onaylı izinde düşülen gün döner |
+| `POST /personel/{personelId}/izin-hareketleri` | Açılış bakiyesi (`Opening`) ya da düzeltme (`Adjustment`) |
+
+Karar istekleri okunan talebin `version` değerini taşır. Kod `leaves_outside_employment`, personelin tarih
+düzeltmesinin girilmiş bir izni çalışma döneminin dışında bırakacağını söyler.
+
 ### Özlük belgeleri
 
 | İstek (`/api/firmalar/{firmaId}` altında) | Yaptığı |

@@ -116,7 +116,7 @@ public sealed class TabloGuncellemeTests : IAsyncLifetime
 
         var sonuc = await GuncelleAsync(_fikstur.Kimlik.Uygulama);
 
-        sonuc.Companies.Single().AppliedMigrations.Should().ContainSingle().Which.Should().EndWith("_PastEmployments");
+        sonuc.Companies.Single().AppliedMigrations.First().Should().EndWith("_PastEmployments");
         (await TestSunucusu.OkuAsync<string>(veritabani, Satirlar)).Should().Be(once);
 
         var token = (await _fikstur.Kimlik.IkiAdimliGirisAsync(eposta)).AccessToken;
