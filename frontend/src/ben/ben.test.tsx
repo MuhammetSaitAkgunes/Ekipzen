@@ -157,6 +157,36 @@ test("belge gönderilir: yalnız gönderebildiği türler sorulur, durumu listed
   expect(form).toMatchObject({ type: "health_report", expiresOn: "", requestId: expect.any(String), file: expect.objectContaining({ name: "rapor.pdf" }) });
 });
 
+test("ikinci fotoğraf hazırlanırken ilki gönderilemez", async () => {
+  let finish = () => {};
+  const picture = { width: 10, height: 10, close: () => {} };
+  vi.stubGlobal("createImageBitmap", vi.fn(() => new Promise((resolve) => (finish = () => resolve(picture)))));
+  const server = serverWith({ [`POST ${ME}/belgeler`]: { body: sent } });
+  const { user } = renderApp("/app/f/12/ben/belgeler");
+  await user.click(await screen.findByRole("button", { name: "Belge gönder" }));
+  await user.selectOptions(screen.getByLabelText("Belge türü"), "Sağlık raporu");
+  await user.upload(screen.getByLabelText("Dosya seç"), new File(["%PDF-"], "ilk.pdf", { type: "application/pdf" }));
+  await screen.findByText("Seçilen: ilk.pdf");
+
+  await user.upload(screen.getByLabelText("Fotoğraf çek"), new File(["x"], "ikinci.jpg", { type: "image/jpeg" }));
+
+  expect(screen.queryByText("Seçilen: ilk.pdf")).toBeNull();
+  expect(screen.getByRole("button", { name: "Gönder" })).toBeDisabled();
+  finish();
+  await screen.findByText("Seçilen: ikinci.jpg");
+  await user.click(screen.getByRole("button", { name: "Gönder" }));
+  await waitFor(() => expect(server.sent(`POST ${ME}/belgeler`)).toHaveLength(1));
+  const [form] = server.sent(`POST ${ME}/belgeler`).map(({ body }) => Object.fromEntries(body as FormData));
+  expect(form).toMatchObject({ file: expect.objectContaining({ name: "ikinci.jpg" }) });
+});
+
+test("girişi kapatılan çalışan firmasına yönlendirilir", async () => {
+  serverWith({ [`GET ${ME}`]: () => problem(404, "Firma bulunamadı.") });
+  renderApp("/app/f/12/ben");
+
+  expect(await screen.findByText(/gerekiyorsa firmanıza başvurun/)).toBeInTheDocument();
+});
+
 test("kabul edilmeyen belge nedeniyle görünür, bekleyen geri alınır, dosyadaki belge açılır", async () => {
   let pending = true;
   const rejected = { ...sent, id: 2, status: "Rejected", message: "Fotoğraf okunmuyor." } as const;

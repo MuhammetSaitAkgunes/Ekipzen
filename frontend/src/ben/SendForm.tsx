@@ -17,11 +17,17 @@ export function SendForm({ companyId, types, onSent, onClose }: Props) {
   const [requestId] = useState(() => crypto.randomUUID());
   const [details, setDetails] = useState<DocumentDetails>({ type: "", expiresOn: null, description: null });
   const [file, setFile] = useState<File>();
+  const [preparing, setPreparing] = useState(false);
 
   // Fotoğraf gönderirken değil seçilince hazırlanır: yinelenen gönderim bayt bayt aynı dosyayı taşımalı.
   const choose = async ({ target }: ChangeEvent<HTMLInputElement>) => {
     const chosen = target.files?.[0];
-    if (chosen) setFile(await preparePhoto(chosen));
+    if (!chosen) return;
+    // Hazırlanırken önceki dosya durursa kişi yenisini seçtiğini sanıp eskisini gönderirdi.
+    setFile(undefined);
+    setPreparing(true);
+    setFile(await preparePhoto(chosen));
+    setPreparing(false);
   };
   const { busy, error, submit } = useSubmit(async () => {
     if (!file) throw fileProblem("Fotoğraf çekin ya da dosya seçin.");
@@ -34,20 +40,25 @@ export function SendForm({ companyId, types, onSent, onClose }: Props) {
     <form className="ez-form" aria-label="Belge gönder" onSubmit={submit}>
       <DetailFields categories={[{ code: "sendable", name: "Gönderebileceğiniz belgeler", types }]} details={details} error={error} onChange={setDetails} />
       <div className="ez-pick">
-        <FilePick label="Fotoğraf çek" accept="image/*" capture="environment" onChange={choose} />
+        <FilePick label="Fotoğraf çek" accept="image/*" capture="environment" disabled={preparing} onChange={choose} />
         {/* Türler tek tek yazılır: iPhone kendi biçimindeki fotoğrafı ancak o zaman JPEG'e çevirir. */}
-        <FilePick label="Dosya seç" accept="image/jpeg,image/png,application/pdf" onChange={choose} />
+        <FilePick label="Dosya seç" accept="image/jpeg,image/png,application/pdf" disabled={preparing} onChange={choose} />
       </div>
-      <p className="ez-hint" role="status">{file ? `Seçilen: ${file.name}` : "Fotoğraf ya da PDF, en çok 10 MB."}</p>
+      <p className="ez-hint" role="status">{pickHint(preparing, file)}</p>
       <FormError error={error} shown={detailErrors} />
       {error && isOutcomeUnknown(error) && <p className="ez-hint">Yeniden Gönder'e basabilirsiniz; ikinci bir belge oluşmaz.</p>}
-      <Button type="submit" size="lg" block disabled={busy}>{busy ? "Gönderiliyor…" : "Gönder"}</Button>
+      <Button type="submit" size="lg" block disabled={busy || preparing}>{busy ? "Gönderiliyor…" : "Gönder"}</Button>
       <Button variant="secondary" block disabled={busy} onClick={onClose}>Vazgeç</Button>
     </form>
   );
 }
 
-type PickProps = { label: string; accept: string; capture?: "environment"; onChange: (event: ChangeEvent<HTMLInputElement>) => Promise<void> };
+const pickHint = (preparing: boolean, file?: File) => {
+  if (preparing) return "Fotoğraf hazırlanıyor…";
+  return file ? `Seçilen: ${file.name}` : "Fotoğraf ya da PDF, en çok 10 MB.";
+};
+
+type PickProps = { label: string; accept: string; capture?: "environment"; disabled: boolean; onChange: (event: ChangeEvent<HTMLInputElement>) => Promise<void> };
 
 /** Tarayıcının küçük dosya düğmesi yerine parmakla basılacak genişlikte bir düğme. */
 const FilePick = ({ label, onChange, ...input }: PickProps) => (
