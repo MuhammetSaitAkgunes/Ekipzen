@@ -19,6 +19,7 @@ import { SubmissionsPage } from "./gelen/SubmissionsPage";
 import { PayRulesPage } from "./hesap/PayRulesPage";
 import { LeavesPage } from "./izin/LeavesPage";
 import { WorkPatternsPage } from "./izin/WorkPatternsPage";
+import { ClosingPage } from "./kapanis/ClosingPage";
 import { paths } from "./paths";
 import { ImportPage } from "./personel/aktar/ImportPage";
 import { EditEmployeePage } from "./personel/EditEmployeePage";
@@ -81,6 +82,7 @@ export const routes: RouteObject[] = [
                   { path: "hesap-kurallari", element: <PayRulesPage /> },
                   { path: "puantaj", element: <TimesheetPage /> },
                   { path: "puantaj/:employeeId", element: <EmployeeTimesheetPage /> },
+                  { path: "ay-kapanisi", element: <ClosingPage /> },
                   { path: "dosyalar", element: <PayrollFilesPage /> },
                   { path: "personel", element: <EmployeesPage /> },
                   { path: "personel/yeni", element: <NewEmployeePage /> },

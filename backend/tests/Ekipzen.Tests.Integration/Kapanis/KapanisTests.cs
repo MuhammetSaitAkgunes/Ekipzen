@@ -184,6 +184,7 @@ public sealed class KapanisTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFik
         sonra.Firma.People.Items.Select(p => p.FirstName).Should().Equal("YeniAyşe", "YeniBurak");
         sonra.Hesap.Should().BeEquivalentTo(once.Hesap);
         sonra.Firma.Closing.Should().BeEquivalentTo(sonra.Kisi.Closing).And.NotBeNull();
+        sonra.Kisi.Closing!.ClosedAtUtc.Kind.Should().Be(DateTimeKind.Utc, "işaretsiz saat ekranda üç saat kayar");
         (await ayse.Puantaj.FirmaAsync(2026, 11, "&onlyUnclear=true")).People.Total.Should().Be(0);
         (await ayse.Puantaj.FirmaAsync(2026, 11, "&page=2&pageSize=1")).People.Should().BeEquivalentTo(new { Total = 2 })
             .And.Subject.As<Application.Common.PagedResult<Application.Features.Timesheets.TimesheetRowDto>>().Items.Should().ContainSingle();
@@ -210,13 +211,18 @@ public sealed class KapanisTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFik
         await ayse.Puantaj.YazAsync(Calisma("2026-11-10", 120));
         await ayse.Puantaj.RaporAsync("2026-11-16", "2026-11-18");
         await ayse.CikisYazAsync("2026-11-20", "04");
+        var aralikta = await ayse.PersonelAsync("Burak");
+        await aralikta.CikisYazAsync("2026-12-10");
         (await OkuAsync()).Should().BeNull();
         var numara = await ayse.KapatAsync();
 
         var ay = (await OkuAsync())!;
 
-        (ay.ClosingId, ay.Month).Should().Be((numara, new TimesheetMonth(2026, 11)));
-        var ayin = ay.Employments.Should().ContainSingle().Which;
+        (ay.ClosingId, ay.Month, ay.ClosedAtUtc.Kind).Should().Be((numara, new TimesheetMonth(2026, 11), DateTimeKind.Utc));
+        ay.Employments.Should().HaveCount(2);
+        ay.Employments.Single(d => d.EmployeeId == aralikta.Izin.Personel).Should().BeEquivalentTo(
+            new { LeftOn = (DateOnly?)null, TerminationReason = (string?)null }, "aralıkta ayrılan kasımda çalışıyordur");
+        var ayin = ay.Employments.Single(d => d.EmployeeId == ayse.Izin.Personel);
         ayin.Should().BeEquivalentTo(new
         {
             EmployeeId = ayse.Izin.Personel, Month = Tarih("2026-11-01"), HiredOn = Tarih("2025-01-06"), LeftOn = Tarih("2026-11-20"),
@@ -389,6 +395,7 @@ public sealed class KapanisTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFik
         await ayse.CikisYazAsync("2026-11-20", "25");
         var izlenen = ayse.Uygulamada(uygulama);
         const string Gerekce = "Ayşenin ameliyat raporu";
+        var ozet = (await ayse.AyAsync()).Fingerprint!;
 
         var kapanis = await izlenen.KapatAsync();
         await TamamAsync(izlenen.GeriAcDeneAsync(kapanis, Gerekce));
@@ -413,7 +420,7 @@ public sealed class KapanisTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFik
         }
 
         yanitlar.Skip(2).Should().OnlyContain(y => y.Contains("closed_month_unreadable"), "yerine canlı hesap gösterilmez");
-        string[] gizliler = ["9873123.", "9873123,", "14857", "Second", "sick", "PremiumDays", "ameliyat"];
+        string[] gizliler = ["9873123.", "9873123,", "14857", "Second", "sick", "PremiumDays", "ameliyat", ozet];
         yanitlar.AddRange(gunluk.Olaylar.Select(o => o.RenderMessage() + string.Join(' ', o.Properties.Values) + o.Exception));
         yanitlar.Should().Contain(y => y.Contains("INSERT INTO [MonthClosings]") || y.Contains("INTO [MonthClosings]"), "günlük gerçekten en ayrıntılı düzeyde");
         yanitlar.Where(y => gizliler.Any(y.Contains)).Should().BeEmpty();

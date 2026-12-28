@@ -29,7 +29,7 @@ public sealed class MonthClosingReader(
             {
                 var inForce = closings[month].FirstOrDefault(c => c.IsInForce);
                 return new MonthStateDto(
-                    month, StateOf(new TimesheetMonth(year, month), [.. closings[month]]), Utc(inForce?.ClosedAtUtc), inForce?.ClosedByName);
+                    month, StateOf(new TimesheetMonth(year, month), [.. closings[month]]), inForce?.ClosedAtUtc, inForce?.ClosedByName);
             }),
         ];
     }
@@ -106,15 +106,23 @@ public sealed class MonthClosingReader(
         }
 
         var periods = EmploymentPeriod.Of(employee);
-        return (from employment in frozen.Employments
-                let period = periods.FirstOrDefault(p => p.Start == employment.HiredOn)
-                where period is not null
-                from change in ChangesOf(employment, employee.JobIn(period))
-                select change).Distinct();
+        return frozen.Employments.SelectMany(employment =>
+        {
+            // Giriş açık bir aya kaydırılmış olabilir; kapalı ayda çalışılan günler değişmediği için dönem onlardan bulunur.
+            var firstDay = employment.HiredOn > employment.Month ? employment.HiredOn : employment.Month;
+            var period = periods.FirstOrDefault(p => p.Contains(firstDay));
+            return period is null ? [LaterChange.HireDateChanged] : ChangesOf(employment, period, employee.JobIn(period));
+        }).Distinct();
     }
 
-    private IEnumerable<LaterChange> ChangesOf(ClosedEmployment frozen, (WorkType? WorkType, string? ReasonProtected) job)
+    private IEnumerable<LaterChange> ChangesOf(
+        ClosedEmployment frozen, EmploymentPeriod period, (WorkType? WorkType, string? ReasonProtected) job)
     {
+        if (frozen.HiredOn != period.Start)
+        {
+            yield return LaterChange.HireDateChanged;
+        }
+
         if (frozen.WorkType != job.WorkType)
         {
             yield return LaterChange.WorkTypeChanged;
@@ -148,11 +156,9 @@ public sealed class MonthClosingReader(
     };
 
     private ClosingRecordDto ToDto(MonthClosing closing, int people) => new(
-        closing.Id, Utc(closing.ClosedAtUtc)!.Value, closing.ClosedByName, people,
+        closing.Id, closing.ClosedAtUtc, closing.ClosedByName, people,
         closing.IsInForce
             ? null
             : new ReopeningDto(
-                Utc(closing.ReopenedAtUtc)!.Value, closing.ReopenedByName!, closing.ReopenedByRole!.Value, records.ReadReason(closing)!));
-
-    private static DateTime? Utc(DateTime? time) => time is { } value ? DateTime.SpecifyKind(value, DateTimeKind.Utc) : null;
+                closing.ReopenedAtUtc!.Value, closing.ReopenedByName!, closing.ReopenedByRole!.Value, records.ReadReason(closing)!));
 }

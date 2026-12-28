@@ -32,6 +32,7 @@ const issues: Record<IssueKind, string> = {
   EntryOverlapsLeave: "Aynı günde hem izin ya da rapor hem puantaj kaydı var. İzin sayıldı; kaydı düzeltin ya da geri alın.",
   EntryOutsideEmployment: "Kaydın günü çalışma döneminin dışında kaldı ve sayılmadı. Düzeltin ya da geri alın.",
   WorkDoesNotFitDay: "Yazılan tatil çalışması günün türüne uymuyor; çalışma düzeni sonradan değişmiş olabilir. Kaydı düzeltin.",
+  MealDaysInTwoPeriods: "Kişi bu ay işten çıkıp yeniden girmiş; ayın tamamına yazılan yemek gününün hangi döneme ait olduğu bilinmiyor. Kaydı geri alın.",
   PartTimePremiumDays: "Kısmi süreli çalışanın prim günü burada hesaplanmaz; müşavir çalışılan saatten bulur.",
   MealDaysExceedWorkedDays: "Yemek günü, çalışılan günden çok.",
   DailyLimitExceeded: "Günlük çalışma 11 saati aşıyor.",
@@ -43,7 +44,7 @@ const issues: Record<IssueKind, string> = {
 /** Sorunun çözüldüğü öteki ekran. */
 export const solvedIn: Partial<Record<IssueKind, "workPatterns" | "leaves">> = { WorkPatternMissing: "workPatterns", LeavePending: "leaves" };
 
-export const describeIssue = ({ kind, date }: TimesheetIssue) => (date ? `${formatDate(date)}: ${issues[kind]}` : issues[kind]);
+export const describeIssue = ({ kind, date }: Pick<TimesheetIssue, "kind" | "date">) => (date ? `${formatDate(date)}: ${issues[kind]}` : issues[kind]);
 
 const hours = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 1 });
 

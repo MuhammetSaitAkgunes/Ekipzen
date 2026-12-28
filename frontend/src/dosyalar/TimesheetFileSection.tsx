@@ -18,7 +18,7 @@ export function TimesheetFileSection({ companyId, format, month }: { companyId: 
           ? (
             <p role="status">
               {formatMonth(month)} kapalı değil. Puantaj dosyası, firma yetkilisi ayı onaylayıp kapatınca buradan iner.{" "}
-              <Link to={paths.timesheets(companyId, month)}>Puantajı aç</Link>
+              <Link to={paths.closing(companyId, month)}>Ay kapanışını aç</Link>
             </p>
           )
           : (

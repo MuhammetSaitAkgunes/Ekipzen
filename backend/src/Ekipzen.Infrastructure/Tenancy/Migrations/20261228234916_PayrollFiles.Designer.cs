@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Ekipzen.Infrastructure.Tenancy.Migrations
 {
     [DbContext(typeof(TenantDbContext))]
-    [Migration("20261228215218_PayrollFiles")]
+    [Migration("20261228234916_PayrollFiles")]
     partial class PayrollFiles
     {
         /// <inheritdoc />
@@ -24,6 +24,173 @@ namespace Ekipzen.Infrastructure.Tenancy.Migrations
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
+
+            modelBuilder.Entity("Ekipzen.Domain.Closing.ClosedEmployee", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("EmployeeId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MonthClosingId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("RecordProtected")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmployeeId");
+
+                    b.HasIndex("MonthClosingId", "EmployeeId")
+                        .IsUnique();
+
+                    b.ToTable("ClosedEmployees", null, t =>
+                        {
+                            t.HasTrigger("TR_ClosedEmployees_Immutable");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+                });
+
+            modelBuilder.Entity("Ekipzen.Domain.Closing.MonthClosing", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("ClosedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ClosedByName")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("ClosedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<Guid>("CreationRequestId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("Month")
+                        .HasColumnType("date");
+
+                    b.Property<string>("ReopenReasonProtected")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("ReopenedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ReopenedByName")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("ReopenedByRole")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("ReopenedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "CreationRequestId")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "Month")
+                        .IsUnique()
+                        .HasFilter("[ReopenedAtUtc] IS NULL");
+
+                    b.ToTable("MonthClosings", null, t =>
+                        {
+                            t.HasTrigger("TR_MonthClosings_Keep");
+
+                            t.HasCheckConstraint("CK_MonthClosings_Month", "DAY([Month]) = 1");
+
+                            t.HasCheckConstraint("CK_MonthClosings_Reopened", "([ReopenedAtUtc] IS NULL AND [ReopenedByUserId] IS NULL AND [ReopenedByName] IS NULL AND [ReopenedByRole] IS NULL AND [ReopenReasonProtected] IS NULL) OR ([ReopenedAtUtc] IS NOT NULL AND [ReopenedByUserId] IS NOT NULL AND [ReopenedByName] IS NOT NULL AND [ReopenedByRole] IS NOT NULL AND [ReopenReasonProtected] IS NOT NULL)");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+                });
+
+            modelBuilder.Entity("Ekipzen.Domain.Documents.DocumentOpening", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("DocumentId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("EmployeeId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("OpenedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("OpenedByEmail")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("OpenedByName")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("OpenedByRole")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("OpenedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int?>("SubmissionId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DocumentId");
+
+                    b.HasIndex("SubmissionId");
+
+                    b.HasIndex("EmployeeId", "TenantId");
+
+                    b.ToTable("DocumentOpenings", null, t =>
+                        {
+                            t.HasTrigger("TR_DocumentOpenings_Immutable");
+
+                            t.HasCheckConstraint("CK_DocumentOpenings_File", "([DocumentId] IS NOT NULL AND [SubmissionId] IS NULL) OR ([DocumentId] IS NULL AND [SubmissionId] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_DocumentOpenings_Name", "([OpenedByRole] = N'Employee' AND [OpenedByName] IS NULL) OR ([OpenedByRole] <> N'Employee' AND [OpenedByName] IS NOT NULL)");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+                });
 
             modelBuilder.Entity("Ekipzen.Domain.Documents.DocumentSubmission", b =>
                 {
@@ -647,10 +814,7 @@ namespace Ekipzen.Infrastructure.Tenancy.Migrations
                     b.HasIndex("EmployeeId", "EffectiveFrom")
                         .IsUnique();
 
-                    b.ToTable("EmployeeWages", null, t =>
-                        {
-                            t.HasCheckConstraint("CK_EmployeeWages_Month", "DAY([EffectiveFrom]) = 1");
-                        });
+                    b.ToTable("EmployeeWages", (string)null);
                 });
 
             modelBuilder.Entity("Ekipzen.Domain.Payroll.WorkPay.PayRule", b =>
@@ -705,7 +869,7 @@ namespace Ekipzen.Infrastructure.Tenancy.Migrations
 
                     b.ToTable("PayRules", null, t =>
                         {
-                            t.HasCheckConstraint("CK_PayRules_Month", "DAY([EffectiveFrom]) = 1");
+                            t.HasCheckConstraint("CK_PayRules_Month", "[EmployeeId] IS NOT NULL OR DAY([EffectiveFrom]) = 1");
                         });
                 });
 
@@ -1082,6 +1246,46 @@ namespace Ekipzen.Infrastructure.Tenancy.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Ekipzen.Domain.Closing.ClosedEmployee", b =>
+                {
+                    b.HasOne("Ekipzen.Domain.Personnel.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Ekipzen.Domain.Closing.MonthClosing", null)
+                        .WithMany("People")
+                        .HasForeignKey("MonthClosingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Ekipzen.Domain.Documents.DocumentOpening", b =>
+                {
+                    b.HasOne("Ekipzen.Domain.Documents.EmployeeDocument", "Document")
+                        .WithMany()
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Ekipzen.Domain.Personnel.Employee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Ekipzen.Domain.Documents.DocumentSubmission", "Submission")
+                        .WithMany()
+                        .HasForeignKey("SubmissionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Document");
+
+                    b.Navigation("Employee");
+
+                    b.Navigation("Submission");
+                });
+
             modelBuilder.Entity("Ekipzen.Domain.Documents.DocumentSubmission", b =>
                 {
                     b.HasOne("Ekipzen.Domain.Documents.EmployeeDocument", "Document")
@@ -1222,6 +1426,11 @@ namespace Ekipzen.Infrastructure.Tenancy.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Employee");
+                });
+
+            modelBuilder.Entity("Ekipzen.Domain.Closing.MonthClosing", b =>
+                {
+                    b.Navigation("People");
                 });
 
             modelBuilder.Entity("Ekipzen.Domain.Leave.WorkPattern", b =>

@@ -1,14 +1,15 @@
-import type { PayTerm, PayrollStatuses, Rehire } from "../api/pay";
+import type { PayTerm, Rehire } from "../api/pay";
 import { formatMonth } from "../puantaj/month";
 import { formatDate, today } from "../ui/dates";
 
 /**
- * İlk kayıt yılın başından, sonrakiler bu aydan başlar diye önerilir. Kişi bundan sonra yeniden işe alındıysa yeni dönemin
- * başı önerilir; daha eski bir tarih önceki döneme yazılırdı.
- * @param periodStart Süren dönemin ilk kaydının başlayabildiği gün; ilk dönemde boş.
+ * Yeni kaydın önerilen başlangıcı: dönemin ilk kaydı yılın başından, sonrakiler bu aydan. Kişi bundan sonra yeniden işe
+ * alındıysa yeni dönemin başı önerilir; daha eski bir tarih önceki döneme yazılırdı.
  */
-export const suggestStart = (hasEarlier: boolean, periodStart = "") => {
+export const suggestStart = (terms: PayTerm[], rehires: Rehire[]) => {
+  const hasEarlier = terms.some(({ isCurrent }) => isCurrent);
   const month = `${hasEarlier ? today().slice(0, 7) : `${today().slice(0, 4)}-01`}-01`;
+  const periodStart = rehires[0] ? firstStart(rehires[0]) : "";
   return month > periodStart ? month : periodStart;
 };
 
@@ -25,7 +26,7 @@ export const rehiresWithin = (rehires: Rehire[], day: string) =>
   rehires.filter(({ termsFrom }) => startsMidMonth(termsFrom) && termsFrom.slice(0, 7) === day.slice(0, 7));
 
 /** O gün geçerli kayıt. Önceki dönemin kaydı sonrakinde geçerli değildir. */
-export const inForceOn = ({ rehires, statuses }: PayrollStatuses, day: string) => {
+export const inForceOn = <T extends PayTerm>(terms: T[], rehires: Rehire[], day: string) => {
   const from = rehires.find(({ termsFrom }) => termsFrom <= day)?.termsFrom ?? "";
-  return statuses.find(({ effectiveFrom }: PayTerm) => from <= effectiveFrom && effectiveFrom <= day);
+  return terms.find(({ effectiveFrom }) => from <= effectiveFrom && effectiveFrom <= day);
 };

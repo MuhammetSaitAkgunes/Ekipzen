@@ -23,10 +23,10 @@ export const lastDay = (month: Month) => {
   return date.toISOString().slice(0, 10);
 };
 
-/** Açık ay adrestedir (`?ay=2026-11`): sayfa yenilenince ve kişiden geri dönünce kaybolmaz. */
-export function useMonth() {
+/** Açık ay adrestedir (`?ay=2026-11`): sayfa yenilenince ve kişiden geri dönünce kaybolmaz. @param initial Adreste ay yokken açılan. */
+export function useMonth(initial: Month = today().slice(0, 7)) {
   const [params, setParams] = useSearchParams();
   const asked = params.get("ay") ?? "";
-  const month = /^20\d\d-(0[1-9]|1[0-2])$/.test(asked) ? asked : today().slice(0, 7);
+  const month = /^20\d\d-(0[1-9]|1[0-2])$/.test(asked) ? asked : initial;
   return { month, setMonth: (next: Month) => setParams({ ay: next }, { replace: true }) };
 }

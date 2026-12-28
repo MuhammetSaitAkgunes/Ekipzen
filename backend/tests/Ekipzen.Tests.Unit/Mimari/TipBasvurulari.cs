@@ -33,6 +33,15 @@ internal static class TipBasvurulari
         .Select(tip => EnDis(tip).Name)
         .Distinct();
 
+    /// <summary>EF'in, değişiklik izleyicisine uğramadan yazan metotlarını (<c>ExecuteUpdate</c>, <c>ExecuteSql</c>…) çağıranlar.</summary>
+    public static IEnumerable<string> DogrudanYazan() => EkipzenDerlemeleri.Hepsi
+        .SelectMany(derleme => derleme.GetTypes())
+        .Where(tip => Metotlari(tip).SelectMany(GovdedekiUyeler).OfType<MethodInfo>().Any(metot =>
+            metot.Name.StartsWith("Execute", StringComparison.Ordinal)
+            && metot.DeclaringType!.Namespace!.StartsWith("Microsoft.EntityFrameworkCore", StringComparison.Ordinal)))
+        .Select(tip => EnDis(tip).Name)
+        .Distinct();
+
     /// <summary>Derleyicinin lambda ve async için ürettiği iç tipler, yazıldıkları sınıfa sayılır.</summary>
     private static Type EnDis(Type tip) => tip.DeclaringType is { } dis ? EnDis(dis) : tip;
 

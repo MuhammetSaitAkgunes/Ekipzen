@@ -18,7 +18,7 @@ namespace Ekipzen.Infrastructure.Closing;
 /// <remarks>
 /// Kural: tarihli kayıt (puantaj, izin) kapalı aya hiç yazılamaz. Bir günden sonrakine kadar süren kayıt (düzen, hesap
 /// kuralı, ücret, sigorta durumu) kapalı bir ayda da geçerli olacaksa yazılamaz; kişininki, kişi o ayda donmuşsa. Kartın
-/// tarihleri, kapalı ayda çalışılan günleri değiştiremez. Yeni eklenen personel engellenmez: özlük kaydı kapanışı
+/// tarihleri, kapalı ayda çalışılan günleri ve o aydaki giriş ile çıkışı değiştiremez. Yeni eklenen personel engellenmez: özlük kaydı kapanışı
 /// beklemez, donmuş ayda olmadığı kapanış ekranında ve kişinin sayfasında yazar. Kartın tarihsiz çalışma şekli ve ayrılış
 /// nedeni de engellenmez, donmuş ay eski haliyle kalır.
 /// </remarks>
@@ -108,7 +108,7 @@ internal static class ClosedMonthGuard
         change.Entity is EmployeePayrollStatus { Employee: { } employee }
         && change.Context.Entry(employee).State == EntityState.Added;
 
-    /// <summary>Tarih düzeltmesi ya da yeniden işe alma, kapalı ayda çalışılan günleri değiştiriyor mu?</summary>
+    /// <summary>Tarih düzeltmesi ya da yeniden işe alma, kapalı ayda çalışılan günleri, girişi ya da çıkışı değiştiriyor mu?</summary>
     private static async Task<List<ClosedPeriod>> AffectedByCardAsync(
         TenantDbContext db, List<EntityEntry> changes, List<ClosedPeriod> closed, CancellationToken cancellationToken)
     {
@@ -124,7 +124,11 @@ internal static class ClosedMonthGuard
         after.AddRange(changes.Where(c => c.State == EntityState.Added).Select(c => c.Entity).OfType<PastEmployment>()
             .Select(p => new Worked(p.HireDate, p.TerminationDate)));
 
-        var changed = closed.FindAll(c => !c.Days().Where(before.Contains).SequenceEqual(c.Days().Where(d => after.Exists(p => p.Contains(d)))));
+        // Ayın son günü ayrılan çalışılan günleri değiştirmez, ama çıkışı o aydadır; giriş ve son gün ayrıca karşılaştırılır.
+        var changed = closed.FindAll(c => c.Days().Any(d =>
+            before.Contains(d) != after.Exists(p => p.Contains(d))
+            || (before.Start == d) != after.Exists(p => p.Start == d)
+            || (before.End == d) != after.Exists(p => p.End == d)));
 
         // Kapanıştan sonra eklenen kişi o ayda zaten yoktur; tarihini düzeltmek donmuş ayı değiştirmez.
         var frozen = await FrozenInAsync(db, employee.Id, changed, cancellationToken);

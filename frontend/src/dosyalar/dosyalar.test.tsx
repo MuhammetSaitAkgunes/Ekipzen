@@ -129,13 +129,13 @@ test("arada değişen bilgide neden görünür ve liste tazelenir", async () => 
   expect(saveFile).not.toHaveBeenCalled();
 });
 
-test("kapanmamış ayın puantaj dosyası yoktur, nedeni ve puantajın yolu görünür", async () => {
+test("kapanmamış ayın puantaj dosyası yoktur, nedeni ve kapanışın yolu görünür", async () => {
   serverWith({});
   open();
 
   const section = within(await screen.findByRole("region", { name: "Puantaj dosyası" }));
   expect(await section.findByText(/Kasım 2026 kapalı değil/)).toBeInTheDocument();
-  expect(section.getByRole("link", { name: "Puantajı aç" })).toHaveAttribute("href", "/app/f/12/puantaj?ay=2026-11");
+  expect(section.getByRole("link", { name: "Ay kapanışını aç" })).toHaveAttribute("href", "/app/f/12/ay-kapanisi?ay=2026-11");
   expect(section.queryByRole("button")).not.toBeInTheDocument();
 });
 

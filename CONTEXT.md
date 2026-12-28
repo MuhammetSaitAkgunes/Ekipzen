@@ -54,8 +54,9 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 | TenantId | Var; ilk ürün tablosu personel | Var | Pixmod ortak çekirdeğine taşınacak |
 | İzin | Var: çalışma düzeni, resmî tatil, talep, onay, iptal, bakiye defteri | Var | Arşivdeki sabit 24 gün yerine kanundaki süreler |
 | Çalışanın girişi | Var: telefondan izin isteme, bakiye, belge gönderme; firmada gelen belgeler ekranı | Yok | Ücretini, icrayı ve firmanın iç notlarını görmez |
+| Puantaj | Var: istisnayla giriş, firma ve kişi ayı, toplamlar, belirsiz kalanlar, firma ve kişi oranlarıyla ek kazanç; kapalı ay donmuş kayıttan okunur | Giriş-çıkış saatiyle | Yalnız istisna yazılır, ay hesaplanır |
+| Ay kapanışı | Var: kontrol listesi, firma onayı, ay kilidi, gerekçeyle geri açma, geçmiş | Yok | Kapalı ayın sayıları donar; müşavir onaylayamaz, geri açabilir |
 | Bordro dosyaları | Var: seçilen personelin dosyası ve kapanmış ayın puantajı, programdan bağımsız Excel ya da program şablonu olarak; eksikler indirmeden önce görünür | Yok | Üretilen dosya gerçek programda henüz denenmedi |
-| Puantaj | Var: istisnayla giriş, firma ve kişi ayı, toplamlar, belirsiz kalanlar, firma ve kişi oranlarıyla ek kazanç; ay kilidi ve dosya yok | Giriş-çıkış saatiyle | Yalnız istisna yazılır, ay hesaplanır |
 | Bordro motoru | Hesap çekirdeği var (brütten nete, netten brüte, icra kesintisi); tablosu, ekranı ve karşılaştırması yok | Var | Kontrol modunda, ikincil modül. Hesabı bir mali müşavir henüz onaylamadı |
 
 ## 4. Mimari ve teknoloji
@@ -80,6 +81,7 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 - İzin: talep ile karar ayrı adımdır, onayla gün bakiyeden düşer, iptalle aynen döner. Bakiye saklanmaz, defterdeki satırlar ile hizmet yıllarının kazandırdığı izinden (İş Kanunu md. 53) okunurken hesaplanır; Ekipzen'den öncesi açılış bakiyesiyle girilir. Yıllık izinde hafta tatili ve resmî tatil sayılmaz, yarım gün tatil yarım gün sayılır; çalışılmayan ama hafta tatili olmayan cumartesi sayılır. İznin türü ve notu şifreli durur
 - Puantaj: herkes çalışma düzenindeki kadar çalışmış sayılır; yalnız eksik gün, düzen dışı çalışma ve yemek günü yazılır. Onaylı izin ve resmî tatil kendiliğinden gelir, rapor izin olarak yazılır. Ay saklanmaz, okunurken hesaplanır. Prim günü ile çalışılan gün ayrıdır: ay tamsa prim günü 30, eksik varsa ayın kendi gününden düşülür. Aynı güne izin ve kayıt düşerse izin sayılır, kişi uyarılır
 - Hesap kuralı ve ücret: fazla çalışma, tatil çalışması, aylık saat ve yemek değerleri firma ya da kişi için ay başından geçerli yazılır; yazılmayan kalem bir üstten gelir (kişi, firma, kanun). Kanunun altındaki değer reddedilir. Puantaj uygulanan değeri kaynağıyla gösterir, ücret girilmişse tutarı hesaplar; bordro değildir. Bordro çekirdeği aynı değerleri okur. Ücret şifreli durur
+- Ay kapanışı: firma yetkilisi gördüğü sayıları onaylar, ay kilitlenir ve herkesin sayıları şifreli donar (`ClosedEmployees`). Ayı değiştiren her yazma kapalı aya dokunuyorsa reddedilir; denetim kaydetmenin içindedir, tek tek ekranlarda değil. Karara bağlanmamış izin ve hesaplanamayan kişi engeller, eksik belge ve girilmemiş ücret uyarır. Yetkili ya da müşavir gerekçeyle geri açar, onay düşer, eski kayıt iz olarak kalır. Kapandıktan sonra eklenen personel o aya girmez, ekranda söylenir. İcra dondurulmaz
 - Çalışma düzeni firmanındır ve geçerlilik tarihlidir; farklı çalışan kişinin kendi düzeni olur. Resmî tatiller 2025-2031 için kodda, tarihli listede (Diyanet)
 - Bordro programına giden dosyalar: çekirdek hiçbir programı tanımaz, her program kendi klasöründe tek bir çeviricidir (`Infrastructure/PayrollFiles`), program kullanmayan için Genel Excel. Biçimin istediği alanı boş olan kişi dosyaya girmez. Puantaj dosyası yalnız kapanışta donmuş aydan çıkar. Dosya saklanmaz; her indirme değişmeyen bir kayda yazılır, kaydı yalnız firma yetkilisi görür
 - Excel aktarımı: `.xlsx` ve `.xls`, en çok 5 MB ve 2000 kişi. Başlıklar bilinen adlara göre eşlenir, kalanını kişi seçer; kaydetmeden önce satır satır önizleme. Dosya sunucuda saklanmaz. Kayıtlı kişiye dokunulmaz, atlanır; TC yoksa aynı ad ve işe giriş tarihi aynı kişi sayılır
@@ -101,9 +103,9 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 ## 6. Şu anki durum
 - **Konum:** şimdilik Pixmod'un bir modülü olarak sunulur. Firmaları biz kurarız. Müşavir erişimini biz açarız; firmanın onayı zorunludur, onay veren kişi ve tarih kayda geçer.
 - **Pilot:** bir mali müşavir ofisinde ve birkaç firmayla açılacak.
-- **Ana dalda:** pilotun altı maddesi, çalışma dönemleri, izin, istisnayla puantaj, bordro hesabının çekirdeği, firma ve kişi oranlarıyla puantaj hesabı, çalışanın kendi girişi (1–20. adımlar).
-- **Şu an üzerinde çalışılan:** bordro programına giden dosyalar (23. adım, `faz3/disa-aktarim`). Personel kartının eksik alanları (21. adım) ana dalda.
-- **Sıradaki adım:** ay sonu kapanışı. Ürün, altı paket bitince müşavire gösterilecek. Turhost'ta deneme kurulumu sona bırakıldı.
+- **Ana dalda:** pilotun altı maddesi, çalışma dönemleri, izin, istisnayla puantaj, bordro hesabının çekirdeği, firma ve kişi oranlarıyla puantaj hesabı, çalışanın kendi girişi, kartın bordro alanları, belge açılış kaydı, ay kapanışı ve ay kilidi (1–22. adımlar).
+- **Şu an üzerinde çalışılan:** bordro programına giden dosyalar (23. adım, `faz3/disa-aktarim`); gerçek programda denenmeden birleştirilmez.
+- **Sıradaki adım:** bordro ekranı. Ürün, altı paket bitince müşavire gösterilecek. Turhost'ta deneme kurulumu sona bırakıldı.
 - **Gerçek veriden önce şart (öneri):** firma silme, yedekten dönüş denemesi.
 - **Açık sorular:**
   - TenantId (kod incelemesinin cevabı): girişi doğru veritabanına ve klasöre yönlendirir, yanlış bağlantıda ikinci savunma katmanıdır, ileride birkaç firmayı tek veritabanında tutma yolunu açık bırakır. Müşavir yetkisini tek başına çözmez.
@@ -119,6 +121,11 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 - **Ne yapıldı:** karta cinsiyet eklendi, öğrenimde yüksekokul ile üniversite ayrıldı; personel dosyası ve kapanmış ayın puantajı Genel Excel ve ilk program çevirisiyle iner. Eskiden birleşik yazılmış öğrenim tahmin edilmez, "hangisi belirtilmemiş" diye kalır ve dosyada eksik sayılır.
 - **Neden:** eksik alan programa sessizce boş gitmesin; ikinci bir program tek sınıfla eklensin. Programın adının başka yerde geçmediğini test denetler.
 - **Alternatif / ödün:** Excel dosyasını yazan paket eklenmedi, iki küçük yazıcı yazıldı: `.xls` yazan güncel ve ücretsiz lisanslı paket bulunamadı. Dosya gerçek programda denenmeden birleştirilmez.
+
+### 2026-12-28 — Ay kapanışı ve ay kilidi (22. adım)
+- **Ne yapıldı:** kontrol listesi, firma yetkilisinin onayı, kilit, donmuş ay ve gerekçeli geri açma. Ay içinde çıkıp yeniden giren kişinin ücreti ve kuralı artık dönem dönem yazılır.
+- **Neden:** müşavire giden sayı sonradan sessizce değişmemeli. Kilit kaydetmenin içinde durduğu için yeni yazılan bir ekran onu atlayamaz; testler bunu tutar.
+- **Alternatif / ödün:** kapalı ve açık aya yayılan izni düzeltmek için ay geri açılır. Girilmemiş ücret ve kısmi sürelinin boş prim günü yalnız uyarır; engelleseydi o firmalar hiç kapatamazdı. Aylar sırayla kapanmak zorunda değil.
 
 ### 2026-12-28 — Belge açılış kaydı (21b)
 - **Ne yapıldı:** özlük belgesinin açıldığı dört yolun hepsi kaydediliyor; firma yetkilisi kimin neyi ne zaman açtığını menüden ve personelin sayfasından görüyor.

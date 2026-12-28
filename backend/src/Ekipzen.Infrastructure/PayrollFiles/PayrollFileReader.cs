@@ -49,7 +49,7 @@ public sealed class PayrollFileReader(
         var people = (await db.Set<Employee>().AsNoTracking().Where(e => ids.Contains(e.Id)).ToListAsync(cancellationToken))
             .ToDictionary(e => e.Id, cards.Read);
         return new ClosedMonthRows(
-            closed.ClosingId, DateTime.SpecifyKind(closed.ClosedAtUtc, DateTimeKind.Utc),
+            closed.ClosingId, closed.ClosedAtUtc,
             [.. closed.Employments.Select(e => RowOf(e, people[e.EmployeeId]))]);
     }
 

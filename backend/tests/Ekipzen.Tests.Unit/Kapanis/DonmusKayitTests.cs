@@ -1,3 +1,4 @@
+using Ekipzen.Application.Features.Closing;
 using Ekipzen.Domain.Closing;
 using Ekipzen.Domain.Leave;
 using Ekipzen.Domain.Payroll;
@@ -83,7 +84,9 @@ public sealed class DonmusKayitTests
     [Fact]
     public void DonmusKayitlar_MetneCevrilinceDegerYazmaz()
     {
-        object[] kayitlar = [Kayit(), Donem(), new ClosedMonth(1, new(2026, 10), default, [Donem()]), new ClosedPersonRow(5, "Ayşe", "Yılmaz", Kayit())];
+        object[] kayitlar =
+            [Kayit(), Donem(), new ClosedMonth(1, new(2026, 10), default, [Donem()]), new ClosedPersonRow(5, "Ayşe", "Yılmaz", Kayit()),
+            new CloseMonthCommand(new(2026, 10, 1), Guid.Empty, "özet45")];
 
         kayitlar.Select(k => k.ToString()).Should().OnlyContain(m => !m!.Contains("45") && !m.Contains("sick") && !m.Contains("Ayşe"));
     }
