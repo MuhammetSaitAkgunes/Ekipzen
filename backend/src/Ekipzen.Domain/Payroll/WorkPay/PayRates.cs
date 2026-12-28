@@ -1,3 +1,5 @@
+using Ekipzen.Domain.Leave;
+
 namespace Ekipzen.Domain.Payroll.WorkPay;
 
 /// <summary>Uygulanan değerin nereden geldiği.</summary>
@@ -30,24 +32,30 @@ public sealed class PayRates
     public IReadOnlyCollection<AppliedRate> All => _rates.Values;
 
     /// <summary>Hiçbir sözleşme şartı yokken.</summary>
-    public static PayRates Statutory(DateOnly month) => Of([], null, month, DateOnly.MinValue);
+    public static PayRates Statutory(DateOnly month) => OfCompany([], month);
 
-    /// <param name="rules">Firmanın ve en az bu personelin kuralları, kalemleriyle okunmuş.</param>
-    /// <param name="employeeId">Boşsa firmanın geneli.</param>
+    /// <summary>Firmanın geneli.</summary>
+    /// <param name="rules">Firmanın kuralları; kişilerinki varsa sayılmaz.</param>
     /// <param name="month">Ayın ilk günü.</param>
-    /// <param name="contractStart"><see cref="PayTerms.ContractStart"/>; kişinin daha eski kuralları sayılmaz.</param>
-    public static PayRates Of(IReadOnlyCollection<PayRule> rules, int? employeeId, DateOnly month, DateOnly contractStart)
+    public static PayRates OfCompany(IEnumerable<PayRule> rules, DateOnly month) => Of(rules, null, month, hasLapsedRule: false);
+
+    /// <summary>Kişinin, ayda çalıştığı bir dönemi.</summary>
+    /// <param name="rules">Firmanın ve en az bu personelin kuralları.</param>
+    /// <param name="employeeId">Kişi.</param>
+    /// <param name="periods">Kişinin bütün çalışma dönemleri, eskiden yeniye.</param>
+    /// <param name="period">Onlardan biri; önceki dönemin kuralı bunda sayılmaz.</param>
+    /// <param name="month">Ayın ilk günü.</param>
+    public static PayRates OfEmployee(
+        IReadOnlyCollection<PayRule> rules, int employeeId, IReadOnlyList<EmploymentPeriod> periods, EmploymentPeriod period,
+        DateOnly month)
     {
-        PayRule[] personal = employeeId is null ? [] : [.. rules.Where(rule => rule.EmployeeId == employeeId)];
-        var own = personal.InForce(month, contractStart);
-        var company = rules.Where(rule => rule.EmployeeId is null).InForce(month, DateOnly.MinValue);
-        return new PayRates(PayItemCatalog.Items
-            .Select(item =>
-                Written(own, item, month, PayRateSource.Employee)
-                ?? Written(company, item, month, PayRateSource.Company)
-                ?? (item.LawOn(month) is { } law ? new AppliedRate(item.Item, law.Value, PayRateSource.Law) : null))
-            .OfType<AppliedRate>(), own is null && personal.InForce(month, DateOnly.MinValue) is { Values.Count: > 0 });
+        PayRule[] personal = [.. rules.Where(rule => rule.EmployeeId == employeeId)];
+        var own = personal.InForce(periods, period, month);
+        return Of(rules, own, month, own is null && personal.InForce(month) is { Values.Count: > 0 });
     }
+
+    /// <summary>Kapanan ayda dondurulmuş değerler.</summary>
+    public static PayRates Restore(IEnumerable<AppliedRate> rates) => new(rates, hasLapsedRule: false);
 
     public AppliedRate? Find(PayItem item) => _rates.GetValueOrDefault(item);
 
@@ -61,6 +69,17 @@ public sealed class PayRates
         PayUnit.Money => Kurus.Round(quantity * _rates[item].Value),
         _ => throw new ArgumentOutOfRangeException(nameof(item), item, "Bu kalemin tutarı yoktur."),
     };
+
+    private static PayRates Of(IEnumerable<PayRule> rules, PayRule? own, DateOnly month, bool hasLapsedRule)
+    {
+        var company = rules.Where(rule => rule.EmployeeId is null).InForce(month);
+        return new PayRates(PayItemCatalog.Items
+            .Select(item =>
+                Written(own, item, month, PayRateSource.Employee)
+                ?? Written(company, item, month, PayRateSource.Company)
+                ?? (item.LawOn(month) is { } law ? new AppliedRate(item.Item, law.Value, PayRateSource.Law) : null))
+            .OfType<AppliedRate>(), hasLapsedRule);
+    }
 
     /// <summary>
     /// Kanunun gerisinde kalan değer kaydedilemez; kanun sonradan değiştiyse de uygulanmaz, bir üstteki değere bakılır.

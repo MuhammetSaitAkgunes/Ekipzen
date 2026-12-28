@@ -2,10 +2,12 @@ using Ekipzen.Domain.Common;
 
 namespace Ekipzen.Domain.Payroll.WorkPay;
 
-/// <summary>Ay başından geçerli olan ve sonraki kayda kadar süren sözleşme şartı.</summary>
+/// <summary>Bir günden geçerli olan ve sonraki kayda kadar süren sözleşme şartı.</summary>
 public interface IPayTerm
 {
-    /// <summary>Geçerli olduğu ilk ayın ilk günü. Ay bölünmez: bordro bir ayı tek ücretle hesaplar.</summary>
+    /// <summary>
+    /// Ayın ilk günü ya da kişinin yeniden işe giriş günü. Bir dönemin ayı bölünmez: bordro onu tek ücretle hesaplar.
+    /// </summary>
     DateOnly EffectiveFrom { get; }
 
     byte[] Version { get; }

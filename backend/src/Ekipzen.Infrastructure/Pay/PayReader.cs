@@ -1,33 +1,44 @@
+using Ekipzen.Application.Common.Exceptions;
 using Ekipzen.Application.Features.Pay;
-using Ekipzen.Application.Features.Timesheets;
+using Ekipzen.Domain.Closing;
 using Ekipzen.Domain.Payroll.WorkPay;
 using Ekipzen.Domain.Timesheets;
+using Ekipzen.Infrastructure.Closing;
+using Ekipzen.Infrastructure.Personnel;
 using Ekipzen.Infrastructure.Tenancy;
-using Microsoft.EntityFrameworkCore;
+using Ekipzen.Infrastructure.Timesheets;
 
 namespace Ekipzen.Infrastructure.Pay;
 
-/// <remarks>Hiçbir tutar saklanmaz: puantaj, kural ya da ücret düzelince hesap da kendiliğinden düzelir.</remarks>
-public sealed class PayReader(TenantDbContext db, ITimesheetReader timesheets, WageMapper mapper) : IPayReader
+/// <remarks>
+/// Açık ayda hiçbir tutar saklanmaz: puantaj, kural ya da ücret düzelince hesap da kendiliğinden düzelir. Kapalı ay donmuş
+/// kayıttan okunur.
+/// </remarks>
+public sealed class PayReader(TenantDbContext db, LiveMonths months, LivePay pay, ClosedMonths closed) : IPayReader
 {
     public async Task<EmployeePayDto> OfEmployeeAsync(
         int employeeId, TimesheetMonth month, CancellationToken cancellationToken)
     {
-        var first = month.First;
-        var contractStart = await db.ReadContractStartAsync(employeeId, first, cancellationToken);
-        var totals = (await timesheets.OfEmployeeAsync(employeeId, month, cancellationToken)).Totals;
-        var rules = await db.Set<PayRule>().AsNoTracking()
-            .Where(r => (r.EmployeeId == null || r.EmployeeId == employeeId) && r.EffectiveFrom <= first)
-            .ToListAsync(cancellationToken);
-        var wages = await db.Set<EmployeeWage>().AsNoTracking()
-            .Where(w => w.EmployeeId == employeeId && w.EffectiveFrom <= first)
-            .ToListAsync(cancellationToken);
+        if (await closed.FindClosingAsync(month, cancellationToken) is { } closing)
+        {
+            await db.EnsureEmployeeAsync(employeeId, cancellationToken);
+            var frozen = await closed.FindPersonAsync(closing, employeeId, cancellationToken);
+            return new EmployeePayDto([.. (frozen?.Employments ?? []).Select(ToDto)]);
+        }
 
-        var stored = wages.InForce(first, contractStart);
-        var wage = stored is null ? null : mapper.Read(stored);
-        var rates = PayRates.Of(rules, employeeId, first, contractStart);
-        var pay = ExtraPay.Calculate(totals, rates, wage, isWageUnreadable: stored is not null && wage is null);
-        return new EmployeePayDto(
-            wage, pay.UsesHourlyWage ? rates.Find(PayItem.MonthlyHours) : null, pay.Lines, pay.Total, pay.Notices);
+        var person = await months.OfEmployeeAsync(employeeId, month, cancellationToken)
+            ?? throw new NotFoundException("Personel bulunamadı.");
+        var periods = (await pay.ReadAsync([person], month, cancellationToken))[0];
+        return new EmployeePayDto([.. periods.Select(p => ToDto(
+            p.Period.Start, p.Period.End <= month.Last ? p.Period.End : null, p.Wage, p.Rates, p.ExtraPay.Lines, p.ExtraPay.Total, p.ExtraPay.Notices))]);
     }
+
+    private static PeriodPayDto ToDto(ClosedEmployment frozen) => ToDto(
+        frozen.HiredOn, frozen.LeftOn, frozen.Wage, PayRates.Restore(frozen.Rates), frozen.ExtraPay, frozen.ExtraPayTotal,
+        frozen.PayNotices);
+
+    private static PeriodPayDto ToDto(
+        DateOnly hiredOn, DateOnly? leftOn, WageTerms? wage, PayRates rates, IReadOnlyList<PayLine> lines, decimal? total,
+        IReadOnlyList<PayNotice> notices) => new(
+        hiredOn, leftOn, wage, ExtraPay.UsesHourlyWage(lines) ? rates.Find(PayItem.MonthlyHours) : null, lines, total, notices);
 }

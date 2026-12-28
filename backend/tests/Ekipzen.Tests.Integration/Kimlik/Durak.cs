@@ -187,17 +187,16 @@ internal sealed class YazdiktanSonraKoparan(string parca) : DbCommandInterceptor
 }
 
 /// <summary>Personele yazılan kalıcı olur, sonucu uygulamaya ulaşmadan bağlantı kopar.</summary>
-internal sealed class KaydettiktenSonraKoparan : SaveChangesInterceptor
+internal sealed class KaydettiktenSonraKoparan : DbTransactionInterceptor
 {
-    public override async ValueTask<int> SavedChangesAsync(
-        SaveChangesCompletedEventData eventData, int result, CancellationToken cancellationToken = default)
+    public override async Task TransactionCommittedAsync(
+        DbTransaction transaction, TransactionEndEventData eventData, CancellationToken cancellationToken = default)
     {
         if (eventData.Context!.ChangeTracker.Entries<Employee>().Any())
         {
-            await eventData.Context.Database.ExecuteSqlRawAsync(
-                "RAISERROR(N'Bağlantı kesildi.', 20, 1) WITH LOG;", cancellationToken);
+            await using var kes = eventData.Context.Database.GetDbConnection().CreateCommand();
+            kes.CommandText = "RAISERROR(N'Bağlantı kesildi.', 20, 1) WITH LOG;";
+            await kes.ExecuteNonQueryAsync(cancellationToken);
         }
-
-        return result;
     }
 }

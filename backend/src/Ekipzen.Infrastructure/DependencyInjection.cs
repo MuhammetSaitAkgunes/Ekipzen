@@ -2,6 +2,7 @@ using Ekipzen.Application.Common;
 using Ekipzen.Application.Common.Email;
 using Ekipzen.Application.Features.Access;
 using Ekipzen.Application.Features.Auth;
+using Ekipzen.Application.Features.Closing;
 using Ekipzen.Application.Features.Documents;
 using Ekipzen.Application.Features.Expiry;
 using Ekipzen.Application.Features.Garnishments;
@@ -12,6 +13,7 @@ using Ekipzen.Application.Features.Personnel.Import;
 using Ekipzen.Application.Features.Self;
 using Ekipzen.Application.Features.Tenancy;
 using Ekipzen.Application.Features.Timesheets;
+using Ekipzen.Infrastructure.Closing;
 using Ekipzen.Infrastructure.Documents;
 using Ekipzen.Infrastructure.Email;
 using Ekipzen.Infrastructure.Garnishments;
@@ -46,6 +48,7 @@ public static class DependencyInjection
         AddLeave(services);
         AddTimesheets(services);
         AddPay(services);
+        AddClosing(services);
         AddDocuments(services);
         AddExpiryReminders(services);
         AddIdentity(services);
@@ -111,6 +114,7 @@ public static class DependencyInjection
     private static void AddTimesheets(IServiceCollection services)
     {
         services.AddScoped<TimesheetMapper>();
+        services.AddScoped<LiveMonths>();
         services.AddScoped<ITimesheetStore, TimesheetStore>();
         services.AddScoped<ITimesheetReader, TimesheetReader>();
     }
@@ -122,7 +126,18 @@ public static class DependencyInjection
         services.AddScoped<IWageStore, WageStore>();
         services.AddScoped<PayrollStatusMapper>();
         services.AddScoped<IPayrollStatusStore, PayrollStatusStore>();
+        services.AddScoped<LivePay>();
         services.AddScoped<IPayReader, PayReader>();
+    }
+
+    private static void AddClosing(IServiceCollection services)
+    {
+        services.AddScoped<ClosedRecordMapper>();
+        services.AddScoped<ClosedMonths>();
+        services.AddScoped<IClosedMonthReader>(provider => provider.GetRequiredService<ClosedMonths>());
+        services.AddScoped<ClosingDrafts>();
+        services.AddScoped<IMonthClosingReader, MonthClosingReader>();
+        services.AddScoped<IMonthClosingStore, MonthClosingStore>();
     }
 
     /// <remarks>Dosyaların klasörünü (<see cref="DocumentStorageFolder"/>) barındırma ayarı verir.</remarks>

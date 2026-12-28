@@ -43,6 +43,14 @@ public static class MissingReasonCatalog
     private static readonly Dictionary<string, MissingReason> ByCode =
         Enterable.ToDictionary(r => r.Code, StringComparer.Ordinal);
 
+    /// <summary>İzinden çıkan nedenler de içinde.</summary>
+    private static readonly Dictionary<string, MissingReason> Every =
+        Enterable.Concat([Sick, UnpaidMaternity, UnpaidTravel, OtherUnpaidLeave]).ToDictionary(r => r.Code, StringComparer.Ordinal);
+
+    /// <summary>Hesaplanmış bir günün nedeni: elle seçilenler ve izinden çıkanlar.</summary>
+    public static MissingReason? FindAny(string code) => Every.GetValueOrDefault(code);
+
+    /// <returns>Yalnız elle seçilebilenler; ötekilerde <c>null</c>.</returns>
     public static MissingReason? Find(string? code) => code is null ? null : ByCode.GetValueOrDefault(code);
 
     /// <summary>İşverenin ödemediği iznin bildirilen nedeni; ödediği izinde <c>null</c>.</summary>

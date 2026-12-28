@@ -21,7 +21,7 @@ const days = (changed: Record<number, Partial<TimesheetDay>> = {}): TimesheetDay
   }));
 
 const timesheet = (extra: Partial<EmployeeTimesheet> = {}, totals: Partial<EmployeeTimesheet["totals"]> = {}): EmployeeTimesheet => ({
-  employeeId: 5, firstName: "Ayşe", lastName: "Yılmaz", days: days(), issues: [], entries: [], leaves: [], ...extra,
+  employeeId: 5, firstName: "Ayşe", lastName: "Yılmaz", days: days(), issues: [], entries: [], leaves: [], closing: null, isLeftOut: false, ...extra,
   totals: {
     premiumDays: 30, workedDays: 21, mealDays: 21, mealDaysEntered: false, weeklyRestDays: 9, offDays: 0, holidayDays: 0, annualLeaveDays: 0,
     otherPaidLeaveDays: 0, missingDays: 0, missingByReason: [], overtimeMinutes: 0, extraHoursMinutes: 0, restDayWorkDays: 0,
@@ -37,7 +37,7 @@ const sick: LeaveRequest = {
   id: 8, version: "s8", leave: { type: "sick", startDate: "2026-11-05", endDate: "2026-11-09", note: null }, status: "Approved", days: 5, legalLimit: null, reason: null, messageToEmployee: null, requestedByEmployee: false, unreadable: false,
 };
 
-const month = (items: EmployeeTimesheet[], unclear = 0) => ({ body: { year: 2026, month: 11, holidays: [], unclear, people: { items, total: items.length, page: 1, pageSize: 25 } } });
+const month = (items: EmployeeTimesheet[], unclear = 0) => ({ body: { year: 2026, month: 11, holidays: [], unclear, people: { items, total: items.length, page: 1, pageSize: 25 }, closing: null } });
 
 const serverWith = (handlers: Parameters<typeof fakeServer>[0]) =>
   fakeServer({
@@ -45,7 +45,7 @@ const serverWith = (handlers: Parameters<typeof fakeServer>[0]) =>
     "GET /firmalar/12": { body: { id: 12, name: "Defne A.Ş.", role: "CompanyAdmin" } },
     "GET /firmalar/12/eksik-gun-nedenleri": { body: [{ code: "absent", name: "Devamsızlık" }, { code: "strike", name: "Grev" }] },
     "GET /firmalar/12/izin-turleri": { body: [{ code: "sick", name: "İstirahat raporu" }, { code: "annual", name: "Yıllık ücretli izin" }] },
-    "GET /firmalar/12/personel/5/puantaj/hesap?year=2026&month=11": { body: { wage: null, monthlyHours: null, lines: [], total: 0, notices: [] } },
+    "GET /firmalar/12/personel/5/puantaj/hesap?year=2026&month=11": { body: { periods: [] } },
     ...handlers,
   });
 
@@ -253,6 +253,41 @@ test("tatilleri bilinmeyen ayda nedeni yazar, önceki aya dönülebilir", async 
   expect(screen.queryByRole("button", { name: "Yeniden dene" })).toBeNull();
   await user.click(screen.getByRole("button", { name: "Önceki ay: Aralık 2031" }));
   expect(await screen.findByRole("heading", { name: "Ayşe Yılmaz" })).toBeInTheDocument();
+});
+
+const closing = { closedAtUtc: "2026-12-02T07:30:00Z", closedBy: "Defne Ak" };
+
+test("kapalı ay firmanın ve kişinin ekranında söylenir, istisna yazılamaz", async () => {
+  const { body } = month([timesheet()]);
+  serverWith({
+    [`GET ${MONTH}`]: { body: { ...body, closing } },
+    [`GET ${PERSON}`]: { body: timesheet({ closing, entries: [entry(1, {})], leaves: [sick] }) },
+  });
+  const { user } = renderApp("/app/f/12/puantaj?ay=2026-11");
+
+  expect(await screen.findByText(/Kasım 2026 kapatıldı \(Defne Ak, 2 Aralık 2026 10:30\)/)).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Kapanışı aç" })).toHaveAttribute("href", "/app/f/12/ay-kapanisi?ay=2026-11");
+  await user.click(screen.getByRole("link", { name: "Ayşe Yılmaz" }));
+  const entries = within(await screen.findByRole("region", { name: "İstisnalar" }));
+  expect(entries.getByText("Eksik gün")).toBeInTheDocument();
+  expect(await entries.findByText("İstirahat raporu")).toBeInTheDocument();
+  expect(entries.queryByRole("button")).toBeNull();
+  expect(screen.getByText(/aya kayıt yazılamaz/)).toBeInTheDocument();
+});
+
+test("kapanıştan sonra eklenen kişiye ayda olmadığı kendi puantajında ve sayfasında söylenir", async () => {
+  serverWith({
+    [`GET ${PERSON}`]: { body: timesheet({ closing, isLeftOut: true }) },
+    "GET /firmalar/12/personel/5": { body: { id: 5, version: "AAE=", pastEmployments: [], employee: { firstName: "Ayşe", lastName: "Yılmaz", hireDate: "2026-11-16", terminationDate: null } } },
+    "GET /firmalar/12/personel/5/disinda-kaldigi-aylar": { body: ["2026-11-01"] },
+  });
+  const view = renderApp("/app/f/12/puantaj/5?ay=2026-11");
+  expect(await screen.findByText(/Bu kişi ay kapatıldıktan sonra eklendi, kapanan ayda yok/)).toBeInTheDocument();
+  view.unmount();
+
+  renderApp("/app/f/12/personel/5");
+  expect(await screen.findByText(/aşağıdaki aylar kapatıldıktan sonra eklendi/)).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Kasım 2026" })).toHaveAttribute("href", "/app/f/12/ay-kapanisi?ay=2026-11");
 });
 
 test("saat ve ay çevrimleri", () => {

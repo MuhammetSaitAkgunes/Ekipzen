@@ -329,7 +329,7 @@ public sealed class AyHesabiTests
     [Fact]
     public void KismiSureli_PrimGunuHesaplanmaz_UyariCikar()
     {
-        var ay = EmployeeMonth.Calculate(Kasim, new([SurenDonem], Takvim(Duzen(DayKind.Off)), [], [], IsPartTime: true));
+        var ay = EmployeeMonth.Calculate(Kasim, new([SurenDonem with { IsPartTime = true }], Takvim(Duzen(DayKind.Off)), [], []));
 
         (ay.Totals.PremiumDays, ay.Totals.WorkedDays).Should().Be((null, 21));
         ay.Issues.Should().ContainSingle().Which.Should().BeEquivalentTo(

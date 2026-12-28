@@ -1,8 +1,11 @@
 using Ekipzen.Application.Common.Exceptions;
+using Ekipzen.Application.Features.Pay;
 using Ekipzen.Domain.Leave;
 using Ekipzen.Domain.Payroll.WorkPay;
 using Ekipzen.Domain.Personnel;
 using Ekipzen.Infrastructure.Tenancy;
+using FluentValidation;
+using FluentValidation.Results;
 using Microsoft.EntityFrameworkCore;
 
 namespace Ekipzen.Infrastructure.Pay;
@@ -95,10 +98,20 @@ internal static class PayTermRecords
         }
     }
 
-    /// <exception cref="NotFoundException">Personel bu firmada yok.</exception>
-    public static async Task<DateOnly> ReadContractStartAsync(
-        this TenantDbContext db, int employeeId, DateOnly month, CancellationToken cancellationToken) =>
-        PayTerms.ContractStart(await db.ReadPeriodsAsync(employeeId, cancellationToken), month);
+    /// <summary>Kişinin kaydı ayın ilk gününden, ay içinde dönende bir de yeniden işe giriş gününden başlar.</summary>
+    /// <exception cref="ValidationException">Gün bunlardan biri değil.</exception>
+    public static void EnsureStartsPeriod(this IReadOnlyList<EmploymentPeriod> periods, DateOnly effectiveFrom)
+    {
+        if (effectiveFrom.Day != 1 && !periods.Skip(1).Any(period => period.Start == effectiveFrom))
+        {
+            throw new ValidationException([new ValidationFailure(
+                nameof(IPayTerm.EffectiveFrom), "Geçerlilik ayın ilk gününden ya da yeniden işe giriş gününden başlar.")]);
+        }
+    }
+
+    /// <summary>Kişinin yeniden işe alınışları, en yenisi önce.</summary>
+    public static IReadOnlyList<RehireDto> Rehires(this IReadOnlyList<EmploymentPeriod> periods) =>
+        [.. periods.Skip(1).Reverse().Select(period => new RehireDto(period.Start, PayTerms.TermsFrom(periods, period)))];
 
     /// <returns>Kişinin bütün çalışma dönemleri, eskiden yeniye.</returns>
     /// <exception cref="NotFoundException">Personel bu firmada yok.</exception>

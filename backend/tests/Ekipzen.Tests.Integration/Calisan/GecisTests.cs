@@ -7,8 +7,10 @@ using Ekipzen.Infrastructure.Tenancy;
 using Ekipzen.Tests.Integration.EkKazanc;
 using Ekipzen.Tests.Integration.Firma;
 using Ekipzen.Tests.Integration.Izin;
+using Ekipzen.Tests.Integration.Kapanis;
 using Ekipzen.Tests.Integration.Puantaj;
 using FluentAssertions;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace Ekipzen.Tests.Integration.Calisan;
@@ -143,6 +145,41 @@ public sealed class GecisTests : IAsyncLifetime
             SELECT (SELECT COUNT(*) FROM sys.columns WHERE name = N'TerminationReasonProtected')
                 + (SELECT COUNT(*) FROM sys.tables WHERE name = N'EmployeePayrollStatuses')
             """);
+    }
+
+    /// <summary>
+    /// Kabul ölçütü: içinde puantaj, izin, ücret ve kural olan firmanın tabloları yükseltilir, geri alınır, yeniden yükseltilir; ayın
+    /// sayıları değişmez ve ay kapatılabilir. Ay ortasında başlayan ücret eski tabloya sığmaz: geri alma o satırı silmez, durur.
+    /// </summary>
+    [Fact]
+    public async Task AyKapanisiGecisi_DoluTablodaUygulanir_GeriAlinir_YenidenUygulanir()
+    {
+        var ayse = await Kapanislar.HazirAsync(_fikstur);
+        await Hesaplar.TamamAsync(ayse.Hesap.KuralYazAsync(firma: true, "2026-01", null, (PayItem.DailyMeal, 100m)));
+        await Hesaplar.TamamAsync(ayse.Hesap.KuralYazAsync(firma: false, "2026-01", null, (PayItem.Overtime, 2m)));
+        await ayse.Puantaj.YazAsync(Puantajlar.Calisma("2026-11-10", 60));
+        await ayse.Puantaj.RaporAsync("2026-11-16", "2026-11-17");
+        var once = (await ayse.AyAsync()).Fingerprint;
+        await using var baglam = new TenantDbContextFactory().CreateDbContext([]);
+        baglam.Database.SetConnectionString(TestSunucusu.BaglantiDizesi(ayse.Veritabani));
+
+        for (var tur = 0; tur < 2; tur++)
+        {
+            await OncesineDonAsync(baglam, "MonthClosings");
+            (await TestSunucusu.OkuAsync<int>(ayse.Veritabani,
+                "SELECT COUNT(*) FROM sys.objects WHERE name IN (N'MonthClosings', N'ClosedEmployees', N'TR_MonthClosings_Keep')")).Should().Be(0);
+            await baglam.Database.MigrateAsync();
+
+            (await ayse.AyAsync()).Fingerprint.Should().Be(once);
+            await ayse.GeriAcAsync(await ayse.KapatAsync());
+        }
+
+        await ayse.CikipDonsunAsync("2026-11-20", "2026-11-23");
+        await Hesaplar.TamamAsync(ayse.Hesap.UcretYazAsync("2026-11-23", 50_000m));
+        var geriAl = () => OncesineDonAsync(baglam, "MonthClosings");
+        (await geriAl.Should().ThrowAsync<SqlException>()).WithMessage("*CK_EmployeeWages_Month*");
+        (await ayse.Hesap.UcretlerAsync()).Should().HaveCount(2);
+        (await ayse.AyAsync()).History.Should().ContainSingle("yarım kalan geri alma hiçbir şeyi silmez");
     }
 
     /// <summary>Geçişten hemen öncekine döner; sonradan eklenen geçişler de geri alınır.</summary>

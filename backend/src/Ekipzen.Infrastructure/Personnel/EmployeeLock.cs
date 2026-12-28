@@ -1,5 +1,6 @@
 using Ekipzen.Application.Common.Exceptions;
 using Ekipzen.Domain.Personnel;
+using Ekipzen.Infrastructure.Closing;
 using Ekipzen.Infrastructure.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -17,6 +18,7 @@ internal static class EmployeeLock
         this TenantDbContext db, int employeeId, CancellationToken cancellationToken)
     {
         var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.ShareMonthsAsync(cancellationToken);
         await db.Database.ExecuteSqlAsync(
             $"SELECT 1 FROM Employees WITH (UPDLOCK) WHERE Id = {employeeId}", cancellationToken);
         await db.EnsureEmployeeAsync(employeeId, cancellationToken);

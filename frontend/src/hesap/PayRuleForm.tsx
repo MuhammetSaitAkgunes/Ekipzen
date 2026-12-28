@@ -8,7 +8,7 @@ import { FormError, fieldError, useSubmit } from "../ui/form";
 import { parseMoney } from "../ui/money";
 import { describeLaw, formatNumber, itemNames, payItems } from "./labels";
 import { MonthField } from "./MonthField";
-import { suggestStart } from "./starts";
+import { inForceOn, suggestStart } from "./starts";
 
 type Texts = Partial<Record<PayItem, string>>;
 type Values = { item: PayItem; value: string }[];
@@ -25,13 +25,6 @@ type Props = {
   onLeave: () => void;
 };
 
-/**
- * Seçilen ayda geçerli kural. Yeni kural onun yerine geçer; değerleriyle dolu açılmasa öteki kalemler sessizce düşerdi.
- * Kişinin önceki çalışma döneminin kuralı süren döneme taşınmaz.
- */
-const inForce = ({ rules, contractStart }: PayRules, month: string) =>
-  rules.find(({ effectiveFrom }) => effectiveFrom <= month && (month < contractStart || effectiveFrom >= contractStart));
-
 const toTexts = (rule?: PayRule): Texts => Object.fromEntries((rule?.values ?? []).map(({ item, value }) => [item, formatNumber(value)]));
 
 /** @throws {ApiError} Sayı okunamıyorsa; kutusunun altında görünür. */
@@ -45,19 +38,18 @@ const toValues = (texts: Texts): Values => {
 };
 
 export function PayRuleForm({ items, initial, written, above, save, onLeave }: Props) {
-  const [effectiveFrom, setEffectiveFrom] = useState(
-    initial?.effectiveFrom ?? suggestStart(written.rules.some(({ isCurrent }) => isCurrent), written.contractStart),
-  );
-  // Yalnız kişinin yazdığı kutular tutulur; dokunulmayanlar seçilen ayı izler.
+  const [effectiveFrom, setEffectiveFrom] = useState(() => initial?.effectiveFrom ?? suggestStart(written.rules, written.rehires));
+  // Yeni kural o gün geçerli olanın yerine geçer; değerleriyle dolu açılmasa öteki kalemler sessizce düşerdi. Yalnız kişinin
+  // yazdığı kutular tutulur, dokunulmayanlar seçilen ayı izler.
   const [typed, setTyped] = useState<Texts>({});
-  const texts = { ...toTexts(initial ?? inForce(written, effectiveFrom)), ...typed };
+  const texts = { ...toTexts(initial ?? inForceOn(written.rules, written.rehires, effectiveFrom)), ...typed };
   const { busy, error, submit } = useSubmit(() => save(effectiveFrom, toValues(texts)));
   const form = useFocusedForm(error);
 
   return (
     <form ref={form} className="ez-form" onSubmit={submit}>
       <p className="ez-hint">Yalnız farklı olan kalemi yazın. Boş bıraktığınız kalem {above} döner.</p>
-      <MonthField value={effectiveFrom} fixed={initial !== undefined} error={fieldError(error, "EffectiveFrom")} onChange={setEffectiveFrom} />
+      <MonthField value={effectiveFrom} fixed={initial !== undefined} error={fieldError(error, "EffectiveFrom")} rehires={written.rehires} onChange={setEffectiveFrom} />
       <div className="ez-grid">
         {items.map((info) => (
           <Field

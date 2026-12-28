@@ -41,4 +41,13 @@ public static class ErrorCodes
 
     /// <summary>Aynı günde bu kayıtla bağdaşmayan başka bir puantaj kaydı var.</summary>
     public const string TimesheetEntryOverlaps = "timesheet_entry_overlaps";
+
+    /// <summary>Değişiklik, kapatılmış bir ayı değiştirirdi. Önce ay gerekçeyle yeniden açılmalı.</summary>
+    public const string MonthClosed = "month_closed";
+
+    /// <summary>Kapanışı engelleyen kayıtlar var; kontrol listesi onları gösterir.</summary>
+    public const string ClosingBlocked = "closing_blocked";
+
+    /// <summary>Kapanan ayın donmuş kaydı bu firmanın anahtarlarıyla açılamıyor.</summary>
+    public const string ClosedMonthUnreadable = "closed_month_unreadable";
 }

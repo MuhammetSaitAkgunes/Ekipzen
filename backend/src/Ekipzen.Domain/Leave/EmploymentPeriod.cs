@@ -9,6 +9,8 @@ namespace Ekipzen.Domain.Leave;
 /// <param name="EarlierDays">Önceki dönemlerden artan, bir yılı doldurmamış günler.</param>
 public sealed record EmploymentPeriod(DateOnly Start, DateOnly? End, int EarlierYears, int EarlierDays)
 {
+    public bool IsPartTime { get; init; }
+
     /// <summary>
     /// Kişinin bütün dönemleri, eskiden yeniye. Aynı işverendeki süreler birleşir: önceki dönemde sekiz ay
     /// çalışan, döndükten dört ay sonra bir yılını doldurur.
@@ -21,16 +23,25 @@ public sealed record EmploymentPeriod(DateOnly Start, DateOnly? End, int Earlier
         var (years, days) = (0, 0);
         foreach (var past in employee.PastEmployments.OrderBy(p => p.HireDate))
         {
-            var period = new EmploymentPeriod(past.HireDate, past.TerminationDate, years, days);
+            var period = new EmploymentPeriod(past.HireDate, past.TerminationDate, years, days)
+            {
+                IsPartTime = past.WorkType == WorkType.PartTime,
+            };
             periods.Add(period);
             (years, days) = period.ServiceAtEnd(past.TerminationDate);
         }
 
-        periods.Add(new EmploymentPeriod(employee.HireDate, employee.TerminationDate, years, days));
+        periods.Add(new EmploymentPeriod(employee.HireDate, employee.TerminationDate, years, days)
+        {
+            IsPartTime = employee.WorkType == WorkType.PartTime,
+        });
         return periods;
     }
 
     public bool Contains(DateOnly date) => date >= Start && (End is null || date <= End);
+
+    /// <summary>Aralığın en az bir günü bu dönemde mi?</summary>
+    public bool Overlaps(DateOnly first, DateOnly last) => Start <= last && (End is null || End >= first);
 
     /// <summary>
     /// Bu dönemde <paramref name="through"/> gününe kadar doldurulan hizmet yılları. Yılın dolduğu gün dönem bitmişse

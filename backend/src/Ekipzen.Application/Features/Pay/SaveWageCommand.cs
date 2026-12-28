@@ -6,7 +6,7 @@ using MediatR;
 namespace Ekipzen.Application.Features.Pay;
 
 /// <param name="EmployeeId">Ücretin sahibi.</param>
-/// <param name="EffectiveFrom">Ayın ilk günü. Bu ayda ücret varsa düzeltilir, yoksa eklenir.</param>
+/// <param name="EffectiveFrom">Ayın ilk günü ya da yeniden işe giriş günü. O günde ücret varsa düzeltilir, yoksa eklenir.</param>
 /// <param name="Version">Düzeltilen ücretin okunduğu andaki sürümü; yeni ücrette boş.</param>
 /// <param name="Amount">Tam ayın ücreti.</param>
 /// <param name="Basis">Net mi brüt mü kararlaştırıldığı.</param>
@@ -27,7 +27,7 @@ public sealed class SaveWageCommandValidator : AbstractValidator<SaveWageCommand
 
     public SaveWageCommandValidator(TimeProvider clock)
     {
-        RuleFor(x => x.EffectiveFrom).MustBePayMonth(clock);
+        RuleFor(x => x.EffectiveFrom).MustBeInPayRange(clock);
         RuleFor(x => x.Amount)
             .NotNull().WithMessage("Ücret yazılmalı.")
             .Must(amount => amount is null || (amount > 0m && amount <= MaximumAmount && decimal.Round(amount.Value, 2) == amount))

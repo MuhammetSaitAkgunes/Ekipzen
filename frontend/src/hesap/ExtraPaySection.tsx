@@ -1,8 +1,9 @@
 import { Link } from "react-router";
 import type { LeaveOwner } from "../api/leaves";
-import { useEmployeePay, type EmployeePay, type PayLine } from "../api/pay";
+import { useEmployeePay, type PayLine, type PeriodPay } from "../api/pay";
 import type { Month } from "../api/timesheets";
 import { paths } from "../paths";
+import { formatDate } from "../ui/dates";
 import { Loaded } from "../ui/Loaded";
 import { formatMoney } from "../ui/money";
 import { Section } from "../ui/Section";
@@ -15,18 +16,26 @@ export function ExtraPaySection({ owner, month }: { owner: LeaveOwner; month: Mo
     <Section title="Ek kazançlar">
       <p className="ez-hint">Bu bir bordro değildir. Aylık ücrete eklenen kazançları gösterir; vergi, prim ve kesinti içermez.</p>
       <Loaded query={pay}>
-        {(data) => (
-          <>
-            <Notices owner={owner} found={data.notices} />
-            {data.lines.length === 0 ? <p>Bu ay ücrete eklenecek çalışma yok.</p> : <Lines pay={data} />}
-          </>
-        )}
+        {({ periods }) => (periods.length === 0
+          ? <p>Bu ay ücrete eklenecek çalışma yok.</p>
+          : periods.map((period) => <Period key={period.hiredOn} owner={owner} pay={period} named={periods.length > 1} />))}
       </Loaded>
     </Section>
   );
 }
 
-function Notices({ owner: { companyId, employeeId }, found }: { owner: LeaveOwner; found: EmployeePay["notices"] }) {
+/** @property named Kişi ay içinde çıkıp yeniden girdiyse her dönem başlığıyla ayrılır. */
+type PeriodProps = { owner: LeaveOwner; pay: PeriodPay; named: boolean };
+
+const Period = ({ owner, pay, named }: PeriodProps) => (
+  <>
+    {named && <h3>{formatDate(pay.hiredOn)} girişli dönem{pay.leftOn && `, ${formatDate(pay.leftOn)} çıkışlı`}</h3>}
+    <Notices owner={owner} found={pay.notices} />
+    {pay.lines.length === 0 ? <p>Bu ay ücrete eklenecek çalışma yok.</p> : <Lines pay={pay} />}
+  </>
+);
+
+function Notices({ owner: { companyId, employeeId }, found }: { owner: LeaveOwner; found: PeriodPay["notices"] }) {
   if (found.length === 0) return null;
   return (
     <div className="ez-form-warning">
@@ -41,7 +50,7 @@ function Notices({ owner: { companyId, employeeId }, found }: { owner: LeaveOwne
 
 const formatAmount = (amount: number | null) => (amount === null ? "Hesaplanamadı" : formatMoney(amount));
 
-function Lines({ pay: { wage, monthlyHours, lines, total } }: { pay: EmployeePay }) {
+function Lines({ pay: { wage, monthlyHours, lines, total } }: { pay: PeriodPay }) {
   return (
     <>
       {wage && (

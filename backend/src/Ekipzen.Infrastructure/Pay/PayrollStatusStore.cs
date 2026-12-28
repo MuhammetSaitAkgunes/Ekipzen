@@ -6,8 +6,6 @@ using Ekipzen.Domain.Payroll.WorkPay;
 using Ekipzen.Domain.Timesheets;
 using Ekipzen.Infrastructure.Personnel;
 using Ekipzen.Infrastructure.Tenancy;
-using FluentValidation;
-using FluentValidation.Results;
 using Microsoft.EntityFrameworkCore;
 
 namespace Ekipzen.Infrastructure.Pay;
@@ -17,16 +15,15 @@ public sealed class PayrollStatusStore(TenantDbContext db, PayrollStatusMapper m
 {
     public async Task<PayrollStatusesDto> ListAsync(int employeeId, CancellationToken cancellationToken)
     {
-        var month = TimesheetMonth.Of(clock.TodayInTurkey());
+        var month = TimesheetMonth.Of(clock.TodayInTurkey()).First;
         var periods = await db.ReadPeriodsAsync(employeeId, cancellationToken);
-        var period = periods.LastOrDefault(p => p.Start <= month.Last) ?? periods[0];
         var statuses = await db.Set<EmployeePayrollStatus>().AsNoTracking()
             .Where(s => s.EmployeeId == employeeId)
             .OrderByDescending(s => s.EffectiveFrom)
             .ToListAsync(cancellationToken);
-        var current = statuses.InForce(periods, period, month.First);
+        var current = statuses.InForce(periods, PayTerms.Current(periods, month), month);
         return new PayrollStatusesDto(
-            [.. periods.Skip(1).Reverse().Select(p => new RehireDto(p.Start, PayTerms.TermsFrom(periods, p)))],
+            periods.Rehires(),
             statuses.ConvertAll(s => new PayrollStatusDto(s.EffectiveFrom, s.Version, s == current, mapper.Read(s))));
     }
 
@@ -57,12 +54,7 @@ public sealed class PayrollStatusStore(TenantDbContext db, PayrollStatusMapper m
 
     private EmployeePayrollStatus Add(int employeeId, DateOnly effectiveFrom, IReadOnlyList<EmploymentPeriod> periods)
     {
-        if (effectiveFrom.Day != 1 && !periods.Skip(1).Any(period => period.Start == effectiveFrom))
-        {
-            throw new ValidationException([new ValidationFailure(
-                nameof(SavePayrollStatusCommand.EffectiveFrom), "Geçerlilik ayın ilk gününden ya da yeniden işe giriş gününden başlar.")]);
-        }
-
+        periods.EnsureStartsPeriod(effectiveFrom);
         var status = new EmployeePayrollStatus
         {
             EmployeeId = employeeId,
