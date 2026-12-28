@@ -110,10 +110,7 @@ public sealed class AyniAndaKapanisTests(FirmaFiksturu fikstur) : IClassFixture<
         }
     }
 
-    /// <summary>
-    /// Kilitlenme olmaz: ay kilidi personelin satırından önce alınır. Ters sırada, satırı tutan yazma kapanışı, kapanış da onu
-    /// beklerdi. Yazma sürerken kapanış bekler ve yazılanı görür.
-    /// </summary>
+    /// <summary>Kabul ölçütü: yazma sürerken kapanış bekler ve yazılanı görür.</summary>
     [Fact]
     public async Task SurenYazma_KapanisiBekletir_KapanisYazilaniGorur()
     {
@@ -127,16 +124,49 @@ public sealed class AyniAndaKapanisTests(FirmaFiksturu fikstur) : IClassFixture<
             UPDATE WorkPatterns SET EffectiveFrom = '2026-11-10';
             COMMIT;
             """);
-        while (await TestSunucusu.OkuAsync<int>(ayse.Veritabani,
-            "SELECT COUNT(*) FROM sys.dm_tran_locks WHERE resource_type = 'APPLICATION' AND resource_database_id = DB_ID()") == 0)
-        {
-            await Task.Delay(20);
-        }
+        await AyKilidiBekleyeniAsync(ayse, "GRANT");
 
         var kapatma = await ayse.KapatDeneAsync(ozet: gorulen);
         await yazma;
 
         await ReddedilirAsync(Task.FromResult(kapatma), HttpStatusCode.Conflict, "closing_blocked");
         (await ayse.AyAsync()).Items[0].Issue.Should().Be(Domain.Timesheets.TimesheetIssueKind.WorkPatternMissing);
+    }
+
+    /// <summary>
+    /// Kabul ölçütü: kilitlenme olmaz, çünkü ay kilidi personelin satırından önce alınır. Ters sırada süren yazma satırı, satırı
+    /// tutan ikinci yazma sıradaki kapanışı, kapanış da süren yazmayı beklerdi; SQL Server birini geri alırdı.
+    /// </summary>
+    [Fact]
+    public async Task KapanisSiradaykenGelenYazma_PersonelSatiriniTutmadanBekler()
+    {
+        var ayse = await HazirAsync(fikstur);
+        var gorulen = (await ayse.AyAsync()).Fingerprint;
+        var suren = TestSunucusu.CalistirAsync(ayse.Veritabani, $"""
+            BEGIN TRAN;
+            EXEC sp_getapplock @Resource = N'Ekipzen.Months', @LockMode = N'Shared', @LockOwner = N'Transaction';
+            WHILE (SELECT COUNT(*) FROM sys.dm_tran_locks WHERE resource_type = 'APPLICATION' AND request_status = 'WAIT' AND resource_database_id = DB_ID()) < 2
+                WAITFOR DELAY '00:00:00.050';
+            UPDATE Employees SET JobTitle = JobTitle WHERE Id = {ayse.Izin.Personel};
+            COMMIT;
+            """);
+        await AyKilidiBekleyeniAsync(ayse, "GRANT");
+        var kapatma = ayse.KapatDeneAsync(ozet: gorulen);
+        await AyKilidiBekleyeniAsync(ayse, "WAIT");
+
+        await ReddedilirAsync(ayse.Puantaj.YazDeneAsync(Calisma("2026-11-10", 60)), HttpStatusCode.Conflict, "month_closed");
+        (await kapatma).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        await suren;
+    }
+
+    private static async Task AyKilidiBekleyeniAsync(Kapanislar firma, string durum)
+    {
+        while (await TestSunucusu.OkuAsync<int>(firma.Veritabani, $"""
+            SELECT COUNT(*) FROM sys.dm_tran_locks
+            WHERE resource_type = 'APPLICATION' AND request_status = '{durum}' AND resource_database_id = DB_ID()
+            """) == 0)
+        {
+            await Task.Delay(20);
+        }
     }
 }

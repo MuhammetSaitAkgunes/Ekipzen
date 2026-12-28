@@ -210,13 +210,18 @@ public sealed class KapanisTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFik
         await ayse.Puantaj.YazAsync(Calisma("2026-11-10", 120));
         await ayse.Puantaj.RaporAsync("2026-11-16", "2026-11-18");
         await ayse.CikisYazAsync("2026-11-20", "04");
+        var aralikta = await ayse.PersonelAsync("Burak");
+        await aralikta.CikisYazAsync("2026-12-10");
         (await OkuAsync()).Should().BeNull();
         var numara = await ayse.KapatAsync();
 
         var ay = (await OkuAsync())!;
 
         (ay.ClosingId, ay.Month).Should().Be((numara, new TimesheetMonth(2026, 11)));
-        var ayin = ay.Employments.Should().ContainSingle().Which;
+        ay.Employments.Should().HaveCount(2);
+        ay.Employments.Single(d => d.EmployeeId == aralikta.Izin.Personel).Should().BeEquivalentTo(
+            new { LeftOn = (DateOnly?)null, TerminationReason = (string?)null }, "aralıkta ayrılan kasımda çalışıyordur");
+        var ayin = ay.Employments.Single(d => d.EmployeeId == ayse.Izin.Personel);
         ayin.Should().BeEquivalentTo(new
         {
             EmployeeId = ayse.Izin.Personel, Month = Tarih("2026-11-01"), HiredOn = Tarih("2025-01-06"), LeftOn = Tarih("2026-11-20"),
