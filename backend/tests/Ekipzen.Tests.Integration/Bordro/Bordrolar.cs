@@ -20,17 +20,28 @@ internal sealed record Bordrolar(Kapanislar Kapanis)
 {
     public const string Kasim = "2026-11";
 
+    public const string Ekim = "2026-10";
+
     /// <summary>Kasımdan önceki ayların matrahı; Ekim'in bordrosu Ekipzen'de olmadığı için yazılır.</summary>
-    public static readonly MonthlyPayValues Matrah = new() { TaxBaseBefore = 382_500m, MinimumWageTaxBaseBefore = 280_754.10m };
+    public static readonly MonthlyPayValues Matrah = MatrahOf(Kasim);
+
+    /// <summary>45.000 lira brüt ücretin ve asgari ücretin, yılbaşından verilen aya kadar birikmiş matrahı.</summary>
+    public static MonthlyPayValues MatrahOf(string ay)
+    {
+        var onceki = Tarih($"{ay}-01").Month - 1;
+        return new MonthlyPayValues { TaxBaseBefore = onceki * 38_250m, MinimumWageTaxBaseBefore = onceki * 28_075.50m };
+    }
 
     public int Personel => Kapanis.Izin.Personel;
 
     /// <summary>Ayarı yazılmış firma ve bordrosu hesaplanabilen Ayşe; yetkilinin gözünden. Ay açıktır.</summary>
-    public static async Task<Bordrolar> HazirAsync(FirmaFiksturu fikstur)
+    /// <param name="fikstur">Firmanın açılacağı fikstür.</param>
+    /// <param name="ay">Bordrosu Ekipzen'de çıkacak ilk ay; önceki ayların matrahı ona yazılır.</param>
+    public static async Task<Bordrolar> HazirAsync(FirmaFiksturu fikstur, string ay = Kasim)
     {
         var ayse = new Bordrolar(await Kapanislar.HazirAsync(fikstur));
         await Hesaplar.TamamAsync(ayse.AyarYazAsync());
-        await Hesaplar.TamamAsync(ayse.GirdiYazAsync(Matrah));
+        await Hesaplar.TamamAsync(ayse.GirdiYazAsync(MatrahOf(ay), ay));
         return ayse;
     }
 

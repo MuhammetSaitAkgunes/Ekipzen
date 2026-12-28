@@ -42,7 +42,9 @@ public sealed partial class CalisanKapisiTests(FirmaFiksturu fikstur) : IClassFi
                 "POST /ben/belgeler",
                 "POST /ben/belgeler/{gonderiId:int}/geri-al",
                 "GET /ben/belgeler/{gonderiId:int}/dosya",
-                "GET /ben/dosyam/{belgeId:int}/dosya");
+                "GET /ben/dosyam/{belgeId:int}/dosya",
+                "GET /ben/bordrolar",
+                "GET /ben/bordrolar/{ay}");
 
     /// <summary>
     /// Kabul ölçütü: yeni yazılan firma ucu çalışana kapalı doğar. Bütün firma uçlarını uygulamadan kendisi bulur;
