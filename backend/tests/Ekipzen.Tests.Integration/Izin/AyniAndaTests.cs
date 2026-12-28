@@ -62,6 +62,48 @@ public sealed class AyniAndaTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFi
         }
     }
 
+    /// <summary>
+    /// SQL Server birbirini bekleyen iki işlemden birini geri alır. Yazan istek 500 değil çakışma yanıtı alır, hiçbir şey
+    /// yazılmamıştır ve yinelenince tamamlanır.
+    /// </summary>
+    [Fact]
+    public async Task KilitlenmedeGeriAlinanYazma_Cakisir_YinelenenIstekYazilir()
+    {
+        var puantaj = new Puantajlar(await PersonelAsync());
+        var (kayit, gonderim) = (Puantajlar.Calisma("2026-06-02", 60), Guid.NewGuid());
+        // Okumaya izin veren, yazmayı bekleten kilit; istek beklemeye başlayınca onun tuttuğu personel satırı istenir.
+        var oteki = TestSunucusu.CalistirAsync(puantaj.Izin.Firma.DatabaseName, $"""
+            SET DEADLOCK_PRIORITY HIGH;
+            BEGIN TRAN;
+            SELECT TOP 0 Id FROM TimesheetEntries WITH (TABLOCK, HOLDLOCK);
+            WHILE NOT EXISTS (SELECT 1 FROM sys.dm_exec_requests WHERE blocking_session_id = @@SPID) WAITFOR DELAY '00:00:00.050';
+            UPDATE Employees SET JobTitle = JobTitle WHERE Id = {puantaj.Izin.Personel};
+            ROLLBACK;
+            """);
+        await KilitAlindiAsync(puantaj.Izin.Firma.DatabaseName);
+
+        var yanit = await puantaj.YazDeneAsync(kayit, gonderim);
+        await oteki;
+
+        yanit.StatusCode.Should().Be(HttpStatusCode.Conflict, await yanit.Content.ReadAsStringAsync());
+        (await SorunAsync(yanit)).Code.Should().BeNull("kayıt değişmedi, istek olduğu gibi yinelenebilir");
+        (await puantaj.AyAsync(2026, 6)).Entries.Should().BeEmpty();
+        await puantaj.YazAsync(kayit, gonderim);
+        (await puantaj.AyAsync(2026, 6)).Entries.Should().ContainSingle();
+    }
+
+    private static async Task KilitAlindiAsync(string veritabani)
+    {
+        while (await TestSunucusu.OkuAsync<int>(veritabani, """
+            SELECT COUNT(*) FROM sys.dm_tran_locks
+            WHERE resource_type = 'OBJECT' AND request_mode = 'S' AND resource_associated_entity_id = OBJECT_ID('TimesheetEntries')
+              AND resource_database_id = DB_ID()
+            """) == 0)
+        {
+            await Task.Delay(20);
+        }
+    }
+
     private static string Gun(int tur, int sonra = 0) => $"{new DateOnly(2026, 6, 1).AddDays((tur * 7) + sonra):yyyy-MM-dd}";
 
     private static GarnishmentCard Icra(int tur) => new()

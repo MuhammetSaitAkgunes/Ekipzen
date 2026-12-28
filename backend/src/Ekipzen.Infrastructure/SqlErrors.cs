@@ -25,6 +25,17 @@ public static class SqlErrors
     /// <summary>
     /// Birbirini kilitleyen iki işlemden sunucunun geri aldığı. Hiçbir şey yazılmamıştır; istek yinelenebilir.
     /// </summary>
-    public static bool IsDeadlock(Exception exception) =>
-        (exception as SqlException ?? exception.InnerException) is SqlException { Number: DeadlockVictim };
+    /// <remarks>EF Core kaydetme hatasını iki kat sarar, okuma hatasını bir kat; bu yüzden bütün iç hatalara bakılır.</remarks>
+    public static bool IsDeadlock(Exception exception)
+    {
+        for (var current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is SqlException { Number: DeadlockVictim })
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 }
