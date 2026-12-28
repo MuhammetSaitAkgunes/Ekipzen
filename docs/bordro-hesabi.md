@@ -4,7 +4,7 @@
 Arşivdeki uzman kabul formu da (`docs/bordro-mevzuat-dogrulama-talebi.md`, 7 Eylül 2026) imzalanmamıştı. Sonuç yalnız
 karşılaştırma içindir; resmî bordro mali müşavirin programındadır. Hesap yalnız mevzuata dayanır, hiçbir bordro programına bağlı değildir.
 
-Kod: `backend/src/Ekipzen.Domain/Payroll`. Testler: `backend/tests/Ekipzen.Tests.Unit/Bordro`.
+Kod: `backend/src/Ekipzen.Domain/Payroll`; ayın bordrosu `Payslips` klasöründedir. Testler: `backend/tests/Ekipzen.Tests.Unit/Bordro`.
 
 ## Neyi hesaplar
 
@@ -54,16 +54,33 @@ Bordro ile puantajdaki "Ek kazançlar" bölümü aynı değeri ve aynı formül�
 Sigorta durumu, teşvikin kanun numarası, engellilik derecesi ve asgari ücret istisnasının bu işyerinde uygulanıp
 uygulanmadığı personelin sayfasında ay başından geçerli yazılır (`WorkPay/EmployeePayrollStatus`). Ay içinde çıkıp
 yeniden giren kişinin yeni dönemi giriş gününden başlar; o ayın iki dönemi ayrı ayrı okunur. Hepsi isteğe bağlıdır;
-yazılmamış alan varsayılmaz. Bordro çekirdeği bunları ekranı yazılırken okuyacak.
+yazılmamış alan varsayılmaz: biri eksikse bordro hesaplanmaz, hangisi olduğu söylenir.
 
 | Liste | Kaynak (okundu: 28 Aralık 2026) |
 |---|---|
 | Teşvik kanun numaraları | SGK, Sigorta Primi Teşvikleri 2026. `00000` listede yoktur, Ekipzen'in "teşvik yok" işaretidir |
 | Ayrılış nedenleri | SGK Sigortalı Tescil, işten ayrılış nedenleri listesi; 29, 35, 36 ve 41 artık listede yok, eski ayrılışlar için duruyor |
 
-- Kişinin yıl içinde başka yerde birikmiş vergi matrahı burada değildir; bordronun kendi kaydıyla birlikte gelecek.
-- 5510 indiriminin oranı kişiye değil işyerinin iş koluna bağlıdır; iki ve beş puanda numara aynıdır (SGK Genelgesi 2026/1).
+- Kişinin yıl içinde başka yerde birikmiş vergi matrahı burada değildir; ayın bordro girdisidir.
+- 5510 indiriminin oranı kişiye değil işyerinin iş koluna bağlıdır; iki ve beş puanda numara aynıdır (SGK Genelgesi 2026/1). Bu yüzden oran firmanın bordro ayarıdır, kişide yalnız numara durur. Başka bir teşvik numarası hesaplanmaz.
 - **Müşavire sorulacak:** SGK belge türünün bu dört durumdan ayrı yazılmasını gerektiren çalışan var mı?
+
+## Ayın bordrosu nereden okur
+
+| Bilgi | Kaynağı | Yoksa |
+|---|---|---|
+| Ücret, prim günü, çalışılan gün, ek kazançlar, oranlar, sigorta durumu, teşvik, engellilik, istisna | Kapanışta donan kayıt | Kişi nedeniyle hesaplanmaz |
+| İcra dosyaları | Bugünkü kayıt; kullanılan hali bordroyla donar | Kesinti yok |
+| Yemek yardımının ödenme biçimi, işveren indirimi | Firmanın aya göre geçerli bordro ayarı | Gerektiren kişi hesaplanmaz |
+| İkramiye, yol, öteki ödeme, avans ve öteki kesintiler | Kişinin o aya yazılan girdisi | Sıfır |
+| Yıl içinde birikmiş iki matrah | Çalışılan önceki ayın onaylı bordrosu; o yoksa elle yazılan | Ocakta ve o ay işe girende sıfırdan başlar, ötekinde hangi ayın eksik olduğu söylenir |
+| İcra borcuna önce sayılan kesinti | En son yazılan toplam ve ondan sonraki onaylı bordrolar | Hangi ayın eksik olduğu söylenir |
+
+- Bir ayda iki çalışma dönemi olan kişi hesaplanmaz: iki dönemin vergisi ve istisnası birlikte bulunur.
+- Tavanı aşan ek ödemesi olan ayla birlikte sonraki iki ay da hesaplanmaz. Önceki iki ay Ekipzen'de yoksa devir
+  bilinemez ve uyarı çıkmaz; müşavirin programıyla karşılaştırmada fark olarak görünür.
+- Onaylı bir bordronun matrahını aldığı önceki bordro sonradan düşerse onay kalır, sayfada uyarı çıkar.
+- Bugün kapalı bir icra dosyası o ay açık olsa da hesaba girmez, uyarı çıkar: dosyanın durumu aya göre tutulmaz.
 
 ## Kurallar ve dayanağı
 

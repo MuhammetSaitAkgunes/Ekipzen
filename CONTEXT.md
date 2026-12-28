@@ -5,7 +5,7 @@
 > Alt bölüm (7) karar günlüğüdür: sadece eklenir, hiç silinmez.
 > Bu, herkese açık depo kopyasıdır; ticari satırlar bilerek çıkarılmıştır.
 
-Son güncelleme: 2026-12-28
+Son güncelleme: 2026-12-29
 
 ---
 
@@ -53,10 +53,10 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 | 6. İcra kaydı | Var: dosyalar, sıra, durum, bağlı yazı; kesintiyi bordro çekirdeği hesaplar, ekranı yok | Yok | Sıfırdan yazıldı |
 | TenantId | Var; ilk ürün tablosu personel | Var | Pixmod ortak çekirdeğine taşınacak |
 | İzin | Var: çalışma düzeni, resmî tatil, talep, onay, iptal, bakiye defteri | Var | Arşivdeki sabit 24 gün yerine kanundaki süreler |
-| Çalışanın girişi | Var: telefondan izin isteme, bakiye, belge gönderme; firmada gelen belgeler ekranı | Yok | Ücretini, icrayı ve firmanın iç notlarını görmez |
+| Çalışanın girişi | Var: telefondan izin isteme, bakiye, belge gönderme, müşavirin onayladığı ayda kendi bordrosu; firmada gelen belgeler ekranı | Yok | İcra dosyasını ve firmanın iç notlarını görmez |
 | Puantaj | Var: istisnayla giriş, firma ve kişi ayı, toplamlar, belirsiz kalanlar, firma ve kişi oranlarıyla ek kazanç; kapalı ay donmuş kayıttan okunur; dosya yok | Giriş-çıkış saatiyle | Yalnız istisna yazılır, ay hesaplanır |
 | Ay kapanışı | Var: kontrol listesi, firma onayı, ay kilidi, gerekçeyle geri açma, geçmiş | Yok | Kapalı ayın sayıları donar; müşavir onaylayamaz, geri açabilir |
-| Bordro motoru | Hesap çekirdeği var (brütten nete, netten brüte, icra kesintisi); tablosu, ekranı ve karşılaştırması yok | Var | Kontrol modunda, ikincil modül. Hesabı bir mali müşavir henüz onaylamadı |
+| Bordro | Var, kontrol modunda: kapalı aydan hesap, kişi kişi döküm, aylık girdiler, müşavirin programıyla Excel ya da elle karşılaştırma, müşavir onayı | Var | İkincil modül. Hesabı bir mali müşavir henüz onaylamadı; 2027 tutarları yayımlanınca eklenir |
 
 ## 4. Mimari ve teknoloji
 - Dil / framework: .NET 10 (LTS)
@@ -81,6 +81,7 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 - Puantaj: herkes çalışma düzenindeki kadar çalışmış sayılır; yalnız eksik gün, düzen dışı çalışma ve yemek günü yazılır. Onaylı izin ve resmî tatil kendiliğinden gelir, rapor izin olarak yazılır. Ay saklanmaz, okunurken hesaplanır. Prim günü ile çalışılan gün ayrıdır: ay tamsa prim günü 30, eksik varsa ayın kendi gününden düşülür. Aynı güne izin ve kayıt düşerse izin sayılır, kişi uyarılır
 - Hesap kuralı ve ücret: fazla çalışma, tatil çalışması, aylık saat ve yemek değerleri firma ya da kişi için ay başından geçerli yazılır; yazılmayan kalem bir üstten gelir (kişi, firma, kanun). Kanunun altındaki değer reddedilir. Puantaj uygulanan değeri kaynağıyla gösterir, ücret girilmişse tutarı hesaplar; bordro değildir. Bordro çekirdeği aynı değerleri okur. Ücret şifreli durur
 - Ay kapanışı: firma yetkilisi gördüğü sayıları onaylar, ay kilitlenir ve herkesin sayıları şifreli donar (`ClosedEmployees`). Ayı değiştiren her yazma kapalı aya dokunuyorsa reddedilir; denetim kaydetmenin içindedir, tek tek ekranlarda değil. Karara bağlanmamış izin ve hesaplanamayan kişi engeller, eksik belge ve girilmemiş ücret uyarır. Yetkili ya da müşavir gerekçeyle geri açar, onay düşer, eski kayıt iz olarak kalır. Kapandıktan sonra eklenen personel o aya girmez, ekranda söylenir. İcra dondurulmaz
+- Bordro: yalnız kapalı aydan, her okumada yeniden hesaplanır; saklanan bir taslak yoktur. Müşavir gördüğü bordroyu onaylar, sunucu aynı hesabı ay kilidi altında yineleyip özetleri karşılaştırır ve şifreli dondurur (`ApprovedPayslips`). Ay geri açılınca ya da müşavir onayını geri alınca onay düşer, çalışan bordrosunu göremez. Yıl içi matrah ve icra toplamı önceki onaylı bordrolardan devreder; eksik ay adıyla söylenir, sıfır sayılmaz. Müşavirin programındaki tutarlar genel Excel şablonuyla ya da elle girer, kalem başına 5 kuruşu aşan fark gösterilir
 - Çalışma düzeni firmanındır ve geçerlilik tarihlidir; farklı çalışan kişinin kendi düzeni olur. Resmî tatiller 2025-2031 için kodda, tarihli listede (Diyanet)
 - Excel aktarımı: `.xlsx` ve `.xls`, en çok 5 MB ve 2000 kişi. Başlıklar bilinen adlara göre eşlenir, kalanını kişi seçer; kaydetmeden önce satır satır önizleme. Dosya sunucuda saklanmaz. Kayıtlı kişiye dokunulmaz, atlanır; TC yoksa aynı ad ve işe giriş tarihi aynı kişi sayılır
 - Çalışanın girişi: bir firmadaki bir personel kaydına bağlıdır ve yalnız `/ben` altındaki uçları açar; yeni firma ucu ona kapalı doğar, liste testle sabittir. Firma yetkilisi açar ve kapatır. Hesap açılan her adres yalnız ASCII karakter taşır (Türkçe harf olmaz). Son iş gününden sonra kendiliğinden kapanır, yeniden işe alınan yeniden davet edilir. İki adımlı giriş ona isteğe bağlıdır; aynı hesap bir firmada yetkili ya da müşavirse şarttır
@@ -114,6 +115,11 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 
 ## 7. Karar günlüğü
 > Kural: kayıt başına en fazla 3-4 satır. En yeni kayıt en üste.
+
+### 2026-12-29 — Bordro ekranı ve müşavir onayı (24. adım)
+- **Ne yapıldı:** kapalı aydan kişi kişi bordro, aylık girdiler (ikramiye, yol, avans, önceki matrah), müşavirin programıyla kalem kalem karşılaştırma ve müşavir onayı. Onaydan sonra çalışan kendi bordrosunu görür.
+- **Neden:** resmî bordro müşavirin programında kalır; Ekipzen onu denetler. Onay görülen sayıların özetine bağlıdır, arada değişen bordro habersiz onaylanamaz.
+- **Alternatif / ödün:** hesaplanamayan kişi ve ay nedeniyle listelenir, tahmin edilmez. Müşavir farkı gördüğünü işaretleyerek yine de onaylayabilir. Ayda iki dönemi olan, 05510 dışında teşviği olan ve prim tavanını aşan kişi kapsam dışı.
 
 ### 2026-12-28 — Ay kapanışı ve ay kilidi (22. adım)
 - **Ne yapıldı:** kontrol listesi, firma yetkilisinin onayı, kilit, donmuş ay ve gerekçeli geri açma. Ay içinde çıkıp yeniden giren kişinin ücreti ve kuralı artık dönem dönem yazılır.
