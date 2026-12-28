@@ -38,7 +38,7 @@ Bordro ile puantajdaki "Ek kazançlar" bölümü aynı değeri ve aynı formül�
 | Hafta tatilinde çalışma, aylık ücrete eklenen günlük ücret | 1,5 | en az | 4857 md. 46; Yargıtay 9. HD, E. 2016/7708 K. 2019/18054 |
 | Resmî tatilde çalışma, aylık ücrete eklenen günlük ücret | 1 | en az | 4857 md. 47 |
 | Aylık çalışma saati (saat ücretinin böleni) | 225 | en çok | 4857 md. 63; Yargıtay 9. HD, E. 2025/7762 K. 2025/9251 |
-| Günlük yemek tutarı | yok | yok | Sözleşme |
+| Günlük yemek tutarı, KDV hariç | yok | yok | Sözleşme |
 
 - Saat ücreti aylık ücretin aylık saate, günlük ücret aylık ücretin 30'a bölünmesiyle bulunur.
 - Tatilde çalışılan gün, süresi kısa da olsa tam gün sayılır; arifede yarım gün sayılır.
@@ -48,6 +48,21 @@ Bordro ile puantajdaki "Ek kazançlar" bölümü aynı değeri ve aynı formül�
 - **Müşavire sorulacak:** hafta tatilindeki 1,5'in uygulaması, 45 saatten kısa haftada 225, arifenin yarım günü, fazla
   çalışmanın ücrete dahil olduğu sözleşmeler. O sözleşmelerde oran düşürülmez, ücrete dahil saat puantaja yazılmaz.
 - Yer altı işlerinde kanundaki sınırlar daha yüksektir; Ekipzen bunu bilmez, firma kendi değerini yazar.
+
+## Kişinin sigorta ve vergi durumu
+
+Sigorta durumu, teşvikin kanun numarası, engellilik derecesi ve asgari ücret istisnasının bu işyerinde uygulanıp
+uygulanmadığı personelin sayfasında ay başından geçerli yazılır (`WorkPay/EmployeePayrollStatus`). Hepsi isteğe bağlıdır;
+yazılmamış alan varsayılmaz. Bordro çekirdeği bunları ekranı yazılırken okuyacak.
+
+| Liste | Kaynak (okundu: 28 Aralık 2026) |
+|---|---|
+| Teşvik kanun numaraları | SGK, Sigorta Primi Teşvikleri 2026. `00000` listede yoktur, Ekipzen'in "teşvik yok" işaretidir |
+| Ayrılış nedenleri | SGK Sigortalı Tescil, işten ayrılış nedenleri listesi; 29, 35, 36 ve 41 artık listede yok, eski ayrılışlar için duruyor |
+
+- Kişinin yıl içinde başka yerde birikmiş vergi matrahı burada değildir; bordronun kendi kaydıyla birlikte gelecek.
+- 5510 indiriminin oranı kişiye değil işyerinin iş koluna bağlıdır; iki ve beş puanda numara aynıdır (SGK Genelgesi 2026/1).
+- **Müşavire sorulacak:** SGK belge türünün bu dört durumdan ayrı yazılmasını gerektiren çalışan var mı?
 
 ## Kurallar ve dayanağı
 
