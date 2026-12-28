@@ -142,14 +142,15 @@ test("müşavir kapatamaz, gerekçeyle geri açar; onay düşer ve geçmiş kal�
 test("menüden biten son ay açılır; kapanıştan sonra değişenler söylenir", async () => {
   const last = addMonths(today().slice(0, 7), -1);
   serverWith({ [`GET ${ROOT}/${last}-01`]: { body: {
-    ...closed, laterChanges: [{ person: burak, change: "EmployeeAdded" }, { person: ayse, change: "WorkTypeChanged" }],
+    ...closed, laterChanges: [{ person: burak, change: "EmployeeAdded" }, { person: ayse, change: "WorkTypeChanged" }, { person: ayse, change: "HireDateChanged" }],
   } }, [`GET ${ROOT}?year=${last.slice(0, 4)}`]: { body: year() } });
   const { user } = renderApp("/app/f/12");
   await user.click(await screen.findByRole("link", { name: "Ay kapanışı" }));
 
   const changes = await section("Kapanıştan sonra değişenler");
   expect(changes.getByText(/kapanan ayda yok/).closest("li")).toHaveTextContent("Burak Kaya");
-  expect(changes.getByRole("link", { name: "Ayşe Yılmaz" })).toHaveAttribute("href", "/app/f/12/personel/5");
+  expect(changes.getByText(/işe giriş tarihi değişti/).closest("li")).toHaveTextContent("Ayşe Yılmaz");
+  expect(changes.getAllByRole("link", { name: "Ayşe Yılmaz" })[0]).toHaveAttribute("href", "/app/f/12/personel/5");
   expect(within(screen.getByRole("navigation", { name: "Ay" })).getByText(formatMonth(last))).toBeInTheDocument();
 });
 

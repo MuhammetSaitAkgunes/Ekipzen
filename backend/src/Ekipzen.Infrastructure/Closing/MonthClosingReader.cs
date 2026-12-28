@@ -106,15 +106,23 @@ public sealed class MonthClosingReader(
         }
 
         var periods = EmploymentPeriod.Of(employee);
-        return (from employment in frozen.Employments
-                let period = periods.FirstOrDefault(p => p.Start == employment.HiredOn)
-                where period is not null
-                from change in ChangesOf(employment, employee.JobIn(period))
-                select change).Distinct();
+        return frozen.Employments.SelectMany(employment =>
+        {
+            // Giriş açık bir aya kaydırılmış olabilir; kapalı ayda çalışılan günler değişmediği için dönem onlardan bulunur.
+            var firstDay = employment.HiredOn > employment.Month ? employment.HiredOn : employment.Month;
+            var period = periods.FirstOrDefault(p => p.Contains(firstDay));
+            return period is null ? [LaterChange.HireDateChanged] : ChangesOf(employment, period, employee.JobIn(period));
+        }).Distinct();
     }
 
-    private IEnumerable<LaterChange> ChangesOf(ClosedEmployment frozen, (WorkType? WorkType, string? ReasonProtected) job)
+    private IEnumerable<LaterChange> ChangesOf(
+        ClosedEmployment frozen, EmploymentPeriod period, (WorkType? WorkType, string? ReasonProtected) job)
     {
+        if (frozen.HiredOn != period.Start)
+        {
+            yield return LaterChange.HireDateChanged;
+        }
+
         if (frozen.WorkType != job.WorkType)
         {
             yield return LaterChange.WorkTypeChanged;

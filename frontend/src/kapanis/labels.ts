@@ -52,6 +52,7 @@ export const describeItem = ({ issue, notice, gap, date, count }: ClosingItem): 
 
 export const laterChanges: Record<LaterChange, string> = {
   EmployeeAdded: "kapanıştan sonra eklendi, kapanan ayda yok.",
+  HireDateChanged: "işe giriş tarihi değişti, kapanan ayda eskisi duruyor.",
   TerminationReasonChanged: "ayrılış nedeni değişti, kapanan ayda eskisi duruyor.",
   WorkTypeChanged: "çalışma şekli değişti, kapanan ay eskisiyle hesaplandı.",
 };

@@ -57,7 +57,11 @@ public sealed class MonthClosingsController(ISender sender) : ControllerBase
 
 /// <param name="RequestId">Onayla birlikte üretilir, yeniden göndermede değişmez.</param>
 /// <param name="Fingerprint">Onaylanan kontrol listesiyle gelen değer.</param>
-public sealed record CloseMonthRequest(Guid RequestId, string Fingerprint);
+public sealed record CloseMonthRequest(Guid RequestId, string Fingerprint)
+{
+    /// <summary>Çerçeve eylemin girdilerini ayrıntılı günlüğe yazar; özet ücretlerden de hesaplanır.</summary>
+    public override string ToString() => nameof(CloseMonthRequest);
+}
 
 /// <param name="ClosingId">Ekranda görülen kapanış.</param>
 /// <param name="Reason">Ayın neden geri açıldığı.</param>

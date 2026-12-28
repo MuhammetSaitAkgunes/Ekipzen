@@ -15,7 +15,11 @@ public sealed record GetMonthClosingQuery(DateOnly Month) : IRequest<MonthClosin
 public sealed record ListLeftOutMonthsQuery(int EmployeeId) : IRequest<IReadOnlyList<DateOnly>>;
 
 /// <summary>Firma yetkilisi ayı onaylar ve kapatır.</summary>
-public sealed record CloseMonthCommand(DateOnly Month, Guid RequestId, string Fingerprint) : IRequest;
+public sealed record CloseMonthCommand(DateOnly Month, Guid RequestId, string Fingerprint) : IRequest
+{
+    /// <summary>Özet ücretlerden de hesaplanır, günlüğe düşmemeli.</summary>
+    public override string ToString() => nameof(CloseMonthCommand);
+}
 
 /// <summary>Kapanan ayı geri açar; firmanın onayı düşer.</summary>
 public sealed record ReopenMonthCommand(DateOnly Month, int ClosingId, string? Reason) : IRequest

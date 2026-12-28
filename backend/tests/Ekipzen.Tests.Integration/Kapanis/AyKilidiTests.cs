@@ -3,6 +3,7 @@ using Ekipzen.Application.Features.Closing;
 using Ekipzen.Domain.Leave;
 using Ekipzen.Domain.Payroll;
 using Ekipzen.Domain.Payroll.WorkPay;
+using Ekipzen.Domain.Personnel;
 using Ekipzen.Tests.Integration.Calisan;
 using Ekipzen.Tests.Integration.Firma;
 using FluentAssertions;
@@ -123,6 +124,83 @@ public sealed class AyKilidiTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFi
         (await ayse.Hesap.HesapAsync(2026, 11)).Wage!.Amount.Should().Be(50_000m);
     }
 
+    /// <summary>
+    /// Kabul ölçütü: ayın son günü ayrılan ve ilk günü giren, ayın çalışılan günlerini değiştirmez; ama çıkışı ve girişi o
+    /// ayın kaydıdır, ay kapanınca değişmez.
+    /// </summary>
+    [Fact]
+    public async Task AyinIlkVeSonGunu_KapaliAydaDegismez()
+    {
+        var ayse = await HazirAsync(fikstur);
+        var ayrilan = await ayse.PersonelAsync("Burak");
+        await ayrilan.CikisYazAsync("2026-11-30", "04");
+        var giren = await ayse.PersonelAsync("Ceren", "2026-11-01");
+        var donen = await ayse.PersonelAsync("Deniz");
+        await donen.CikisYazAsync("2026-11-30");
+        var kapanis = await ayse.KapatAsync();
+        (string Ad, Func<Task<HttpResponseMessage>> Yaz)[] yollar =
+        [
+            ("ayrılış", () => KartAsync(ayse, "2025-01-06", "2026-11-30")),
+            ("ayrılışı silme", () => KartAsync(ayrilan, "2025-01-06", null, tarihYanlisti: true)),
+            ("ayrılışı ileri alma", () => KartAsync(donen, "2025-01-06", "2026-12-04", tarihYanlisti: true)),
+            ("girişi önceki aya alma", () => KartAsync(giren, "2026-10-15", null, tarihYanlisti: true)),
+        ];
+
+        foreach (var (ad, yaz) in yollar)
+        {
+            var yanit = await yaz();
+            yanit.StatusCode.Should().Be(HttpStatusCode.Conflict, ad);
+            (await SorunAsync(yanit)).Code.Should().Be("month_closed", ad);
+        }
+
+        var ay = await ayse.AyAsync();
+        ay.LaterChanges.Should().BeEmpty();
+        ay.Movements.Select(h => (h.Person.FirstName, h.HiredOn, h.LeftOn)).Should().Equal(
+            ("Burak", null, Tarih("2026-11-30")), ("Ceren", Tarih("2026-11-01"), null), ("Deniz", null, Tarih("2026-11-30")));
+
+        await ayse.GeriAcAsync(kapanis);
+        foreach (var (ad, yaz) in yollar)
+        {
+            var yanit = await yaz();
+            yanit.IsSuccessStatusCode.Should().BeTrue($"{ad}: {await yanit.Content.ReadAsStringAsync()}");
+        }
+    }
+
+    /// <summary>Kapalı ayın son günü ayrılmış kişi ertesi gün yeniden işe alınabilir: ayın çıkışı aynı kalır.</summary>
+    [Fact]
+    public async Task AySonundaAyrilan_SonrakiAyYenidenIseAlinir()
+    {
+        var ayse = await HazirAsync(fikstur);
+        await ayse.CikisYazAsync("2026-11-30");
+        await ayse.KapatAsync();
+
+        await ayse.CikipDonsunAsync("2026-11-30", "2026-12-01");
+
+        var ay = await ayse.AyAsync();
+        ay.LaterChanges.Should().BeEmpty();
+        ay.Movements.Should().ContainSingle().Which.LeftOn.Should().Be(Tarih("2026-11-30"));
+    }
+
+    /// <summary>
+    /// Yalnız açık ayları değiştiren giriş düzeltmesi kaydedilir. Donmuş kayıtta eski tarih kalır, kapanış ekranı bunu ve
+    /// aynı kişide sonradan değişenleri söyler.
+    /// </summary>
+    [Fact]
+    public async Task AcikAylardakiGirisDuzeltmesi_KapaliAydaSoylenir()
+    {
+        var ayse = await HazirAsync(fikstur);
+        await ayse.KapatAsync();
+        var once = await ayse.Puantaj.AyAsync(2026, 11);
+
+        (await KartAsync(ayse, "2026-08-10", null, tarihYanlisti: true)).EnsureSuccessStatusCode();
+        (await ayse.AyAsync()).LaterChanges.Select(d => d.Change).Should().Equal(LaterChange.HireDateChanged);
+        var kart = await ayse.Izin.KartAsync();
+        (await ayse.Izin.KartiDuzeltAsync(kart, kart.Employee with { WorkType = WorkType.PartTime })).EnsureSuccessStatusCode();
+
+        (await ayse.AyAsync()).LaterChanges.Select(d => d.Change).Should().Equal(LaterChange.HireDateChanged, LaterChange.WorkTypeChanged);
+        (await ayse.Puantaj.AyAsync(2026, 11)).Totals.Should().BeEquivalentTo(once.Totals);
+    }
+
     /// <summary>Kapanan ayda olmayan kişinin tarihleri ve kayıtları serbesttir; o ayı çalışılmış yapan değişiklik değildir.</summary>
     [Fact]
     public async Task DonmusAydaOlmayanKisi_KayitlariYazilir_AyaSokulamaz()
@@ -170,6 +248,10 @@ public sealed class AyKilidiTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFi
     {
         var kart = await kisi.Izin.KartAsync();
         return await kisi.Izin.KartiDuzeltAsync(
-            kart, kart.Employee with { HireDate = Tarih(giris), TerminationDate = cikis is null ? null : Tarih(cikis) }, tarihYanlisti);
+            kart, kart.Employee with
+            {
+                HireDate = Tarih(giris), TerminationDate = cikis is null ? null : Tarih(cikis),
+                TerminationReason = cikis is null ? null : kart.Employee.TerminationReason,
+            }, tarihYanlisti);
     }
 }
