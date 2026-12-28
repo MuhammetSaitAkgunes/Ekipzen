@@ -10,9 +10,9 @@ import { readAmounts } from "./amounts";
 type Name = Exclude<keyof MonthlyEntry, "paidDebts">;
 
 const fields: Record<Name, { label: string; hint: string }> = {
-  bonus: { label: "İkramiye ve prim (TL)", hint: "Brüt; yalnız bu ay ödenen." },
-  transportAllowance: { label: "Yol parası (TL)", hint: "Brüt, nakit ödenen." },
-  otherEarnings: { label: "Öteki ödemeler (TL)", hint: "Bütünüyle vergi ve prime tabi olanlar, brüt." },
+  bonus: { label: "İkramiye ve prim (TL)", hint: "Yalnız bu ay ödenen." },
+  transportAllowance: { label: "Yol parası (TL)", hint: "Nakit ödenen." },
+  otherEarnings: { label: "Öteki ödemeler (TL)", hint: "Bütünüyle vergi ve prime tabi olanlar." },
   otherDeductions: { label: "Avans ve öteki kesintiler (TL)", hint: "Netten düşülür. İcra buraya yazılmaz, kendiliğinden gelir." },
   taxBaseBefore: { label: "Önceki aylardan birikmiş vergi matrahı (TL)", hint: "Önceki ayın bordrosu Ekipzen'de onaylı değilse, müşavirin programındaki yıl içi matrah. Bu ayınki hariç." },
   minimumWageTaxBaseBefore: { label: "Önceki aylardan birikmiş istisna matrahı (TL)", hint: "Asgari ücret istisnasının yıl içinde birikmiş matrahı. Öncekiyle birlikte yazılır." },
@@ -52,7 +52,7 @@ export function EntryForm({ values, debts, save, onLeave }: Props) {
 
   return (
     <form ref={form} className="ez-form" onSubmit={submit}>
-      <p className="ez-hint">Boş bıraktığınız ödeme ve kesinti yok sayılır. Bilmediğiniz matrahı boş bırakın; gerekiyorsa bordro neden hesaplanamadığını söyler.</p>
+      <p className="ez-hint">Ödemeler, kişinin ücreti net kararlaştırıldıysa net, brüt kararlaştırıldıysa brüt yazılır. Boş bıraktığınız ödeme ve kesinti yok sayılır. Bilmediğiniz matrahı boş bırakın; gerekiyorsa bordro neden hesaplanamadığını söyler.</p>
       <div className="ez-grid">
         {names.map((name) => box(name, fields[name].label, fields[name].hint))}
         {debts.map((debt) => box(debtField(debt.garnishmentId), debtLabel(debt), "Bu aydan önce bu dosyanın borcuna sayılan toplam. Hiç kesilmediyse 0."))}

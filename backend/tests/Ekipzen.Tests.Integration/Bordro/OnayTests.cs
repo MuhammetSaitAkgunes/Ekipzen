@@ -73,6 +73,10 @@ public sealed class OnayTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFikstu
         await yetkili.Kapanis.KapatAsync();
         await ayse.GoremezAsync();
         (await musavir.AyAsync()).History.Should().HaveCount(2).And.OnlyContain(o => !o.IsInForce);
+        await Hesaplar.TamamAsync(yetkili.GirdiYazAsync(
+            Bordrolar.Matrah with { Bonus = 500m }, surum: (await yetkili.KisiAsync()).Entry.Version));
+        await musavir.OnaylaAsync();
+        (await ayse.BordrolarimAsync()).Should().ContainSingle("düşen onay yenisini engellemez");
     }
 
     [Fact]
