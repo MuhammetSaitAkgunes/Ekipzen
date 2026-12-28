@@ -27,7 +27,7 @@ public sealed record TimesheetRowDto(
     int EmployeeId, string FirstName, string LastName, IReadOnlyList<TimesheetDayDto> Days, TimesheetTotals Totals,
     IReadOnlyList<TimesheetIssueDto> Issues)
 {
-    public override string ToString() => $"{nameof(TimesheetRowDto)} {EmployeeId}";
+    public override string ToString() => nameof(TimesheetRowDto);
 }
 
 /// <summary>Bir personelin bir ayı.</summary>
@@ -40,7 +40,7 @@ public sealed record EmployeeTimesheetDto(
     int EmployeeId, string FirstName, string LastName, IReadOnlyList<TimesheetDayDto> Days, TimesheetTotals Totals,
     IReadOnlyList<TimesheetIssueDto> Issues, IReadOnlyList<TimesheetEntryDto> Entries, IReadOnlyList<LeaveRequestDto> Leaves)
 {
-    public override string ToString() => $"{nameof(EmployeeTimesheetDto)} {EmployeeId}";
+    public override string ToString() => nameof(EmployeeTimesheetDto);
 }
 
 /// <param name="Unclear">Bütün firmada ayı belirsiz kalan kişi sayısı, süzgeçten bağımsız.</param>
