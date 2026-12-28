@@ -23,6 +23,28 @@ internal static class EmployeeLock
         return transaction;
     }
 
+    /// <summary>
+    /// Kilit altındaki yeni kaydı yazar. Kilit yalnız aynı personeli bekletir: aynı gönderim numarası tam o anda başka bir
+    /// personele yazılırsa ikincisi benzersiz indekse takılır.
+    /// </summary>
+    /// <param name="db">Firmanın veritabanı.</param>
+    /// <param name="refuseSubmitted">Gönderim numarasını yeniden arar; başka personelde bulunca kendi çakışma hatasını atar.</param>
+    /// <param name="cancellationToken">İptal.</param>
+    public static async Task SaveNewAsync(
+        this TenantDbContext db, Func<Task> refuseSubmitted, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (SqlErrors.IsDuplicateKey(ex))
+        {
+            db.ChangeTracker.Clear();
+            await refuseSubmitted();
+            throw;
+        }
+    }
+
     /// <exception cref="NotFoundException">Personel bu firmada yok.</exception>
     public static async Task EnsureEmployeeAsync(
         this TenantDbContext db, int employeeId, CancellationToken cancellationToken)

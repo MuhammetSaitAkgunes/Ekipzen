@@ -15,5 +15,6 @@ public interface IWorkPatternStore
         CancellationToken cancellationToken);
 
     /// <summary>Düzen zaten yoksa bir şey yapmaz.</summary>
+    /// <exception cref="ConflictException">Düzen tam silinirken başkası düzeltti.</exception>
     Task DeleteAsync(int? employeeId, DateOnly effectiveFrom, CancellationToken cancellationToken);
 }
