@@ -11,9 +11,15 @@ public sealed record AuthResponse(
     string AccessToken,
     DateTime ExpiresAtUtc,
     string RefreshToken,
-    UserDto User);
+    UserDto User)
+{
+    public override string ToString() => nameof(AuthResponse);
+}
 
 /// <summary>Doğrulama uygulamasına girilecek anahtar. Bir daha gösterilmez, yenisi üretilir.</summary>
 /// <param name="SharedKey">Elle girmek için.</param>
 /// <param name="AuthenticatorUri">Kare kod olarak gösterilecek <c>otpauth://</c> adresi.</param>
-public sealed record TwoFactorSetup(string SharedKey, string AuthenticatorUri);
+public sealed record TwoFactorSetup(string SharedKey, string AuthenticatorUri)
+{
+    public override string ToString() => nameof(TwoFactorSetup);
+}

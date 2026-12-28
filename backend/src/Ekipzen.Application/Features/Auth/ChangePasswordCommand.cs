@@ -4,7 +4,10 @@ using MediatR;
 
 namespace Ekipzen.Application.Features.Auth;
 
-public sealed record ChangePasswordCommand(string CurrentPassword, string NewPassword) : IRequest<AuthResponse>;
+public sealed record ChangePasswordCommand(string CurrentPassword, string NewPassword) : IRequest<AuthResponse>
+{
+    public override string ToString() => nameof(ChangePasswordCommand);
+}
 
 public sealed class ChangePasswordCommandValidator : AbstractValidator<ChangePasswordCommand>
 {

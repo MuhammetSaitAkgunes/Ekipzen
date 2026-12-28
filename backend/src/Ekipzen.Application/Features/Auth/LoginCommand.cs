@@ -7,7 +7,10 @@ namespace Ekipzen.Application.Features.Auth;
 /// Doğrulama uygulamasındaki kod. İlk istekte boş bırakılabilir; gerekiyorsa yanıt bunu söyler ve
 /// aynı istek kodla yinelenir.
 /// </param>
-public sealed record LoginCommand(string Email, string Password, string? Code = null) : IRequest<AuthResponse>;
+public sealed record LoginCommand(string Email, string Password, string? Code = null) : IRequest<AuthResponse>
+{
+    public override string ToString() => nameof(LoginCommand);
+}
 
 public sealed class LoginCommandValidator : AbstractValidator<LoginCommand>
 {

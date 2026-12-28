@@ -3,7 +3,10 @@ using MediatR;
 
 namespace Ekipzen.Application.Features.Auth;
 
-public sealed record ResetPasswordCommand(string Email, string Token, string NewPassword) : IRequest;
+public sealed record ResetPasswordCommand(string Email, string Token, string NewPassword) : IRequest
+{
+    public override string ToString() => nameof(ResetPasswordCommand);
+}
 
 public sealed class ResetPasswordCommandValidator : AbstractValidator<ResetPasswordCommand>
 {

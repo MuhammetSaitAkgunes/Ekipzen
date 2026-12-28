@@ -3,7 +3,10 @@ using MediatR;
 
 namespace Ekipzen.Application.Features.Auth;
 
-public sealed record RefreshCommand(string RefreshToken) : IRequest<AuthResponse>;
+public sealed record RefreshCommand(string RefreshToken) : IRequest<AuthResponse>
+{
+    public override string ToString() => nameof(RefreshCommand);
+}
 
 public sealed class RefreshCommandValidator : AbstractValidator<RefreshCommand>
 {
