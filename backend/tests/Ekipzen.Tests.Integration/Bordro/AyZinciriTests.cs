@@ -117,6 +117,18 @@ public sealed class AyZinciriTests(FirmaFiksturu fikstur) : IClassFixture<FirmaF
         await ReddedilirAsync(ayse.GirdiYazAsync(girdi), HttpStatusCode.BadRequest);
     }
 
+    [Fact]
+    public async Task BaskasininIcraDosyasi_KisininGirdisineYazilamaz()
+    {
+        var ayse = await Bordrolar.HazirAsync(fikstur);
+        (await ayse.IcraYazDeneAsync("2026-09-05")).EnsureSuccessStatusCode();
+        var icra = (await ayse.KisiAsync()).Debts.Single().GarnishmentId;
+
+        await ReddedilirAsync(
+            new Bordrolar(await ayse.Kapanis.PersonelAsync("Burak")).GirdiYazAsync(Bordrolar.Matrah with { PaidDebts = [new(icra, 1m)] }),
+            HttpStatusCode.BadRequest);
+    }
+
     /// <summary>Kabul ölçütü: beş kuruşa kadar fark görmezden gelinir, fazlası kalemiyle gösterilir.</summary>
     [Theory]
     [InlineData("0.05", ComparisonState.Matches, 0)]
