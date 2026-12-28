@@ -9,6 +9,7 @@ export type EmployeeCard = {
   lastName: string | null;
   nationalId: string | null;
   birthDate: string | null;
+  gender: string | null;
   educationLevel: string | null;
   phone: string | null;
   email: string | null;

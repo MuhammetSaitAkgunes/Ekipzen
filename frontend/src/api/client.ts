@@ -139,11 +139,15 @@ const sendWithSession = async (path: string, options: RequestOptions) => {
 export const apiFetch = async <T>(path: string, options: RequestOptions = {}) =>
   readAnswer<T>(await sendWithSession(path, options));
 
-/** Dosya indirir. Bağlantıyla açılamaz: erişim token'ı istek başlığındadır, adrese yazılmaz. */
+/** Sunucunun dosyaya verdiği ad. */
+const fileNameOf = (response: Response) =>
+  decodeURIComponent(/filename\*=UTF-8''([^;]+)/i.exec(response.headers.get("Content-Disposition") ?? "")?.[1] ?? "");
+
+/** Dosya indirir, adı sunucunun verdiği addır. Bağlantıyla açılamaz: erişim token'ı istek başlığındadır, adrese yazılmaz. */
 export const apiDownload = async (path: string, options: RequestOptions = {}) => {
   const response = await sendWithSession(path, options);
   try {
-    return await response.blob();
+    return new File([await response.arrayBuffer()], fileNameOf(response), { type: response.headers.get("Content-Type") ?? "" });
   } catch (error) {
     throw unreachable(error);
   }

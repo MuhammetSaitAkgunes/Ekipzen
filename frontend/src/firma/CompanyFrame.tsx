@@ -33,6 +33,7 @@ function Frame({ id }: { id: number }) {
           <NavLink to={paths.leaves(id)}>İzinler</NavLink>
           <NavLink to={paths.workPatterns(id)}>Çalışma düzeni</NavLink>
           <NavLink to={paths.timesheets(id)}>Puantaj</NavLink>
+          <NavLink to={paths.payrollFiles(id)}>Bordro dosyaları</NavLink>
           <NavLink to={paths.payRules(id)}>Hesap kuralları</NavLink>
           <NavLink to={paths.companyGaps(id)}>Eksik belgeler</NavLink>
           <NavLink to={paths.expiringDocuments}>Belge süreleri</NavLink>
