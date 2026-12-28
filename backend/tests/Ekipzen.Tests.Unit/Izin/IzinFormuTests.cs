@@ -59,7 +59,11 @@ public sealed class IzinFormuTests
         var komut = new CreateLeaveCommand(1, Guid.Empty, Izin with { Type = "sick", Note = "Ameliyat" });
         var iptal = new CloseLeaveCommand(1, 1, [1], LeaveClosing.Cancel) { Reason = "Ameliyat" };
 
+        var talep = new LeaveRequestDto(1, [1], Izin with { Type = "maternity" }, LeaveRequestStatus.Rejected, null, LegalLimit: 168, "Ameliyat");
+        var satir = new LeaveEntryDto(default, LeaveMovementKind.Adjustment, 1, 1, null, null, "Ameliyat");
+
         $"{komut} {iptal} {Acilis with { Note = "Ameliyat" }}".Should().NotContainAny("sick", "Ameliyat");
+        $"{talep} {new CompanyLeaveDto(1, "Ayşe", "Yılmaz", talep)} {satir}".Should().NotContainAny("maternity", "168", "Ameliyat");
     }
 
     [Fact]
