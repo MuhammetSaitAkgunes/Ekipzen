@@ -35,4 +35,7 @@ public static class ErrorCodes
 
     /// <summary>Tarih düzeltmesi, girilmiş bir izni ya da izin hareketini çalışma döneminin dışında bırakır.</summary>
     public const string LeavesOutsideEmployment = "leaves_outside_employment";
+
+    /// <summary>Aynı günde bu kayıtla bağdaşmayan başka bir puantaj kaydı var.</summary>
+    public const string TimesheetEntryOverlaps = "timesheet_entry_overlaps";
 }

@@ -9,6 +9,7 @@ using Ekipzen.Application.Features.Leave;
 using Ekipzen.Application.Features.Personnel;
 using Ekipzen.Application.Features.Personnel.Import;
 using Ekipzen.Application.Features.Tenancy;
+using Ekipzen.Application.Features.Timesheets;
 using Ekipzen.Infrastructure.Documents;
 using Ekipzen.Infrastructure.Email;
 using Ekipzen.Infrastructure.Garnishments;
@@ -19,6 +20,7 @@ using Ekipzen.Infrastructure.Personnel;
 using Ekipzen.Infrastructure.Personnel.Import;
 using Ekipzen.Infrastructure.Platform;
 using Ekipzen.Infrastructure.Tenancy;
+using Ekipzen.Infrastructure.Timesheets;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
@@ -38,6 +40,7 @@ public static class DependencyInjection
         AddTenantDatabases(services);
         AddPersonnel(services);
         AddLeave(services);
+        AddTimesheets(services);
         AddDocuments(services);
         AddExpiryReminders(services);
         AddIdentity(services);
@@ -94,6 +97,13 @@ public static class DependencyInjection
         services.AddScoped<IWorkPatternStore, WorkPatternStore>();
         services.AddScoped<ILeaveStore, LeaveStore>();
         services.AddScoped<ILeaveReader, LeaveReader>();
+    }
+
+    private static void AddTimesheets(IServiceCollection services)
+    {
+        services.AddScoped<TimesheetMapper>();
+        services.AddScoped<ITimesheetStore, TimesheetStore>();
+        services.AddScoped<ITimesheetReader, TimesheetReader>();
     }
 
     /// <remarks>Dosyaların klasörünü (<see cref="DocumentStorageFolder"/>) barındırma ayarı verir.</remarks>

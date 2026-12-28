@@ -1,0 +1,35 @@
+using Ekipzen.Application.Common;
+using Ekipzen.Application.Features.Leave;
+using Ekipzen.Domain.Leave;
+using Ekipzen.Domain.Timesheets;
+
+namespace Ekipzen.Application.Features.Timesheets;
+
+/// <param name="Version">Geri alırken ve düzeltirken geri gönderilir.</param>
+/// <param name="Entry">Kaydın alanları.</param>
+/// <param name="Unreadable">Kayıt bu firmanın anahtarlarıyla açılamadı; neden ve not boştur.</param>
+public sealed record TimesheetEntryDto(int Id, byte[] Version, TimesheetEntryDetails Entry, bool Unreadable = false);
+
+/// <param name="Leave">İzin türünün kodu; günü bir izin belirliyorsa.</param>
+/// <param name="Reason">Eksik günün nedeni, adıyla.</param>
+/// <param name="WorkedMinutes">Düzenin dışında yazılan çalışma.</param>
+public sealed record TimesheetDayDto(
+    DateOnly Date, TimesheetDayKind Kind, string? Holiday, string? Leave, string? Reason, int WorkedMinutes);
+
+/// <param name="IsUnclear">Düzelmeden ay kesinleşmiş sayılamaz. Değilse yalnız uyarıdır.</param>
+public sealed record TimesheetIssueDto(TimesheetIssueKind Kind, bool IsUnclear, DateOnly? Date, int? EntryId);
+
+/// <summary>Bir personelin bir ayı.</summary>
+/// <param name="Days">Ayın her günü.</param>
+/// <param name="Totals">Kapanışın ve bordronun okuyacağı toplamlar.</param>
+/// <param name="Issues">Önce belirsiz kalanlar, sonra uyarılar.</param>
+/// <param name="Entries">Aya değen, geri alınmamış puantaj kayıtları.</param>
+/// <param name="Leaves">Aya değen bekleyen ve onaylı izinler; istirahat raporu da buradadır.</param>
+public sealed record EmployeeTimesheetDto(
+    int EmployeeId, string FirstName, string LastName, IReadOnlyList<TimesheetDayDto> Days, TimesheetTotals Totals,
+    IReadOnlyList<TimesheetIssueDto> Issues, IReadOnlyList<TimesheetEntryDto> Entries, IReadOnlyList<LeaveRequestDto> Leaves);
+
+/// <param name="Unclear">Bütün firmada ayı belirsiz kalan kişi sayısı, süzgeçten bağımsız.</param>
+/// <param name="People">O ay en az bir gün çalışan personel, ada göre.</param>
+public sealed record CompanyTimesheetDto(
+    int Year, int Month, IReadOnlyList<PublicHoliday> Holidays, int Unclear, PagedResult<EmployeeTimesheetDto> People);
