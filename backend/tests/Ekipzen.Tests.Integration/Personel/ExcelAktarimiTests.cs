@@ -3,8 +3,11 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Ekipzen.Application.Common;
+using Ekipzen.Application.Features.Pay;
 using Ekipzen.Application.Features.Personnel;
 using Ekipzen.Application.Features.Personnel.Import;
+using Ekipzen.Domain.Payroll;
+using Ekipzen.Domain.Payroll.WorkPay;
 using Ekipzen.Domain.Platform;
 using Ekipzen.Infrastructure.Tenancy;
 using Ekipzen.Tests.Integration.Firma;
@@ -91,16 +94,21 @@ public sealed class ExcelAktarimiTests(FirmaFiksturu fikstur) : IClassFixture<Fi
         string[] basliklar =
         [
             "Ad", "Soyad", "TC", "Doğum Tarihi", "Eğitim Durumu", "Cep Telefonu", "E-mail", "Adres", "Acil Durum Kişisi",
-            "Acil Durum Tel", "Giriş Tarihi", "Çıkış Tarihi", "Unvan", "Departman", "Meslek Kodu", "Sözleşme Tipi", "Çalışma Şekli", "IBAN No",
+            "Acil Durum Tel", "Giriş Tarihi", "Çıkış Tarihi", "Çıkış Nedeni", "Unvan", "Departman", "Meslek Kodu", "Sözleşme Tipi", "Çalışma Şekli",
+            "IBAN No", "Sigorta Durumu", "Kanun No", "Engellilik Derecesi", "Asgari Ücret İstisnası",
         ];
         var dosya = DenemeDosyasi.Uret(
             basliklar,
             ["Ayşe", "Yılmaz", 11111111110d, new DateTime(1990, 5, 17), "Üniversite", 5550000000d, "ayse@ornek.test", "Deneme Mah. No: 2",
-                "Ali Yılmaz", "0555 000 00 01", Giris, new DateTime(2026, 11, 30), "Uzman", "Muhasebe", 3313.03, "Belirsiz süreli", "Tam zamanlı", Iban]);
+                "Ali Yılmaz", "0555 000 00 01", Giris, new DateTime(2026, 11, 30), 3, "Uzman", "Muhasebe", 3313.03, "Belirsiz süreli", "Tam zamanlı", Iban,
+                "Emekli", 5510, "2. derece", "Hayır"]);
 
         var sonuc = await masa.AktarAsync(await masa.TaninanAsync(dosya));
 
-        (await masa.OkuAsync(sonuc.Single().EmployeeId!.Value)).Employee.Should().Be(new EmployeeCard
+        var numara = sonuc.Single().EmployeeId!.Value;
+        (await masa.DurumlarAsync(numara)).Select(d => (d.EffectiveFrom, d.Values)).Should().Equal(
+            (new DateOnly(2026, 1, 1), new PayrollStatusValues(InsuranceStatus.SupportPremium, "05510", DisabilityDegree.Second, false)));
+        (await masa.OkuAsync(numara)).Employee.Should().Be(new EmployeeCard
         {
             FirstName = "Ayşe",
             LastName = "Yılmaz",
@@ -114,6 +122,7 @@ public sealed class ExcelAktarimiTests(FirmaFiksturu fikstur) : IClassFixture<Fi
             EmergencyContactPhone = "0555 000 00 01",
             HireDate = GirisGunu,
             TerminationDate = new DateOnly(2026, 11, 30),
+            TerminationReason = "03",
             JobTitle = "Uzman",
             Department = "Muhasebe",
             OccupationCode = "3313.03",
@@ -121,6 +130,27 @@ public sealed class ExcelAktarimiTests(FirmaFiksturu fikstur) : IClassFixture<Fi
             WorkType = Domain.Personnel.WorkType.FullTime,
             Iban = Iban,
         });
+    }
+
+    /// <summary>Durum işe giriş ayından başlar; yazılmamışsa kayıt açılmaz, tanınmazsa satır hiç kaydedilmez.</summary>
+    [Fact]
+    public async Task SigortaDurumu_IseGirisAyindanYazilir_TaninmayanSatiriDurdurur()
+    {
+        var masa = await MasaAsync();
+        var dosya = DenemeDosyasi.Uret(
+            ["Ad", "Soyad", "Giriş Tarihi", "Kanun No"],
+            ["Eski", "Kişi", new DateTime(1999, 3, 15), "Yok"],
+            ["Boş", "Kişi", Giris, null],
+            ["Hatalı", "Kişi", Giris, "engelli"]);
+
+        var sonuc = await masa.AktarAsync(await masa.TaninanAsync(dosya));
+
+        sonuc.Select(s => s.Status).Should().Equal(ImportRowStatus.Added, ImportRowStatus.Added, ImportRowStatus.Invalid);
+        sonuc[2].Issues.Should().ContainSingle().Which.Field.Should().Be(ImportField.Incentive);
+        (await masa.SayAsync()).Should().Be(2);
+        (await masa.DurumlarAsync(sonuc[0].EmployeeId!.Value)).Select(d => (d.EffectiveFrom, d.IsCurrent, d.Values!.Incentive))
+            .Should().Equal((new DateOnly(2003, 7, 1), true, InsuranceIncentives.None));
+        (await masa.DurumlarAsync(sonuc[1].EmployeeId!.Value)).Should().BeEmpty();
     }
 
     /// <summary>Kabul ölçütü: kayıt yazıldı ama yanıt kişiye ulaşmadı. Numarasız personel de iki kez eklenmez.</summary>
@@ -455,6 +485,9 @@ public sealed class ExcelAktarimiTests(FirmaFiksturu fikstur) : IClassFixture<Fi
 
         public async Task<PagedResult<EmployeeListItemDto>> AraAsync(string? aranan) => await OkuAsync<PagedResult<EmployeeListItemDto>>(
             await GonderAsync("ara", JsonContent.Create(new { search = aranan }, options: FirmaFiksturu.Json)));
+
+        public async Task<IReadOnlyList<PayrollStatusDto>> DurumlarAsync(int id) =>
+            (await OkuAsync<PayrollStatusesDto>(await GonderAsync($"{id}/sigorta-durumu", null))).Statuses;
 
         public Task<int> SayAsync() => TestSunucusu.OkuAsync<int>(Firma.DatabaseName, "SELECT COUNT(*) FROM Employees");
 

@@ -120,6 +120,8 @@ public static class DependencyInjection
         services.AddScoped<WageMapper>();
         services.AddScoped<IPayRuleStore, PayRuleStore>();
         services.AddScoped<IWageStore, WageStore>();
+        services.AddScoped<PayrollStatusMapper>();
+        services.AddScoped<IPayrollStatusStore, PayrollStatusStore>();
         services.AddScoped<IPayReader, PayReader>();
     }
 

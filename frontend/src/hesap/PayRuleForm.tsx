@@ -7,7 +7,8 @@ import { Field } from "../ui/Field";
 import { FormError, fieldError, useSubmit } from "../ui/form";
 import { parseMoney } from "../ui/money";
 import { describeLaw, formatNumber, itemNames, payItems } from "./labels";
-import { MonthField, suggestMonth } from "./MonthField";
+import { MonthField } from "./MonthField";
+import { suggestStart } from "./starts";
 
 type Texts = Partial<Record<PayItem, string>>;
 type Values = { item: PayItem; value: string }[];
@@ -44,7 +45,9 @@ const toValues = (texts: Texts): Values => {
 };
 
 export function PayRuleForm({ items, initial, written, above, save, onLeave }: Props) {
-  const [effectiveFrom, setEffectiveFrom] = useState(initial?.effectiveFrom ?? suggestMonth(written.rules.some(({ isCurrent }) => isCurrent)));
+  const [effectiveFrom, setEffectiveFrom] = useState(
+    initial?.effectiveFrom ?? suggestStart(written.rules.some(({ isCurrent }) => isCurrent), written.contractStart),
+  );
   // Yalnız kişinin yazdığı kutular tutulur; dokunulmayanlar seçilen ayı izler.
   const [typed, setTyped] = useState<Texts>({});
   const texts = { ...toTexts(initial ?? inForce(written, effectiveFrom)), ...typed };

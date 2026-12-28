@@ -1,8 +1,10 @@
+using Ekipzen.Application.Features.Pay;
+
 namespace Ekipzen.Application.Features.Personnel.Import;
 
 /// <summary>
-/// Dosyadaki bir sütunun karşılığı. <see cref="FullName"/> dışındaki adlar <see cref="EmployeeCard"/>
-/// alanlarıyla aynıdır; kart kurallarının hatası böylece doğru sütuna yazılır.
+/// Dosyadaki bir sütunun karşılığı. <see cref="FullName"/> dışındaki adlar <see cref="EmployeeCard"/> ya da
+/// <see cref="PayrollStatusValues"/> alanlarıyla aynıdır; kart kurallarının hatası böylece doğru sütuna yazılır.
 /// </summary>
 public enum ImportField
 {
@@ -21,10 +23,15 @@ public enum ImportField
     EmergencyContactPhone,
     HireDate,
     TerminationDate,
+    TerminationReason,
     JobTitle,
     Department,
     OccupationCode,
     ContractType,
     WorkType,
     Iban,
+    Insurance,
+    Incentive,
+    Disability,
+    AppliesMinimumWageExemption,
 }

@@ -1,3 +1,5 @@
+using Ekipzen.Application.Features.Pay;
+
 namespace Ekipzen.Application.Features.Personnel.Import;
 
 public enum ImportRowStatus
@@ -17,7 +19,9 @@ public enum ImportRowStatus
 
 /// <summary>Denetimden geçmiş satır.</summary>
 /// <param name="RequestId">Aynı aktarımın aynı satırı hep aynı numarayı taşır.</param>
-public sealed record ImportEntry(Guid RequestId, EmployeeCard Card);
+/// <param name="Card">Personelin kartı.</param>
+/// <param name="Status">Sigorta ve vergi durumu; dosyada yoksa boş.</param>
+public sealed record ImportEntry(Guid RequestId, EmployeeCard Card, PayrollStatusValues? Status = null);
 
 /// <param name="EmployeeId">Eklenen ya da zaten kayıtlı olan personel.</param>
 /// <param name="Note">Zaten kayıtlıysa nereden anlaşıldığı.</param>

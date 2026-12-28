@@ -1,8 +1,9 @@
 import { apiFetch } from "./client";
 import type { EmployeeCard } from "./employees";
+import type { PayrollStatusValues } from "./pay";
 
-/** Dosyadaki bir sütunun karşılığı: karttaki bir alan ya da ad ile soyadın birlikte durduğu sütun. */
-export type ImportField = Capitalize<keyof EmployeeCard> | "FullName";
+/** Dosyadaki bir sütunun karşılığı: karttaki bir alan, sigorta ve vergi durumu ya da ad ile soyadın birlikte durduğu sütun. */
+export type ImportField = Capitalize<keyof EmployeeCard | keyof PayrollStatusValues> | "FullName";
 
 /** @property example Sütundaki ilk değer; uzun numaraların yalnız sonu gelir. */
 export type ImportColumn = { index: number; header: string | null; example: string | null; field: ImportField | null };

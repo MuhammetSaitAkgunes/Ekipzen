@@ -12,8 +12,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Ekipzen.Infrastructure.Tenancy.Migrations
 {
     [DbContext(typeof(TenantDbContext))]
-    [Migration("20261228191045_DocumentOpenings")]
-    partial class DocumentOpenings
+    [Migration("20261228203014_PayrollCardFields")]
+    partial class PayrollCardFields
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -24,68 +24,6 @@ namespace Ekipzen.Infrastructure.Tenancy.Migrations
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
-
-            modelBuilder.Entity("Ekipzen.Domain.Documents.DocumentOpening", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<int?>("DocumentId")
-                        .HasColumnType("int");
-
-                    b.Property<int>("EmployeeId")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime>("OpenedAtUtc")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("OpenedByEmail")
-                        .IsRequired()
-                        .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
-
-                    b.Property<string>("OpenedByName")
-                        .HasMaxLength(128)
-                        .HasColumnType("nvarchar(128)");
-
-                    b.Property<string>("OpenedByRole")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("nvarchar(32)");
-
-                    b.Property<string>("OpenedByUserId")
-                        .IsRequired()
-                        .HasMaxLength(450)
-                        .HasColumnType("nvarchar(450)");
-
-                    b.Property<int?>("SubmissionId")
-                        .HasColumnType("int");
-
-                    b.Property<int>("TenantId")
-                        .HasColumnType("int");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("DocumentId");
-
-                    b.HasIndex("SubmissionId");
-
-                    b.HasIndex("EmployeeId", "TenantId");
-
-                    b.ToTable("DocumentOpenings", null, t =>
-                        {
-                            t.HasTrigger("TR_DocumentOpenings_Immutable");
-
-                            t.HasCheckConstraint("CK_DocumentOpenings_File", "([DocumentId] IS NOT NULL AND [SubmissionId] IS NULL) OR ([DocumentId] IS NULL AND [SubmissionId] IS NOT NULL)");
-
-                            t.HasCheckConstraint("CK_DocumentOpenings_Name", "([OpenedByRole] = N'Employee' AND [OpenedByName] IS NULL) OR ([OpenedByRole] <> N'Employee' AND [OpenedByName] IS NOT NULL)");
-                        });
-
-                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
-                });
 
             modelBuilder.Entity("Ekipzen.Domain.Documents.DocumentSubmission", b =>
                 {
@@ -596,6 +534,67 @@ namespace Ekipzen.Infrastructure.Tenancy.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Ekipzen.Domain.Payroll.WorkPay.EmployeePayrollStatus", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool?>("AppliesMinimumWageExemption")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("DisabilityProtected")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date");
+
+                    b.Property<int>("EmployeeId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("IncentiveProtected")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<string>("Insurance")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmployeeId", "EffectiveFrom")
+                        .IsUnique();
+
+                    b.ToTable("EmployeePayrollStatuses", (string)null);
+                });
+
             modelBuilder.Entity("Ekipzen.Domain.Payroll.WorkPay.EmployeeWage", b =>
                 {
                     b.Property<int>("Id")
@@ -802,6 +801,10 @@ namespace Ekipzen.Infrastructure.Tenancy.Migrations
                     b.Property<DateOnly?>("TerminationDate")
                         .HasColumnType("date");
 
+                    b.Property<string>("TerminationReasonProtected")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
                     b.Property<DateTime?>("UpdatedAtUtc")
                         .HasColumnType("datetime2");
 
@@ -831,6 +834,8 @@ namespace Ekipzen.Infrastructure.Tenancy.Migrations
                     b.ToTable("Employees", null, t =>
                         {
                             t.HasCheckConstraint("CK_Employees_TerminationDate", "[TerminationDate] IS NULL OR [TerminationDate] >= [HireDate]");
+
+                            t.HasCheckConstraint("CK_Employees_TerminationReason", "[TerminationReasonProtected] IS NULL OR [TerminationDate] IS NOT NULL");
                         });
                 });
 
@@ -904,6 +909,10 @@ namespace Ekipzen.Infrastructure.Tenancy.Migrations
 
                     b.Property<DateOnly>("TerminationDate")
                         .HasColumnType("date");
+
+                    b.Property<string>("TerminationReasonProtected")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
 
                     b.Property<string>("WorkType")
                         .HasMaxLength(32)
@@ -1005,31 +1014,6 @@ namespace Ekipzen.Infrastructure.Tenancy.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Ekipzen.Domain.Documents.DocumentOpening", b =>
-                {
-                    b.HasOne("Ekipzen.Domain.Documents.EmployeeDocument", "Document")
-                        .WithMany()
-                        .HasForeignKey("DocumentId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
-                    b.HasOne("Ekipzen.Domain.Personnel.Employee", "Employee")
-                        .WithMany()
-                        .HasForeignKey("EmployeeId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("Ekipzen.Domain.Documents.DocumentSubmission", "Submission")
-                        .WithMany()
-                        .HasForeignKey("SubmissionId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
-                    b.Navigation("Document");
-
-                    b.Navigation("Employee");
-
-                    b.Navigation("Submission");
-                });
-
             modelBuilder.Entity("Ekipzen.Domain.Documents.DocumentSubmission", b =>
                 {
                     b.HasOne("Ekipzen.Domain.Documents.EmployeeDocument", "Document")
@@ -1115,6 +1099,17 @@ namespace Ekipzen.Infrastructure.Tenancy.Migrations
                         .HasForeignKey("WorkPatternId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Ekipzen.Domain.Payroll.WorkPay.EmployeePayrollStatus", b =>
+                {
+                    b.HasOne("Ekipzen.Domain.Personnel.Employee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Employee");
                 });
 
             modelBuilder.Entity("Ekipzen.Domain.Payroll.WorkPay.EmployeeWage", b =>

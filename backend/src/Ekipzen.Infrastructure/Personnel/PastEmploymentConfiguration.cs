@@ -13,6 +13,7 @@ internal sealed class PastEmploymentConfiguration : IEntityTypeConfiguration<Pas
             "CK_PastEmployments_TerminationDate", "[TerminationDate] >= [HireDate]"));
 
         // Uzunluklar EmployeeConfiguration ile aynıdır: değerler oradan kopyalanır.
+        employment.Property(e => e.TerminationReasonProtected).HasMaxLength(EmployeeConfiguration.ProtectedLength);
         employment.Property(e => e.JobTitle).HasMaxLength(150);
         employment.Property(e => e.Department).HasMaxLength(150);
         employment.Property(e => e.OccupationCode).HasMaxLength(7);

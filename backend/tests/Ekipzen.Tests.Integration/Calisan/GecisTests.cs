@@ -1,9 +1,13 @@
 using System.Net;
 using Ekipzen.Application.Features.Access;
 using Ekipzen.Application.Features.Documents;
+using Ekipzen.Application.Features.Pay;
+using Ekipzen.Domain.Payroll.WorkPay;
 using Ekipzen.Infrastructure.Tenancy;
+using Ekipzen.Tests.Integration.EkKazanc;
 using Ekipzen.Tests.Integration.Firma;
 using Ekipzen.Tests.Integration.Izin;
+using Ekipzen.Tests.Integration.Puantaj;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 
@@ -103,6 +107,42 @@ public sealed class GecisTests : IAsyncLifetime
         (await TestSunucusu.OkuAsync<int>(yetkili.Firma.DatabaseName, "SELECT COUNT(*) FROM DocumentOpenings")).Should().Be(1);
         await FluentActions.Awaiting(() => TestSunucusu.CalistirAsync(yetkili.Firma.DatabaseName, "DELETE FROM DocumentOpenings"))
             .Should().ThrowAsync<Microsoft.Data.SqlClient.SqlException>();
+    }
+
+    /// <summary>Kabul ölçütü: içinde personel, ücret ve biten dönem olan firmanın tabloları yükseltilir; var olan hiçbir şey değişmez.</summary>
+    [Fact]
+    public async Task KartAlanlariGecisi_DoluTablodaUygulanir_GeriAlinir_YenidenUygulanir()
+    {
+        var yetkili = await FirmaTarafi.YetkiliAsync(_fikstur);
+        var izinler = new Izinler(_fikstur, yetkili.Firma, yetkili.Token, await yetkili.PersonelEkleAsync());
+        var hesap = new Hesaplar(new Puantajlar(izinler));
+        await Hesaplar.TamamAsync(hesap.UcretYazAsync("2026-01", 45_000m));
+        var kart = await izinler.KartAsync();
+        var ayrilan = kart.Employee with { TerminationDate = Izinler.Tarih("2026-06-30") };
+        (await izinler.KartiDuzeltAsync(kart, ayrilan)).EnsureSuccessStatusCode();
+        (await izinler.YenidenIseAlAsync(await izinler.KartAsync(), kart.Employee with { HireDate = Izinler.Tarih("2026-09-01") }))
+            .EnsureSuccessStatusCode();
+        var once = (await izinler.KartAsync(), await hesap.UcretlerAsync());
+        await using var baglam = new TenantDbContextFactory().CreateDbContext([]);
+        baglam.Database.SetConnectionString(TestSunucusu.BaglantiDizesi(yetkili.Firma.DatabaseName));
+
+        for (var tur = 0; tur < 2; tur++)
+        {
+            await OncesineDonAsync(baglam, "PayrollCardFields");
+            (await YeniAlanSayisiAsync()).Should().Be(0);
+            await baglam.Database.MigrateAsync();
+
+            (await izinler.KartAsync()).Should().BeEquivalentTo(once.Item1, o => o.Excluding(k => k.Version));
+            (await hesap.UcretlerAsync()).Should().BeEquivalentTo(once.Item2);
+            (await YeniAlanSayisiAsync()).Should().Be(3);
+            await Hesaplar.TamamAsync(hesap.Puantaj.GonderAsync(HttpMethod.Put, $"{hesap.Puantaj.PersonelAdresi}/sigorta-durumu/2026-09-01",
+                new { values = new PayrollStatusValues(InsuranceStatus.FullCoverage, "05510", null, null) }));
+        }
+
+        Task<int> YeniAlanSayisiAsync() => TestSunucusu.OkuAsync<int>(yetkili.Firma.DatabaseName, """
+            SELECT (SELECT COUNT(*) FROM sys.columns WHERE name = N'TerminationReasonProtected')
+                + (SELECT COUNT(*) FROM sys.tables WHERE name = N'EmployeePayrollStatuses')
+            """);
     }
 
     /// <summary>Geçişten hemen öncekine döner; sonradan eklenen geçişler de geri alınır.</summary>

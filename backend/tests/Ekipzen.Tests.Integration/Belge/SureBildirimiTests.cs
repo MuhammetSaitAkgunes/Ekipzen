@@ -333,13 +333,19 @@ public sealed class SureBildirimiTests : IAsyncLifetime
     {
         var (bir, iki, _) = await IkiYetkiliAsync();
         var bozan = new KomutuDegistiren(KayitYazma, "SELECT 1/0", kez: 1);
+        var gunluk = new Gunluk();
         await using var bozuk = _fikstur.Kimlik.YeniUygulama(servisler: s =>
-            s.ConfigureDbContext<PlatformDbContext>(o => o.AddInterceptors(bozan)));
+        {
+            s.AddSingleton<ILogEventSink>(gunluk);
+            s.ConfigureDbContext<PlatformDbContext>(o => o.AddInterceptors(bozan));
+        });
 
         var ilk = await GonderAsync(bozuk);
 
         (ilk.Completed, ilk.EmailsSent, ilk.EmailsFailed).Should().Be((false, 1, 1));
         Iletiler(bir).Concat(Iletiler(iki)).Should().ContainSingle();
+        gunluk.Olaylar.Select(o => o.RenderMessage()).Should().ContainSingle(y => y.StartsWith("Süre bildirimi gönderilemedi"))
+            .Which.Should().Contain("DbUpdateException").And.EndWith("Sql=8134", "nedeni günlükten bulunabilmeli");
         (await GonderAsync()).EmailsSent.Should().Be(1);
         Iletiler(bir).Should().ContainSingle();
         Iletiler(iki).Should().ContainSingle();

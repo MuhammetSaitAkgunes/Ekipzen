@@ -1,6 +1,6 @@
 import { screen, within } from "@testing-library/react";
-import { beforeEach, expect, test } from "vitest";
-import type { AppliedRate, EmployeePay, PayItemInfo, PayRule, PayRules, Wage } from "../api/pay";
+import { beforeEach, describe, expect, test } from "vitest";
+import type { AppliedRate, EmployeePay, PayItemInfo, PayrollStatus, PayrollStatuses, PayRule, PayRules, Wage } from "../api/pay";
 import { startSession } from "../api/session";
 import { renderApp } from "../test/renderApp";
 import { fakeServer, person, problem, sessionOf } from "../test/server";
@@ -41,6 +41,8 @@ const serverWith = (handlers: Parameters<typeof fakeServer>[0]) =>
     [`GET ${PERSON}`]: { body: card },
     [`GET ${PERSON}/hesap-kurallari`]: { body: emptyRules },
     [`GET ${PERSON}/ucretler`]: { body: [] },
+    [`GET ${PERSON}/sigorta-durumu`]: { body: { rehires: [], statuses: [] } },
+    "GET /firmalar/12/personel/kodlar": { body: { terminationReasons: [], incentives: [{ code: "00000", name: "Teşvik yok" }, { code: "05510", name: "Puan indirimi" }] } },
     ...handlers,
   });
 
@@ -66,12 +68,12 @@ test("firma kuralı menüden açılır, eklenir ve geçerli değer kaynağıyla 
 
   expect(await screen.findByRole("row", { name: /^Fazla çalışma Saat ücreti × 1,5 Yasal değer En az 1,5\./ })).toBeInTheDocument();
   expect(screen.getByRole("row", { name: /^Aylık çalışma saati 225 saat Yasal değer En çok 225\./ })).toBeInTheDocument();
-  expect(screen.getByRole("row", { name: /^Günlük yemek tutarı Yazılmadı Yok Yasal sınırı yok\./ })).toBeInTheDocument();
+  expect(screen.getByRole("row", { name: /^Günlük yemek tutarı \(KDV hariç\) Yazılmadı Yok Yasal sınırı yok\./ })).toBeInTheDocument();
   expect(screen.getAllByRole("link", { name: law.title })[0]).toHaveAttribute("href", law.url);
 
   await user.click(screen.getByRole("button", { name: "Hesap kuralı ekle" }));
   await user.type(screen.getByLabelText("Fazla çalışma"), "2");
-  await user.type(screen.getByLabelText("Günlük yemek tutarı"), "212,50");
+  await user.type(screen.getByLabelText("Günlük yemek tutarı (KDV hariç)"), "212,50");
   await user.click(screen.getByRole("button", { name: "Kaydet" }));
 
   expect(await screen.findByText("Hesap kuralı kaydedildi.")).toBeInTheDocument();
@@ -79,7 +81,7 @@ test("firma kuralı menüden açılır, eklenir ve geçerli değer kaynağıyla 
     version: null, values: [{ item: "Overtime", value: "2" }, { item: "DailyMeal", value: "212.50" }],
   });
   expect(screen.getByRole("row", { name: /^Fazla çalışma Saat ücreti × 2 Firma kuralı/ })).toBeInTheDocument();
-  expect(screen.getByText("Fazla çalışma: Saat ücreti × 2. Günlük yemek tutarı: 212,50 TL")).toBeInTheDocument();
+  expect(screen.getByText("Fazla çalışma: Saat ücreti × 2. Günlük yemek tutarı (KDV hariç): 212,50 TL")).toBeInTheDocument();
 });
 
 test("yeni kural geçerli olanın değerleriyle açılır; kanunun altındaki değer kutusunun altında reddedilir", async () => {
@@ -94,7 +96,7 @@ test("yeni kural geçerli olanın değerleriyle açılır; kanunun altındaki de
   await user.click(await screen.findByRole("button", { name: "Hesap kuralı ekle" }));
   const overtime = screen.getByLabelText("Fazla çalışma");
   expect(overtime).toHaveValue("1,75");
-  expect(screen.getByLabelText("Günlük yemek tutarı")).toHaveValue("200");
+  expect(screen.getByLabelText("Günlük yemek tutarı (KDV hariç)")).toHaveValue("200");
 
   await user.clear(overtime);
   await user.type(overtime, "1.4");
@@ -133,10 +135,10 @@ test("yeni kural seçilen ayda geçerli değerlerle dolar, kişinin yazdığı k
   expect(overtime).toHaveValue("1,75");
 
   await user.clear(overtime);
-  await user.type(screen.getByLabelText("Günlük yemek tutarı"), "200");
+  await user.type(screen.getByLabelText("Günlük yemek tutarı (KDV hariç)"), "200");
   await choose("Şubat", next);
   expect(overtime).toHaveValue("");
-  expect(screen.getByLabelText("Günlük yemek tutarı")).toHaveValue("200");
+  expect(screen.getByLabelText("Günlük yemek tutarı (KDV hariç)")).toHaveValue("200");
   expect(screen.queryByRole("option", { name: afterNext })).not.toBeInTheDocument();
 });
 
@@ -321,4 +323,154 @@ test("ek kazancı olmayan ay boş tablo göstermez", async () => {
 
   expect(await screen.findByText("Bu ay ücrete eklenecek çalışma yok.")).toBeInTheDocument();
   expect(Object.keys(payItems)).toEqual(items.map(({ item }) => item));
+});
+
+test("sigorta ve vergi durumu yazılır, sonraki ay öncekinin değerleriyle açılır ve yalnız yazılanlar görünür", async () => {
+  const STATUS = `${PERSON}/sigorta-durumu`;
+  let list: PayrollStatus[] = [];
+  const server = serverWith({
+    [`GET ${STATUS}`]: () => ({ body: { rehires: [], statuses: list } }),
+    [`PUT ${STATUS}/${thisYear}-01-01`]: () => {
+      list = [{ effectiveFrom: `${thisYear}-01-01`, version: "d1", isCurrent: true, values: { insurance: "FullCoverage", incentive: "05510", disability: null, appliesMinimumWageExemption: false } }];
+      return { status: 204 };
+    },
+    [`PUT ${STATUS}/${thisMonth}`]: problem(400, "Doğrulama hatası.", { errors: { "Values.Incentive": ["Kanun numarası SGK'nın teşvik listesinden seçilmeli."] } }),
+  });
+  const { user } = renderApp("/app/f/12/personel/5");
+  await user.click(await (await section("Sigorta ve vergi durumu")).findByRole("button", { name: "Durum ekle" }));
+  let form = await section("Durum ekle");
+  expect(form.queryByRole("option", { name: "Uygulanıyor", selected: true })).toBeNull();
+  await user.selectOptions(form.getByLabelText("Sigorta durumu"), "Tüm sigorta kolları");
+  await user.selectOptions(form.getByLabelText("Teşvik kanun no"), "05510 - Puan indirimi");
+  await user.selectOptions(form.getByLabelText("Asgari ücret istisnası"), "Uygulanmıyor");
+  await user.click(form.getByRole("button", { name: "Kaydet" }));
+
+  expect(await screen.findByText("Durum kaydedildi.")).toBeInTheDocument();
+  expect(server.sent(`PUT ${STATUS}/${thisYear}-01-01`)[0]!.body).toEqual({
+    version: null, values: { insurance: "FullCoverage", incentive: "05510", disability: null, appliesMinimumWageExemption: false },
+  });
+  expect(screen.getByText("Sigorta durumu: Tüm sigorta kolları. Teşvik kanun no: 05510 - Puan indirimi. Asgari ücret istisnası: Uygulanmıyor")).toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "Durum ekle" }));
+  form = await section("Durum ekle");
+  expect(form.getByLabelText("Teşvik kanun no")).toHaveValue("05510");
+  expect(form.getByLabelText("Asgari ücret istisnası")).toHaveValue("false");
+  await user.click(form.getByRole("button", { name: "Kaydet" }));
+  expect(await form.findByText("Kanun numarası SGK'nın teşvik listesinden seçilmeli.")).toBeInTheDocument();
+  expect(form.getByLabelText("Teşvik kanun no")).toHaveFocus();
+});
+
+test("okunamayan durum söylenir, okunan sürümle yeniden yazılır ve sorularak silinir", async () => {
+  const STATUS = `${PERSON}/sigorta-durumu`;
+  const unreadable: PayrollStatus = { effectiveFrom: "2026-02-01", version: "d2", isCurrent: true, values: null };
+  const server = serverWith({
+    [`GET ${STATUS}`]: { body: { rehires: [], statuses: [unreadable] } },
+    [`PUT ${STATUS}/2026-02-01`]: { status: 204 },
+    [`POST ${STATUS}/2026-02-01/sil`]: { status: 204 },
+  });
+  const { user } = renderApp("/app/f/12/personel/5");
+  const list = await section("Sigorta ve vergi durumu");
+  expect(await list.findByText("Kayıt okunamıyor. Düzelt'e basıp yeniden yazın.")).toBeInTheDocument();
+  await user.click(list.getByRole("button", { name: "Düzelt: Şubat 2026" }));
+  const form = await section("Durumu düzelt");
+  await user.selectOptions(form.getByLabelText("Engellilik derecesi"), "2. derece");
+  await user.click(form.getByRole("button", { name: "Kaydet" }));
+
+  await screen.findByText("Durum kaydedildi.");
+  expect(server.sent(`PUT ${STATUS}/2026-02-01`)[0]!.body).toEqual({
+    version: "d2", values: { insurance: null, incentive: null, disability: "Second", appliesMinimumWageExemption: null },
+  });
+  await user.click((await section("Sigorta ve vergi durumu")).getByRole("button", { name: "Sil: Şubat 2026" }));
+  await user.click(screen.getByRole("button", { name: "Evet, sil" }));
+  await screen.findByText("Durum silindi.");
+  expect(server.sent(`POST ${STATUS}/2026-02-01/sil`)[0]!.body).toEqual({ version: "d2" });
+});
+
+describe("aynı ayda çıkıp yeniden giren kişi", () => {
+  const STATUS = `${PERSON}/sigorta-durumu`;
+  const nextYear = String(Number(thisYear) + 1);
+  const entry = `${nextYear}-06-11`;
+  const status = (effectiveFrom: string, incentive: string): PayrollStatus => ({
+    effectiveFrom, version: `d-${effectiveFrom}`, isCurrent: false,
+    values: { insurance: "FullCoverage", incentive, disability: null, appliesMinimumWageExemption: null },
+  });
+  const body: PayrollStatuses = {
+    rehires: [{ hiredOn: entry, termsFrom: entry }],
+    statuses: [status(`${nextYear}-08-01`, "00000"), status(`${thisYear}-01-01`, "05510")],
+  };
+
+  test("durum formu yeni dönemin giriş gününü önerir ve eski dönemin değerleriyle dolmaz", async () => {
+    const server = serverWith({ [`GET ${STATUS}`]: { body }, [`PUT ${STATUS}/${entry}`]: { status: 204 } });
+    const { user } = renderApp("/app/f/12/personel/5");
+    await user.click(await (await section("Sigorta ve vergi durumu")).findByRole("button", { name: "Durum ekle" }));
+    const form = await section("Durum ekle");
+
+    expect(form.getByLabelText("Geçerli olduğu ilk ay")).toHaveDisplayValue("Haziran");
+    expect(form.getByLabelText("Çalışma dönemi")).toHaveDisplayValue(`11 Haziran ${nextYear} girişli dönem`);
+    expect(form.getByLabelText("Teşvik kanun no")).toHaveValue("");
+    await user.selectOptions(form.getByLabelText("Sigorta durumu"), "Emekli (sosyal güvenlik destek primi)");
+    await user.click(form.getByRole("button", { name: "Kaydet" }));
+
+    await screen.findByText("Durum kaydedildi.");
+    expect(server.sent(`PUT ${STATUS}/${entry}`)[0]!.body).toMatchObject({ values: { insurance: "SupportPremium", incentive: null } });
+  });
+
+  test("form seçilen dönemin ve ayın değerlerini izler, kişinin seçtiğini değiştirmez", async () => {
+    const server = serverWith({ [`GET ${STATUS}`]: { body }, [`PUT ${STATUS}/${nextYear}-06-01`]: { status: 204 } });
+    const { user } = renderApp("/app/f/12/personel/5");
+    await user.click(await (await section("Sigorta ve vergi durumu")).findByRole("button", { name: "Durum ekle" }));
+    const form = await section("Durum ekle");
+    const incentive = form.getByLabelText("Teşvik kanun no");
+    const month = form.getByLabelText("Geçerli olduğu ilk ay");
+
+    await user.selectOptions(form.getByLabelText("Engellilik derecesi"), "2. derece");
+    await user.selectOptions(form.getByLabelText("Çalışma dönemi"), "Ay başında süren dönem");
+    expect(incentive).toHaveValue("05510");
+    await user.selectOptions(month, "Mayıs");
+    expect(incentive).toHaveValue("05510");
+    expect(form.queryByLabelText("Çalışma dönemi")).toBeNull();
+    await user.selectOptions(month, "Temmuz");
+    expect(incentive).toHaveValue("");
+    await user.selectOptions(month, "Eylül");
+    expect(incentive).toHaveValue("00000");
+    await user.selectOptions(month, "Haziran");
+    expect(form.getByLabelText("Çalışma dönemi")).toHaveValue(entry);
+    await user.selectOptions(form.getByLabelText("Çalışma dönemi"), "Ay başında süren dönem");
+    await user.click(form.getByRole("button", { name: "Kaydet" }));
+
+    await screen.findByText("Durum kaydedildi.");
+    expect(server.sent(`PUT ${STATUS}/${nextYear}-06-01`)[0]!.body).toEqual({
+      version: null, values: { insurance: "FullCoverage", incentive: "05510", disability: "Second", appliesMinimumWageExemption: null },
+    });
+  });
+
+  test("giriş gününden başlayan kayıt listede ve düzeltmede günüyle yazar", async () => {
+    serverWith({ [`GET ${STATUS}`]: { body: { ...body, statuses: [status(entry, "05510")] } } });
+    const { user } = renderApp("/app/f/12/personel/5");
+    const list = await section("Sigorta ve vergi durumu");
+
+    expect(await list.findByRole("heading", { name: `11 Haziran ${nextYear} gününden itibaren` })).toBeInTheDocument();
+    await user.click(list.getByRole("button", { name: `Düzelt: 11 Haziran ${nextYear}` }));
+    const form = await section("Durumu düzelt");
+    expect(form.getByLabelText("Geçerli olduğu ilk gün")).toHaveValue(`11 Haziran ${nextYear}`);
+    expect(form.queryByLabelText("Çalışma dönemi")).toBeNull();
+  });
+
+  test("ücret ve kişi kuralı için de yeni dönemin ilk ayı önerilir", async () => {
+    const period = { hireDate: "2025-01-06", terminationDate: `${nextYear}-06-10`, terminationReason: "03", jobTitle: null, department: null, occupationCode: null, contractType: null, workType: null };
+    serverWith({
+      [`GET ${PERSON}`]: { body: { ...card, employee: { ...card.employee, hireDate: entry }, pastEmployments: [{ id: 1, ...period }] } },
+      [`GET ${PERSON}/ucretler`]: { body: [wage(`${thisYear}-01-01`)] },
+      [`GET ${PERSON}/hesap-kurallari`]: { body: { ...emptyRules, contractStart: `${nextYear}-06-01` } },
+    });
+    const { user } = renderApp("/app/f/12/personel/5");
+
+    for (const [name, button] of [["Ücret", "Ücret ekle"], ["Kişinin hesap kuralları", "Hesap kuralı ekle"]] as const) {
+      await user.click(await (await section(name)).findByRole("button", { name: button }));
+      const form = await section(button);
+      expect(form.getByLabelText("Geçerli olduğu ilk ay")).toHaveDisplayValue("Haziran");
+      expect(form.getByLabelText("Yıl")).toHaveValue(nextYear);
+      await user.click(form.getByRole("button", { name: "Vazgeç" }));
+    }
+  });
 });

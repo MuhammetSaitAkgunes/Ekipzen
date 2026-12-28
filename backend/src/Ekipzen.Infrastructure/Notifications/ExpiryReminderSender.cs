@@ -171,11 +171,13 @@ public sealed class ExpiryReminderSender(
         }
         catch (Exception ex)
         {
-            // Yalnız hatanın türü yazılır: e-posta sunucusunun mesajı alıcının adresini taşıyabilir.
+            // Hatanın yalnız türü ve SQL numarası yazılır: e-posta sunucusunun mesajı alıcının adresini, SQL'inki satırdaki
+            // değeri taşıyabilir.
             logger.LogError(
-                "Süre bildirimi gönderilemedi, ötekilerle sürülüyor. Kişi={UserId} Hata={ErrorType}",
+                "Süre bildirimi gönderilemedi, ötekilerle sürülüyor. Kişi={UserId} Hata={ErrorType} Sql={SqlError}",
                 reminder.Person.UserId,
-                ex.GetType().Name);
+                ex.GetType().Name,
+                SqlErrors.NumberOf(ex));
             return false;
         }
         finally

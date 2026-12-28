@@ -77,15 +77,26 @@ public sealed class InvitationService(
         user.UserName = user.Id;
         try
         {
-            (await users.CreateAsync(user)).ThrowIfFailed("Email");
+            var created = await users.CreateAsync(user);
+
+            // Hesap yoktu diye buraya gelindi; Identity şimdi varlığını görüyorsa öteki istek arada açmıştır.
+            if (created.Errors.Any(error => error.Code == nameof(IdentityErrorDescriber.DuplicateEmail)))
+            {
+                throw OpenedMeanwhile();
+            }
+
+            created.ThrowIfFailed("Email");
         }
         catch (DbUpdateException ex) when (SqlErrors.IsDuplicateKey(ex))
         {
-            throw new ConflictException("Bu adrese aynı anda başka bir istekle hesap açıldı. Yeniden deneyin.");
+            throw OpenedMeanwhile();
         }
 
         return user;
     }
+
+    private static ConflictException OpenedMeanwhile() =>
+        new("Bu adrese aynı anda başka bir istekle hesap açıldı. Yeniden deneyin.");
 
     private EmailMessage Compose(PlatformUser user, string name, string companyName, string token)
     {
