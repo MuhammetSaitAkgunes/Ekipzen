@@ -9,7 +9,7 @@ Kod: `backend/src/Ekipzen.Domain/Payroll`. Testler: `backend/tests/Ekipzen.Tests
 ## Neyi hesaplar
 
 Yurt içinde, özel sektörde, 5510 sayılı Kanunun 4/a bendine tabi, teşviksiz çalışan. Ücret brüt ya da net kararlaştırılmış
-olabilir. Kalemler: ücret, yüzde elli zamlı fazla çalışma, ikramiye, nakit yol, yemek, bütünüyle vergi ve prime tabi öteki ödeme.
+olabilir. Kalemler: ücret, fazla çalışma, fazla süreli çalışma, hafta tatili ve resmî tatil çalışması, ikramiye, nakit yol, yemek, bütünüyle vergi ve prime tabi öteki ödeme.
 
 Şunları **hesaplamaz, nedenini söyleyerek reddeder:**
 
@@ -25,6 +25,27 @@ olabilir. Kalemler: ücret, yüzde elli zamlı fazla çalışma, ikramiye, nakit
 Yemek günü çalışılan günden çoksa ya da çalışılan gün verilmemişse bordro hesaplanır, ama uyarı taşır: istisna yalnız
 çalışılan güne tanınır. Müşavirin programındaki bordroyla karşılaştırmada kalem başına 5 kuruşa kadar fark görülmez
 (`ExternalStatementTolerance`); bu pay Ekipzen'in kendi hesabına ve resmî örneklere uygulanmaz.
+
+## Firma ve kişiye göre değişen oranlar
+
+Altı kalem firma ya da kişi için değiştirilebilir (`WorkPay/PayItemCatalog`). Değer yazılmamışsa kanundaki geçerlidir.
+Bordro ile puantajdaki "Ek kazançlar" bölümü aynı değeri ve aynı formülü (`PayRates.AmountOf`) kullanır.
+
+| Kalem | Kanundaki değer | Sınır | Dayanak (okundu: 28 Aralık 2026) |
+|---|---|---|---|
+| Fazla çalışma, saat ücretinin katı | 1,5 | en az | 4857 md. 41; Fazla Çalışma Yönetmeliği md. 4 |
+| Fazla süreli çalışma, saat ücretinin katı | 1,25 | en az | 4857 md. 41; Fazla Çalışma Yönetmeliği md. 4 |
+| Hafta tatilinde çalışma, aylık ücrete eklenen günlük ücret | 1,5 | en az | 4857 md. 46; Yargıtay 9. HD, E. 2016/7708 K. 2019/18054 |
+| Resmî tatilde çalışma, aylık ücrete eklenen günlük ücret | 1 | en az | 4857 md. 47 |
+| Aylık çalışma saati (saat ücretinin böleni) | 225 | en çok | 4857 md. 63; Yargıtay 9. HD, E. 2025/7762 K. 2025/9251 |
+| Günlük yemek tutarı | yok | yok | Sözleşme |
+
+- Saat ücreti aylık ücretin aylık saate, günlük ücret aylık ücretin 30'a bölünmesiyle bulunur.
+- Tatilde çalışılan gün, süresi kısa da olsa tam gün sayılır; arifede yarım gün sayılır.
+- Kısmi süreli çalışanın saat ücreti, düzenine uyan bir aylık saat yazılmadan hesaplanmaz.
+- **Müşavire sorulacak:** hafta tatilindeki 1,5'in uygulaması, 45 saatten kısa haftada 225, arifenin yarım günü, fazla
+  çalışmanın ücrete dahil olduğu sözleşmeler. O sözleşmelerde oran düşürülmez, ücrete dahil saat puantaja yazılmaz.
+- Yer altı işlerinde kanundaki sınırlar daha yüksektir; Ekipzen bunu bilmez, firma kendi değerini yazar.
 
 ## Kurallar ve dayanağı
 
