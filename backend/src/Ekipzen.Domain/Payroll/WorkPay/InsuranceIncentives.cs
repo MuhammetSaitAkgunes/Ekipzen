@@ -13,8 +13,6 @@ namespace Ekipzen.Domain.Payroll.WorkPay;
 /// </remarks>
 public static class InsuranceIncentives
 {
-    public const int CodeLength = 5;
-
     /// <summary>Teşvik uygulanmıyor. SGK listesinde yoktur, Ekipzen'in işaretidir: "yazılmamış" ile karışmaz.</summary>
     public const string None = "00000";
 

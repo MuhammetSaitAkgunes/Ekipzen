@@ -88,7 +88,7 @@ public sealed class EmployeeRowParser(IReadOnlyDictionary<ImportField, int> colu
             HireDate = Take(ImportField.HireDate, CellReader.Date),
             TerminationDate = Take(ImportField.TerminationDate, CellReader.Date),
             TerminationReason = Take(ImportField.TerminationReason, cell => CellReader.Code(
-                cell, TerminationReasons.CodeLength, TerminationReasons.Contains, "SGK'nın ayrılış nedeni kodu yazılmalı, ör. 03.")),
+                cell, TerminationReasons.All, "Yalnız SGK'nın ayrılış nedeni kodu yazılmalı, ör. 03.")),
             JobTitle = Take(ImportField.JobTitle, CellReader.Text),
             Department = Take(ImportField.Department, CellReader.Text),
             OccupationCode = Take(ImportField.OccupationCode, CellReader.OccupationCode),
@@ -120,7 +120,7 @@ public sealed class EmployeeRowParser(IReadOnlyDictionary<ImportField, int> colu
         cell.Kind == CellKind.Text && NoIncentive.Contains(TurkishText.Key(cell.Text!))
             ? new(InsuranceIncentives.None)
             : CellReader.Code(
-                cell, InsuranceIncentives.CodeLength, InsuranceIncentives.Contains, "SGK'nın teşvik kanun numarası yazılmalı, ör. 05510; yoksa Yok.");
+                cell, InsuranceIncentives.All, "Tek bir teşvik kanun numarası yazılmalı, ör. 05510; yoksa Yok.", "sayılı Kanun", "sayılı");
 
     private (string? First, string? Last) Names(SheetRow row, List<ImportIssue> issues)
     {

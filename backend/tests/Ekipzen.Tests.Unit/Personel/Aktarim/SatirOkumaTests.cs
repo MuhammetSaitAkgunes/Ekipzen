@@ -94,6 +94,22 @@ public sealed class SatirOkumaTests
     [InlineData("3", "03")]
     [InlineData("03", "03")]
     [InlineData("03 - İstifa", "03")]
+    [InlineData("03-Belirsiz süreli iş sözleşmesinin işçi tarafından feshi (İSTİFA)", "03")]
+    [InlineData("08 emeklilik", "08")]
+    [InlineData("15 toplu işçi çıkarma", "15")]
+    [InlineData("25-II", null)]
+    [InlineData("25 II-e", null)]
+    [InlineData("25-II-g devamsızlık", null)]
+    [InlineData("25/II-e", null)]
+    [InlineData("25-I", null)]
+    [InlineData("25 işveren feshi", null)]
+    [InlineData("25 ahlak ve iyi niyet", null)]
+    [InlineData("17. madde", null)]
+    [InlineData("17-ihbar", null)]
+    [InlineData("14. madde kıdem", null)]
+    [InlineData("15 yıl 3600 gün", null)]
+    [InlineData("03 04", null)]
+    [InlineData("04 istifa", null)]
     [InlineData("Kod: 3", null)]
     [InlineData("İstifa", null)]
     [InlineData("6", null)]
@@ -106,7 +122,7 @@ public sealed class SatirOkumaTests
 
         satir.Card.TerminationReason.Should().Be(beklenen);
         satir.Issues.Select(s => (s.Field, s.Message)).Should().Equal(beklenen is null
-            ? [(ImportField.TerminationReason, "Tanınmadı. SGK'nın ayrılış nedeni kodu yazılmalı, ör. 03.")]
+            ? [(ImportField.TerminationReason, "Tanınmadı. Yalnız SGK'nın ayrılış nedeni kodu yazılmalı, ör. 03.")]
             : Array.Empty<(ImportField, string)>());
     }
 
@@ -130,8 +146,11 @@ public sealed class SatirOkumaTests
         Durum(ImportField.AppliesMinimumWageExemption, SheetCell.Of("hayır")).Should().Be(Bos with { AppliesMinimumWageExemption = false });
         Durum(ImportField.Incentive, SheetCell.Of("-")).Should().BeNull("hiçbir şey yazılmamış satır durum kaydı açmaz");
 
-        Hata(ImportField.Incentive, SheetCell.Of("99999")).Should().Contain("teşvik kanun numarası");
-        Hata(ImportField.Incentive, SheetCell.Of("Engelli")).Should().Contain("teşvik kanun numarası");
+        foreach (var belirsiz in new[] { "99999", "Engelli", "5510 - 6111", "5510+14857", "5510, 6111", "4857 30" })
+        {
+            Hata(ImportField.Incentive, SheetCell.Of(belirsiz)).Should().Contain("Tek bir teşvik kanun numarası");
+        }
+
         Hata(ImportField.Disability, SheetCell.Of("%60")).Should().StartWith("Tanınmadı.");
         Hata(ImportField.Insurance, SheetCell.Of("Bilmiyorum")).Should().StartWith("Tanınmadı.");
     }

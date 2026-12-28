@@ -12,8 +12,6 @@ namespace Ekipzen.Domain.Personnel;
 /// </remarks>
 public static class TerminationReasons
 {
-    public const int CodeLength = 2;
-
     private const string NoLongerListed = " (yeni bildirimde kullanılmaz)";
 
     public static IReadOnlyList<NamedCode> All { get; } =

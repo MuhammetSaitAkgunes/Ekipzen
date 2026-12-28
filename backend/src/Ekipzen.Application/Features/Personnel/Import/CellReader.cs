@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Ekipzen.Application.Common;
+using Ekipzen.Domain.Common;
 
 namespace Ekipzen.Application.Features.Personnel.Import;
 
@@ -103,14 +104,15 @@ public static partial class CellReader
     }
 
     /// <summary>
-    /// Resmî listeden kod. Sayıya dönünce baştaki sıfırları kaybolur ("03" 3 olur); yanında açıklaması yazılabilir
-    /// ("03 - İstifa"). Yalnız açıklama yazılmışsa tahmin edilmez: benzer nedenlerin sonuçları farklıdır.
+    /// Resmî listeden kod. Sayıya dönünce baştaki sıfırları kaybolur ("03" 3 olur). Yanına yalnız kendi adı yazılabilir
+    /// ("03 - İstifa"): "25-II" kanunun maddesidir, 25 kodu değil. Yalnız adı yazılmışsa da tahmin edilmez, benzer
+    /// nedenlerin sonuçları farklıdır.
     /// </summary>
     /// <param name="cell">Kodun yazıldığı hücre.</param>
-    /// <param name="length">Kodun hane sayısı.</param>
-    /// <param name="isKnown">Kod listede var mı?</param>
+    /// <param name="list">Resmî liste.</param>
     /// <param name="expected">Tanınmayınca kişiye gösterilen örnek.</param>
-    public static CellReading<string> Code(SheetCell cell, int length, Func<string, bool> isKnown, string expected)
+    /// <param name="notes">Kodun yanında adından başka yazılabilenler.</param>
+    public static CellReading<string> Code(SheetCell cell, IReadOnlyList<NamedCode> list, string expected, params string[] notes)
     {
         var text = Whole(cell) is { } digits ? new(digits) : Text(cell);
         if (text.Value is null)
@@ -118,9 +120,21 @@ public static partial class CellReader
             return text;
         }
 
-        var number = LeadingNumber().Match(text.Value);
-        var code = number.Groups["code"].Value.PadLeft(length, '0');
-        return number.Success && isKnown(code) ? new(code) : CellReading<string>.Failed($"Tanınmadı. {expected}");
+        var match = CodeAndNote().Match(text.Value);
+        var code = match.Groups["code"].Value.PadLeft(list[0].Code.Length, '0');
+        return match.Success && list.FirstOrDefault(item => item.Code == code) is { } known
+            && IsNoteOf(known, match.Groups["note"].Value, notes)
+            ? new(code)
+            : CellReading<string>.Failed($"Tanınmadı. {expected}");
+    }
+
+    /// <summary>Kodun yanındaki yazı onun adı mı? Adın başı da yeter ("08 emeklilik"), parantez içi de ("03 istifa").</summary>
+    private static bool IsNoteOf(NamedCode known, string note, string[] notes)
+    {
+        var words = TurkishText.Words(note);
+        return TurkishText.Words(known.Name).Take(words.Length).SequenceEqual(words)
+            || Parenthesized().Matches(known.Name).Select(match => match.Value).Concat(notes)
+                .Any(allowed => TurkishText.Words(allowed).SequenceEqual(words));
     }
 
     private static string? Whole(SheetCell cell) =>
@@ -149,8 +163,11 @@ public static partial class CellReader
     /// <summary>Boş bırakmak yerine konan çizgi.</summary>
     private static bool IsPlaceholder(string text) => text.Trim().All(c => c is '-' or '–' or '—');
 
-    [GeneratedRegex(@"^\s*(?<code>[0-9]+)(?![0-9]|[.,/]\w)")]
-    private static partial Regex LeadingNumber();
+    [GeneratedRegex(@"^\s*(?<code>[0-9]+)(?<note>.*)$", RegexOptions.Singleline)]
+    private static partial Regex CodeAndNote();
+
+    [GeneratedRegex(@"\([^)]*\)")]
+    private static partial Regex Parenthesized();
 
     [GeneratedRegex(@"\s+mezun(u)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Graduate();
