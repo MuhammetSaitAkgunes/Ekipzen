@@ -1,3 +1,4 @@
+using Ekipzen.Domain.Leave;
 using Ekipzen.Domain.Payroll;
 using Ekipzen.Domain.Payroll.WorkPay;
 using Ekipzen.Domain.Timesheets;
@@ -27,5 +28,13 @@ internal static class HesapOrnegi
         CreatedAtUtc = DateTime.UnixEpoch, CreatedByUserId = "deneme",
     };
 
-    public static PayRates Oranlar(params PayRule[] kurallar) => PayRates.Of(kurallar, Kisi, Kasim, DateOnly.MinValue);
+    /// <summary>Hiç ayrılmamış kişinin değerleri.</summary>
+    public static PayRates Oranlar(params PayRule[] kurallar) => Oranlar(Kasim, kurallar);
+
+    public static PayRates Oranlar(DateOnly ay, params PayRule[] kurallar) =>
+        Oranlar(ay, [new EmploymentPeriod(new(2020, 1, 6), null, 0, 0)], kurallar);
+
+    /// <summary>Ayın son döneminde geçerli değerler.</summary>
+    public static PayRates Oranlar(DateOnly ay, EmploymentPeriod[] donemler, params PayRule[] kurallar) =>
+        PayRates.OfEmployee(kurallar, Kisi, donemler, PayTerms.Current(donemler, ay), ay);
 }

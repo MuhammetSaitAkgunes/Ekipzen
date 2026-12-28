@@ -47,55 +47,57 @@ public sealed class PayController(ISender sender, TimeProvider clock) : Controll
     public Task<PayRulesDto> ReadRules([FromRoute] int? personelId, CancellationToken cancellationToken) =>
         sender.Send(new GetPayRulesQuery(personelId), cancellationToken);
 
-    /// <summary>Adresteki aydan (ayın ilk günü) geçerli kuralı yazar; o ayda kural varsa düzeltir.</summary>
-    [HttpPut(Rules + "/{ay}")]
-    [HttpPut(RulesOfEmployee + "/{ay}")]
+    /// <summary>
+    /// Adresteki günden geçerli kuralı yazar; o günde kural varsa düzeltir. Gün ayın ilk günüdür, kişide yeniden işe giriş günü de olabilir.
+    /// </summary>
+    [HttpPut(Rules + "/{gun}")]
+    [HttpPut(RulesOfEmployee + "/{gun}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> SaveRule(
-        [FromRoute] int? personelId, DateOnly ay, SavePayRuleRequest request, CancellationToken cancellationToken)
+        [FromRoute] int? personelId, DateOnly gun, SavePayRuleRequest request, CancellationToken cancellationToken)
     {
-        await sender.Send(new SavePayRuleCommand(personelId, ay, request.Version, request.Values), cancellationToken);
+        await sender.Send(new SavePayRuleCommand(personelId, gun, request.Version, request.Values), cancellationToken);
         return NoContent();
     }
 
     /// <summary>Yanlış ayla girilen kuralı siler.</summary>
-    [HttpPost(Rules + "/{ay}/sil")]
-    [HttpPost(RulesOfEmployee + "/{ay}/sil")]
+    [HttpPost(Rules + "/{gun}/sil")]
+    [HttpPost(RulesOfEmployee + "/{gun}/sil")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> DeleteRule(
-        [FromRoute] int? personelId, DateOnly ay, DeletePayTermRequest request, CancellationToken cancellationToken)
+        [FromRoute] int? personelId, DateOnly gun, DeletePayTermRequest request, CancellationToken cancellationToken)
     {
-        await sender.Send(new DeletePayRuleCommand(personelId, ay, request.Version), cancellationToken);
+        await sender.Send(new DeletePayRuleCommand(personelId, gun, request.Version), cancellationToken);
         return NoContent();
     }
 
     /// <summary>Personelin ücretleri, en yenisi önce.</summary>
     [HttpGet(Wages)]
-    [ProducesResponseType<IReadOnlyList<WageDto>>(StatusCodes.Status200OK)]
-    public Task<IReadOnlyList<WageDto>> ListWages(int personelId, CancellationToken cancellationToken) =>
+    [ProducesResponseType<WagesDto>(StatusCodes.Status200OK)]
+    public Task<WagesDto> ListWages(int personelId, CancellationToken cancellationToken) =>
         sender.Send(new ListWagesQuery(personelId), cancellationToken);
 
-    /// <summary>Adresteki aydan (ayın ilk günü) geçerli ücreti yazar; o ayda ücret varsa düzeltir.</summary>
-    [HttpPut(Wages + "/{ay}")]
+    /// <summary>Adresteki günden (ayın ilk günü ya da yeniden işe giriş günü) geçerli ücreti yazar; o günde ücret varsa düzeltir.</summary>
+    [HttpPut(Wages + "/{gun}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> SaveWage(
-        int personelId, DateOnly ay, SaveWageRequest request, CancellationToken cancellationToken)
+        int personelId, DateOnly gun, SaveWageRequest request, CancellationToken cancellationToken)
     {
-        await sender.Send(new SaveWageCommand(personelId, ay, request.Version, request.Amount, request.Basis), cancellationToken);
+        await sender.Send(new SaveWageCommand(personelId, gun, request.Version, request.Amount, request.Basis), cancellationToken);
         return NoContent();
     }
 
     /// <summary>Yanlış ayla girilen ücreti siler.</summary>
-    [HttpPost(Wages + "/{ay}/sil")]
+    [HttpPost(Wages + "/{gun}/sil")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> DeleteWage(
-        int personelId, DateOnly ay, DeletePayTermRequest request, CancellationToken cancellationToken)
+        int personelId, DateOnly gun, DeletePayTermRequest request, CancellationToken cancellationToken)
     {
-        await sender.Send(new DeleteWageCommand(personelId, ay, request.Version), cancellationToken);
+        await sender.Send(new DeleteWageCommand(personelId, gun, request.Version), cancellationToken);
         return NoContent();
     }
 

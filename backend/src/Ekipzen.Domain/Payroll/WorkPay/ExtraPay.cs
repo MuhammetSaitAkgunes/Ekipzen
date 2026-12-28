@@ -85,7 +85,9 @@ public sealed class ExtraPay
         new(totals, rates, wage, isWageUnreadable);
 
     /// <summary>Saat ücretiyle hesaplanan bir kalem var mı? Bölen yalnız onlarda işe yarar.</summary>
-    public bool UsesHourlyWage => Lines.Any(line => UnitOf(line) == PayUnit.HourlyWage);
+    public static bool UsesHourlyWage(IEnumerable<PayLine> lines) => lines.Any(line => UnitOf(line) == PayUnit.HourlyWage);
+
+    private bool IsHourly => UsesHourlyWage(Lines);
 
     private bool UsesWage => Lines.Any(line => UnitOf(line) != PayUnit.Money);
 
@@ -133,10 +135,10 @@ public sealed class ExtraPay
         [
             (PayNotice.WageMissing, lacksWage && !isWageUnreadable),
             (PayNotice.WageUnreadable, lacksWage && isWageUnreadable),
-            (PayNotice.PartTimeHoursMissing, UsesHourlyWage && LacksPartTimeHours),
+            (PayNotice.PartTimeHoursMissing, IsHourly && LacksPartTimeHours),
             (PayNotice.MonthlyHoursAboveSchedule,
-                UsesHourlyWage && !_totals.IsPartTime && _totals.WeeklyMinutes is not null && ExceedsSchedule),
-            (PayNotice.MonthlyHoursBelowSchedule, UsesHourlyWage && FallsFarBelowSchedule),
+                IsHourly && !_totals.IsPartTime && _totals.WeeklyMinutes is not null && ExceedsSchedule),
+            (PayNotice.MonthlyHoursBelowSchedule, IsHourly && FallsFarBelowSchedule),
             (PayNotice.RestWorkBeyondDay, _totals.RestWorkExcessMinutes > 0),
             (PayNotice.MealDaysUnknown, Lines.Any(line => line.Quantity is null)),
             (PayNotice.EmployeeRuleLapsed, _rates.HasLapsedRule),

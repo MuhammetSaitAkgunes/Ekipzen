@@ -11,7 +11,8 @@ internal sealed class PayRuleConfiguration : IEntityTypeConfiguration<PayRule>
 {
     public void Configure(EntityTypeBuilder<PayRule> rule)
     {
-        rule.ToTable("PayRules", table => table.HasCheckConstraint("CK_PayRules_Month", "DAY([EffectiveFrom]) = 1"));
+        rule.ToTable("PayRules", table => table.HasCheckConstraint(
+            "CK_PayRules_Month", "[EmployeeId] IS NOT NULL OR DAY([EffectiveFrom]) = 1"));
         rule.Property(r => r.CreatedByUserId).HasMaxLength(450);
         rule.Property(r => r.UpdatedByUserId).HasMaxLength(450);
         rule.Property(r => r.Version).IsRowVersion();

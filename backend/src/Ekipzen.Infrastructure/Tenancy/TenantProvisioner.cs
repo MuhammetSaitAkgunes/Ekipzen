@@ -37,7 +37,7 @@ public sealed class TenantProvisioner(
         await database.EnsureReadyAsync(tenant, cancellationToken);
 
         // Davet, firma açılmadan önce: e-posta gitmezse kurulum yarım kalır ve istek tekrarlanabilir.
-        var invitation = await invitations.InviteAsync(
+        var invitation = await invitations.InviteByOperatorAsync(
             request.AdminName, request.AdminEmail, tenant.Name, cancellationToken);
         await ActivateAsync(tenant, invitation.UserId, cancellationToken);
 

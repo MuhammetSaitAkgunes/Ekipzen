@@ -9,7 +9,7 @@ namespace Ekipzen.Application.Features.Pay;
 /// <param name="EmployeeId">Boşsa firmanın kuralları.</param>
 public sealed record GetPayRulesQuery(int? EmployeeId) : IRequest<PayRulesDto>;
 
-public sealed record ListWagesQuery(int EmployeeId) : IRequest<IReadOnlyList<WageDto>>;
+public sealed record ListWagesQuery(int EmployeeId) : IRequest<WagesDto>;
 
 public sealed record GetEmployeePayQuery(int EmployeeId, int Year, int Month) : IRequest<EmployeePayDto>;
 
@@ -24,13 +24,13 @@ public sealed class GetEmployeePayQueryValidator : AbstractValidator<GetEmployee
 
 public sealed class PayQueryHandler(IPayRuleStore rules, IWageStore wages, IPayReader pay) :
     IRequestHandler<GetPayRulesQuery, PayRulesDto>,
-    IRequestHandler<ListWagesQuery, IReadOnlyList<WageDto>>,
+    IRequestHandler<ListWagesQuery, WagesDto>,
     IRequestHandler<GetEmployeePayQuery, EmployeePayDto>
 {
     public Task<PayRulesDto> Handle(GetPayRulesQuery request, CancellationToken cancellationToken) =>
         rules.ReadAsync(request.EmployeeId, cancellationToken);
 
-    public Task<IReadOnlyList<WageDto>> Handle(ListWagesQuery request, CancellationToken cancellationToken) =>
+    public Task<WagesDto> Handle(ListWagesQuery request, CancellationToken cancellationToken) =>
         wages.ListAsync(request.EmployeeId, cancellationToken);
 
     public Task<EmployeePayDto> Handle(GetEmployeePayQuery request, CancellationToken cancellationToken) =>

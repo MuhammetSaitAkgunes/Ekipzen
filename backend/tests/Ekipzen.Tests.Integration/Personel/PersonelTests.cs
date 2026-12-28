@@ -291,7 +291,7 @@ public sealed partial class PersonelTests(FirmaFiksturu fikstur) : IClassFixture
         var kart = Ayse with { NationalId = null };
         var ofis = await OfisAsync();
         await using var kopan = fikstur.Kimlik.YeniUygulama(servisler: s => s.ConfigureDbContext<TenantDbContext>(o =>
-            o.AddInterceptors(new YazdiktanSonraKoparan("INSERT INTO [Employees]"))));
+            o.AddInterceptors(new KaydettiktenSonraKoparan())));
         var gonderim = Guid.NewGuid();
 
         (await (ofis with { Uygulama = kopan }).EkleDeneAsync(kart, gonderim))

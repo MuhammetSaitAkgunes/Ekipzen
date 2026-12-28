@@ -7,7 +7,7 @@ internal static class PayMonth
 {
     private const int YearsAhead = 2;
 
-    /// <summary>Ücret ve kural ay başından geçerlidir: ay ortasında değişen oranla bir ay iki ayrı hesap isterdi.</summary>
+    /// <summary>Firmanın kuralı ay başından geçerlidir: ay ortasında değişen oranla bir ay iki ayrı hesap isterdi.</summary>
     public static void MustBePayMonth<T>(this IRuleBuilder<T, DateOnly> rule, TimeProvider clock) => rule
         .Must(month => month.Day == 1).WithMessage("Geçerlilik ayın ilk gününden başlar.")
         .MustBeInPayRange(clock);

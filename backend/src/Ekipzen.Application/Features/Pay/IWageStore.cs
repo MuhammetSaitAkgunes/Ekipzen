@@ -1,5 +1,6 @@
 using Ekipzen.Application.Common.Exceptions;
 using Ekipzen.Domain.Payroll.WorkPay;
+using FluentValidation;
 
 namespace Ekipzen.Application.Features.Pay;
 
@@ -7,11 +8,11 @@ namespace Ekipzen.Application.Features.Pay;
 /// <remarks>Personel bu firmada yoksa <see cref="NotFoundException"/>.</remarks>
 public interface IWageStore
 {
-    /// <summary>En yenisi önce.</summary>
-    Task<IReadOnlyList<WageDto>> ListAsync(int employeeId, CancellationToken cancellationToken);
+    Task<WagesDto> ListAsync(int employeeId, CancellationToken cancellationToken);
 
     /// <summary>Aynı içerikle yeniden çağrılırsa yazmaz.</summary>
     /// <param name="version">Düzeltilen ücretin okunduğu andaki sürümü; yeni ücrette boş.</param>
+    /// <exception cref="ValidationException">Yeni ücret ne ay başından ne yeniden işe giriş gününden başlıyor.</exception>
     /// <exception cref="ConflictException">Bu ayda başka bir ücret var ya da ücret bu arada değişmiş.</exception>
     Task SaveAsync(
         int employeeId, DateOnly effectiveFrom, byte[]? version, WageTerms wage, CancellationToken cancellationToken);

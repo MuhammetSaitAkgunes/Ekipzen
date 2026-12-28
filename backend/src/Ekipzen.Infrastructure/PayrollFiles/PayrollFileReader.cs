@@ -1,6 +1,8 @@
+using Ekipzen.Application.Features.Closing;
 using Ekipzen.Application.Features.Pay;
 using Ekipzen.Application.Features.PayrollFiles;
 using Ekipzen.Application.Features.Personnel;
+using Ekipzen.Domain.Closing;
 using Ekipzen.Domain.Leave;
 using Ekipzen.Domain.Payroll.WorkPay;
 using Ekipzen.Domain.Personnel;
@@ -8,17 +10,19 @@ using Ekipzen.Domain.Timesheets;
 using Ekipzen.Infrastructure.Pay;
 using Ekipzen.Infrastructure.Personnel;
 using Ekipzen.Infrastructure.Tenancy;
+using Ekipzen.Infrastructure.Timesheets;
 using Microsoft.EntityFrameworkCore;
 
 namespace Ekipzen.Infrastructure.PayrollFiles;
 
-/// <summary>Personel dosyasının satırlarını kurar; bütün firma için üç sorgudur.</summary>
+/// <summary>Dosyaların satırlarını kurar. Sorgu sayısı kişi sayısıyla artmaz.</summary>
 public sealed class PayrollFileReader(
-    TenantDbContext db, EmployeeCardMapper cards, WageMapper wages, PayrollStatusMapper statuses) : IPayrollFileReader
+    TenantDbContext db, EmployeeCardMapper cards, WageMapper wages, PayrollStatusMapper statuses,
+    IClosedMonthReader closedMonths) : IPayrollFileReader
 {
     public async Task<IReadOnlyList<EmployeeFileRow>> EmployeesOfAsync(TimesheetMonth month, CancellationToken cancellationToken)
     {
-        var people = WorkingIn(month);
+        var people = db.Set<Employee>().WorkingIn(month);
         var ids = people.Select(e => e.Id);
         var last = month.Last;
         var employees = await people.AsNoTracking().Include(e => e.PastEmployments)
@@ -34,12 +38,44 @@ public sealed class PayrollFileReader(
         return [.. employees.SelectMany(e => RowsOf(e, month, wageTerms[e.Id], statusTerms[e.Id]))];
     }
 
-    private IQueryable<Employee> WorkingIn(TimesheetMonth month)
+    public async Task<ClosedMonthRows?> FindClosedMonthAsync(TimesheetMonth month, CancellationToken cancellationToken)
     {
-        var (first, last) = (month.First, month.Last);
-        return db.Set<Employee>().Where(e =>
-            (e.HireDate <= last && (e.TerminationDate == null || e.TerminationDate >= first))
-            || e.PastEmployments.Any(p => p.HireDate <= last && p.TerminationDate >= first));
+        if (await closedMonths.FindAsync(month, cancellationToken) is not { } closed)
+        {
+            return null;
+        }
+
+        var ids = closed.Employments.Select(e => e.EmployeeId).Distinct().ToList();
+        var people = (await db.Set<Employee>().AsNoTracking().Where(e => ids.Contains(e.Id)).ToListAsync(cancellationToken))
+            .ToDictionary(e => e.Id, cards.Read);
+        return new ClosedMonthRows(
+            closed.ClosingId, DateTime.SpecifyKind(closed.ClosedAtUtc, DateTimeKind.Utc),
+            [.. closed.Employments.Select(e => RowOf(e, people[e.EmployeeId]))]);
+    }
+
+    private static TimesheetFileRow RowOf(ClosedEmployment employment, EmployeeCard card)
+    {
+        var status = new PayrollStatusValues(
+            employment.Insurance, employment.Incentive, employment.Disability, employment.AppliesMinimumWageExemption);
+        return new TimesheetFileRow
+        {
+            EmployeeId = employment.EmployeeId,
+            Card = new EmployeeCard
+            {
+                FirstName = card.FirstName,
+                LastName = card.LastName,
+                NationalId = card.NationalId,
+                HireDate = employment.HiredOn,
+                TerminationDate = employment.LeftOn,
+                TerminationReason = employment.TerminationReason,
+                WorkType = employment.WorkType,
+            },
+            Days = employment.Days,
+            Totals = employment.Totals,
+            ExtraPay = employment.ExtraPay,
+            Wage = employment.Wage,
+            Status = status == new PayrollStatusValues(null, null, null, null) ? null : status,
+        };
     }
 
     private IEnumerable<EmployeeFileRow> RowsOf(

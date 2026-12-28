@@ -7,6 +7,7 @@ import { SelectField } from "../ui/Field";
 import { Loaded } from "../ui/Loaded";
 import { DownloadsSection } from "./DownloadsSection";
 import { EmployeeFileSection } from "./EmployeeFileSection";
+import { TimesheetFileSection } from "./TimesheetFileSection";
 
 /** Müşavirin bordro programına yükleyeceği dosyalar. Hangi programların olduğunu ekran bilmez, sunucudan okur. */
 export function PayrollFilesPage() {
@@ -40,7 +41,8 @@ function Files({ companyId, month, formats }: { companyId: number; month: string
       >
         {formats.map(({ code, name }) => <option key={code} value={code}>{name}</option>)}
       </SelectField>
-      <EmployeeFileSection key={`${format} ${month}`} companyId={companyId} format={format} month={month} />
+      <EmployeeFileSection key={`personel ${format} ${month}`} companyId={companyId} format={format} month={month} />
+      <TimesheetFileSection key={`puantaj ${format} ${month}`} companyId={companyId} format={format} month={month} />
     </>
   );
 }

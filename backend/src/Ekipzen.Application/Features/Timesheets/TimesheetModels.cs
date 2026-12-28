@@ -40,10 +40,21 @@ public sealed record EmployeeTimesheetDto(
     int EmployeeId, string FirstName, string LastName, IReadOnlyList<TimesheetDayDto> Days, TimesheetTotals Totals,
     IReadOnlyList<TimesheetIssueDto> Issues, IReadOnlyList<TimesheetEntryDto> Entries, IReadOnlyList<LeaveRequestDto> Leaves)
 {
+    /// <summary>Ay kapalıysa dolu: günler ve toplamlar donmuş kayıttandır, aya yeni kayıt yazılamaz.</summary>
+    public TimesheetClosingDto? Closing { get; init; }
+
+    /// <summary>Kartına göre bu ay çalışıyor ama kapanan ayda yok: kapanıştan sonra eklenmiş.</summary>
+    public bool IsLeftOut { get; init; }
+
     public override string ToString() => nameof(EmployeeTimesheetDto);
 }
 
 /// <param name="Unclear">Bütün firmada ayı belirsiz kalan kişi sayısı, süzgeçten bağımsız.</param>
-/// <param name="People">O ay en az bir gün çalışan personel, ada göre.</param>
+/// <param name="People">O ay en az bir gün çalışan personel, ada göre. Ay kapalıysa kapanışta olanlar.</param>
+/// <param name="Closing">Ay kapalıysa dolu; satırlar donmuş kayıttandır.</param>
 public sealed record CompanyTimesheetDto(
-    int Year, int Month, IReadOnlyList<PublicHoliday> Holidays, int Unclear, PagedResult<TimesheetRowDto> People);
+    int Year, int Month, IReadOnlyList<PublicHoliday> Holidays, int Unclear, PagedResult<TimesheetRowDto> People,
+    TimesheetClosingDto? Closing);
+
+/// <param name="ClosedBy">Ayı onaylayıp kapatan firma yetkilisi.</param>
+public sealed record TimesheetClosingDto(DateTime ClosedAtUtc, string ClosedBy);

@@ -7,15 +7,22 @@ namespace Ekipzen.Domain.Timesheets;
 /// <param name="Schedule">Hangi gün çalıştığı.</param>
 /// <param name="Leaves">Aya değen bekleyen ve onaylı izinler.</param>
 /// <param name="Entries">Aya değen, geri alınmamış puantaj kayıtları.</param>
-/// <param name="IsPartTime">Aya değen bir döneminde kısmi süreli çalışıyor.</param>
 /// <param name="EarlierOvertimeMinutes">Yılın önceki aylarındaki fazla çalışma.</param>
 public sealed record MonthSources(
     IReadOnlyList<EmploymentPeriod> Periods,
     WorkSchedule Schedule,
     IReadOnlyList<MonthLeave> Leaves,
     IReadOnlyList<MonthEntry> Entries,
-    bool IsPartTime = false,
-    int EarlierOvertimeMinutes = 0);
+    int EarlierOvertimeMinutes = 0)
+{
+    /// <summary>Aynı ayın yalnız bir dönemini anlatan kaynaklar. Ayın tamamına yazılan yemek günü döneme bölünemez, dışarıda kalır.</summary>
+    internal MonthSources Within(EmploymentPeriod period) => this with
+    {
+        Periods = [period],
+        Leaves = [.. Leaves.Where(l => period.Overlaps(l.StartDate, l.EndDate))],
+        Entries = [.. Entries.Where(e => e.Kind != TimesheetEntryKind.MealDays && period.Overlaps(e.StartDate, e.EndDate))],
+    };
+}
 
 /// <param name="Type">Kayıt açılamadıysa boş.</param>
 public sealed record MonthLeave(DateOnly StartDate, DateOnly EndDate, LeaveType? Type, bool IsPending)

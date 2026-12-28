@@ -272,7 +272,8 @@ public sealed class EkKazancTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFi
         (await ayse.HesapAsync(2026, 6)).Total.Should().Be(200m);
         (await ayse.HesapAsync(2026, 11)).Notices.Should().Equal(PayNotice.WageMissing, PayNotice.EmployeeRuleLapsed);
         (await ayse.UcretlerAsync()).Single().IsCurrent.Should().BeFalse();
-        (await ayse.KurallarAsync(firma: false)).ContractStart.Should().Be(Tarih("2026-11-01"), "yeni kural formu eski dönemden dolmamalı");
+        (await ayse.KurallarAsync(firma: false)).Rehires.Should().ContainSingle("yeni kural formu eski dönemden dolmamalı")
+            .Which.TermsFrom.Should().Be(Tarih("2026-11-01"));
     }
 
     /// <summary>Tam süreliye geçenin kuralında kısmi süreli saat kalırsa tutar katlanır; hesap bunu söyler.</summary>
@@ -356,20 +357,20 @@ public sealed class EkKazancTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFi
         (await ayse.HesapAsync(2026, 11)).Total.Should().Be(300m);
     }
 
-    /// <summary>Uygulamayı atlayan bir yazma da ay ortasında başlayan kayıt bırakamaz.</summary>
-    [Theory]
-    [InlineData("INSERT INTO PayRules (TenantId, EffectiveFrom, [Values], CreatedAtUtc, CreatedByUserId) VALUES (1, '2026-11-02', N'{}', SYSUTCDATETIME(), N'd')", "CK_PayRules_Month")]
-    [InlineData("INSERT INTO EmployeeWages (TenantId, EmployeeId, EffectiveFrom, AmountProtected, Basis, CreatedAtUtc, CreatedByUserId) SELECT 1, MIN(Id), '2026-11-02', N'x', N'Net', SYSUTCDATETIME(), N'd' FROM Employees", "CK_EmployeeWages_Month")]
-    public async Task Veritabani_AnlamsizSatiriAlmaz(string sql, string kisit)
+    /// <summary>Uygulamayı atlayan bir yazma da firmanın kuralını ay ortasında başlatamaz.</summary>
+    [Fact]
+    public async Task Veritabani_FirmaninKuraliniAyOrtasindaBaslatmaz()
     {
         var ayse = await HazirAsync();
 
-        var yaz = () => TestSunucusu.CalistirAsync(ayse.Puantaj.Izin.Firma.DatabaseName, sql);
+        var yaz = () => TestSunucusu.CalistirAsync(
+            ayse.Puantaj.Izin.Firma.DatabaseName,
+            "INSERT INTO PayRules (TenantId, EffectiveFrom, [Values], CreatedAtUtc, CreatedByUserId) VALUES (1, '2026-11-02', N'{}', SYSUTCDATETIME(), N'd')");
 
-        (await yaz.Should().ThrowAsync<Exception>()).WithMessage($"*{kisit}*");
+        (await yaz.Should().ThrowAsync<Exception>()).WithMessage("*CK_PayRules_Month*");
     }
 
-    private static IEnumerable<(PayItem, decimal?, decimal, PayRateSource, decimal?)> Satirlar(EmployeePayDto hesap) =>
+    private static IEnumerable<(PayItem, decimal?, decimal, PayRateSource, decimal?)> Satirlar(PeriodPayDto hesap) =>
         hesap.Lines.Select(s => (s.Rate.Item, s.Quantity, s.Rate.Value, s.Rate.Source, s.Amount));
 
     private static Task<HttpResponseMessage>[] Yinele(int kez, Func<Task<HttpResponseMessage>> istek) =>

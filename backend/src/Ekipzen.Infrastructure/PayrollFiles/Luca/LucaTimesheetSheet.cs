@@ -9,7 +9,6 @@ namespace Ekipzen.Infrastructure.PayrollFiles.Luca;
 internal static class LucaTimesheetSheet
 {
     private const int DayColumns = 31;
-    private const int FullMonth = 30;
     private const decimal MinutesInHour = 60m;
 
     private static readonly string[] DayNames = ["Pz", "Pt", "Sa", "Ça", "Pe", "Cu", "Ct"];
@@ -67,7 +66,7 @@ internal static class LucaTimesheetSheet
             ("Hafta tatili ve resmî tatil çalışması tek sütunda toplandı; oranları farklıysa programda ayırın.",
                 totals is { RestDayWorkDays: > 0, HolidayWorkDays: > 0 }),
             ("Eksik gün nedeninin kodu yazılamadı, programda seçin.", MissingReasonCodes.IsUnknown(totals)),
-            ("Kısmi süreli çalışıyor; prim gününü programda kontrol edin.", totals.PremiumDays is null),
+            ("Kısmi süreli çalışanın prim günü hesaplanmaz; boş gider, programda girin.", totals.PremiumDays is null),
         ];
         return new FileRowCheck(
             row.Card.NationalId is null ? ["TC kimlik no"] : [], [.. notes.Where(n => n.Applies).Select(n => n.Note)]);
@@ -114,7 +113,7 @@ internal static class LucaTimesheetSheet
             OutputCell.Of(ShortDate(row.Card.TerminationDate)),
             .. codes.Select(code => OutputCell.Of(code)),
             OutputCell.Of(sums.Worked),
-            OutputCell.Of(totals.PremiumDays ?? sums.Premium),
+            OutputCell.Of(totals.PremiumDays),
             OutputCell.Of(sums.Leave),
             OutputCell.Of(sums.All),
             OutputCell.Of(sums.Missing),
@@ -142,11 +141,9 @@ internal static class LucaTimesheetSheet
     private static IEnumerable<OutputCell> Blanks(int count) => Enumerable.Repeat(OutputCell.Header(string.Empty), count);
 
     /// <summary>Gün harflerinin toplamları, şablonun kendi formülleriyle: yıllık izin (S) "İzin" sütununda sayılmaz.</summary>
+    /// <remarks>Prim günü buradan bulunmaz, kapanan aydan gelir: şablonun formülü tam çalışılan şubatı 28 sayar.</remarks>
     private sealed record DaySums(decimal Worked, decimal Leave, decimal All, decimal Missing)
     {
-        /// <remarks>Şablon yalnız 31 günlük tam ayı 30 sayar; şubat burada 28 kalırdı. Kapanan ayın kendi sayısı varsa o yazılır.</remarks>
-        public decimal Premium => Missing == 0 && All > FullMonth ? FullMonth : All - Missing;
-
         public static DaySums Of(IReadOnlyList<string> codes)
         {
             return new(Count("N") + (Count("K") / 2m), Count("İ"), codes.Count - Count("-"), Count("E") + Count("R"));

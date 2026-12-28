@@ -118,6 +118,7 @@ yanıttan karar vermeyin: `appliedMigrations` yalnız o istekte uygulananları g
 
 - **Müşavir:** firmanın yazılı onayını veren kişi ve onay tarihi zorunludur, eksikse erişim açılmaz.
 - **Davet yenileme:** aynı istek yeniden gönderilir; ikinci erişim açılmaz.
+- **Ad:** istekteki ad kişinin hesabına yazılır; yanlışsa aynı istek doğru adla yinelenir.
 - **Yanlış açılan erişim:** kapatılır, doğrusu açılır. Açık bir erişimin rolü ya da onayı değiştirilmez.
 - **Kapatma:** kişinin sonraki isteği 404 alır. Kayıt silinmez. Müşavirin kapatılan erişimi aynı onayla
   yeniden açılmaz; onay veren kişi ya da tarih yeni olmalı.
@@ -230,12 +231,17 @@ başka bir kayıt olduğunu söyler.
 | `GET /personel/{personelId}/belgeler` | Personelin belgeleri; geri çekilenlerde `withdrawal` dolu, şifresi çözülemeyende `unreadable` doğru |
 | `POST /personel/{personelId}/belgeler` | Yükler (`multipart/form-data`): `requestId`, `type`, `expiresOn`, `description`, `file` |
 | `PUT /personel/{personelId}/belgeler/{belgeId}` | Türü, son tarihi ve açıklamayı düzeltir; `version` okunan belgedekidir |
-| `POST /personel/{personelId}/belgeler/{belgeId}/geri-cek` | `reason` ile geri çeker. Belge açılamaz, kaydı ve dosyası kalır; silme yoktur |
+| `POST /personel/{personelId}/belgeler/{belgeId}/geri-cek` | `reason` ile geri çeker. Belge hiçbir adresten açılamaz, kaydı ve dosyası kalır; silme yoktur |
 | `GET /personel/{personelId}/belgeler/{belgeId}/dosya` | Dosyayı ek olarak indirir |
+| `GET /belge-erisimleri` | Belgeleri kimin ne zaman açtığı, en yenisi önce; sayfalı, `employeeId` süzgeciyle. Yalnız firma yetkilisi okur, müşavir 403 alır |
 
 PDF, JPG, PNG ve Word (`.docx`) alınır, en çok 10 MB. Türler `DocumentCatalog` içindedir; tür eklemek bir satırdır,
 migration istemez. Dosyalar `Documents:Path` altında firma numarasıyla ayrılmış klasörlerde, hepsi şifreli durur.
 Dosya kayıttan önce yazılır: arada bağlantı koparsa geriye kaydı olmayan şifreli bir dosya kalabilir, belge eksik kalmaz.
+
+Bir belgenin dosyası verilmeden önce `DocumentOpenings` tablosuna kimin aldığı yazılır; yazılamazsa dosya verilmez. Çalışanın
+kendi belgesini açması da yazılır. Satır "dosya bu kişiye verildi" demektir: yarıda kalan indirme de bir satırdır. Tablodaki
+`UPDATE` ve `DELETE` komutlarını veritabanındaki tetikleyici reddeder; uygulamada bunları gönderen bir kod da yoktur.
 
 TC, IBAN, belgeler ve belge adları şifrelidir ve aşağıdaki Data Protection anahtarlarıyla açılır.
 TC özetinin anahtarı `NationalIdKeys` tablosundaki tek satırdır. Silinirse TC'li işler 500 döner ve yenisi
@@ -248,10 +254,13 @@ Müşavir ya da firma yetkilisi indirir (`/app/f/{firmaId}/dosyalar`), çalışa
 | İstek (`/api/firmalar/{firmaId}/dosyalar` altında) | Yaptığı |
 |---|---|
 | `GET /bicimler` | Dosya biçimleri: programdan bağımsız Genel Excel ve program çevirileri |
-| `GET /personel?format=&year=&month=` | O ay çalışanlar; `startsInMonth` o ay işe gireni, `missing` biçimin istediği boş alanları söyler |
+| `GET /personel?format=&year=&month=` | O ay çalışanlar; `preselected` o ay işe gireni, `missing` biçimin istediği boş alanları söyler |
 | `POST /personel` | Seçilen kişilerin (`people`) dosyasını indirir. Birinin eksiği varsa 409, dosya üretilmez |
+| `GET /puantaj?format=&year=&month=` | Kapanmış ayın dönemleri ve kapanışın numarası (`closingId`); ay kapalı değilse ikisi de boş |
+| `POST /puantaj` | Kapanmış ayın dosyası (`closingId`, `people`). Ay kapalı değilse ya da arada yeniden kapatıldıysa 409 |
 | `GET /indirmeler` | Kimin hangi ayın dosyasını ne zaman indirdiği; yalnız firma yetkilisi |
 
+Puantaj dosyası yalnız kapanışta donmuş aydan çıkar; ad ve TC karttan gelir. Ay içinde çıkıp yeniden giren kişi iki satırdır.
 Dosya sunucuda saklanmaz. Yeni bir program, `Infrastructure/PayrollFiles` altında kendi klasöründe `IPayrollFileFormat`
 uygulayan bir sınıftır; uygulama onu kendisi bulur.
 

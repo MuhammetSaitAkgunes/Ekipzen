@@ -34,7 +34,7 @@ public sealed class AccessManager(
         }
 
         // Davet, erişimden önce: e-posta gitmezse erişim açılmaz ve istek tekrarlanabilir.
-        var invitation = await invitations.InviteAsync(request.Name, request.Email, tenant.Name, cancellationToken);
+        var invitation = await invitations.InviteByOperatorAsync(request.Name, request.Email, tenant.Name, cancellationToken);
         if (open is null)
         {
             await OpenAsync(Create(request, invitation.UserId), cancellationToken);

@@ -6,7 +6,7 @@ using MediatR;
 namespace Ekipzen.Application.Features.Pay;
 
 /// <param name="EmployeeId">Boşsa firmanın kuralı yazılır.</param>
-/// <param name="EffectiveFrom">Ayın ilk günü. Bu ayda kural varsa düzeltilir, yoksa eklenir.</param>
+/// <param name="EffectiveFrom">Ayın ilk günü, kişide yeniden işe giriş günü de olabilir. O günde kural varsa düzeltilir, yoksa eklenir.</param>
 /// <param name="Version">Düzeltilen kuralın okunduğu andaki sürümü; yeni kuralda boş.</param>
 /// <param name="Values">Yalnız farklı olan kalemler. Boş liste, o aydan itibaren bir üstteki değerlere döner.</param>
 public sealed record SavePayRuleCommand(
@@ -21,7 +21,9 @@ public sealed class SavePayRuleCommandValidator : AbstractValidator<SavePayRuleC
 
     public SavePayRuleCommandValidator(TimeProvider clock)
     {
-        RuleFor(x => x.EffectiveFrom).MustBePayMonth(clock);
+        // Kişinin kuralı yeniden işe giriş gününden de başlayabilir; onu çalışma dönemlerini okuyan kayıt işlemi denetler.
+        When(x => x.EmployeeId is null, () => RuleFor(x => x.EffectiveFrom).MustBePayMonth(clock))
+            .Otherwise(() => RuleFor(x => x.EffectiveFrom).MustBeInPayRange(clock));
         RuleFor(x => x.Values)
             .Cascade(CascadeMode.Stop)
             .NotNull()

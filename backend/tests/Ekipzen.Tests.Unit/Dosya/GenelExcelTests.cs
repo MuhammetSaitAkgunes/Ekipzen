@@ -1,4 +1,6 @@
 using Ekipzen.Application.Features.PayrollFiles;
+using Ekipzen.Domain.Payroll;
+using Ekipzen.Domain.Payroll.WorkPay;
 using Ekipzen.Domain.Timesheets;
 using Ekipzen.Infrastructure.PayrollFiles.General;
 using FluentAssertions;
@@ -33,7 +35,9 @@ public sealed class GenelExcelTests
             ["E-posta"] = "ayse@ornek.test", ["Adres"] = "Deneme Mah. 1. Sok. No: 2, İzmit",
         });
         Satir(sayfa, 3).Values.Count(deger => deger is not null).Should().Be(3, "eksik bilgi boş görünür, uydurulmaz");
-        Genel.Check(bos).Missing.Should().BeEmpty("genel Excel hiçbir alanı zorunlu tutmaz");
+        Genel.Check(bos).Should().BeEquivalentTo(
+            new FileRowCheck([], ["TC kimlik no girilmemiş, boş gider.", "Ücret girilmemiş, boş gider.", "Sigorta durumu girilmemiş, boş gider."]),
+            "genel Excel hiçbir alanı zorunlu tutmaz ama boş gideni söyler");
     }
 
     /// <summary>Kabul ölçütü: başka program kullanan müşavir girişi buradan yapabilir; toplamlar ve günler ayrı sayfadadır.</summary>
@@ -49,7 +53,7 @@ public sealed class GenelExcelTests
 
         var sayfalar = OkunanSayfa.Oku(Genel.Write(new TimesheetFileData(FirmaAdi, Kasim, [satir])));
 
-        sayfalar.Select(s => s.Ad).Should().Equal("Ay toplamları", "Günler", "Açıklama");
+        sayfalar.Select(s => s.Ad).Should().Equal("Ay toplamları", "Günler", "Ek kazançlar", "Açıklama");
         Satir(sayfalar[0], 2).Should().Contain(new Dictionary<string, object?>
         {
             ["Ad"] = "Ayşe", ["TC kimlik no"] = "11111111110", ["İşe giriş"] = new DateTime(2025, 1, 6), ["Son çalışma günü"] = null,
@@ -63,7 +67,35 @@ public sealed class GenelExcelTests
         sayfalar[1].Satirlar[1][5..8].Should().Equal("1 Paz", "2 Pzt", "3 Sal");
         sayfalar[1].Satirlar[2][5..16].Should().Equal("HT", "Ç", "Yİ", "Ç", "Ç", "Ç", "BG", "HT", "EG", "EG", "Ç");
         sayfalar[1].Satirlar[2].Should().HaveCount(35);
-        sayfalar[2].Satirlar.Select(s => s[0]).Should().Contain(["Ç", "YT", "RT", "HT", "BG", "Yİ", "Üİ", "EG", "-"]);
+        sayfalar[3].Satirlar.Select(s => s[0]).Should().Contain(["Ç", "YT", "RT", "HT", "BG", "Yİ", "Üİ", "EG", "-"]);
+    }
+
+    /// <summary>Firmanın kendi oranı ve tutarı; bulunamayan sayı boş kalır, nedeni indirmeden önce söylenir.</summary>
+    [Fact]
+    public void EkKazancSayfasi_UygulananOraniVeTutariYazar_BulunamayaniBosBirakir()
+    {
+        var satir = PuantajSatiri(Kasim, toplam: t => t with { PremiumDays = null }) with
+        {
+            ExtraPay =
+            [
+                new(new(PayItem.Overtime, 2m, PayRateSource.Company), 2.5m, 784.44m),
+                new(new(PayItem.HolidayWork, 1m, PayRateSource.Law), 0.5m, null),
+                new(new(PayItem.DailyMeal, 240m, PayRateSource.Employee), 20m, 4_800m),
+            ],
+        };
+
+        var sayfalar = OkunanSayfa.Oku(Genel.Write(new TimesheetFileData(FirmaAdi, Kasim, [satir])));
+
+        sayfalar[2].Satirlar[1][5..].Should().Equal(
+            "Kalem", "Miktar", "Birim", "Uygulanan oran ya da tutar", "Neyin katı", "Kaynağı", "Tutar");
+        sayfalar[2].Satirlar[2][..12].Should().Equal(
+            "Ayşe", "Yılmaz", "11111111110", new DateTime(2025, 1, 6), null, "Fazla çalışma", 2.5, "saat", 2d, "Saat ücreti", "Firma kuralı", 784.44);
+        sayfalar[2].Satirlar[3][5..].Should().Equal("Resmî tatilde çalışma", 0.5, "gün", 1d, "Günlük ücret", "Yasal değer", null);
+        sayfalar[2].Satirlar[4][5..].Should().Equal("Yemek (KDV hariç)", 20d, "gün", 240d, null, "Kişi kuralı", 4_800d);
+        Satir(sayfalar[0], 2)["Prim günü"].Should().BeNull();
+        Genel.Check(satir).Notes.Should().Equal(
+            "Kısmi süreli çalışanın prim günü hesaplanmaz, boş gider.",
+            "Ek kazancın tutarı hesaplanamadı; miktarı ve oranı yazılır, tutarı boş gider.");
     }
 
     /// <summary>Satırlar günlüğe düşse de kişinin bilgisi düşmez.</summary>

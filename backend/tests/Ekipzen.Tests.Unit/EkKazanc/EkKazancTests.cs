@@ -1,4 +1,5 @@
 using Ekipzen.Application.Features.Pay;
+using Ekipzen.Domain.Leave;
 using Ekipzen.Domain.Payroll;
 using Ekipzen.Domain.Payroll.WorkPay;
 using Ekipzen.Domain.Timesheets;
@@ -55,7 +56,7 @@ public sealed class EkKazancTests
         var hesap = ExtraPay.Calculate(BosAy, Oranlar(Kural(Kasim, Kisi, (PayItem.DailyMeal, 0m))), null);
 
         hesap.Lines.Should().BeEmpty("sıfır, kişiye yemek ödenmediği demektir");
-        (hesap.Total, hesap.UsesHourlyWage).Should().Be((0m, false));
+        (hesap.Total, ExtraPay.UsesHourlyWage(hesap.Lines)).Should().Be((0m, false));
         hesap.Notices.Should().BeEmpty("ücret gerekmeyen ayda eksikliği söylenmez");
     }
 
@@ -131,8 +132,9 @@ public sealed class EkKazancTests
     [Fact]
     public void KisininKuraliDonemOncesindeKaldiysa_Soylenir()
     {
+        EmploymentPeriod[] donemler = [new(new(2024, 1, 15), new(2026, 10, 30), 0, 0), new(new(2026, 11, 2), null, 0, 0)];
         PayNotice[] Uyarilar(params PayRule[] kurallar) =>
-            [.. ExtraPay.Calculate(BosAy, PayRates.Of(kurallar, Kisi, Kasim, Kasim), Ucret).Notices];
+            [.. ExtraPay.Calculate(BosAy, Oranlar(Kasim, donemler, kurallar), Ucret).Notices];
         var eski = Kural(Kasim.AddMonths(-1), Kisi, (PayItem.Overtime, 2m));
 
         Uyarilar(eski).Should().Equal(PayNotice.EmployeeRuleLapsed);
@@ -206,7 +208,7 @@ public sealed class EkKazancTests
         object[] kayitlar =
         [
             Ucret, hesap.Lines[0], new WageDto(Kasim, [1], true, 45_000m, WageBasis.Gross),
-            new EmployeePayDto(Ucret, null, hesap.Lines, hesap.Total, []),
+            new PeriodPayDto(Kasim, null, Ucret, null, hesap.Lines, hesap.Total, []),
             new SaveWageCommand(Kisi, Kasim, null, 45_000m, WageBasis.Gross),
         ];
 

@@ -41,7 +41,14 @@ public enum SpreadsheetKind
 public sealed record FileRowCheck(IReadOnlyList<string> Missing, IReadOnlyList<string> Notes);
 
 /// <summary>Bir personelin bir çalışma dönemi; aynı ay çıkıp yeniden giren kişi iki satırdır.</summary>
-public sealed record EmployeeFileRow
+public interface IPayrollFileRow
+{
+    int EmployeeId { get; }
+
+    EmployeeCard Card { get; }
+}
+
+public sealed record EmployeeFileRow : IPayrollFileRow
 {
     public required int EmployeeId { get; init; }
 
@@ -63,7 +70,7 @@ public sealed record EmployeeFileData(string CompanyName, TimesheetMonth Month, 
 }
 
 /// <summary>Bir çalışma döneminin kapanmış aydaki puantajı.</summary>
-public sealed record TimesheetFileRow
+public sealed record TimesheetFileRow : IPayrollFileRow
 {
     public required int EmployeeId { get; init; }
 
@@ -73,7 +80,11 @@ public sealed record TimesheetFileRow
     /// <summary>Ayın her günü; dönemin dışında kalanlar <see cref="TimesheetDayKind.OutsideEmployment"/>.</summary>
     public required IReadOnlyList<TimesheetDay> Days { get; init; }
 
+    /// <summary>Kapanışta güvenle bulunamayan sayı boştur; dosyaya da boş yazılır, yerine sayı konmaz.</summary>
     public required TimesheetTotals Totals { get; init; }
+
+    /// <summary>Fazla çalışma, tatil çalışması ve yemek: firmanın uyguladığı oranla.</summary>
+    public required IReadOnlyList<PayLine> ExtraPay { get; init; }
 
     public WageTerms? Wage { get; init; }
 

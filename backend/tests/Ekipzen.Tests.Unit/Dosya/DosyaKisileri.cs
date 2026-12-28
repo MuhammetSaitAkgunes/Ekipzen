@@ -52,7 +52,7 @@ internal static class DosyaKisileri
         var toplamlar = Topla(hepsi, ay);
         return new TimesheetFileRow
         {
-            EmployeeId = 1, Card = kisi, Days = hepsi, Totals = toplam?.Invoke(toplamlar) ?? toplamlar,
+            EmployeeId = 1, Card = kisi, Days = hepsi, Totals = toplam?.Invoke(toplamlar) ?? toplamlar, ExtraPay = [],
             Wage = new WageTerms(35_300m, WageBasis.Net), Status = Olagan,
         };
     }

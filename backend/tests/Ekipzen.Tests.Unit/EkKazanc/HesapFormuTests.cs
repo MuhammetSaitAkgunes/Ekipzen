@@ -56,7 +56,8 @@ public sealed class HesapFormuTests
         var tarih = new DateOnly(yil, ay, gun);
 
         Hatalar(new(null, tarih, null, [])).Should().HaveCount(gecer ? 0 : 1);
-        UcretHatalari(new(Kisi, tarih, null, 45_000m, WageBasis.Net)).Should().HaveCount(gecer ? 0 : 1);
+        UcretHatalari(new(Kisi, tarih, null, 45_000m, WageBasis.Net)).Should().HaveCount(
+            gecer || gun != 1 ? 0 : 1, "işe dönenin ücreti ay ortasında başlayabilir; hangi gün olduğuna dönemlerine bakılarak karar verilir");
     }
 
     [Fact]

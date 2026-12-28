@@ -25,8 +25,8 @@ public sealed class PayrollFilesController(ISender sender, PayrollFileFormats fo
 
     /// <summary>Personel dosyasına girebilecekler ve kimde neyin eksik olduğu.</summary>
     [HttpGet("personel")]
-    [ProducesResponseType<IReadOnlyList<EmployeeFilePersonDto>>(StatusCodes.Status200OK)]
-    public Task<IReadOnlyList<EmployeeFilePersonDto>> PreviewEmployees(
+    [ProducesResponseType<IReadOnlyList<PayrollFilePersonDto>>(StatusCodes.Status200OK)]
+    public Task<IReadOnlyList<PayrollFilePersonDto>> PreviewEmployees(
         [FromQuery] PreviewEmployeeFileQuery query, CancellationToken cancellationToken) => sender.Send(query, cancellationToken);
 
     /// <summary>Personel dosyası.</summary>
@@ -35,6 +35,23 @@ public sealed class PayrollFilesController(ISender sender, PayrollFileFormats fo
     [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> DownloadEmployees(DownloadEmployeeFileCommand command, CancellationToken cancellationToken)
+    {
+        var file = await sender.Send(command, cancellationToken);
+        return this.Attachment(file.Content, file.FileName, file.ContentType);
+    }
+
+    /// <summary>Ay kapalı mı, puantaj dosyasına kimler girebilir ve kimde ne eksik.</summary>
+    [HttpGet("puantaj")]
+    [ProducesResponseType<TimesheetFilePreviewDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public Task<TimesheetFilePreviewDto> PreviewTimesheet(
+        [FromQuery] PreviewTimesheetFileQuery query, CancellationToken cancellationToken) => sender.Send(query, cancellationToken);
+
+    /// <summary>Kapanmış ayın puantaj dosyası; ay kapalı değilse 409.</summary>
+    [HttpPost("puantaj")]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> DownloadTimesheet(DownloadTimesheetFileCommand command, CancellationToken cancellationToken)
     {
         var file = await sender.Send(command, cancellationToken);
         return this.Attachment(file.Content, file.FileName, file.ContentType);

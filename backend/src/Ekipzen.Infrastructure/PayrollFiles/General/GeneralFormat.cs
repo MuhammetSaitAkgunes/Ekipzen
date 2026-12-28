@@ -1,5 +1,7 @@
 using Ekipzen.Application.Common;
+using Ekipzen.Application.Features.Pay;
 using Ekipzen.Application.Features.PayrollFiles;
+using Ekipzen.Application.Features.Personnel;
 using Ekipzen.Domain.Common;
 using Ekipzen.Domain.Payroll.WorkPay;
 using Ekipzen.Domain.Personnel;
@@ -65,6 +67,18 @@ public sealed class GeneralFormat : IPayrollFileFormat
         .. StatusColumns<TimesheetFileRow>(r => r.Status),
     ];
 
+    private static readonly Column<ExtraPayRow>[] ExtraPayColumns =
+    [
+        .. PersonColumns.Select(c => new Column<ExtraPayRow>(c.Title, c.Width, r => c.Value(r.Person))),
+        new("Kalem", 26, r => OutputCell.Of(GeneralWords.Of(r.Line.Rate.Item).Name)),
+        new("Miktar", 10, r => OutputCell.Of(r.Line.Quantity)),
+        new("Birim", 8, r => OutputCell.Of(GeneralWords.Of(r.Line.Rate.Item).Unit)),
+        new("Uygulanan oran ya da tutar", 27, r => OutputCell.Of(r.Line.Rate.Value)),
+        new("Neyin katı", 16, r => OutputCell.Of(GeneralWords.Of(r.Line.Rate.Item).Base)),
+        new("Kaynağı", 14, r => OutputCell.Of(GeneralWords.Of(r.Line.Rate.Source))),
+        new("Tutar", 13, r => OutputCell.Amount(r.Line.Amount)),
+    ];
+
     private static readonly Dictionary<TimesheetDayKind, string> Marks =
         GeneralWords.Days.ToDictionary(day => day.Kind, day => day.Mark);
 
@@ -83,9 +97,19 @@ public sealed class GeneralFormat : IPayrollFileFormat
         new("Son çalışma günü", 16, r => OutputCell.Of(r.Card.TerminationDate)),
     ];
 
-    public FileRowCheck Check(EmployeeFileRow row) => new([], []);
+    public FileRowCheck Check(EmployeeFileRow row) => new([], [.. BlankNotes(row.Card, row.Wage, row.Status)]);
 
-    public FileRowCheck Check(TimesheetFileRow row) => new([], []);
+    public FileRowCheck Check(TimesheetFileRow row)
+    {
+        (string Note, bool Applies)[] notes =
+        [
+            ("Kısmi süreli çalışanın prim günü hesaplanmaz, boş gider.", row.Totals.PremiumDays is null),
+            ("SGK eksik gün kodu bilinmiyor, boş gider; nedeni adıyla yazılır.", MissingReasonCodes.IsUnknown(row.Totals)),
+            ("Ek kazancın tutarı hesaplanamadı; miktarı ve oranı yazılır, tutarı boş gider.",
+                row.ExtraPay.Any(line => line.Amount is null)),
+        ];
+        return new([], [.. BlankNotes(row.Card, row.Wage, row.Status), .. notes.Where(n => n.Applies).Select(n => n.Note)]);
+    }
 
     public byte[] Write(EmployeeFileData data) =>
         XlsxWriter.Write(Table("Personel", data.CompanyName, data.Month, EmployeeColumns, data.Rows));
@@ -101,6 +125,8 @@ public sealed class GeneralFormat : IPayrollFileFormat
         return XlsxWriter.Write(
             Table("Ay toplamları", data.CompanyName, data.Month, TotalColumns, data.Rows),
             Table("Günler", data.CompanyName, data.Month, days, data.Rows),
+            Table("Ek kazançlar", data.CompanyName, data.Month, ExtraPayColumns,
+                [.. data.Rows.SelectMany(row => row.ExtraPay.Select(line => new ExtraPayRow(row, line)))]),
             Legend());
     }
 
@@ -124,6 +150,7 @@ public sealed class GeneralFormat : IPayrollFileFormat
         [],
         [OutputCell.Of("Prim günü"), OutputCell.Of("SGK'ya bildirilecek gün. Kısmi süreli çalışanda hesaplanmaz, boş gelir.")],
         [OutputCell.Of("SGK eksik gün kodu"), OutputCell.Of("Birden çok neden varsa 12. \"Diğer\" nedeninin kodu kaynaklarda farklı olduğu için boş bırakılır.")],
+        [OutputCell.Of("Ek kazançlar"), OutputCell.Of("Firmanın uyguladığı oranla, aylık ücrete eklenen tutar. Yemek dışında net/brüt, kişinin ücretininkiyle aynıdır.")],
         [OutputCell.Of("Ücret"), OutputCell.Of("Ay için kararlaştırılan ücret. Fazla çalışma, tatil çalışması ve kesintiler içinde değildir.")],
     ])
     {
@@ -131,13 +158,20 @@ public sealed class GeneralFormat : IPayrollFileFormat
         FrozenRows = 1,
     };
 
+    private static IEnumerable<string> BlankNotes(EmployeeCard card, WageTerms? wage, PayrollStatusValues? status)
+    {
+        (string Field, bool IsBlank)[] fields =
+            [("TC kimlik no", card.NationalId is null), ("Ücret", wage is null), ("Sigorta durumu", status is null)];
+        return fields.Where(f => f.IsBlank).Select(f => $"{f.Field} girilmemiş, boş gider.");
+    }
+
     private static Column<T>[] WageColumns<T>(Func<T, WageTerms?> wageOf) =>
     [
         new("Aylık ücret", 13, r => OutputCell.Amount(wageOf(r)?.Amount)),
         new("Net/brüt", 10, r => OutputCell.Of(wageOf(r) is { } wage ? GeneralWords.Of(wage.Basis) : null)),
     ];
 
-    private static Column<T>[] StatusColumns<T>(Func<T, Application.Features.Pay.PayrollStatusValues?> statusOf) =>
+    private static Column<T>[] StatusColumns<T>(Func<T, PayrollStatusValues?> statusOf) =>
     [
         new("Sigorta durumu", 24, r => OutputCell.Of(statusOf(r)?.Insurance is { } insurance ? GeneralWords.Of(insurance) : null)),
         new("Teşvik kanun no", 40, r => OutputCell.Of(IncentiveOf(statusOf(r)?.Incentive))),
@@ -157,6 +191,8 @@ public sealed class GeneralFormat : IPayrollFileFormat
         ", ", totals.MissingByReason.Select(missing => $"{missing.Days} gün {missing.Reason?.Name ?? "nedeni okunamıyor"}"));
 
     private static OutputCell Hours(int minutes) => OutputCell.Of(minutes / MinutesInHour);
+
+    private sealed record ExtraPayRow(TimesheetFileRow Person, PayLine Line);
 
     private sealed record Column<T>(string Title, int Width, Func<T, OutputCell> Value);
 }

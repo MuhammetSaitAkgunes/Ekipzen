@@ -37,11 +37,18 @@ public sealed class DocumentFiles(
         }
     }
 
-    /// <summary>Dosya diskte yoksa <c>null</c>.</summary>
+    /// <summary>
+    /// Dosya diskte yoksa <c>null</c>. İçeriği dışarı verecek olan bunu değil <see cref="DocumentOpener"/>'ı kullanır;
+    /// kimin açtığını o yazar.
+    /// </summary>
     public async Task<byte[]?> ReadAsync(Guid id, CancellationToken cancellationToken) =>
         File.Exists(PathOf(id))
             ? Protector(id).Unprotect(await File.ReadAllBytesAsync(PathOf(id), cancellationToken))
             : null;
+
+    /// <summary>Yinelenen gönderimin aynı dosyayı taşıyıp taşımadığı; içerik dışarı çıkmaz.</summary>
+    public async Task<bool> MatchesAsync(Guid id, byte[] content, CancellationToken cancellationToken) =>
+        (await ReadAsync(id, cancellationToken)).AsSpan().SequenceEqual(content);
 
     public void Delete(Guid id) => File.Delete(PathOf(id));
 

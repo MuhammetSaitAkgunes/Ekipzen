@@ -11,6 +11,7 @@ import { MyLeavesPage } from "./ben/MyLeavesPage";
 import { PayrollFilesPage } from "./dosyalar/PayrollFilesPage";
 import { AllGapsPage } from "./eksikler/AllGapsPage";
 import { CompanyGapsPage } from "./eksikler/CompanyGapsPage";
+import { DocumentOpeningsPage } from "./erisim/DocumentOpeningsPage";
 import { CompaniesPage } from "./firma/CompaniesPage";
 import { CompanyFrame } from "./firma/CompanyFrame";
 import { CompanyHome } from "./firma/CompanyHome";
@@ -74,6 +75,7 @@ export const routes: RouteObject[] = [
                   { index: true, element: <CompanyHome /> },
                   { path: "eksik-belgeler", element: <CompanyGapsPage /> },
                   { path: "gelen-belgeler", element: <SubmissionsPage /> },
+                  { path: "belge-erisimleri", element: <DocumentOpeningsPage /> },
                   { path: "izinler", element: <LeavesPage /> },
                   { path: "calisma-duzeni", element: <WorkPatternsPage /> },
                   { path: "hesap-kurallari", element: <PayRulesPage /> },

@@ -53,7 +53,7 @@ public sealed class GecerliOranTests
             Kural(new(2027, 1, 1), null),
         ];
 
-        PayRates.Of(kurallar, Kisi, DateOnly.ParseExact(ay, "yyyy-MM-dd"), DateOnly.MinValue).Find(PayItem.Overtime)
+        Oranlar(DateOnly.ParseExact(ay, "yyyy-MM-dd"), kurallar).Find(PayItem.Overtime)
             .Should().Be(new AppliedRate(PayItem.Overtime, deger, kaynak), "boş kural bir üstteki değere döndürür");
     }
 
@@ -92,15 +92,12 @@ public sealed class GecerliOranTests
     {
         EmploymentPeriod[] donemler = [new(new(2024, 1, 15), new(2025, 6, 30), 0, 0), new(new(2026, 11, 16), null, 1, 0)];
 
-        PayTerms.ContractStart(donemler, Kasim).Should().Be(Kasim);
-        PayTerms.ContractStart(donemler, new(2026, 10, 1)).Should().Be(DateOnly.MinValue);
-        PayTerms.ContractStart([donemler[0]], Kasim).Should().Be(DateOnly.MinValue, "hiç ayrılmamış kişide eski tarihli kayıt geçerlidir");
+        PayTerms.Current(donemler, Kasim).Should().Be(donemler[1]);
+        PayTerms.Current(donemler, new(2026, 10, 1)).Should().Be(donemler[0]);
 
-        PayRule[] kurallar = [Kural(new(2024, 2, 1), Kisi, (PayItem.Overtime, 3m))];
-        PayRates.Of(kurallar, Kisi, Kasim, PayTerms.ContractStart(donemler, Kasim)).Find(PayItem.Overtime)!.Source
-            .Should().Be(PayRateSource.Law);
-        PayRates.Of(kurallar, Kisi, new(2025, 5, 1), PayTerms.ContractStart(donemler, new(2025, 5, 1))).Find(PayItem.Overtime)!.Value
-            .Should().Be(3m);
+        var eskiKural = Kural(new(2024, 2, 1), Kisi, (PayItem.Overtime, 3m));
+        Oranlar(Kasim, donemler, eskiKural).Find(PayItem.Overtime)!.Source.Should().Be(PayRateSource.Law);
+        Oranlar(new(2025, 5, 1), donemler, eskiKural).Find(PayItem.Overtime)!.Value.Should().Be(3m);
     }
 
     /// <summary>10 Aralık'ta çıkıp 11'inde giren kişi: ayın iki dönemi ayrı ayrı okunur, biri ötekinin kaydını görmez.</summary>
@@ -125,6 +122,11 @@ public sealed class GecerliOranTests
         hepsi.InForce(donemler, yeni, new(2027, 1, 1)).Should().BeSameAs(donus);
         hepsi.InForce(donemler, yeni, new(2027, 2, 1)).Should().BeSameAs(subat);
         hepsi.InForce(donemler, eski, new(2026, 11, 1)).Should().BeSameAs(ocak);
+
+        PayRule[] kurallar = [Kural(new(2026, 1, 1), Kisi, (PayItem.Overtime, 3m)), Kural(new(2026, 12, 11), Kisi, (PayItem.Overtime, 2m))];
+        PayRates.OfEmployee(kurallar, Kisi, donemler, eski, ay).Find(PayItem.Overtime)!.Value.Should().Be(3m);
+        PayRates.OfEmployee(kurallar, Kisi, donemler, yeni, ay).Find(PayItem.Overtime)!.Value.Should().Be(2m);
+        PayRates.OfEmployee([kurallar[0]], Kisi, donemler, yeni, ay).HasLapsedRule.Should().BeTrue();
     }
 
     [Fact]

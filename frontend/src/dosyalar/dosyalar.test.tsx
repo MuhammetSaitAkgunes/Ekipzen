@@ -12,9 +12,11 @@ const ROOT = "/firmalar/12/dosyalar";
 const PEOPLE = `${ROOT}/personel?format=genel&year=2026&month=11`;
 
 const worker = (employeeId: number, firstName: string, extra: Partial<FilePerson> = {}): FilePerson => ({
-  employeeId, firstName, lastName: "Yılmaz", hireDate: "2026-11-02", terminationDate: null, startsInMonth: true, missing: [], notes: [], ...extra,
+  employeeId, firstName, lastName: "Yılmaz", hireDate: "2026-11-02", terminationDate: null, preselected: true, missing: [], notes: [], ...extra,
 });
-const old = { hireDate: "2025-01-06", startsInMonth: false };
+const TIMESHEET = `${ROOT}/puantaj?format=genel&year=2026&month=11`;
+const open11 = { closingId: null, closedAtUtc: null, people: [] };
+const old = { hireDate: "2025-01-06", preselected: false };
 const download: FileDownload = {
   id: 1, downloadedAtUtc: "2026-12-01T20:30:00Z", role: "Advisor", name: "Mehmet Kaya", email: "mehmet@ornek.test", kind: "Employees",
   format: "Örnek Program", month: "2026-11-01", rowCount: 2,
@@ -27,11 +29,12 @@ const serverWith = (handlers: Parameters<typeof fakeServer>[0], role = "CompanyA
     [`GET ${ROOT}/bicimler`]: { body: [{ code: "genel", name: "Genel Excel" }, { code: "ornek", name: "Örnek Program" }] },
     [`GET ${ROOT}/indirmeler?page=1`]: { body: { items: [], total: 0, page: 1, pageSize: 25 } },
     [`GET ${PEOPLE}`]: { body: [worker(5, "Ayşe"), worker(6, "Burak", old)] },
+    [`GET ${TIMESHEET}`]: { body: open11 },
     ...handlers,
   });
 
 const open = () => renderApp("/app/f/12/dosyalar?ay=2026-11");
-const button = (count: number) => screen.findByRole("button", { name: `Personel dosyasını indir (${count} kişi)` });
+const button = (count: number) => screen.findByRole("button", { name: `Personel dosyasını indir (${count} satır)` });
 
 beforeEach(() => {
   startSession(sessionOf(person("ayse")));
@@ -99,6 +102,8 @@ test("biçim ve ay değişince liste yeniden okunur", async () => {
   serverWith({
     [`GET ${ROOT}/personel?format=ornek&year=2026&month=11`]: { body: [worker(5, "Biçim")] },
     [`GET ${ROOT}/personel?format=ornek&year=2026&month=12`]: { body: [] },
+    [`GET ${ROOT}/puantaj?format=ornek&year=2026&month=11`]: { body: open11 },
+    [`GET ${ROOT}/puantaj?format=ornek&year=2026&month=12`]: { body: open11 },
   });
   const { user } = open();
 
@@ -122,6 +127,39 @@ test("arada değişen bilgide neden görünür ve liste tazelenir", async () => 
   expect(await screen.findByRole("alert")).toHaveTextContent("Listeyi yenileyip eksiklere yeniden bakın.");
   expect(screen.getByRole("checkbox", { name: "Ayşe Yılmaz" })).toBeDisabled();
   expect(saveFile).not.toHaveBeenCalled();
+});
+
+test("kapanmamış ayın puantaj dosyası yoktur, nedeni ve puantajın yolu görünür", async () => {
+  serverWith({});
+  open();
+
+  const section = within(await screen.findByRole("region", { name: "Puantaj dosyası" }));
+  expect(await section.findByText(/Kasım 2026 kapalı değil/)).toBeInTheDocument();
+  expect(section.getByRole("link", { name: "Puantajı aç" })).toHaveAttribute("href", "/app/f/12/puantaj?ay=2026-11");
+  expect(section.queryByRole("button")).not.toBeInTheDocument();
+});
+
+test("kapanan ayda herkes seçili gelir, dosya bakılan kapanıştan iner", async () => {
+  const server = serverWith({
+    [`GET ${TIMESHEET}`]: { body: { closingId: 7, closedAtUtc: "2026-12-01T09:00:00Z", people: [
+      worker(5, "Ayşe", { ...old, terminationDate: "2026-11-10" }), worker(5, "Ayşe", { hireDate: "2026-11-16", notes: ["Ücret girilmemiş, boş gider."] }),
+      worker(6, "Burak", { missing: ["TC kimlik no"] }),
+    ].map((row) => ({ ...row, preselected: true })) } },
+    [`POST ${ROOT}/puantaj`]: { body: new Blob(["dosya"]) },
+  });
+  const { user } = open();
+
+  const section = within(await screen.findByRole("region", { name: "Puantaj dosyası" }));
+  expect(await section.findByText(/1 Aralık 2026 12:00 tarihinde kapatılan/)).toBeInTheDocument();
+  expect(section.getByText("Ücret girilmemiş, boş gider.")).toBeInTheDocument();
+  expect(section.getByRole("checkbox", { name: "Burak Yılmaz" })).toBeDisabled();
+  await user.click(section.getByRole("button", { name: "Puantaj dosyasını indir (2 satır)" }));
+
+  await waitFor(() => expect(saveFile).toHaveBeenCalledOnce());
+  expect(server.sent(`POST ${ROOT}/puantaj`)[0]!.body).toEqual({
+    format: "genel", year: 2026, month: 11, closingId: 7,
+    people: [{ employeeId: 5, hireDate: "2025-01-06" }, { employeeId: 5, hireDate: "2026-11-16" }],
+  });
 });
 
 test("müşavir dosyayı indirir ama indirme kaydını görmez", async () => {

@@ -32,6 +32,11 @@ public enum TimesheetIssueKind
     /// <summary>Hafta tatili ya da resmî tatil çalışması yazılan gün artık öyle bir gün değil.</summary>
     WorkDoesNotFitDay,
 
+    /// <summary>
+    /// Kişi ay içinde çıkıp yeniden girmiş; ayın tamamına yazılan yemek gününün hangi döneme ait olduğu bilinmez.
+    /// </summary>
+    MealDaysInTwoPeriods,
+
     /// <summary>Kısmi süreli çalışanın prim günü saatinden bulunur, burada hesaplanmaz.</summary>
     PartTimePremiumDays,
 

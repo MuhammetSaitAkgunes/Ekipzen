@@ -87,7 +87,7 @@ public sealed class PersonelDosyasiTests(FirmaFiksturu fikstur) : IClassFixture<
 
         var kisiler = await KisilerAsync(yetkili, bicim);
 
-        kisiler.Select(k => (k.EmployeeId, k.StartsInMonth, k.Missing.Count)).Should().Equal((ayse, true, 0), (burak, false, 4));
+        kisiler.Select(k => (k.EmployeeId, k.Preselected, k.Missing.Count)).Should().Equal((ayse, true, 0), (burak, false, 4));
         (await IndirAsync(yetkili, bicim, (ayse, Tam.HireDate), (burak, new(2025, 1, 6)))).StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await IndirAsync(yetkili, bicim, (ayse, new(2026, 11, 3)))).StatusCode.Should().Be(HttpStatusCode.Conflict, "bu dönem artık yok");
         (await IndirAsync(yetkili, bicim)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
@@ -109,7 +109,7 @@ public sealed class PersonelDosyasiTests(FirmaFiksturu fikstur) : IClassFixture<
 
         var kisiler = await KisilerAsync(yetkili, bicim);
 
-        kisiler.Select(k => (k.EmployeeId, k.HireDate, k.TerminationDate, k.StartsInMonth)).Should().Equal(
+        kisiler.Select(k => (k.EmployeeId, k.HireDate, k.TerminationDate, k.Preselected)).Should().Equal(
             (ayse, new(2025, 1, 6), new DateOnly(2026, 11, 10), false), (ayse, new(2026, 11, 16), null, true));
         kisiler[0].Missing.Should().BeEmpty();
         kisiler[1].Missing.Should().Equal(["Ücret"], "biten dönemin ücreti yeni döneme taşınmaz");
@@ -240,8 +240,8 @@ public sealed class PersonelDosyasiTests(FirmaFiksturu fikstur) : IClassFixture<
 
     private static async Task<string> ZorunsuzBicimAsync(Kisi kisi) => (await BicimlerAsync(kisi)).Single(b => b.Code == "general").Code;
 
-    private static Task<List<EmployeeFilePersonDto>> KisilerAsync(Kisi kisi, string bicim) =>
-        kisi.OkuAsync<List<EmployeeFilePersonDto>>($"dosyalar/personel?format={bicim}&year=2026&month=11");
+    private static Task<List<PayrollFilePersonDto>> KisilerAsync(Kisi kisi, string bicim) =>
+        kisi.OkuAsync<List<PayrollFilePersonDto>>($"dosyalar/personel?format={bicim}&year=2026&month=11");
 
     private static Task<PagedResult<PayrollFileDownloadDto>> KayitlarAsync(Kisi kisi) =>
         kisi.OkuAsync<PagedResult<PayrollFileDownloadDto>>("dosyalar/indirmeler");

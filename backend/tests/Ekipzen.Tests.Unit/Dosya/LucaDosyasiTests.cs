@@ -168,7 +168,7 @@ public sealed class LucaDosyasiTests
         Luca.Check(satir).Notes.Should().HaveCount(numara is null ? 1 : 0, "yazılamayan kod söylenir");
     }
 
-    /// <summary>Şablonun kendi formülleri 30 ve 31 günlük ayda bizimle aynı prim gününü bulur; şubatta 28 bulurdu.</summary>
+    /// <summary>Prim günü kapanan aydan yazılır; şablonun kendi formülü tam çalışılan şubatta 28 bulurdu.</summary>
     [Theory]
     [InlineData(2026, 11, 0, 30, 30)]
     [InlineData(2026, 12, 0, 30, 31)]
@@ -207,8 +207,9 @@ public sealed class LucaDosyasiTests
         [
             "1,5 saat fazla süreli çalışma dosyada yer almaz, programda girin.",
             "Hafta tatili ve resmî tatil çalışması tek sütunda toplandı; oranları farklıysa programda ayırın.",
-            "Kısmi süreli çalışıyor; prim gününü programda kontrol edin.",
+            "Kısmi süreli çalışanın prim günü hesaplanmaz; boş gider, programda girin.",
         ]));
+        Kisi(Kasim, satir)[37].Should().BeNull("kapanışta bulunamayan sayı dosyada uydurulmaz");
         FluentActions.Invoking(() => Kisi(Kasim, PuantajSatiri(Kasim, gunler: new TimesheetDay(new(2026, 11, 3), TimesheetDayKind.Unknown))))
             .Should().Throw<InvalidOperationException>();
     }

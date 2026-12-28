@@ -17,14 +17,23 @@ public sealed record PayrollFileFormatDto(string Code, string Name);
 public sealed record EmploymentKey(int EmployeeId, DateOnly HireDate);
 
 /// <summary>Dosyaya girebilecek bir kişi ve eksikleri. Değerlerin kendisi (TC, ücret, neden) burada yoktur.</summary>
-/// <param name="StartsInMonth">Bu ay işe girdi; dosyada kendiliğinden seçilir.</param>
+/// <param name="Preselected">Kişi değiştirmezse dosyaya girer: personel dosyasında o ay işe girenler, puantajda herkes.</param>
 /// <param name="Missing">Biçimin zorunlu tuttuğu boş alanlar; doluysa kişi seçilemez.</param>
 /// <param name="Notes">Programda elle bakılması gerekenler.</param>
-public sealed record EmployeeFilePersonDto(
-    int EmployeeId, string FirstName, string LastName, DateOnly HireDate, DateOnly? TerminationDate, bool StartsInMonth,
+public sealed record PayrollFilePersonDto(
+    int EmployeeId, string FirstName, string LastName, DateOnly HireDate, DateOnly? TerminationDate, bool Preselected,
     IReadOnlyList<string> Missing, IReadOnlyList<string> Notes)
 {
-    public override string ToString() => $"{nameof(EmployeeFilePersonDto)} {EmployeeId}";
+    public override string ToString() => $"{nameof(PayrollFilePersonDto)} {EmployeeId}";
+}
+
+/// <param name="ClosingId">Listenin okunduğu kapanış; indirirken geri gelir. Ay kapalı değilse boş, kişi listesi de boştur.</param>
+public sealed record TimesheetFilePreviewDto(int? ClosingId, DateTime? ClosedAtUtc, IReadOnlyList<PayrollFilePersonDto> People);
+
+/// <summary>Kapanmış ayın dosya satırları, ada göre.</summary>
+public sealed record ClosedMonthRows(int ClosingId, DateTime ClosedAtUtc, IReadOnlyList<TimesheetFileRow> Rows)
+{
+    public override string ToString() => $"{nameof(ClosedMonthRows)} {ClosingId}";
 }
 
 /// <summary>Bir dosyanın bir kez indirilmesi.</summary>
@@ -40,6 +49,10 @@ public interface IPayrollFileReader
 {
     /// <summary>O ay en az bir gün çalışanların o aydaki dönemleri, ada göre. Ücret ve durum o ayın kayıtlarıdır.</summary>
     Task<IReadOnlyList<EmployeeFileRow>> EmployeesOfAsync(TimesheetMonth month, CancellationToken cancellationToken);
+
+    /// <summary>Kapanışta donmuş ay; canlı puantaj, ücret ve durum okunmaz. Yalnız ad ve kimlik karttan gelir.</summary>
+    /// <returns>Ay kapalı değilse <c>null</c>.</returns>
+    Task<ClosedMonthRows?> FindClosedMonthAsync(TimesheetMonth month, CancellationToken cancellationToken);
 }
 
 /// <summary>Kimin hangi ayın dosyasını ne zaman indirdiği. Kayıt değişmez ve silinmez.</summary>

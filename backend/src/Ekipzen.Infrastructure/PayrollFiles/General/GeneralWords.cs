@@ -27,6 +27,24 @@ internal static class GeneralWords
 
     public static string Of(WageBasis basis) => basis == WageBasis.Net ? "Net" : "Brüt";
 
+    /// <summary>Ek kazanç kalemi: adı, miktarının birimi ve oranın neyin katı olduğu. Yemekte oran değil günlük tutar yazar.</summary>
+    public static (string Name, string Unit, string? Base) Of(PayItem item) => item switch
+    {
+        PayItem.Overtime => ("Fazla çalışma", "saat", "Saat ücreti"),
+        PayItem.ExtraHours => ("Fazla süreli çalışma", "saat", "Saat ücreti"),
+        PayItem.RestDayWork => ("Hafta tatilinde çalışma", "gün", "Günlük ücret"),
+        PayItem.HolidayWork => ("Resmî tatilde çalışma", "gün", "Günlük ücret"),
+        PayItem.DailyMeal => ("Yemek (KDV hariç)", "gün", null),
+        _ => throw new ArgumentOutOfRangeException(nameof(item), item, "Ek kazanç kalemi değil."),
+    };
+
+    public static string Of(PayRateSource source) => source switch
+    {
+        PayRateSource.Law => "Yasal değer",
+        PayRateSource.Company => "Firma kuralı",
+        _ => "Kişi kuralı",
+    };
+
     public static string Of(ContractType type) => type == ContractType.Indefinite ? "Belirsiz süreli" : "Belirli süreli";
 
     public static string Of(bool answer) => answer ? "Evet" : "Hayır";

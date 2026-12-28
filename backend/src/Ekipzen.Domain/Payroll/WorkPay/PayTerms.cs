@@ -5,21 +5,16 @@ namespace Ekipzen.Domain.Payroll.WorkPay;
 /// <summary>Tarihli kayıtlardan bir ayda geçerli olanı bulur.</summary>
 public static class PayTerms
 {
-    /// <summary>
-    /// Kişinin o aydaki sözleşmesinin ilk ayı. Yeniden işe alınan yeni sözleşmeyle çalışır; eski dönemin ücreti yenisine
-    /// taşınsaydı yıllar önceki tutarla hesap yapılırdı. Hiç ayrılmamış kişide sınır yoktur.
-    /// </summary>
+    /// <summary>O ay süren, yoksa en son dönem. Ayda iki dönem varsa sonrakidir.</summary>
     /// <param name="periods">Kişinin bütün çalışma dönemleri, eskiden yeniye.</param>
     /// <param name="month">Ayın ilk günü.</param>
-    public static DateOnly ContractStart(IReadOnlyList<EmploymentPeriod> periods, DateOnly month)
-    {
-        var current = periods.LastOrDefault(period => period.Start < month.AddMonths(1));
-        return current is null || current == periods[0] ? DateOnly.MinValue : new(current.Start.Year, current.Start.Month, 1);
-    }
+    public static EmploymentPeriod Current(IReadOnlyList<EmploymentPeriod> periods, DateOnly month) =>
+        periods.LastOrDefault(period => period.Start < month.AddMonths(1)) ?? periods[0];
 
     /// <summary>
     /// Dönemin kayıtlarının başlayabildiği ilk gün. Olağanda giriş ayının başıdır. Kişi aynı ay içinde çıkıp girdiyse o ayın
-    /// başı eski dönemindir; yenininki eskisinin son gününden sonra başlar. İlk dönemde sınır yoktur.
+    /// başı eski dönemindir; yenininki eskisinin son gününden sonra başlar. İlk dönemde sınır yoktur. Eski dönemin kaydı yenisine
+    /// taşınmaz: yoksa yıllar önceki ücretle hesap yapılırdı.
     /// </summary>
     /// <param name="periods">Kişinin bütün çalışma dönemleri, eskiden yeniye.</param>
     /// <param name="period">Onlardan biri.</param>
@@ -52,7 +47,8 @@ public static class PayTerms
         return terms.Where(term => from <= term.EffectiveFrom && term.EffectiveFrom <= last).MaxBy(term => term.EffectiveFrom);
     }
 
-    public static T? InForce<T>(this IEnumerable<T> terms, DateOnly month, DateOnly contractStart)
+    /// <summary>Çalışma dönemine bağlı olmayan kayıtlardan ay başında geçerli olanı: firmanın kuralları.</summary>
+    public static T? InForce<T>(this IEnumerable<T> terms, DateOnly month)
         where T : class, IPayTerm =>
-        terms.Where(term => term.EffectiveFrom >= contractStart && term.EffectiveFrom <= month).MaxBy(term => term.EffectiveFrom);
+        terms.Where(term => term.EffectiveFrom <= month).MaxBy(term => term.EffectiveFrom);
 }
