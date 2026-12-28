@@ -161,12 +161,13 @@ public sealed class AyniAndaKapanisTests(FirmaFiksturu fikstur) : IClassFixture<
 
     private static async Task AyKilidiBekleyeniAsync(Kapanislar firma, string durum)
     {
+        using var sure = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         while (await TestSunucusu.OkuAsync<int>(firma.Veritabani, $"""
             SELECT COUNT(*) FROM sys.dm_tran_locks
             WHERE resource_type = 'APPLICATION' AND request_status = '{durum}' AND resource_database_id = DB_ID()
             """) == 0)
         {
-            await Task.Delay(20);
+            await Task.Delay(20, sure.Token);
         }
     }
 }

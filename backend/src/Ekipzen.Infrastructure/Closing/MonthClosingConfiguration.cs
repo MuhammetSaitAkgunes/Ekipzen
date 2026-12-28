@@ -23,6 +23,10 @@ internal sealed class MonthClosingConfiguration : IEntityTypeConfiguration<Month
             // Silmeyi ve yeniden açılmış kapanışın değişmesini durdurur. EF kendisi kurmaz, migration'daki SQL kurar.
             table.HasTrigger("TR_MonthClosings_Keep");
         });
+
+        // Veritabanı saatin UTC olduğunu tutmaz; işaretsiz dönen saat ekranda üç saat geri görünürdü.
+        closing.Property(c => c.ClosedAtUtc).HasConversion(time => time, time => DateTime.SpecifyKind(time, DateTimeKind.Utc));
+        closing.Property(c => c.ReopenedAtUtc).HasConversion(time => time, time => DateTime.SpecifyKind(time!.Value, DateTimeKind.Utc));
         closing.Property(c => c.ClosedByUserId).HasMaxLength(450);
         closing.Property(c => c.ClosedByName).HasMaxLength(128);
         closing.Property(c => c.ReopenedByUserId).HasMaxLength(450);
