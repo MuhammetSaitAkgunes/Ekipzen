@@ -34,7 +34,7 @@ public sealed class PayController(ISender sender, TimeProvider clock) : Controll
             .. from item in PayItemCatalog.Items
                let law = item.LawOn(today)
                select new PayItemDto(
-                   item.Item, item.Name, item.Unit, item.Limit, law?.Value,
+                   item.Item, item.Limit, law?.Value,
                    [.. (law?.Sources ?? []).Select(source => new PaySourceDto(source.Title, source.Url))]),
         ];
     }

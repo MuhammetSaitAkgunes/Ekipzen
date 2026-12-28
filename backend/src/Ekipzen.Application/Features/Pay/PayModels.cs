@@ -5,8 +5,7 @@ namespace Ekipzen.Application.Features.Pay;
 
 /// <param name="Law">Bu ay kanundaki değer; kanunda yoksa boş.</param>
 /// <param name="Sources">Değerin okunduğu metinler.</param>
-public sealed record PayItemDto(
-    PayItem Item, string Name, PayUnit Unit, LegalLimit Limit, decimal? Law, IReadOnlyList<PaySourceDto> Sources);
+public sealed record PayItemDto(PayItem Item, LegalLimit Limit, decimal? Law, IReadOnlyList<PaySourceDto> Sources);
 
 public sealed record PaySourceDto(string Title, string Url);
 
