@@ -1,6 +1,7 @@
 using Ekipzen.Application.Common.Exceptions;
 using Ekipzen.Domain.Payroll;
 using Ekipzen.Domain.Payroll.WorkPay;
+using FluentValidation;
 
 namespace Ekipzen.Application.Features.Pay;
 
@@ -8,11 +9,11 @@ namespace Ekipzen.Application.Features.Pay;
 /// <remarks>Personel bu firmada yoksa <see cref="NotFoundException"/>.</remarks>
 public interface IPayrollStatusStore
 {
-    /// <summary>En yenisi önce.</summary>
-    Task<IReadOnlyList<PayrollStatusDto>> ListAsync(int employeeId, CancellationToken cancellationToken);
+    Task<PayrollStatusesDto> ListAsync(int employeeId, CancellationToken cancellationToken);
 
     /// <summary>Aynı içerikle yeniden çağrılırsa yazmaz.</summary>
     /// <param name="version">Düzeltilen kaydın okunduğu andaki sürümü; yeni kayıtta boş.</param>
+    /// <exception cref="ValidationException">Yeni kayıt ne ay başından ne yeniden işe giriş gününden başlıyor.</exception>
     /// <exception cref="ConflictException">Bu ayda başka bir kayıt var ya da kayıt bu arada değişmiş.</exception>
     Task SaveAsync(
         int employeeId, DateOnly effectiveFrom, byte[]? version, PayrollStatusValues values, CancellationToken cancellationToken);
@@ -38,9 +39,20 @@ public sealed record PayrollStatusValues(
     public override string ToString() => nameof(PayrollStatusValues);
 }
 
-/// <param name="EffectiveFrom">Geçerli olduğu ilk ayın ilk günü; her ayda tek kayıt vardır.</param>
+/// <param name="Rehires">Kişinin yeniden işe alınışları, en yenisi önce. Kayıt her birinden sonra yeniden yazılır.</param>
+/// <param name="Statuses">En yenisi önce.</param>
+public sealed record PayrollStatusesDto(IReadOnlyList<RehireDto> Rehires, IReadOnlyList<PayrollStatusDto> Statuses);
+
+/// <param name="HiredOn">Yeniden işe giriş günü.</param>
+/// <param name="TermsFrom">
+/// Bu günden önce başlayan kayıt eski dönemindir. Ayın ilk günü değilse eski dönem aynı ay içinde bitmiştir ve yeni dönemin
+/// kaydı <paramref name="HiredOn"/> gününden başlar.
+/// </param>
+public sealed record RehireDto(DateOnly HiredOn, DateOnly TermsFrom);
+
+/// <param name="EffectiveFrom">Geçerli olduğu ilk gün: ayın ilk günü ya da yeniden işe giriş günü.</param>
 /// <param name="Version">Düzeltirken ve silerken geri gönderilir.</param>
-/// <param name="IsCurrent">Bu ay geçerli olan. Yeniden işe alınanda önceki dönemin kaydı geçerli değildir.</param>
+/// <param name="IsCurrent">Bu ay geçerli olan. Önceki dönemin kaydı yeni dönemde geçerli değildir.</param>
 /// <param name="Values">Kayıt bu firmanın anahtarlarıyla açılamadıysa boş.</param>
 public sealed record PayrollStatusDto(DateOnly EffectiveFrom, byte[] Version, bool IsCurrent, PayrollStatusValues? Values)
 {

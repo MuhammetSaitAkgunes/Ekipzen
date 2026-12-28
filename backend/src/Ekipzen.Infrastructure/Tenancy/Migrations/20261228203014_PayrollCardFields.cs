@@ -47,7 +47,6 @@ namespace Ekipzen.Infrastructure.Tenancy.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_EmployeePayrollStatuses", x => x.Id);
-                    table.CheckConstraint("CK_EmployeePayrollStatuses_Month", "DAY([EffectiveFrom]) = 1");
                     table.ForeignKey(
                         name: "FK_EmployeePayrollStatuses_Employees_EmployeeId",
                         column: x => x.EmployeeId,

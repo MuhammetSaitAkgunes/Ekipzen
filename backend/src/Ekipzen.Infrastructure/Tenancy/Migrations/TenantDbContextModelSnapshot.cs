@@ -589,10 +589,7 @@ namespace Ekipzen.Infrastructure.Tenancy.Migrations
                     b.HasIndex("EmployeeId", "EffectiveFrom")
                         .IsUnique();
 
-                    b.ToTable("EmployeePayrollStatuses", null, t =>
-                        {
-                            t.HasCheckConstraint("CK_EmployeePayrollStatuses_Month", "DAY([EffectiveFrom]) = 1");
-                        });
+                    b.ToTable("EmployeePayrollStatuses", (string)null);
                 });
 
             modelBuilder.Entity("Ekipzen.Domain.Payroll.WorkPay.EmployeeWage", b =>

@@ -9,8 +9,7 @@ internal sealed class EmployeePayrollStatusConfiguration : IEntityTypeConfigurat
 {
     public void Configure(EntityTypeBuilder<EmployeePayrollStatus> status)
     {
-        status.ToTable("EmployeePayrollStatuses", table =>
-            table.HasCheckConstraint("CK_EmployeePayrollStatuses_Month", "DAY([EffectiveFrom]) = 1"));
+        status.ToTable("EmployeePayrollStatuses");
         status.Property(s => s.Insurance).HasConversion<string>().HasMaxLength(32);
         status.Property(s => s.IncentiveProtected).HasMaxLength(EmployeeConfiguration.ProtectedLength);
         status.Property(s => s.DisabilityProtected).HasMaxLength(EmployeeConfiguration.ProtectedLength);

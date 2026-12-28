@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Ekipzen.Infrastructure.Tenancy.Migrations
 {
     [DbContext(typeof(TenantDbContext))]
-    [Migration("20261228191526_PayrollCardFields")]
+    [Migration("20261228203014_PayrollCardFields")]
     partial class PayrollCardFields
     {
         /// <inheritdoc />
@@ -592,10 +592,7 @@ namespace Ekipzen.Infrastructure.Tenancy.Migrations
                     b.HasIndex("EmployeeId", "EffectiveFrom")
                         .IsUnique();
 
-                    b.ToTable("EmployeePayrollStatuses", null, t =>
-                        {
-                            t.HasCheckConstraint("CK_EmployeePayrollStatuses_Month", "DAY([EffectiveFrom]) = 1");
-                        });
+                    b.ToTable("EmployeePayrollStatuses", (string)null);
                 });
 
             modelBuilder.Entity("Ekipzen.Domain.Payroll.WorkPay.EmployeeWage", b =>

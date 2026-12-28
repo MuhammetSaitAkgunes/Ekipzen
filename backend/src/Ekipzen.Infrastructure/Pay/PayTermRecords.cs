@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Ekipzen.Infrastructure.Pay;
 
-/// <summary>Kural, ücret ve sigorta durumunun ortak yanları: hepsi ay başından geçerlidir ve sürümle korunur.</summary>
+/// <summary>Kural, ücret ve sigorta durumunun ortak yanları: hepsi bir günden başlayarak geçerlidir ve sürümle korunur.</summary>
 internal static class PayTermRecords
 {
     /// <summary>Kişi kaydın şu anki halini mi gördü? Yeni kayıtta ikisi de yoktur.</summary>
@@ -97,11 +97,17 @@ internal static class PayTermRecords
 
     /// <exception cref="NotFoundException">Personel bu firmada yok.</exception>
     public static async Task<DateOnly> ReadContractStartAsync(
-        this TenantDbContext db, int employeeId, DateOnly month, CancellationToken cancellationToken)
+        this TenantDbContext db, int employeeId, DateOnly month, CancellationToken cancellationToken) =>
+        PayTerms.ContractStart(await db.ReadPeriodsAsync(employeeId, cancellationToken), month);
+
+    /// <returns>Kişinin bütün çalışma dönemleri, eskiden yeniye.</returns>
+    /// <exception cref="NotFoundException">Personel bu firmada yok.</exception>
+    public static async Task<IReadOnlyList<EmploymentPeriod>> ReadPeriodsAsync(
+        this TenantDbContext db, int employeeId, CancellationToken cancellationToken)
     {
         var employee = await db.Set<Employee>().AsNoTracking().Include(e => e.PastEmployments)
             .FirstOrDefaultAsync(e => e.Id == employeeId, cancellationToken)
             ?? throw new NotFoundException("Personel bulunamadı.");
-        return PayTerms.ContractStart(EmploymentPeriod.Of(employee), month);
+        return EmploymentPeriod.Of(employee);
     }
 }

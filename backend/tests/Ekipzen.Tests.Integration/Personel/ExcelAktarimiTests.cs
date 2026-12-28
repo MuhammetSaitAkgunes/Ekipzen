@@ -486,8 +486,8 @@ public sealed class ExcelAktarimiTests(FirmaFiksturu fikstur) : IClassFixture<Fi
         public async Task<PagedResult<EmployeeListItemDto>> AraAsync(string? aranan) => await OkuAsync<PagedResult<EmployeeListItemDto>>(
             await GonderAsync("ara", JsonContent.Create(new { search = aranan }, options: FirmaFiksturu.Json)));
 
-        public async Task<List<PayrollStatusDto>> DurumlarAsync(int id) =>
-            await OkuAsync<List<PayrollStatusDto>>(await GonderAsync($"{id}/sigorta-durumu", null));
+        public async Task<IReadOnlyList<PayrollStatusDto>> DurumlarAsync(int id) =>
+            (await OkuAsync<PayrollStatusesDto>(await GonderAsync($"{id}/sigorta-durumu", null))).Statuses;
 
         public Task<int> SayAsync() => TestSunucusu.OkuAsync<int>(Firma.DatabaseName, "SELECT COUNT(*) FROM Employees");
 

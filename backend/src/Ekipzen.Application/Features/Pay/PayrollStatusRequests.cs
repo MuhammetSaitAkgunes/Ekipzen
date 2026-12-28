@@ -4,18 +4,18 @@ using MediatR;
 
 namespace Ekipzen.Application.Features.Pay;
 
-public sealed record ListPayrollStatusesQuery(int EmployeeId) : IRequest<IReadOnlyList<PayrollStatusDto>>;
+public sealed record ListPayrollStatusesQuery(int EmployeeId) : IRequest<PayrollStatusesDto>;
 
 /// <param name="EmployeeId">Kaydın sahibi.</param>
-/// <param name="EffectiveFrom">Ayın ilk günü. Bu ayda kayıt varsa düzeltilir, yoksa eklenir.</param>
+/// <param name="EffectiveFrom">Ayın ilk günü ya da yeniden işe giriş günü. O günde kayıt varsa düzeltilir, yoksa eklenir.</param>
 /// <param name="Version">Düzeltilen kaydın okunduğu andaki sürümü; yeni kayıtta boş.</param>
-/// <param name="Values">O aydan geçerli durum, bütün alanlarıyla.</param>
+/// <param name="Values">O günden geçerli durum, bütün alanlarıyla.</param>
 public sealed record SavePayrollStatusCommand(int EmployeeId, DateOnly EffectiveFrom, byte[]? Version, PayrollStatusValues Values)
     : IRequest;
 
 /// <summary>Yanlış ayla girilen kaydı siler. O aylar bir önceki kayda döner.</summary>
 /// <param name="EmployeeId">Kaydın sahibi.</param>
-/// <param name="EffectiveFrom">Kaydın ayı.</param>
+/// <param name="EffectiveFrom">Kaydın başladığı gün.</param>
 /// <param name="Version">Kaydın okunduğu andaki sürümü.</param>
 public sealed record DeletePayrollStatusCommand(int EmployeeId, DateOnly EffectiveFrom, byte[] Version) : IRequest;
 
@@ -24,7 +24,7 @@ public sealed class SavePayrollStatusCommandValidator : AbstractValidator<SavePa
 {
     public SavePayrollStatusCommandValidator(TimeProvider clock)
     {
-        RuleFor(x => x.EffectiveFrom).MustBePayMonth(clock);
+        RuleFor(x => x.EffectiveFrom).MustBeInPayRange(clock);
         RuleFor(x => x.Values)
             .NotNull()
             .Must(values => values?.IsEmpty() != true).WithMessage("En az bir alan seçilmeli.")
@@ -45,11 +45,11 @@ public sealed class DeletePayrollStatusCommandValidator : AbstractValidator<Dele
 }
 
 public sealed class PayrollStatusHandler(IPayrollStatusStore statuses) :
-    IRequestHandler<ListPayrollStatusesQuery, IReadOnlyList<PayrollStatusDto>>,
+    IRequestHandler<ListPayrollStatusesQuery, PayrollStatusesDto>,
     IRequestHandler<SavePayrollStatusCommand>,
     IRequestHandler<DeletePayrollStatusCommand>
 {
-    public Task<IReadOnlyList<PayrollStatusDto>> Handle(ListPayrollStatusesQuery request, CancellationToken cancellationToken) =>
+    public Task<PayrollStatusesDto> Handle(ListPayrollStatusesQuery request, CancellationToken cancellationToken) =>
         statuses.ListAsync(request.EmployeeId, cancellationToken);
 
     public Task Handle(SavePayrollStatusCommand request, CancellationToken cancellationToken) => statuses.SaveAsync(

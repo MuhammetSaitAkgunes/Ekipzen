@@ -9,6 +9,7 @@ using Ekipzen.Tests.Integration.Izin;
 using Ekipzen.Tests.Integration.Kimlik;
 using Ekipzen.Tests.Integration.Puantaj;
 using FluentAssertions;
+using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
 using Serilog.Core;
 using static Ekipzen.Tests.Integration.EkKazanc.Hesaplar;
@@ -61,9 +62,9 @@ public sealed class SigortaDurumuTests(FirmaFiksturu fikstur) : IClassFixture<Fi
         var durum = await (await ayse.GonderAsync(HttpMethod.Get, Adres(ayse))).Content.ReadAsStringAsync();
         var kodlar = await (await ayse.GonderAsync(HttpMethod.Get, $"{ayse.FirmaAdresi}/personel/kodlar")).Content.ReadAsStringAsync();
 
-        durum.Should().StartWith("""[{"effectiveFrom":"2026-12-01","version":""").And.EndWith(
+        durum.Should().StartWith("""{"rehires":[],"statuses":[{"effectiveFrom":"2026-12-01","version":""").And.EndWith(
             """
-            "isCurrent":true,"values":{"insurance":"FullCoverage","incentive":"14857","disability":"Second","appliesMinimumWageExemption":true}}]
+            "isCurrent":true,"values":{"insurance":"FullCoverage","incentive":"14857","disability":"Second","appliesMinimumWageExemption":true}}]}
             """.Trim());
         kodlar.Should().StartWith("""{"terminationReasons":[{"code":"01","name":""")
             .And.Contain("""
@@ -169,11 +170,7 @@ public sealed class SigortaDurumuTests(FirmaFiksturu fikstur) : IClassFixture<Fi
     {
         var ayse = await PersonelAsync();
         await TamamAsync(YazAsync(ayse, "2025-01", Olagan));
-        var kart = await ayse.Izin.KartAsync();
-        (await ayse.Izin.KartiDuzeltAsync(kart, kart.Employee with { TerminationDate = Tarih("2026-06-30") })).EnsureSuccessStatusCode();
-        kart = await ayse.Izin.KartAsync();
-        (await ayse.Izin.YenidenIseAlAsync(kart, kart.Employee with { HireDate = Tarih("2026-11-02"), TerminationDate = null }))
-            .EnsureSuccessStatusCode();
+        await YenidenIseAlAsync(ayse, "2026-06-30", "2026-11-02");
 
         (await OkuAsync(ayse)).Should().ContainSingle().Which.IsCurrent.Should().BeFalse();
         await TamamAsync(YazAsync(ayse, "2026-11", Engelli));
@@ -245,36 +242,111 @@ public sealed class SigortaDurumuTests(FirmaFiksturu fikstur) : IClassFixture<Fi
         (await OkuAsync(ayse)).Single().Values.Should().Be(Olagan);
     }
 
-    /// <summary>Uygulamayı atlayan bir yazma da ay ortasında başlayan kayıt bırakamaz.</summary>
+    /// <summary>
+    /// Kabul ölçütü: emekli olup ertesi gün aynı işyerine giren kişinin iki durumu da saklanır. Eskisi yeni dönemde geçerli
+    /// görünmez, yenisi eskisini değiştirmez.
+    /// </summary>
     [Fact]
-    public async Task Veritabani_AyOrtasindaBaslayanKaydiAlmaz()
+    public async Task AyniAydaCikipGirenin_IkiDurumuDaSaklanir()
     {
         var ayse = await PersonelAsync();
+        await TamamAsync(YazAsync(ayse, "2026-12", Engelli));
+        await YenidenIseAlAsync(ayse, "2026-12-10", "2026-12-11");
 
-        var yaz = () => TestSunucusu.CalistirAsync(ayse.Izin.Firma.DatabaseName, """
-            INSERT INTO EmployeePayrollStatuses (TenantId, EmployeeId, EffectiveFrom, CreatedAtUtc, CreatedByUserId)
-            SELECT 1, MIN(Id), '2026-11-02', SYSUTCDATETIME(), N'd' FROM Employees
-            """);
+        var donuste = await HepsiAsync(ayse);
+        donuste.Rehires.Should().Equal(new RehireDto(Tarih("2026-12-11"), Tarih("2026-12-11")));
+        donuste.Statuses.Should().ContainSingle().Which.IsCurrent.Should().BeFalse("ayın başı eski dönemindir");
 
-        (await yaz.Should().ThrowAsync<Exception>()).WithMessage("*CK_EmployeePayrollStatuses_Month*");
+        var emekli = new PayrollStatusValues(InsuranceStatus.SupportPremium, InsuranceIncentives.None, null, null);
+        await TamamAsync(GundenYazAsync(ayse, "2026-12-11", emekli));
+        await TamamAsync(GundenYazAsync(ayse, "2026-12-11", emekli));
+        (await OkuAsync(ayse)).Select(d => (d.EffectiveFrom, d.IsCurrent, d.Values)).Should().Equal(
+            (Tarih("2026-12-11"), true, emekli), (Tarih("2026-12-01"), false, Engelli));
+
+        var yeni = (await OkuAsync(ayse))[0];
+        await TamamAsync(GundenYazAsync(ayse, "2026-12-11", Olagan, yeni.Version));
+        await TamamAsync(SilAsync(ayse, (await OkuAsync(ayse))[0]));
+        (await OkuAsync(ayse)).Should().ContainSingle().Which.Values.Should().Be(Engelli);
+    }
+
+    /// <summary>Ay ortasından yalnız yeniden işe giriş günüyle başlanır; ilk girişin ayı baştan başlar.</summary>
+    [Fact]
+    public async Task AyOrtasindan_YalnizYenidenIseGirisGunuyleBaslar()
+    {
+        var ayse = await PersonelAsync();
+        await GunHatasiAsync("2025-01-06");
+        await YenidenIseAlAsync(ayse, "2026-06-30", "2026-11-17");
+        (await HepsiAsync(ayse)).Rehires.Should().Equal(new RehireDto(Tarih("2026-11-17"), Tarih("2026-11-01")));
+
+        await GunHatasiAsync("2026-11-18");
+        await GunHatasiAsync("2025-01-06");
+        await TamamAsync(GundenYazAsync(ayse, "2026-11-17", Olagan));
+        (await OkuAsync(ayse)).Should().ContainSingle().Which.IsCurrent.Should().BeTrue();
+
+        async Task GunHatasiAsync(string gun)
+        {
+            var yanit = await GundenYazAsync(ayse, gun, Olagan);
+            yanit.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await SorunAsync(yanit)).Errors.Should().ContainSingle().Which.Should().BeEquivalentTo(new KeyValuePair<string, string[]>(
+                "EffectiveFrom", ["Geçerlilik ayın ilk gününden ya da yeniden işe giriş gününden başlar."]));
+        }
+    }
+
+    /// <summary>Yazan ve silen istek personelin satırını bekler; ayı kapatan işlem kilidi alınca araya durum giremez.</summary>
+    [Fact]
+    public async Task YazmaVeSilme_PersonelinKilidiniBekler()
+    {
+        var ayse = await PersonelAsync();
+        await TamamAsync(YazAsync(ayse, "2026-01", Olagan));
+        var ocak = (await OkuAsync(ayse)).Single();
+        await using var baglanti = new SqlConnection(TestSunucusu.BaglantiDizesi(ayse.Izin.Firma.DatabaseName));
+        await baglanti.OpenAsync();
+        await using var kapanis = await baglanti.BeginTransactionAsync();
+        await using (var kilit = new SqlCommand(
+            $"SELECT 1 FROM Employees WITH (UPDLOCK) WHERE Id = {ayse.Izin.Personel}", baglanti, (SqlTransaction)kapanis))
+        {
+            await kilit.ExecuteScalarAsync();
+        }
+
+        Task<HttpResponseMessage>[] istekler = [YazAsync(ayse, "2026-02", Engelli), SilAsync(ayse, ocak)];
+        await Task.Delay(TimeSpan.FromSeconds(2));
+        istekler.Should().OnlyContain(istek => !istek.IsCompleted);
+
+        await kapanis.CommitAsync();
+        (await Task.WhenAll(istekler)).Should().OnlyContain(y => y.StatusCode == HttpStatusCode.NoContent);
+        (await OkuAsync(ayse)).Should().ContainSingle().Which.Values.Should().Be(Engelli);
     }
 
     private static string Adres(Puantajlar kisi) => $"{kisi.PersonelAdresi}/sigorta-durumu";
 
     private static Task<HttpResponseMessage> YazAsync(Puantajlar kisi, string ay, PayrollStatusValues durum, byte[]? surum = null) =>
-        kisi.GonderAsync(HttpMethod.Put, $"{Adres(kisi)}/{ay}-01", new { version = surum, values = durum });
+        GundenYazAsync(kisi, $"{ay}-01", durum, surum);
+
+    private static Task<HttpResponseMessage> GundenYazAsync(Puantajlar kisi, string gun, PayrollStatusValues durum, byte[]? surum = null) =>
+        kisi.GonderAsync(HttpMethod.Put, $"{Adres(kisi)}/{gun}", new { version = surum, values = durum });
 
     private static Task<HttpResponseMessage> SilAsync(Puantajlar kisi, PayrollStatusDto kayit) =>
         kisi.GonderAsync(HttpMethod.Post, $"{Adres(kisi)}/{kayit.EffectiveFrom:yyyy-MM-dd}/sil", new { version = kayit.Version });
 
-    private static async Task<List<PayrollStatusDto>> OkuAsync(Puantajlar kisi) =>
-        await OkuAsync<List<PayrollStatusDto>>(await kisi.GonderAsync(HttpMethod.Get, Adres(kisi)));
+    private static async Task<IReadOnlyList<PayrollStatusDto>> OkuAsync(Puantajlar kisi) => (await HepsiAsync(kisi)).Statuses;
+
+    private static async Task<PayrollStatusesDto> HepsiAsync(Puantajlar kisi) =>
+        await OkuAsync<PayrollStatusesDto>(await kisi.GonderAsync(HttpMethod.Get, Adres(kisi)));
 
     private static async Task CakisirAsync(Task<HttpResponseMessage> istek)
     {
         var yanit = await istek;
         yanit.StatusCode.Should().Be(HttpStatusCode.Conflict, await yanit.Content.ReadAsStringAsync());
         (await SorunAsync(yanit)).Code.Should().Be("record_changed");
+    }
+
+    private static async Task YenidenIseAlAsync(Puantajlar kisi, string cikis, string giris)
+    {
+        var kart = await kisi.Izin.KartAsync();
+        (await kisi.Izin.KartiDuzeltAsync(kart, kart.Employee with { TerminationDate = Tarih(cikis) })).EnsureSuccessStatusCode();
+        kart = await kisi.Izin.KartAsync();
+        (await kisi.Izin.YenidenIseAlAsync(kart, kart.Employee with { HireDate = Tarih(giris), TerminationDate = null }))
+            .EnsureSuccessStatusCode();
     }
 
     private async Task<(string Eposta, string Token)> GirisYapmisKisiAsync()

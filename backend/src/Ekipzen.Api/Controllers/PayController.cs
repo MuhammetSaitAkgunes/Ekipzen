@@ -101,29 +101,29 @@ public sealed class PayController(ISender sender, TimeProvider clock) : Controll
 
     /// <summary>Personelin aylara göre sigorta ve vergi durumu, en yenisi önce.</summary>
     [HttpGet(PayrollStatuses)]
-    [ProducesResponseType<IReadOnlyList<PayrollStatusDto>>(StatusCodes.Status200OK)]
-    public Task<IReadOnlyList<PayrollStatusDto>> ListPayrollStatuses(int personelId, CancellationToken cancellationToken) =>
+    [ProducesResponseType<PayrollStatusesDto>(StatusCodes.Status200OK)]
+    public Task<PayrollStatusesDto> ListPayrollStatuses(int personelId, CancellationToken cancellationToken) =>
         sender.Send(new ListPayrollStatusesQuery(personelId), cancellationToken);
 
-    /// <summary>Adresteki aydan (ayın ilk günü) geçerli durumu yazar; o ayda kayıt varsa düzeltir.</summary>
-    [HttpPut(PayrollStatuses + "/{ay}")]
+    /// <summary>Adresteki günden (ayın ilk günü ya da yeniden işe giriş günü) geçerli durumu yazar; o günde kayıt varsa düzeltir.</summary>
+    [HttpPut(PayrollStatuses + "/{gun}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> SavePayrollStatus(
-        int personelId, DateOnly ay, SavePayrollStatusRequest request, CancellationToken cancellationToken)
+        int personelId, DateOnly gun, SavePayrollStatusRequest request, CancellationToken cancellationToken)
     {
-        await sender.Send(new SavePayrollStatusCommand(personelId, ay, request.Version, request.Values), cancellationToken);
+        await sender.Send(new SavePayrollStatusCommand(personelId, gun, request.Version, request.Values), cancellationToken);
         return NoContent();
     }
 
-    /// <summary>Yanlış ayla girilen durumu siler.</summary>
-    [HttpPost(PayrollStatuses + "/{ay}/sil")]
+    /// <summary>Yanlış günle girilen durumu siler.</summary>
+    [HttpPost(PayrollStatuses + "/{gun}/sil")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> DeletePayrollStatus(
-        int personelId, DateOnly ay, DeletePayTermRequest request, CancellationToken cancellationToken)
+        int personelId, DateOnly gun, DeletePayTermRequest request, CancellationToken cancellationToken)
     {
-        await sender.Send(new DeletePayrollStatusCommand(personelId, ay, request.Version), cancellationToken);
+        await sender.Send(new DeletePayrollStatusCommand(personelId, gun, request.Version), cancellationToken);
         return NoContent();
     }
 
@@ -147,7 +147,7 @@ public sealed record SaveWageRequest(byte[]? Version, decimal? Amount, WageBasis
 }
 
 /// <param name="Version">Düzeltirken, kayıt okunurken gelen değer; yeni kayıtta boş.</param>
-/// <param name="Values">O aydan geçerli durum.</param>
+/// <param name="Values">O günden geçerli durum.</param>
 public sealed record SavePayrollStatusRequest(byte[]? Version, PayrollStatusValues Values);
 
 /// <param name="Version">Kayıt okunurken gelen değer.</param>

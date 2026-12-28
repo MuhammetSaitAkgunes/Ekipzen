@@ -21,7 +21,8 @@ public enum InsuranceStatus
 
 /// <summary>
 /// Personelin sigorta ve vergi durumu ve geçerli olduğu ilk ay. Teşvik biter, kişi emekli olur: durum değişince yeni ay
-/// eklenir. Karta yazılsaydı, ocağın başında yapılan değişiklik henüz kapanmamış aralığı da değiştirirdi.
+/// eklenir. Karta yazılsaydı, ocağın başında yapılan değişiklik henüz kapanmamış aralığı da değiştirirdi. Ay içinde çıkıp
+/// yeniden giren kişinin yeni dönemi o ayın ortasında, giriş gününden başlar.
 /// </summary>
 public sealed class EmployeePayrollStatus : ITenantScoped, IPayTerm
 {
