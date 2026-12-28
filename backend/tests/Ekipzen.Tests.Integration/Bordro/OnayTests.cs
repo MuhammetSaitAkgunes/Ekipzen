@@ -166,6 +166,44 @@ public sealed class OnayTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFikstu
         await ReddedilirAsync(musavir.OnaylaDeneAsync(ozet, gonderim: gonderim), HttpStatusCode.Conflict, "record_changed");
     }
 
+    /// <summary>Aynı sayılarla yeniden kapanan ay da yeni bir kapanıştır; önceki kapanışa bakılarak verilen onay ona geçmez.</summary>
+    [Fact]
+    public async Task YenidenKapananAy_OncekiGorulenleOnaylanamaz()
+    {
+        var (yetkili, musavir) = await Bordrolar.KapaliAsync(fikstur);
+        var gorulen = await musavir.AyAsync();
+        await yetkili.Kapanis.GeriAcAsync((await yetkili.Kapanis.AyAsync()).History[0].Id);
+        await yetkili.Kapanis.KapatAsync();
+
+        (await musavir.AyAsync()).People.Should().BeEquivalentTo(gorulen.People);
+        await ReddedilirAsync(musavir.OnaylaDeneAsync(gorulen.Fingerprint), HttpStatusCode.Conflict, "record_changed");
+    }
+
+    /// <summary>Kabul ölçütü: satırlar veritabanında karışsa bile kimse başkasının bordrosunu görmez, tutar yerine hata döner.</summary>
+    [Fact]
+    public async Task BaskasininYaDaBozukKayit_Acilmaz()
+    {
+        var yetkili = await Bordrolar.HazirAsync(fikstur);
+        await yetkili.PersonelAsync("Burak");
+        await yetkili.Kapanis.KapatAsync();
+        var musavir = await yetkili.MusavirAsync();
+        await musavir.OnaylaAsync();
+        var ayse = await yetkili.CalisanAsync();
+        (await ayse.BordromDeneAsync()).EnsureSuccessStatusCode();
+
+        foreach (var kayit in new[] { "(SELECT MAX(RecordProtected) FROM ApprovedPayslips b WHERE b.EmployeeId <> a.EmployeeId)", "N'bozuk'" })
+        {
+            await TestSunucusu.CalistirAsync(yetkili.Kapanis.Veritabani, $"""
+                DISABLE TRIGGER TR_ApprovedPayslips_Immutable ON ApprovedPayslips;
+                UPDATE a SET RecordProtected = {kayit} FROM ApprovedPayslips a WHERE EmployeeId = {yetkili.Personel};
+                ENABLE TRIGGER TR_ApprovedPayslips_Immutable ON ApprovedPayslips;
+                """);
+
+            await ReddedilirAsync(ayse.BordromDeneAsync(), HttpStatusCode.Conflict, "payroll_unreadable");
+            await ReddedilirAsync(musavir.AyDeneAsync(), HttpStatusCode.Conflict, "payroll_unreadable");
+        }
+    }
+
     /// <summary>Uygulama hatalı olsa da veritabanı donmuş bordroyu değiştirtmez.</summary>
     [Theory]
     [InlineData("UPDATE ApprovedPayslips SET RecordProtected = N'x'")]

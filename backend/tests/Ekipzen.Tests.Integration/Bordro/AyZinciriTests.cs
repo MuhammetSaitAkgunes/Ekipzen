@@ -172,5 +172,29 @@ public sealed class AyZinciriTests(FirmaFiksturu fikstur) : IClassFixture<FirmaF
         await ReddedilirAsync(yetkili.AyarYazAsync(yemek: MealPayment.Unspecified), HttpStatusCode.BadRequest);
     }
 
+    [Fact]
+    public async Task BordroAyari_IkiKisininDuzeltmesiBirbiriniEzmez()
+    {
+        var yetkili = await Bordrolar.HazirAsync(fikstur);
+        var okunan = (await yetkili.AyarlarAsync()).Single();
+        await Hesaplar.TamamAsync(yetkili.AyarYazAsync(yemek: MealPayment.Cash, surum: okunan.Version));
+
+        await ReddedilirAsync(
+            yetkili.AyarYazAsync(indirim: EmployerDiscount.None, surum: okunan.Version), HttpStatusCode.Conflict, "record_changed");
+        await ReddedilirAsync(yetkili.AyarYazAsync(indirim: EmployerDiscount.None), HttpStatusCode.Conflict, "record_changed");
+        await ReddedilirAsync(yetkili.AyarSilAsync(okunan), HttpStatusCode.Conflict, "record_changed");
+        (await yetkili.AyarlarAsync()).Single().MealPayment.Should().Be(MealPayment.Cash);
+    }
+
+    /// <summary>Şifresi açılamayan girdi yok sayılmaz: sessizce eksik hesap yerine hata döner.</summary>
+    [Fact]
+    public async Task AcilamayanGirdi_BosSayilmaz()
+    {
+        var (yetkili, _) = await Bordrolar.KapaliAsync(fikstur);
+        await TestSunucusu.CalistirAsync(yetkili.Kapanis.Veritabani, "UPDATE MonthlyPayRecords SET ValuesProtected = N'bozuk'");
+
+        await ReddedilirAsync(yetkili.AyDeneAsync(), HttpStatusCode.Conflict, "payroll_unreadable");
+    }
+
     private static async Task<IReadOnlyList<string>> RetAsync(Bordrolar kisi) => (await kisi.KisiAsync()).Payslips.Single().Refusals;
 }
