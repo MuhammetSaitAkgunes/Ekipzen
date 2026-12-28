@@ -1,5 +1,5 @@
 import type { ApiError } from "../api/client";
-import type { DocumentCategory, DocumentDetails, DocumentType } from "../api/documents";
+import type { DocumentChoice, DocumentDetails } from "../api/documents";
 import { Field, SelectField } from "../ui/Field";
 import { fieldError } from "../ui/form";
 
@@ -8,11 +8,13 @@ const MAX_DESCRIPTION = 200;
 /** Bu kutuların altında gösterilen hatalar. */
 export const detailErrors = ["Document.Type", "Document.ExpiresOn", "Document.Description"];
 
-export const findType = (categories: DocumentCategory[], code: string): DocumentType | undefined =>
+type ChoiceGroup = { code: string; name: string; types: DocumentChoice[] };
+
+export const findType = (categories: ChoiceGroup[], code: string): DocumentChoice | undefined =>
   categories.flatMap((category) => category.types).find((type) => type.code === code);
 
 type Props = {
-  categories: DocumentCategory[];
+  categories: ChoiceGroup[];
   details: DocumentDetails;
   error: ApiError | undefined;
   onChange: (details: DocumentDetails) => void;

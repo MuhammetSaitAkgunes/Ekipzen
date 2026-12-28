@@ -7,12 +7,15 @@ import { Loaded } from "../ui/Loaded";
 import { Message } from "../ui/Message";
 import { AppBar } from "./AppBar";
 
+/** Çalışan firmanın ekranlarına değil kendi sayfasına girer. */
+const addressOf = ({ id, role }: CompanyListItem) => (role === "Employee" ? paths.myLeaves(id) : paths.company(id));
+
 export function CompaniesPage() {
   const companies = useCompanies();
 
   // Tek firması olan kişinin seçeceği bir şey yoktur.
   const [only, ...others] = companies.data ?? [];
-  if (only?.available && others.length === 0) return <Navigate to={paths.company(only.id)} replace />;
+  if (only?.available && others.length === 0) return <Navigate to={addressOf(only)} replace />;
 
   return (
     <div className="ez-page">
@@ -40,10 +43,12 @@ function Companies({ items, busy, onRetry }: CompaniesProps) {
     <>
       <div className="ez-head">
         <h1>Firmalarım</h1>
-        <div className="ez-head__actions">
-          <ButtonLink variant="secondary" to={paths.expiringDocuments}>Belge süreleri</ButtonLink>
-          <ButtonLink to={paths.allGaps}>Eksik belgeler</ButtonLink>
-        </div>
+        {items.some(({ role }) => role !== "Employee") && (
+          <div className="ez-head__actions">
+            <ButtonLink variant="secondary" to={paths.expiringDocuments}>Belge süreleri</ButtonLink>
+            <ButtonLink to={paths.allGaps}>Eksik belgeler</ButtonLink>
+          </div>
+        )}
       </div>
       <div className="ez-table-wrap">
         <table className="ez-table">
@@ -52,9 +57,9 @@ function Companies({ items, busy, onRetry }: CompaniesProps) {
           </thead>
           <tbody>
             {items.map((company) => (
-              <tr key={company.id}>
+              <tr key={`${company.id}-${company.role}`}>
                 <td>
-                  <Link to={paths.company(company.id)}>{company.name}</Link>
+                  <Link to={addressOf(company)}>{company.name}</Link>
                   {!company.available && <Badge tone="warning">Şu an okunamıyor</Badge>}
                 </td>
                 <td>{roleLabels[company.role]}</td>

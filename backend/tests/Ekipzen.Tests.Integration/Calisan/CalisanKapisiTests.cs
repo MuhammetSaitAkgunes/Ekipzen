@@ -193,7 +193,7 @@ public sealed partial class CalisanKapisiTests(FirmaFiksturu fikstur) : IClassFi
         (oturum.TwoFactorEnabled, oturum.TwoFactorRequired).Should().Be((false, false));
         (await kodsuz.KapiAsync()).StatusCode.Should().Be(HttpStatusCode.OK);
         (await kodsuz.OkuAsync<List<CompanyListItemDto>>("/api/firmalar")).Should().ContainSingle();
-        (await kodsuz.GetirAsync("izinler")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await kodsuz.GetirAsync("izinler")).StatusCode.Should().Be(HttpStatusCode.NotFound, "firmanın verisi yine kapalıdır");
 
         (await yetkili.GirisiKapatAsync(kodsuz.Personel)).EnsureSuccessStatusCode();
         (await kodsuz.KapiAsync()).StatusCode.Should().Be(HttpStatusCode.NotFound, "girişi kapanandan kurulum istenmez");

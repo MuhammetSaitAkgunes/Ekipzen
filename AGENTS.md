@@ -21,7 +21,7 @@ Arşiv **yalnız parça alınacak bir kaynaktır**: korunmaz, bu depoya bağıml
   o programda kalır.
 - Ekipzen hiçbir müşavir programına bağlı değildir (Luca yalnız ilk örnektir): tablo, kod ve ekran kanundaki adları
   kullanır, bir programın kodunu ya da adını taşımaz. Çeviri, dosyayı üreten adımda program başına yazılır.
-- Roller: firma yetkilisi ve mali müşavir. Çalışan rolü kendi adımında gelir.
+- Roller: firma yetkilisi, mali müşavir ve çalışan. Çalışan yalnız kendi kaydına, kendisine açılmış uçlardan girer.
 - Kapsam dışı (eklenmez): işe alım, risk/analitik, aksiyon merkezi, İK rehberi, ayrılış finansal
   hesabı, uyum modülü, abonelik tahsilatı, ekip yöneticisi rolü, SMS/WhatsApp, PDKS.
 - `HasatKalintisiYokTests` kapsam dışı modül adlarının kodda kalmasını engeller; testi
@@ -42,11 +42,16 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
 - Kiracı başına veritabanı; paylaşılan veritabanı yoktur. Uygulama veritabanı **oluşturmaz ve
   silmez**: kiracı DB'si dışarıda (panel, test fikstürü, geliştirme betiği) açılır, uygulama
   doğrulayıp kurar. Her kiracı tablosunda `TenantId` ve global query filter zorunludur.
-- Kiracıyı operatör açar (`X-Operator-Key`, `api/operator/*`); self-servis kayıt yoktur. Erişimi de o
-  açar ve kapatır, firma yetkilisi ya da müşavir açamaz.
+- Kiracıyı operatör açar (`X-Operator-Key`, `api/operator/*`); self-servis kayıt yoktur. Yetkili ve müşavir erişimini de
+  o açar ve kapatır. Çalışanın girişini yalnız firmanın yetkilisi açar ve kapatır (`IEmployeeLoginManager`).
 - Firma verisine dokunan her uç `[Route(TenantRoute.Prefix + "/...")]` altındadır. Erişim kapısı
   (`TenantAccessGate`) bu öneke bakar ve her istekte erişim kaydını önbelleksiz okur; kişinin oradaki
   rolü `ICurrentAccess` içindedir. Uç yetkiyi kendisi denetlemez, role göre kısıtı kendisi koyar.
+- Firma uçları çalışana kapalıdır, yeni yazılan da: kapı o alana yalnız `AccessAreas.Roles` içinde sayılan rolleri alır.
+  Çalışanın uçları `TenantRoute.SelfPrefix` (`/ben`) altındadır, listesi testte sabittir (`CalisanaAcikUclar_YalnizBunlardir`).
+  Uç personel numarasını istekten almaz, `ICurrentEmployee` verir. Yanıtı `Features/Self` içindeki kendi türüdür; firmanın
+  DTO'su çalışana dönmez. Firmanın gerekçesi, notu, dosya adı ve ücret çalışana gitmez.
+- Çalışanın girişi saklanan bir durum değildir: ayrılınca ya da yeniden işe alınınca `Employee.AllowsLogin` onu her istekte kapalı sayar.
 - İstek işleyen kod firmayı kendisi seçemez. Kural iki testle korunur: `FirmayiYalnizKapiSecerTests` ve
   `AdresindeFirmaNumarasiOlmayanUclar_YalnizBunlardir`. Listelerini büyütmek bilinçli bir karardır.
 - Birden çok firmayı okuyan uç `IAccessibleCompanies` kullanır, kendisi firma dolaşmaz. O yol firmaları açık
@@ -78,6 +83,8 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
 - Özlük belgesi yalnız `IEmployeeDocumentStore` üzerinden yazılır ve okunur. Belge türü, zorunluluğu ve süresi
   `DocumentCatalog` içindedir; yayımlanan kod değişmez ve silinmez. Dosya `DocumentFiles` ile şifreli yazılır, yolu
   yalnız numaralardan kurulur. Belge silinmez, geri çekilir; belge sayan ya da süresine bakan sorgu geri çekilenleri dışlar.
+- Çalışanın gördüğü ve gönderdiği belge türleri katalogdadır (`ForEmployee`); yeni tür kapalı doğar. Gönderdiği belge
+  `DocumentSubmissions` içinde bekler, firma kabul edince arşive geçer; arşivi okuyan sorgu gönderileri bilmez.
 - Eksik belge elle kaydedilmez, tablosu da yoktur: `RequiredDocuments.Check` katalog ile arşivdeki belgelerden hesaplar.
   Hangi belgenin ötekinin yenisi sayıldığı kuralı da oradadır.
 - Belgenin adı, açıklaması ve geri çekme nedeni de kişisel veri sayılır: veritabanında şifreli durur, günlüğe düşmez.
@@ -119,7 +126,8 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
 - Erişim token'ı yalnız kişinin kimliğini ve oturum numarasını taşır; firma, rol, ad ve e-posta eklenmez. Hesap yalnız
   davetle açılır (`IInvitationService`), kayıt ucu yoktur.
 - Firma verisine yalnız iki adımlı girişi açık kişinin açık oturumu ulaşır; kapı ikisine de her istekte
-  bakar. İki adımlı girişi açan, sıfırlayan ya da parolayı değiştiren her işlem kişinin bütün oturumlarını
+  bakar. Tek istisna `TwoFactorPolicy` içindedir: yalnız çalışan olan hesap kendi kaydına kodsuz girebilir; aynı hesap bir
+  firmada yetkili ya da müşavirse kod her yerde şarttır. İki adımlı girişi açan, sıfırlayan ya da parolayı değiştiren her işlem kişinin bütün oturumlarını
   kapatır; kapının denetimi buna dayanır.
 - Girişe, oturuma ya da doğrulama anahtarına dokunan her işlem önce kişi satırını kilitler
   (`PlatformDbContext.LockUserAsync` ya da `PasswordVerifier`).

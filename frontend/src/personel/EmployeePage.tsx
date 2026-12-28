@@ -8,6 +8,7 @@ import { paths } from "../paths";
 import { ButtonLink } from "../ui/Button";
 import { Section } from "../ui/Section";
 import { cardSections, displayValue } from "./fields";
+import { LoginSection } from "./LoginSection";
 import { OpenEmployee } from "./OpenEmployee";
 import { PastEmployments } from "./PastEmployments";
 import { StatusBadge } from "./StatusBadge";
@@ -48,6 +49,7 @@ function Card({ employee: { id, employee, pastEmployments }, companyId }: { empl
       <DocumentsSection companyId={companyId} employeeId={id} />
       <GarnishmentsSection companyId={companyId} employeeId={id} />
       <LeavesSection companyId={companyId} employeeId={id} />
+      <LoginSection companyId={companyId} employeeId={id} knownEmail={employee.email} />
       <WorkPatternSection owner={{ companyId, employeeId: id }} title="Kişinin çalışma düzeni" empty="Firmanın çalışma düzeniyle çalışıyor. Günleri farklıysa kendi düzenini ekleyin." />
     </>
   );

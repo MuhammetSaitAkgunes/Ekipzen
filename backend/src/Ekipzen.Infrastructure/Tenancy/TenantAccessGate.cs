@@ -31,11 +31,16 @@ public sealed class TenantAccessGate(
     /// <param name="cancellationToken">İstek bırakılınca iptal olur.</param>
     public async Task EnterAsync(UserSession session, int tenantId, AccessArea area, CancellationToken cancellationToken)
     {
-        await RequireSessionAsync(session, entersCompany: area == AccessArea.Company, cancellationToken);
+        var twoFactorEnabled = await RequireSessionAsync(session, cancellationToken);
 
         var userId = session.UserId;
         var access = await OpenAccesses(userId, area).FirstOrDefaultAsync(a => a.Company.Id == tenantId, cancellationToken)
             ?? throw Refuse(tenantId, userId, area);
+        if (area == AccessArea.Company && !twoFactorEnabled)
+        {
+            // Rol, yukarıdaki denetimden sonra verilmiş; firmanın verisine kodsuz girilmez.
+            throw SetupRequired();
+        }
 
         // Erişim denetiminden sonra: firmanın kapalı olduğunu yalnız erişimi olan kişi görür.
         await selector.SelectAsync(tenantId, cancellationToken);
@@ -52,7 +57,7 @@ public sealed class TenantAccessGate(
     public async Task<IReadOnlyList<AccessibleCompany>> ListOpenAsync(
         UserSession session, AccessArea area, CancellationToken cancellationToken)
     {
-        await RequireSessionAsync(session, entersCompany: false, cancellationToken);
+        await RequireSessionAsync(session, cancellationToken);
         return await OpenAccesses(session.UserId, area).Select(a => a.Company).ToListAsync(cancellationToken);
     }
 
@@ -90,6 +95,9 @@ public sealed class TenantAccessGate(
         }
     }
 
+    private static ForbiddenException SetupRequired() =>
+        new("Devam etmek için önce iki adımlı girişi kurun.", ErrorCodes.TwoFactorSetupRequired);
+
     /// <summary>
     /// Firma yoksa da aynı yanıt: numara deneyen biri hangi firmaların kayıtlı olduğunu öğrenmesin.
     /// </summary>
@@ -104,13 +112,8 @@ public sealed class TenantAccessGate(
     /// İki adımlı giriş açıldığında ve sıfırlandığında kişinin bütün oturumları kapanır. Bu yüzden iki
     /// koşul birlikte aranır: girişi açık bir hesabın açık oturumu, kodla girilmiş oturumdur.
     /// </summary>
-    /// <param name="session">İsteği yapan kişinin oturumu.</param>
-    /// <param name="entersCompany">
-    /// Firmanın verisine giriliyor. O zaman hesabın rollerine bakılmadan şarttır: rol, bu okuma ile erişim kaydının okunması
-    /// arasında verilmiş olabilir.
-    /// </param>
-    /// <param name="cancellationToken">İstek bırakılınca iptal olur.</param>
-    private async Task RequireSessionAsync(UserSession session, bool entersCompany, CancellationToken cancellationToken)
+    /// <returns>Hesapta iki adımlı giriş açık mı. Kapalıysa bu hesap için şart değildir.</returns>
+    private async Task<bool> RequireSessionAsync(UserSession session, CancellationToken cancellationToken)
     {
         // Oturum en son okunur: iki adımlı giriş açılınca eski oturumlar kapandığı için, ondan sonra açık
         // görülen oturum kodla girilmiştir. İki okuma tek sorguda birleştirilirse bu sıra garanti olmaz.
@@ -121,11 +124,12 @@ public sealed class TenantAccessGate(
             throw new UnauthorizedException("Oturum sona erdi, yeniden giriş yapın.");
         }
 
-        if (!twoFactorEnabled && (entersCompany || await twoFactor.IsRequiredAsync(session.UserId, cancellationToken)))
+        if (!twoFactorEnabled && await twoFactor.IsRequiredAsync(session.UserId, cancellationToken))
         {
-            throw new ForbiddenException(
-                "Devam etmek için önce iki adımlı girişi kurun.", ErrorCodes.TwoFactorSetupRequired);
+            throw SetupRequired();
         }
+
+        return twoFactorEnabled;
     }
 
     private sealed record OpenAccess

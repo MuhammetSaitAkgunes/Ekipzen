@@ -7,13 +7,13 @@ import { FormError, fieldError, useSubmit } from "../ui/form";
 import { useFocusedForm } from "./useFocusedForm";
 
 type Name = keyof LeaveDetails;
-type Props = { types: LeaveType[]; save: (leave: Record<Name, string | null>) => Promise<void>; onLeave: () => void };
+type Props = { types: LeaveType[]; save: (leave: Record<Name, string | null>) => Promise<void>; onLeave: () => void; button?: string };
 
 const names: Name[] = ["type", "startDate", "endDate", "note"];
 const serverField = (name: Name) => `Leave.${name[0]!.toUpperCase()}${name.slice(1)}`;
 
 /** Yeni izin talebi. Kuralları sunucu denetler; kaydedince onay bekler. */
-export function LeaveForm({ types, save, onLeave }: Props) {
+export function LeaveForm({ types, save, onLeave, button = "Kaydet" }: Props) {
   const [values, setValues] = useState<Record<Name, string>>({ type: types.find(({ isAnnual }) => isAnnual)?.code ?? "", startDate: "", endDate: "", note: "" });
   const { busy, error, submit } = useSubmit(() =>
     save({ type: values.type, startDate: values.startDate || null, endDate: values.endDate || null, note: values.note.trim() || null }));
@@ -35,9 +35,9 @@ export function LeaveForm({ types, save, onLeave }: Props) {
         <Field label="Not" maxLength={500} autoComplete="off" hint="İsteğe bağlı. Şifreli saklanır." {...bind("note")} />
       </div>
       <FormError error={error} shown={names.map(serverField)} />
-      {error && isOutcomeUnknown(error) && <p className="ez-hint">Yeniden Kaydet'e basabilirsiniz; ikinci bir talep açılmaz.</p>}
+      {error && isOutcomeUnknown(error) && <p className="ez-hint">Düğmeye yeniden basabilirsiniz; ikinci bir talep açılmaz.</p>}
       <div className="ez-actions">
-        <Button type="submit" disabled={busy}>{busy ? "Kaydediliyor…" : "Kaydet"}</Button>
+        <Button type="submit" disabled={busy}>{busy ? "Gönderiliyor…" : button}</Button>
         <Button variant="secondary" onClick={onLeave}>Vazgeç</Button>
       </div>
     </form>

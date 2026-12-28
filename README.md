@@ -123,10 +123,24 @@ yanıttan karar vermeyin: `appliedMigrations` yalnız o istekte uygulananları g
   yeniden açılmaz; onay veren kişi ya da tarih yeni olmalı.
 - **Rol:** `CompanyAdmin` yalnız firmanın kendi yetkilisi içindir ve onay istemez.
 
+### Çalışanın girişi
+
+Bunu operatör değil firmanın yetkilisi açar; müşavir yalnız durumunu görür.
+
+| İstek (`/api/firmalar/{firmaId}/personel/{personelId}` altında) | Yaptığı |
+|---|---|
+| `GET /giris` | `state`: `None` (kapalı), `Open`, `Ended` (ayrıldığı ya da yeniden işe alındığı için kendiliğinden kapandı) |
+| `POST /giris` | `email` adresine e-posta gönderir ve girişi açar. Aynı adresle yinelenince e-posta yeniden gider |
+| `POST /giris/kapat` | Kapatır; kişinin sonraki isteği 404 alır |
+
+Son iş gününden sonra giriş kendiliğinden kapanır, yeniden işe alınan yeniden davet edilir. Aynı kişi başka firmada da
+çalışan ya da yetkili olabilir. Operatörün kapatması, kişinin o firmadaki çalışan girişini de kapatır.
+
 ## İki adımlı giriş ve unutulan parola
 
 Firma verisine yalnız iki adımlı girişi kurmuş kişi ulaşır; kurmamış olan 403 ve
-`code: two_factor_setup_required` alır. Kişi, telefonundaki herhangi bir doğrulama uygulamasını (TOTP) kullanır.
+`code: two_factor_setup_required` alır. Yalnız çalışan olan hesap kendi kaydına kodsuz da girer, isterse kurar; aynı hesap
+bir firmada yetkili ya da müşavirse kod her yerde istenir. Kişi, telefonundaki herhangi bir doğrulama uygulamasını (TOTP) kullanır.
 
 - **Kurulum:** `POST /api/auth/two-factor/setup` anahtarı verir, `POST /api/auth/two-factor/enable` parola
   ve ilk kodla açar. Kişinin eski oturumları kapanır.
@@ -172,7 +186,7 @@ yanıt vermeyen firma `available: false` ile listede kalır, nedeni günlüktedi
 | `GET /personel/{personelId}/izinler` | Talepler ve çalışma dönemi başına izin defteri |
 | `POST /personel/{personelId}/izinler` | Bekleyen talep açar (`requestId`, `leave`) |
 | `POST .../izinler/{izinId}/onay` | Onaylar; bakiye yetmiyorsa `allowOverdraft` doğru değilse 409 |
-| `POST .../izinler/{izinId}/ret`, `/iptal` | `reason` ile reddeder ya da iptal eder; onaylı izinde düşülen gün döner |
+| `POST .../izinler/{izinId}/ret`, `/iptal` | Reddeder ya da iptal eder; onaylı izinde düşülen gün döner. `reason` firma içinde kalır, `messageToEmployee` çalışanın okuduğudur |
 | `POST /personel/{personelId}/izin-hareketleri` | Açılış bakiyesi (`Opening`) ya da düzeltme (`Adjustment`) |
 
 Karar istekleri okunan talebin `version` değerini taşır. Kod `leaves_outside_employment`, personelin tarih
@@ -211,6 +225,31 @@ Dosya kayıttan önce yazılır: arada bağlantı koparsa geriye kaydı olmayan 
 TC, IBAN, belgeler ve belge adları şifrelidir ve aşağıdaki Data Protection anahtarlarıyla açılır.
 TC özetinin anahtarı `NationalIdKeys` tablosundaki tek satırdır. Silinirse TC'li işler 500 döner ve yenisi
 üretilmez; satır yedekten geri konur.
+
+### Çalışanın kendi uçları
+
+Hepsi `/api/firmalar/{firmaId}/ben` altındadır ve yalnız çalışan girişiyle açılır; firma yetkilisi de 404 alır. Kimin kaydı
+olduğu erişimden bilinir, adreste personel numarası yoktur.
+
+| İstek | Yaptığı |
+|---|---|
+| `GET /` | Firma ve kişinin adı, görevi, işe girişi |
+| `GET /izin-turleri`, `GET /izinler` | Kalan gün, bekleyen gün ve izinleri |
+| `POST /izinler`, `POST /izinler/{izinId}/geri-al` | İzin ister (`requestId`, `leave`); karar verilmemiş kendi talebini geri alır (`version`) |
+| `GET /belge-turleri`, `GET /belgeler` | Ona açık türler (`canSend`); gönderdikleri ve dosyasında ona açık olanlar |
+| `POST /belgeler`, `POST /belgeler/{gonderiId}/geri-al` | Belge gönderir (yüklemeyle aynı form); beklerken geri alır, dosya silinir |
+| `GET /belgeler/{gonderiId}/dosya`, `GET /dosyam/{belgeId}/dosya` | Gönderdiği ya da firmanın eklediği dosyayı indirir |
+
+Firma gönderilenlere şuradan bakar:
+
+| İstek (`/api/firmalar/{firmaId}` altında) | Yaptığı |
+|---|---|
+| `GET /gelen-belgeler` | Karar bekleyenler |
+| `GET /personel/{personelId}/gelen-belgeler/{gonderiId}/dosya` | Dosyayı indirir |
+| `POST .../gelen-belgeler/{gonderiId}/kabul` | `document` bilgisiyle özlük arşivine alır; tür ve son tarih düzeltilebilir |
+| `POST .../gelen-belgeler/{gonderiId}/ret` | Arşive almaz; `message` zorunludur, çalışan okur |
+
+Kabul edilene kadar belge arşivde, eksik belge ve süre listelerinde yoktur. Bir kişinin en çok 20 belgesi bekleyebilir.
 
 ### Süresi dolan belgeler
 

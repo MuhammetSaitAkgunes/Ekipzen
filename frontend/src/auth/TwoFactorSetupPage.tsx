@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Navigate, useLocation, useNavigate } from "react-router";
+import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { enableTwoFactor, logOut, startTwoFactorSetup, type TwoFactorSetup } from "../api/auth";
 import { paths } from "../paths";
 import { Button } from "../ui/Button";
@@ -11,6 +11,9 @@ import { CodeField, cleanCode } from "./CodeField";
 import type { LoginState } from "./LoginPage";
 import { useSession } from "./useSession";
 
+const REQUIRED = "Firma verisine ulaşmak için bir kez kurmanız gerekir.";
+const OPTIONAL = "İsteğe bağlı. Kurarsanız parolanızı bilen biri telefonunuz olmadan giremez; her girişte uygulamadaki kod sorulur.";
+
 export function TwoFactorSetupPage() {
   const session = useSession();
   const state = useLocation().state as LoginState;
@@ -19,7 +22,10 @@ export function TwoFactorSetupPage() {
   // Anahtar sayfa açılınca değil düğmeyle istenir: ikinci sekme, ilkindeki kare kodu bozmasın.
   const start = useSubmit(async () => setSetup(await startTwoFactorSetup()));
 
-  if (session?.user.twoFactorEnabled) return <Navigate to={state?.from ?? paths.home} replace />;
+  const back = state?.from ?? paths.home;
+  if (session?.user.twoFactorEnabled) return <Navigate to={back} replace />;
+
+  const optional = session?.user.twoFactorRequired === false;
 
   const leave = async () => {
     await logOut();
@@ -27,7 +33,10 @@ export function TwoFactorSetupPage() {
   };
 
   return (
-    <AuthLayout title="İki adımlı girişi kurun" subtitle="Firma verisine ulaşmak için bir kez kurmanız gerekir.">
+    <AuthLayout
+      title="İki adımlı girişi kurun"
+      subtitle={optional ? OPTIONAL : REQUIRED}
+    >
       {setup ? (
         <EnableForm setup={setup} />
       ) : (
@@ -42,7 +51,7 @@ export function TwoFactorSetupPage() {
         </>
       )}
       <p className="ez-auth__alt">
-        <button type="button" className="ez-link" onClick={() => void leave()}>Çıkış yap</button>
+        {optional ? <Link to={back}>Şimdi değil</Link> : <button type="button" className="ez-link" onClick={() => void leave()}>Çıkış yap</button>}
       </p>
     </AuthLayout>
   );

@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, test } from "vitest";
 import type { EmployeeLeaves, LeaveEntry, LeaveRequest, WorkPattern } from "../api/leaves";
 import { startSession } from "../api/session";
@@ -16,7 +16,7 @@ const types = [
   { code: "paternity", name: "Eşin doğum yapması", pay: "Employer", isAnnual: false },
 ];
 const request = (extra: Partial<LeaveRequest> = {}): LeaveRequest => ({
-  id: 7, version: "s7", leave: { type: "annual", startDate: "2026-10-26", endDate: "2026-11-01", note: null }, status: "Pending", days: 3.5, legalLimit: null, reason: null, unreadable: false, ...extra,
+  id: 7, version: "s7", leave: { type: "annual", startDate: "2026-10-26", endDate: "2026-11-01", note: null }, status: "Pending", days: 3.5, legalLimit: null, reason: null, messageToEmployee: null, requestedByEmployee: false, unreadable: false, ...extra,
 });
 const entry = (extra: Partial<LeaveEntry>): LeaveEntry => ({ date: "2025-12-31", kind: "Opening", days: 10, balance: 10, serviceYear: null, leaveRequestId: null, note: null, ...extra });
 const leaves = (requests: LeaveRequest[], extra: Partial<EmployeeLeaves["accounts"][0]> = {}): EmployeeLeaves => ({
@@ -240,4 +240,23 @@ test("gün ve saat kutuları yalnız anlaşılan yazımı kabul eder", () => {
   expect(["12", "7,5", "-2", "7.5"].map(parseDays)).toEqual([12, 7.5, -2, 7.5]);
   expect(["", "1,25", "2 gün"].map(parseDays)).toEqual([null, null, null]);
   expect(summarizeWeek(week)).toEqual(["Pazartesi - Cuma: 9:00 saat", "Cumartesi: çalışılmayan gün", "Pazar: hafta tatili"]);
+});
+
+test("çalışanın istediği izin işaretlidir; ona yazılan açıklama firmanın gerekçesinden ayrı gider", async () => {
+  const pending = request({ requestedByEmployee: true });
+  const server = serverWith({
+    [`GET ${LEAVES}`]: { body: leaves([pending]) },
+    [`POST ${LEAVES}/7/ret`]: { body: pending },
+  });
+  const { user } = renderApp("/app/f/12/personel/5");
+
+  expect(await screen.findByText("Çalışan istedi")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: /^Reddet/ }));
+  await user.type(screen.getByLabelText("Çalışana açıklama"), "O hafta sayım var.");
+  await user.type(screen.getByLabelText("Gerekçe"), "Yerine bakacak kimse yok");
+  await user.click(screen.getByRole("button", { name: "Reddet" }));
+
+  await waitFor(() => expect(server.sent(`POST ${LEAVES}/7/ret`)).toMatchObject([
+    { body: { reason: "Yerine bakacak kimse yok", messageToEmployee: "O hafta sayım var." } },
+  ]));
 });

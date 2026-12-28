@@ -31,6 +31,7 @@ function PersonScope() {
 export function RequireTwoFactor() {
   const session = useSession();
   const state = useReturnState();
-  if (!session?.user.twoFactorEnabled) return <Navigate to={paths.twoFactorSetup} state={state} replace />;
+  // Bu bilgi olmadan saklanmış eski oturumda da kurulum istenir.
+  if (!session?.user.twoFactorEnabled && session?.user.twoFactorRequired !== false) return <Navigate to={paths.twoFactorSetup} state={state} replace />;
   return <Outlet />;
 }
