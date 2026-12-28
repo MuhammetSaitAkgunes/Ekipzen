@@ -262,6 +262,37 @@ public sealed class AyHesabiTests
             .Issues.Should().BeEmpty("boş cumartesi hafta tatili değildir");
     }
 
+    /// <summary>Tatilin karşılığı gündür: aşan saat fazla çalışma olarak yazılmadıysa ayrı sayılır. Arifenin yarısı tatildir.</summary>
+    [Theory]
+    [InlineData(TimesheetEntryKind.RestDayWork, "2026-10-11", 450, 0, 0)]
+    [InlineData(TimesheetEntryKind.RestDayWork, "2026-10-11", 600, 0, 150)]
+    [InlineData(TimesheetEntryKind.RestDayWork, "2026-10-11", 600, 90, 60)]
+    [InlineData(TimesheetEntryKind.RestDayWork, "2026-10-11", 600, 180, 0)]
+    [InlineData(TimesheetEntryKind.HolidayWork, "2026-10-29", 540, 0, 0)]
+    [InlineData(TimesheetEntryKind.HolidayWork, "2026-10-29", 570, 0, 30)]
+    [InlineData(TimesheetEntryKind.HolidayWork, "2026-10-28", 270, 0, 0)]
+    [InlineData(TimesheetEntryKind.HolidayWork, "2026-10-28", 300, 0, 30)]
+    public void TatilCalismasininGunuAsanKismi_Bulunur(TimesheetEntryKind tur, string gun, int dakika, int mesai, int asan)
+    {
+        MonthEntry[] kayitlar = [Calisma(tur, gun, dakika), .. mesai == 0 ? [] : new[] { Calisma(TimesheetEntryKind.Overtime, gun, mesai) }];
+
+        var toplam = Hesapla(Ekim, kayitlar: kayitlar).Totals;
+
+        toplam.RestWorkExcessMinutes.Should().Be(asan);
+        toplam.HolidayWorkHalfDays.Should().Be(gun == "2026-10-28" ? 1 : 0);
+    }
+
+    /// <summary>Hesabın saat ücreti denetimi için: ayın çalışılan son günündeki düzenin haftası.</summary>
+    [Fact]
+    public void HaftalikSure_AyinCalisilanSonGunundenOkunur()
+    {
+        WorkPattern[] duzenler = [Duzen(DayKind.Off), Duzen(DayKind.Off, "2026-11-16", 480)];
+
+        Hesapla(Kasim, duzenler).Totals.WeeklyMinutes.Should().Be(2400);
+        Hesapla(Kasim, duzenler, donemler: [new(Tarih("2024-01-01"), Tarih("2026-11-13"), 0, 0)]).Totals.WeeklyMinutes.Should().Be(2700);
+        Hesapla(Kasim, [Duzen(DayKind.Off, "2026-12-01")]).Totals.WeeklyMinutes.Should().BeNull();
+    }
+
     /// <summary>40 saatlik haftada 45 saate kadar beş saat fazla süreli çalışma olur; gerisi fazla çalışmadır.</summary>
     [Fact]
     public void FazlaSureliCalisma_HaftaninButunKayitlariylaOlculur()

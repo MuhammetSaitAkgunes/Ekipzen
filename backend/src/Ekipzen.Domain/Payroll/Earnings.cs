@@ -5,6 +5,9 @@ public enum EarningKind
 {
     Wage,
     Overtime,
+    ExtraHours,
+    RestDayWork,
+    HolidayWork,
     Bonus,
     Transport,
     Other,
@@ -14,6 +17,10 @@ public enum EarningKind
 /// <summary>Kalem kalem kazanç. Tutarlar her zaman kuruşa yuvarlıdır.</summary>
 public sealed class Earnings
 {
+    /// <summary>Ücret sayılan kalemler; prim tavanını aşan kısımları sonraki aya devretmez.</summary>
+    private static readonly EarningKind[] WageKinds =
+        [EarningKind.Wage, EarningKind.Overtime, EarningKind.ExtraHours, EarningKind.RestDayWork, EarningKind.HolidayWork];
+
     private readonly decimal[] _amounts = new decimal[Enum.GetValues<EarningKind>().Length];
 
     public decimal this[EarningKind kind]
@@ -25,7 +32,7 @@ public sealed class Earnings
     public decimal Total => _amounts.Sum();
 
     /// <summary>Prim tavanını aşarsa aşan kısmı sonraki iki aya devreden, ücret dışı ödemeler.</summary>
-    internal decimal BeyondWage => Total - this[EarningKind.Wage] - this[EarningKind.Overtime];
+    internal decimal BeyondWage => Total - WageKinds.Sum(kind => this[kind]);
 
     internal Earnings With(EarningKind kind, decimal amount)
     {
