@@ -98,7 +98,7 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 - **Pilot:** bir mali müşavir ofisinde ve birkaç firmayla açılacak.
 - **Ana dalda:** pilotun altı maddesi ve çalışma dönemleri (1–15. adımlar).
 - **Ana dalda, yeni:** izin (16), istisnayla puantaj (17) ve bordro hesabının çekirdeği (18).
-- **Şu an üzerinde çalışılan:** firmanın kendi hesap oranları (19. adım, `faz3/kazanc-kurallari`) ve çalışanın kendi girişi (20. adım, `faz3/calisan-girisi`).
+- **Şu an üzerinde çalışılan:** firmanın kendi hesap oranları (19. adım, `faz3/puantaj-hesabi`) ve çalışanın kendi girişi (20. adım, `faz3/calisan-girisi`).
 - **Sıradaki adım:** ay sonu kapanışı. Ürün, altı paket bitince müşavire gösterilecek. Turhost'ta deneme kurulumu sona bırakıldı.
 - **Gerçek veriden önce şart (öneri):** firma silme, yedekten dönüş denemesi.
 - **Açık sorular:**

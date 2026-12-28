@@ -99,6 +99,18 @@ public sealed class CalisanIzniTests(FirmaFiksturu fikstur) : IClassFixture<Firm
         static IEnumerable<string> AlanlarOf(JsonElement nesne) => nesne.EnumerateObject().Select(o => o.Name);
     }
 
+    /// <summary>Çalışana bir şey yazılmadıysa gerekçe onun yerine geçmez.</summary>
+    [Fact]
+    public async Task YalnizGerekceYazilirsa_CalisanAciklamaGormez()
+    {
+        var (calisan, firma) = await KurAsync();
+        await calisan.IzinIsteAsync(Ilk, Son);
+        await firma.KapatDeneAsync((await firma.OkuAsync()).Requests.Single(), "ret", "firma-ici-gerekce");
+
+        (await calisan.IzinlerAsync()).Requests.Should().ContainSingle().Which.Message.Should().BeNull();
+        (await (await calisan.GetirAsync("ben/izinler")).Content.ReadAsStringAsync()).Should().NotContain("firma-ici");
+    }
+
     [Fact]
     public async Task CalisanaAciklama_VeritabanindaSifreliDurur()
     {
