@@ -137,6 +137,34 @@ public sealed class EmployeeStore(
         }
     }
 
+    public async Task<EmployeeDto> CorrectPastReasonAsync(
+        int id, int pastEmploymentId, byte[] version, string? reason, CancellationToken cancellationToken)
+    {
+        var employee = await FindAsync(id, cancellationToken);
+        var past = employee.PastEmployments.FirstOrDefault(p => p.Id == pastEmploymentId)
+            ?? throw new NotFoundException("Çalışma dönemi bulunamadı.");
+        if (mapper.Read(past).TerminationReason == reason)
+        {
+            return ToDto(employee);
+        }
+
+        EnsureUnchanged(employee, version);
+        mapper.WriteReason(reason, past);
+
+        // Dönemin kendi sürümü yoktur; kartın satırı da yazılır ki iki düzeltme onun sürümünde karşılaşsın.
+        employee.UpdatedAtUtc = Now;
+        employee.UpdatedByUserId = user.RequiredUserId;
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            return ToDto(employee);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw Changed(id);
+        }
+    }
+
     /// <param name="employee">Önceki dönemleriyle okunmuş satır.</param>
     /// <param name="card">Doğrulanmış kart.</param>
     /// <param name="rehireRequestId">Doluysa biten dönem saklanır, kart yeni dönemi anlatır.</param>

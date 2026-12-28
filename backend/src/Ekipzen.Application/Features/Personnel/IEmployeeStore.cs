@@ -39,6 +39,12 @@ public interface IEmployeeStore
     /// <exception cref="NotFoundException">Bu firmada böyle bir personel yok.</exception>
     Task<EmployeeDto> RehireAsync(
         int id, Guid requestId, byte[] version, EmployeeCard card, CancellationToken cancellationToken);
+
+    /// <summary>Biten dönemin yalnız ayrılış nedenini yazar. Aynı nedenle yeniden çağrılırsa yazmaz.</summary>
+    /// <exception cref="ConflictException">Kart bu arada değişmiş.</exception>
+    /// <exception cref="NotFoundException">Bu firmada böyle bir personel ya da personelin böyle bir dönemi yok.</exception>
+    Task<EmployeeDto> CorrectPastReasonAsync(
+        int id, int pastEmploymentId, byte[] version, string? reason, CancellationToken cancellationToken);
 }
 
 /// <param name="Version">Düzeltirken geri gönderilir.</param>

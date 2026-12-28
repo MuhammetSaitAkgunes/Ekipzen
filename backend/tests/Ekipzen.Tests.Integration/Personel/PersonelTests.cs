@@ -509,6 +509,9 @@ public sealed partial class PersonelTests(FirmaFiksturu fikstur) : IClassFixture
                 requestId = gonderim ?? Guid.NewGuid(), version = acilan.Version, employee = kart,
             });
 
+        public Task<HttpResponseMessage> NedeniDuzeltAsync(EmployeeDto acilan, int donem, string? neden) => GonderAsync(
+            HttpMethod.Put, $"{Adres}/{acilan.Id}/onceki-donemler/{donem}/ayrilis-nedeni", new { version = acilan.Version, terminationReason = neden });
+
         public Task<HttpResponseMessage> GetirAsync(int id) => GonderAsync(HttpMethod.Get, $"{Adres}/{id}", null);
 
         public async Task<EmployeeDto> OkuAsync(int id) => await KartAsync(await GetirAsync(id));

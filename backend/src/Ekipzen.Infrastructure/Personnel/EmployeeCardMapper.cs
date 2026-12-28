@@ -27,7 +27,7 @@ public sealed class EmployeeCardMapper(PersonalDataProtector protector)
         employee.EmergencyContactPhone = card.EmergencyContactPhone;
         employee.HireDate = card.HireDate!.Value;
         employee.TerminationDate = card.TerminationDate;
-        employee.TerminationReasonProtected = protector.Protect(card.TerminationReason, nameof(EmployeeCard.TerminationReason));
+        employee.TerminationReasonProtected = ProtectReason(card.TerminationReason);
         employee.JobTitle = card.JobTitle;
         employee.Department = card.Department;
         employee.OccupationCode = card.OccupationCode;
@@ -58,6 +58,11 @@ public sealed class EmployeeCardMapper(PersonalDataProtector protector)
         WorkType = employee.WorkType,
         Iban = protector.Unprotect(employee.IbanProtected, nameof(EmployeeCard.Iban)),
     };
+
+    public void WriteReason(string? reason, PastEmployment employment) =>
+        employment.TerminationReasonProtected = ProtectReason(reason);
+
+    private string? ProtectReason(string? reason) => protector.Protect(reason, nameof(EmployeeCard.TerminationReason));
 
     public PastEmploymentDto Read(PastEmployment employment) => new(
         employment.Id,

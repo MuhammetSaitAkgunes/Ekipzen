@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Ekipzen.Application.Features.Personnel;
 using Ekipzen.Domain.Personnel;
+using Ekipzen.Domain.Platform;
 using Ekipzen.Infrastructure.Tenancy;
 using Ekipzen.Tests.Integration.Hosting;
 using Ekipzen.Tests.Integration.Kimlik;
@@ -95,7 +96,7 @@ public sealed partial class PersonelTests
 
         donen.PastEmployments.Should().ContainSingle().Which.TerminationReason.Should().Be("28");
         (await SifreliMiAsync("PastEmployments")).Should().BeTrue();
-        gunluk.Olaylar.Select(o => o.RenderMessage() + string.Join(' ', o.Properties.Values) + o.Exception)
+        Yazilanlar(gunluk)
             .Append(await cakisan.Content.ReadAsStringAsync())
             .Where(y => y.Contains(saglik) || y.Contains("\"28\"") || y.Contains("'28'") || y.Contains("\"24\"")).Should().BeEmpty();
         var tarihsiz = () => TestSunucusu.CalistirAsync(ofis.Firma.DatabaseName, "UPDATE Employees SET TerminationReasonProtected = N'x'");
@@ -103,6 +104,93 @@ public sealed partial class PersonelTests
 
         async Task<bool> SifreliMiAsync(string tablo) => await TestSunucusu.OkuAsync<int>(
             ofis.Firma.DatabaseName, $"SELECT COUNT(*) FROM {tablo} WHERE LEN(TerminationReasonProtected) > 100") == 1;
+    }
+
+    /// <summary>
+    /// Kabul ölçütü: SGK'nın sonradan değiştirdiği ya da boş kalmış neden biten dönemde düzeltilir; dönemin gerisi, süren
+    /// dönem ve öteki dönemler değişmez, neden günlüğe düşmez.
+    /// </summary>
+    [Theory]
+    [InlineData(AccessRole.CompanyAdmin)]
+    [InlineData(AccessRole.Advisor)]
+    public async Task BitenDonemin_YalnizNedeniDuzeltilir(AccessRole rol)
+    {
+        var gunluk = new Gunluk();
+        await using var uygulama = fikstur.Kimlik.YeniUygulama(
+            ayarlar =>
+            {
+                ayarlar["Serilog:MinimumLevel:Default"] = "Verbose";
+                ayarlar["Serilog:MinimumLevel:Override:Microsoft.AspNetCore"] = "Verbose";
+                ayarlar["Serilog:MinimumLevel:Override:Microsoft.EntityFrameworkCore.Database.Command"] = "Verbose";
+            },
+            s => s.AddSingleton<ILogEventSink>(gunluk));
+        var (eposta, token) = await GirisYapmisKisiAsync();
+        var firma = await fikstur.KuruluFirmaAsync(eposta: rol == AccessRole.CompanyAdmin ? eposta : null);
+        if (rol == AccessRole.Advisor)
+        {
+            await fikstur.MusavirYapAsync(firma.Id, eposta);
+        }
+
+        var ofis = new Ofis(fikstur, firma, token) { Uygulama = uygulama };
+        var donen = await KartAsync(await ofis.YenidenIseAlAsync(await ofis.EkleAsync(Ayrilan with { TerminationReason = null }), IkinciDonem));
+        donen = await KartAsync(await ofis.DuzeltAsync(donen, IkinciDonem with { TerminationDate = new DateOnly(2026, 9, 30) }));
+        donen = await KartAsync(await ofis.YenidenIseAlAsync(donen, IkinciDonem with { HireDate = new DateOnly(2026, 11, 2) }));
+        var ilk = donen.PastEmployments[1];
+        ilk.TerminationReason.Should().BeNull();
+
+        var yazilan = await KartAsync(await ofis.NedeniDuzeltAsync(donen, ilk.Id, "28"));
+        yazilan.PastEmployments.Should().Equal(donen.PastEmployments[0], ilk with { TerminationReason = "28" });
+        yazilan.Employee.Should().Be(donen.Employee);
+        (await ofis.OkuAsync(donen.Id)).Should().BeEquivalentTo(yazilan);
+
+        (await KartAsync(await ofis.NedeniDuzeltAsync(donen, ilk.Id, "28"))).Version.Should().Equal(yazilan.Version, "yanıtı ulaşmayan istek yinelenir");
+        var cakisan = await ofis.NedeniDuzeltAsync(donen, ilk.Id, "24");
+        (await SorunAsync(cakisan)).Code.Should().Be("record_changed");
+        var gecersiz = await ofis.NedeniDuzeltAsync(yazilan, ilk.Id, "06");
+        await KartHatasiAsync(gecersiz, "TerminationReason");
+        (await ofis.NedeniDuzeltAsync(yazilan, 9999, "03")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        (await KartAsync(await ofis.NedeniDuzeltAsync(yazilan, ilk.Id, null))).PastEmployments.Should().Equal(donen.PastEmployments);
+        Yazilanlar(gunluk)
+            .Where(y => y.Contains("\"28\"") || y.Contains("'28'") || y.Contains("TerminationReason = ") || y.Contains("\"24\"")).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task BitenDoneminNedeni_OtekiFirmadanVeBaskaKisidenDuzeltilemez()
+    {
+        var (a, b) = await IkiFirmaliOfisAsync();
+        var kayit = await KartAsync(await a.YenidenIseAlAsync(await a.EkleAsync(Ayrilan), IkinciDonem));
+        var komsu = await a.EkleAsync(Ayse with { NationalId = BaskaTc });
+        var donem = kayit.PastEmployments[0].Id;
+
+        (await b.NedeniDuzeltAsync(kayit, donem, "04")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await a.NedeniDuzeltAsync(komsu, donem, "04")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        (await a.OkuAsync(kayit.Id)).Should().BeEquivalentTo(kayit);
+    }
+
+    /// <summary>Aynı kartı gören iki kişi: biri nedeni, öteki nedeni ya da kartı düzeltir. Hiçbiri ötekinin yazdığını ezmez.</summary>
+    [Fact]
+    public async Task AyniAndaNedenVeKartDuzeltmesi_YalnizBiriYazilir()
+    {
+        var ofis = await OfisAsync();
+        var kart = await KartAsync(await ofis.YenidenIseAlAsync(await ofis.EkleAsync(Ayrilan), IkinciDonem));
+        for (var tur = 0; tur < 15; tur++)
+        {
+            var donem = kart.PastEmployments[0];
+            // Zaten yazılı olan nedeni isteyen, sürüm eskimiş olsa da 200 alır.
+            var (yeni, oteki) = donem.TerminationReason is "04" or "17" ? ("05", "15") : ("04", "17");
+            var gorev = $"Görev {tur}";
+            var yanitlar = await Task.WhenAll(
+                ofis.NedeniDuzeltAsync(kart, donem.Id, yeni), ofis.NedeniDuzeltAsync(kart, donem.Id, oteki),
+                ofis.DuzeltAsync(kart, kart.Employee with { JobTitle = gorev }));
+
+            yanitlar.Select(y => (int)y.StatusCode).Should().BeEquivalentTo([200, 409, 409]);
+            var son = await ofis.OkuAsync(kart.Id);
+            (son.PastEmployments[0].TerminationReason, son.Employee.JobTitle).Should().BeOneOf(
+                (yeni, kart.Employee.JobTitle), (oteki, kart.Employee.JobTitle), (donem.TerminationReason, gorev));
+            kart = son;
+        }
     }
 
     [Fact]
@@ -318,6 +406,10 @@ public sealed partial class PersonelTests
         (await SayAsync(ofis, "PastEmployments")).Should().Be(1);
         (await ofis.OkuAsync(digeri.Id)).Should().BeEquivalentTo(digeri);
     }
+
+    /// <summary>Günlüğe düşen değerler. Sorgunun süresi sayılmaz: "28" milisaniye, ayrılış nedeni sanılırdı.</summary>
+    private static IEnumerable<string> Yazilanlar(Gunluk gunluk) => gunluk.Olaylar.SelectMany(o =>
+        o.Properties.Where(p => p.Key != "elapsed").Select(p => $"{p.Value}").Append(o.MessageTemplate.Text).Append($"{o.Exception}"));
 
     private static async Task<string> KartHatasiAsync(HttpResponseMessage yanit, string alan)
     {

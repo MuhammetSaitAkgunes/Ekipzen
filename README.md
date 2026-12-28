@@ -171,6 +171,7 @@ yanıt vermeyen firma `available: false` ile listede kalır, nedeni günlüktedi
 | `POST /` | Ekler. `requestId` form başına üretilir; yanıt ulaşmazsa aynı numarayla yinelenir, ikinci kart açılmaz |
 | `PUT /{personelId}` | Düzeltir. `version` okunan karttakidir; kart arada değiştiyse 409. Biten çalışma dönemini silen ya da ayrılışını 30 günden çok ileri alan düzeltme, `datesWereWrong` doğru değilse 409 |
 | `POST /{personelId}/yeniden-ise-al` | Ayrılmış personeli yeniden işe alır: biten dönem saklanır, `employee` yeni dönemi anlatır. `requestId` ve `version` taşır |
+| `PUT /{personelId}/onceki-donemler/{donemId}/ayrilis-nedeni` | Biten dönemin yalnız ayrılış nedenini düzeltir. Kartın `version` değerini taşır |
 
 409 yanıtındaki `code`: `national_id_in_use` (bu TC kayıtlı), `already_submitted` (aynı `requestId` başka içerikle),
 `record_changed` (kart değişmiş), `erases_finished_employment` (onaysız düzeltme biten dönemi değiştiriyor ya da siliyor). `recordId` ilgili karttır. Silme yoktur; ayrılana `terminationDate` yazılır.

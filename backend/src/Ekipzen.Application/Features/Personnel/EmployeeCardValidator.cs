@@ -98,8 +98,7 @@ public sealed class EmployeeCardValidator : AbstractValidator<EmployeeCard>
             .Must(date => date is null || date <= clock.TodayInTurkey())
             .WithMessage("İşten ayrılış tarihi ileride olamaz. Kişi ayrılınca yazın.");
         RuleFor(x => x.TerminationReason)
-            .Must(code => code is null || TerminationReasons.Contains(code))
-            .WithMessage("Ayrılış nedeni SGK'nın listesinden seçilmeli.")
+            .MustBeTerminationReason()
             .Must((card, code) => code is null || card.TerminationDate is not null)
             .WithMessage("Ayrılış nedeni yalnız işten ayrılış tarihiyle birlikte yazılır.");
         RuleFor(x => x.JobTitle).MaximumLength(150).MustBeReadable().WithName("Görev");
@@ -109,4 +108,11 @@ public sealed class EmployeeCardValidator : AbstractValidator<EmployeeCard>
         RuleFor(x => x.ContractType).IsInEnum().WithMessage("Sözleşme türü geçersiz.");
         RuleFor(x => x.WorkType).IsInEnum().WithMessage("Çalışma şekli geçersiz.");
     }
+}
+
+internal static class TerminationReasonRules
+{
+    public static IRuleBuilderOptions<T, string?> MustBeTerminationReason<T>(this IRuleBuilder<T, string?> rule) => rule
+        .Must(code => code is null || TerminationReasons.Contains(code))
+        .WithMessage("Ayrılış nedeni SGK'nın listesinden seçilmeli.");
 }
