@@ -1,4 +1,7 @@
 using Ekipzen.Application.Common;
+using Ekipzen.Application.Features.Pay;
+using Ekipzen.Domain.Payroll;
+using Ekipzen.Domain.Payroll.WorkPay;
 using Ekipzen.Domain.Personnel;
 using FluentValidation;
 
@@ -8,7 +11,13 @@ namespace Ekipzen.Application.Features.Personnel.Import;
 public sealed record ImportIssue(ImportField Field, string Message);
 
 /// <summary>Karta çevrilmiş satır. Sorunu olan satır kaydedilmez.</summary>
-public sealed record ParsedRow(int Number, EmployeeCard Card, IReadOnlyList<ImportIssue> Issues, bool IsHidden = false)
+/// <param name="Number">Excel'deki satır numarası.</param>
+/// <param name="Card">Personelin kartı.</param>
+/// <param name="Issues">Satırın sorunları.</param>
+/// <param name="IsHidden">Satır Excel'de gizli ya da süzülmüş.</param>
+/// <param name="Status">Sigorta ve vergi durumu; dosyada yoksa boş.</param>
+public sealed record ParsedRow(
+    int Number, EmployeeCard Card, IReadOnlyList<ImportIssue> Issues, bool IsHidden = false, PayrollStatusValues? Status = null)
 {
     public override string ToString() => nameof(ParsedRow);
 }
@@ -40,6 +49,22 @@ public sealed class EmployeeRowParser(IReadOnlyDictionary<ImportField, int> colu
         (WorkType.PartTime, ["Kısmi zamanlı", "Kısmi süreli", "Yarı zamanlı", "Yarım gün", "Kısmi", "Part time"]),
         (WorkType.Remote, ["Uzaktan", "Uzaktan çalışma", "Evden", "Evden çalışma", "Home office"]));
 
+    private static readonly Dictionary<string, InsuranceStatus> InsuranceStatuses = Choices(
+        (InsuranceStatus.FullCoverage, ["Tüm sigorta kolları", "Tüm sigorta kollarına tabi", "Normal", "4a"]),
+        (InsuranceStatus.SupportPremium, ["Emekli", "Sosyal güvenlik destek primi", "SGDP", "Emekli SGDP"]),
+        (InsuranceStatus.ApprenticeOrIntern, ["Çırak", "Stajyer", "Çırak ya da stajyer"]),
+        (InsuranceStatus.Other, ["Diğer"]));
+
+    private static readonly Dictionary<string, DisabilityDegree> DisabilityDegrees = Choices(
+        (DisabilityDegree.None, ["Yok", "Hayır", "Engelli değil"]),
+        (DisabilityDegree.First, ["1", "1. derece", "Birinci derece"]),
+        (DisabilityDegree.Second, ["2", "2. derece", "İkinci derece"]),
+        (DisabilityDegree.Third, ["3", "3. derece", "Üçüncü derece"]));
+
+    private static readonly Dictionary<string, bool> Answers = Choices((true, ["Evet", "Var"]), (false, ["Hayır", "Yok"]));
+
+    private static readonly HashSet<string> NoIncentive = [.. new[] { "Yok", "Teşvik yok", "Teşviksiz" }.Select(TurkishText.Key)];
+
     /// <summary>Eşlenmiş sütunların hepsi boş; "sıra no" gibi aktarılmayan bir sütun dolu olabilir.</summary>
     public bool IsBlank(SheetRow row) => columns.Values.All(column => row[column].Kind == CellKind.Empty);
 
@@ -62,6 +87,8 @@ public sealed class EmployeeRowParser(IReadOnlyDictionary<ImportField, int> colu
             EmergencyContactPhone = Take(ImportField.EmergencyContactPhone, CellReader.Phone),
             HireDate = Take(ImportField.HireDate, CellReader.Date),
             TerminationDate = Take(ImportField.TerminationDate, CellReader.Date),
+            TerminationReason = Take(ImportField.TerminationReason, cell => CellReader.Code(
+                cell, TerminationReasons.CodeLength, TerminationReasons.Contains, "SGK'nın ayrılış nedeni kodu yazılmalı, ör. 03.")),
             JobTitle = Take(ImportField.JobTitle, CellReader.Text),
             Department = Take(ImportField.Department, CellReader.Text),
             OccupationCode = Take(ImportField.OccupationCode, CellReader.OccupationCode),
@@ -72,15 +99,28 @@ public sealed class EmployeeRowParser(IReadOnlyDictionary<ImportField, int> colu
             Iban = Take(ImportField.Iban, CellReader.Iban),
         };
 
+        var status = new PayrollStatusValues(
+            Take(ImportField.Insurance, cell => CellReader.Choice(
+                cell, InsuranceStatuses, "Tüm sigorta kolları, Emekli, Çırak ya da stajyer, Diğer")),
+            Take(ImportField.Incentive, Incentive),
+            Take(ImportField.Disability, cell => CellReader.Choice(cell, DisabilityDegrees, "Yok, 1. derece, 2. derece, 3. derece")),
+            Take(ImportField.AppliesMinimumWageExemption, cell => CellReader.Choice(cell, Answers, "Evet, Hayır")));
+
         // Okunamayan hücre kartta boş durur; "yazılmalı" demek asıl nedeni gizlerdi.
         var unread = issues.Select(issue => issue.Field).ToHashSet();
         issues.AddRange(rules.Validate(card).Errors
             .Select(error => new ImportIssue(FieldOf(error.PropertyName), error.ErrorMessage))
             .Where(issue => !unread.Contains(issue.Field)));
-        return new ParsedRow(row.Number, card, issues, row.IsHidden);
+        return new ParsedRow(row.Number, card, issues, row.IsHidden, status.IsEmpty ? null : status);
 
         T? Take<T>(ImportField field, Func<SheetCell, CellReading<T>> read) => this.Take(row, field, read, issues);
     }
+
+    private static CellReading<string> Incentive(SheetCell cell) =>
+        cell.Kind == CellKind.Text && NoIncentive.Contains(TurkishText.Key(cell.Text!))
+            ? new(InsuranceIncentives.None)
+            : CellReader.Code(
+                cell, InsuranceIncentives.CodeLength, InsuranceIncentives.Contains, "SGK'nın teşvik kanun numarası yazılmalı, ör. 05510; yoksa Yok.");
 
     private (string? First, string? Last) Names(SheetRow row, List<ImportIssue> issues)
     {

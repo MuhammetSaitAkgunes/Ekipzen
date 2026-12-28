@@ -29,12 +29,19 @@ public static partial class ColumnMatcher
             "Başlama Tarihi", "Başlangıç Tarihi", "SGK Giriş", "SGK Giriş Tarihi"]),
         (ImportField.TerminationDate, ["İşten Ayrılış", "İşten Ayrılış Tarihi", "Ayrılış Tarihi", "Ayrılma Tarihi", "İşten Çıkış",
             "İşten Çıkış Tarihi", "Çıkış", "Çıkış Tarihi", "SGK Çıkış Tarihi"]),
+        (ImportField.TerminationReason, ["Ayrılış Nedeni", "İşten Ayrılış Nedeni", "SGK Ayrılış Nedeni", "Ayrılış Kodu", "Çıkış Nedeni",
+            "İşten Çıkış Nedeni", "SGK Çıkış Nedeni", "SSK Çıkış Nedeni", "Çıkış Kodu", "İşten Çıkış Kodu", "SGK Çıkış Kodu"]),
         (ImportField.JobTitle, ["Görev", "Görevi", "Unvan", "Unvanı", "Pozisyon", "Meslek", "Mesleği", "Meslek Adı"]),
         (ImportField.Department, ["Bölüm", "Bölümü", "Departman", "Departmanı", "Birim", "Birimi", "Kısım"]),
         (ImportField.OccupationCode, ["Meslek Kodu", "SGK Meslek Kodu", "SGK Meslek", "ISCO Kodu"]),
         (ImportField.ContractType, ["Sözleşme", "Sözleşme Türü", "Sözleşme Tipi", "İş Sözleşmesi", "İş Sözleşmesi Türü"]),
         (ImportField.WorkType, ["Çalışma Şekli", "Çalışma Türü", "Çalışma Tipi", "Çalışma Biçimi"]),
-        (ImportField.Iban, ["IBAN", "IBAN No", "IBAN Numarası", "Banka IBAN", "Maaş IBAN", "Hesap IBAN", "Banka Hesabı", "Banka Hesap No"]));
+        (ImportField.Iban, ["IBAN", "IBAN No", "IBAN Numarası", "Banka IBAN", "Maaş IBAN", "Hesap IBAN", "Banka Hesabı", "Banka Hesap No"]),
+        (ImportField.Insurance, ["Sigortalılık", "Sigortalılık Durumu", "Sigorta Durumu", "Sigorta Türü"]),
+        (ImportField.Incentive, ["Kanun No", "Kanun Numarası", "SGK Kanun No", "Teşvik", "Teşvik Kanun No", "Teşvik Kanun Numarası", "Teşvik Kodu"]),
+        (ImportField.Disability, ["Engellilik", "Engellilik Derecesi", "Engelli Derecesi", "Engellilik Durumu", "Engel Durumu", "Engel Derecesi",
+            "Sakatlık Durumu", "Sakatlık Derecesi"]),
+        (ImportField.AppliesMinimumWageExemption, ["Asgari Ücret İstisnası", "Asgari Ücret Vergi İstisnası"]));
 
     /// <summary>Başlığın karşılığı, tanınmıyorsa <c>null</c>. "(gg.aa.yyyy)" ya da "*" gibi ekler önemsizdir.</summary>
     public static ImportField? Match(string? header) =>

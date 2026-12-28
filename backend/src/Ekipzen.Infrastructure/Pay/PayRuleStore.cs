@@ -34,34 +34,13 @@ public sealed class PayRuleStore(TenantDbContext db, ICurrentUser user, TimeProv
         CancellationToken cancellationToken)
     {
         await EnsureOwnerAsync(employeeId, cancellationToken);
-        var rule = await FindAsync(employeeId, effectiveFrom, cancellationToken);
-
-        // Yanıtı ulaşmayan istek yeniden gelir; sonucu zaten yazılmışsa çakışma değildir.
-        if (rule is not null && HasValues(rule, values))
-        {
-            return;
-        }
-
-        if (!rule.IsRead(version))
-        {
-            throw Changed(rule is not null);
-        }
-
-        Write(rule, employeeId, effectiveFrom, values.ToDictionary(v => v.Item, v => v.Value));
-        try
-        {
-            await db.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException || SqlErrors.IsDuplicateKey(ex))
-        {
-            // Okuma ile yazma arasına giren istek bu gönderimin kendisi olabilir.
-            db.ChangeTracker.Clear();
-            rule = await FindAsync(employeeId, effectiveFrom, cancellationToken);
-            if (rule is null || !HasValues(rule, values))
-            {
-                throw Changed(rule is not null);
-            }
-        }
+        await db.SaveTermAsync(
+            () => FindAsync(employeeId, effectiveFrom, cancellationToken),
+            version,
+            isWritten: rule => HasValues(rule, values),
+            write: rule => Write(rule, employeeId, effectiveFrom, values.ToDictionary(v => v.Item, v => v.Value)),
+            Changed,
+            cancellationToken);
     }
 
     public async Task DeleteAsync(

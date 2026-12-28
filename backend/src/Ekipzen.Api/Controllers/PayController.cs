@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Ekipzen.Api.Controllers;
 
 /// <summary>
-/// Firmanın ve kişinin hesap kuralları, personelin ücreti ve puantajın ek kazanç hesabı. İki rol de görür ve değiştirir.
+/// Firmanın ve kişinin hesap kuralları, personelin ücreti, sigorta ve vergi durumu, puantajın ek kazanç hesabı. İki rol de görür ve değiştirir.
 /// </summary>
 [ApiController]
 [Route(TenantRoute.Prefix)]
@@ -22,6 +22,7 @@ public sealed class PayController(ISender sender, TimeProvider clock) : Controll
     private const string Rules = "hesap-kurallari";
     private const string RulesOfEmployee = "personel/{personelId:int}/hesap-kurallari";
     private const string Wages = "personel/{personelId:int}/ucretler";
+    private const string PayrollStatuses = "personel/{personelId:int}/sigorta-durumu";
 
     /// <summary>Hesap kalemleri, ekrandaki sırasıyla; kanundaki değeri ve dayanağıyla.</summary>
     [HttpGet("hesap-kalemleri")]
@@ -98,6 +99,34 @@ public sealed class PayController(ISender sender, TimeProvider clock) : Controll
         return NoContent();
     }
 
+    /// <summary>Personelin aylara göre sigorta ve vergi durumu, en yenisi önce.</summary>
+    [HttpGet(PayrollStatuses)]
+    [ProducesResponseType<IReadOnlyList<PayrollStatusDto>>(StatusCodes.Status200OK)]
+    public Task<IReadOnlyList<PayrollStatusDto>> ListPayrollStatuses(int personelId, CancellationToken cancellationToken) =>
+        sender.Send(new ListPayrollStatusesQuery(personelId), cancellationToken);
+
+    /// <summary>Adresteki aydan (ayın ilk günü) geçerli durumu yazar; o ayda kayıt varsa düzeltir.</summary>
+    [HttpPut(PayrollStatuses + "/{ay}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> SavePayrollStatus(
+        int personelId, DateOnly ay, SavePayrollStatusRequest request, CancellationToken cancellationToken)
+    {
+        await sender.Send(new SavePayrollStatusCommand(personelId, ay, request.Version, request.Values), cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>Yanlış ayla girilen durumu siler.</summary>
+    [HttpPost(PayrollStatuses + "/{ay}/sil")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> DeletePayrollStatus(
+        int personelId, DateOnly ay, DeletePayTermRequest request, CancellationToken cancellationToken)
+    {
+        await sender.Send(new DeletePayrollStatusCommand(personelId, ay, request.Version), cancellationToken);
+        return NoContent();
+    }
+
     /// <summary>Puantajdaki çalışmanın aylık ücrete eklediği kazançlar. Bordro değildir, vergi ve kesinti içermez.</summary>
     [HttpGet("personel/{personelId:int}/puantaj/hesap")]
     [ProducesResponseType<EmployeePayDto>(StatusCodes.Status200OK)]
@@ -116,6 +145,10 @@ public sealed record SaveWageRequest(byte[]? Version, decimal? Amount, WageBasis
 {
     public override string ToString() => nameof(SaveWageRequest);
 }
+
+/// <param name="Version">Düzeltirken, kayıt okunurken gelen değer; yeni kayıtta boş.</param>
+/// <param name="Values">O aydan geçerli durum.</param>
+public sealed record SavePayrollStatusRequest(byte[]? Version, PayrollStatusValues Values);
 
 /// <param name="Version">Kayıt okunurken gelen değer.</param>
 public sealed record DeletePayTermRequest(byte[] Version);

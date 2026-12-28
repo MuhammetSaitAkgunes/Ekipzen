@@ -3,11 +3,13 @@ using System.Net.Http.Json;
 using Ekipzen.Application.Features.Personnel;
 using Ekipzen.Domain.Personnel;
 using Ekipzen.Infrastructure.Tenancy;
+using Ekipzen.Tests.Integration.Hosting;
 using Ekipzen.Tests.Integration.Kimlik;
 using FluentAssertions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Serilog.Core;
 
 namespace Ekipzen.Tests.Integration.Personel;
 
@@ -16,7 +18,7 @@ public sealed partial class PersonelTests
 {
     private static readonly DateOnly IlkAyrilis = new(2026, 3, 31);
 
-    private static EmployeeCard Ayrilan => Ayse with { TerminationDate = IlkAyrilis };
+    private static EmployeeCard Ayrilan => Ayse with { TerminationDate = IlkAyrilis, TerminationReason = "03" };
 
     private static EmployeeCard IkinciDonem => Ayse with
     {
@@ -43,7 +45,7 @@ public sealed partial class PersonelTests
         donen.Employee.Should().Be(IkinciDonem);
         var ilk = donen.PastEmployments.Should().ContainSingle().Subject;
         ilk.Should().Be(new PastEmploymentDto(
-            ilk.Id, Ayse.HireDate!.Value, IlkAyrilis, Ayse.JobTitle, Ayse.Department, Ayse.OccupationCode, Ayse.ContractType, Ayse.WorkType));
+            ilk.Id, Ayse.HireDate!.Value, IlkAyrilis, "03", Ayse.JobTitle, Ayse.Department, Ayse.OccupationCode, Ayse.ContractType, Ayse.WorkType));
         (await ofis.AraAsync(null, EmploymentStatus.Active)).Items.Should().ContainSingle().Which.Should().Be(new EmployeeListItemDto(
             donen.Id, "Ayşe", "Yılmaz", "Depo sorumlusu", "Depo", IkinciDonem.HireDate!.Value, null, true));
         (await ofis.AraAsync(null, EmploymentStatus.Left)).Total.Should().Be(0);
@@ -51,7 +53,7 @@ public sealed partial class PersonelTests
 
         (await (await ofis.GetirAsync(donen.Id)).Content.ReadAsStringAsync()).Should().Contain(
             $$"""
-            "pastEmployments":[{"id":{{ilk.Id}},"hireDate":"2026-01-05","terminationDate":"2026-03-31","jobTitle":"Muhasebe elemanı","department":"Muhasebe","occupationCode":"3313.03","contractType":"Indefinite","workType":"FullTime"}]
+            "pastEmployments":[{"id":{{ilk.Id}},"hireDate":"2026-01-05","terminationDate":"2026-03-31","terminationReason":"03","jobTitle":"Muhasebe elemanı","department":"Muhasebe","occupationCode":"3313.03","contractType":"Indefinite","workType":"FullTime"}]
             """, "ekran bu biçimi okur");
 
         var ikinciAyrilis = new DateOnly(2026, 9, 30);
@@ -63,6 +65,44 @@ public sealed partial class PersonelTests
             [(IkinciDonem.HireDate!.Value, ikinciAyrilis, "Depo sorumlusu"), (Ayse.HireDate!.Value, IlkAyrilis, "Muhasebe elemanı")],
             "en yeni dönem önce gelir");
         (await ofis.OkuAsync(ayrilan.Id)).Should().BeEquivalentTo(ucuncu, o => o.WithStrictOrdering());
+    }
+
+    /// <summary>
+    /// Ayrılış nedeni hastalığı ele verebilir: kartta da biten dönemde de şifreli durur, bütün düzeyler açık günlüğe ve
+    /// hata yanıtlarına düşmez. Tarihsiz neden veritabanına başka yoldan da yazılamaz.
+    /// </summary>
+    [Fact]
+    public async Task AyrilisNedeni_SifreliDurur_GunlugeDusmez_TarihsizYazilamaz()
+    {
+        var gunluk = new Gunluk();
+        await using var uygulama = fikstur.Kimlik.YeniUygulama(
+            ayarlar =>
+            {
+                ayarlar["Serilog:MinimumLevel:Default"] = "Verbose";
+                ayarlar["Serilog:MinimumLevel:Override:Microsoft.AspNetCore"] = "Verbose";
+                ayarlar["Serilog:MinimumLevel:Override:Microsoft.EntityFrameworkCore.Database.Command"] = "Verbose";
+            },
+            s => s.AddSingleton<ILogEventSink>(gunluk));
+        var ofis = (await OfisAsync()) with { Uygulama = uygulama };
+        const string saglik = "İşveren tarafından sağlık";
+        var ayrilan = await ofis.EkleAsync(Ayrilan with { TerminationReason = "28" });
+        ayrilan.Employee.TerminationReason.Should().Be("28");
+        (await SifreliMiAsync("Employees")).Should().BeTrue();
+        var cakisan = await ofis.DuzeltAsync(ayrilan with { Version = [1] }, Ayrilan with { TerminationReason = "24" });
+        cakisan.StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        var donen = await KartAsync(await ofis.YenidenIseAlAsync(ayrilan, IkinciDonem));
+
+        donen.PastEmployments.Should().ContainSingle().Which.TerminationReason.Should().Be("28");
+        (await SifreliMiAsync("PastEmployments")).Should().BeTrue();
+        gunluk.Olaylar.Select(o => o.RenderMessage() + string.Join(' ', o.Properties.Values) + o.Exception)
+            .Append(await cakisan.Content.ReadAsStringAsync())
+            .Where(y => y.Contains(saglik) || y.Contains("\"28\"") || y.Contains("'28'") || y.Contains("\"24\"")).Should().BeEmpty();
+        var tarihsiz = () => TestSunucusu.CalistirAsync(ofis.Firma.DatabaseName, "UPDATE Employees SET TerminationReasonProtected = N'x'");
+        (await tarihsiz.Should().ThrowAsync<Exception>()).WithMessage("*CK_Employees_TerminationReason*");
+
+        async Task<bool> SifreliMiAsync(string tablo) => await TestSunucusu.OkuAsync<int>(
+            ofis.Firma.DatabaseName, $"SELECT COUNT(*) FROM {tablo} WHERE LEN(TerminationReasonProtected) > 100") == 1;
     }
 
     [Fact]
@@ -142,7 +182,10 @@ public sealed partial class PersonelTests
 
         var kayanTarih = Ayrilan with { HireDate = new DateOnly(2025, 1, 5), TerminationDate = new DateOnly(2026, 4, 30), JobTitle = "Uzman" };
         var duzelen = await KartAsync(await ofis.DuzeltAsync(ayrilan, kayanTarih));
-        var hicAyrilmamis = await KartAsync(await ofis.DuzeltAsync(duzelen, kayanTarih with { TerminationDate = null }, tarihYanlisti: true));
+        var ayrilmamis = kayanTarih with { TerminationDate = null, TerminationReason = null };
+        await KartHatasiAsync(await ofis.DuzeltAsync(duzelen, ayrilmamis with { TerminationReason = "03" }, tarihYanlisti: true),
+            "Employee.TerminationReason");
+        var hicAyrilmamis = await KartAsync(await ofis.DuzeltAsync(duzelen, ayrilmamis, tarihYanlisti: true));
         hicAyrilmamis.Employee.TerminationDate.Should().BeNull();
         hicAyrilmamis.PastEmployments.Should().BeEmpty("hiç ayrılmamış kişinin önceki dönemi yoktur");
     }

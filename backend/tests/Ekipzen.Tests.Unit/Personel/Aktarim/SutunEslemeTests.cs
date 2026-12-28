@@ -19,6 +19,8 @@ public sealed class SutunEslemeTests
     [InlineData("E-Posta", ImportField.Email)]
     [InlineData("I\u0307ban", ImportField.Iban)]
     [InlineData("SGK Meslek Kodu", ImportField.OccupationCode)]
+    [InlineData("KANUN NO", ImportField.Incentive)]
+    [InlineData("İşten Çıkış Nedeni", ImportField.TerminationReason)]
     [InlineData("Net Ücret", null)]
     [InlineData("Durum", null)]
     [InlineData("", null)]
@@ -32,8 +34,9 @@ public sealed class SutunEslemeTests
         string[] adlar =
         [
             "Ad", "Soyad", "Ad soyad", "TC kimlik no", "Doğum tarihi", "Öğrenim durumu", "Telefon", "E-posta", "Adres",
-            "Acil durumda aranacak kişi", "Acil durum telefonu", "İşe giriş tarihi", "İşten ayrılış tarihi", "Görev",
-            "Bölüm", "SGK meslek kodu", "Sözleşme türü", "Çalışma şekli", "IBAN",
+            "Acil durumda aranacak kişi", "Acil durum telefonu", "İşe giriş tarihi", "İşten ayrılış tarihi",
+            "SGK ayrılış nedeni", "Görev", "Bölüm", "SGK meslek kodu", "Sözleşme türü", "Çalışma şekli", "IBAN", "Sigorta durumu",
+            "Teşvik kanun no", "Engellilik derecesi", "Asgari ücret istisnası",
         ];
 
         adlar.Select(ColumnMatcher.Match).Should().BeEquivalentTo(Enum.GetValues<ImportField>().Cast<ImportField?>());

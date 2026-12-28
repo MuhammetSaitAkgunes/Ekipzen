@@ -50,11 +50,16 @@ public sealed record PastEmploymentDto(
     int Id,
     DateOnly HireDate,
     DateOnly TerminationDate,
+    string? TerminationReason,
     string? JobTitle,
     string? Department,
     string? OccupationCode,
     ContractType? ContractType,
-    WorkType? WorkType);
+    WorkType? WorkType)
+{
+    /// <summary>Ayrılış nedeni günlüğe düşmemeli.</summary>
+    public override string ToString() => nameof(PastEmploymentDto);
+}
 
 /// <summary>Listede TC'nin kendisi yoktur, yalnız girilip girilmediği görünür.</summary>
 /// <param name="TerminationDate">Boşsa personel çalışıyordur.</param>

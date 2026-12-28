@@ -21,6 +21,9 @@ public sealed class PastEmployment : ITenantScoped
 
     public required DateOnly TerminationDate { get; init; }
 
+    /// <summary>Şifresi karttaki gibidir, olduğu gibi kopyalanır.</summary>
+    public string? TerminationReasonProtected { get; init; }
+
     public string? JobTitle { get; init; }
 
     public string? Department { get; init; }

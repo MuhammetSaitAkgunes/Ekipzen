@@ -28,36 +28,18 @@ public sealed class WageStore(TenantDbContext db, WageMapper mapper, ICurrentUse
         int employeeId, DateOnly effectiveFrom, byte[]? version, WageTerms wage, CancellationToken cancellationToken)
     {
         await db.EnsureEmployeeAsync(employeeId, cancellationToken);
-        var stored = await FindAsync(employeeId, effectiveFrom, cancellationToken);
-
-        // Yanıtı ulaşmayan istek yeniden gelir; sonucu zaten yazılmışsa çakışma değildir.
-        if (stored is not null && mapper.Read(stored) == wage)
-        {
-            return;
-        }
-
-        if (!stored.IsRead(version))
-        {
-            throw Changed(stored is not null);
-        }
-
-        stored = stored is null ? Add(employeeId, effectiveFrom) : MarkUpdated(stored);
-        stored.AmountProtected = mapper.Protect(wage.Amount);
-        stored.Basis = wage.Basis;
-        try
-        {
-            await db.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException || SqlErrors.IsDuplicateKey(ex))
-        {
-            // Okuma ile yazma arasına giren istek bu gönderimin kendisi olabilir.
-            db.ChangeTracker.Clear();
-            stored = await FindAsync(employeeId, effectiveFrom, cancellationToken);
-            if (stored is null || mapper.Read(stored) != wage)
+        await db.SaveTermAsync(
+            () => FindAsync(employeeId, effectiveFrom, cancellationToken),
+            version,
+            isWritten: stored => mapper.Read(stored) == wage,
+            write: stored =>
             {
-                throw Changed(stored is not null);
-            }
-        }
+                stored = stored is null ? Add(employeeId, effectiveFrom) : MarkUpdated(stored);
+                stored.AmountProtected = mapper.Protect(wage.Amount);
+                stored.Basis = wage.Basis;
+            },
+            Changed,
+            cancellationToken);
     }
 
     public async Task DeleteAsync(

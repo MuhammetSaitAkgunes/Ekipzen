@@ -4,8 +4,8 @@ using Ekipzen.Domain.Personnel;
 namespace Ekipzen.Infrastructure.Personnel;
 
 /// <summary>
-/// Kart ile satır arasındaki tek eşleme; karta alan eklenince iki yöntem de değişir. TC ve IBAN burada
-/// şifrelenir ve açılır.
+/// Kart ile satır arasındaki tek eşleme; karta alan eklenince iki yöntem de değişir. TC, IBAN ve
+/// ayrılış nedeni burada şifrelenir ve açılır.
 /// </summary>
 public sealed class EmployeeCardMapper(PersonalDataProtector protector)
 {
@@ -27,6 +27,7 @@ public sealed class EmployeeCardMapper(PersonalDataProtector protector)
         employee.EmergencyContactPhone = card.EmergencyContactPhone;
         employee.HireDate = card.HireDate!.Value;
         employee.TerminationDate = card.TerminationDate;
+        employee.TerminationReasonProtected = protector.Protect(card.TerminationReason, nameof(EmployeeCard.TerminationReason));
         employee.JobTitle = card.JobTitle;
         employee.Department = card.Department;
         employee.OccupationCode = card.OccupationCode;
@@ -49,6 +50,7 @@ public sealed class EmployeeCardMapper(PersonalDataProtector protector)
         EmergencyContactPhone = employee.EmergencyContactPhone,
         HireDate = employee.HireDate,
         TerminationDate = employee.TerminationDate,
+        TerminationReason = protector.Unprotect(employee.TerminationReasonProtected, nameof(EmployeeCard.TerminationReason)),
         JobTitle = employee.JobTitle,
         Department = employee.Department,
         OccupationCode = employee.OccupationCode,
@@ -56,4 +58,15 @@ public sealed class EmployeeCardMapper(PersonalDataProtector protector)
         WorkType = employee.WorkType,
         Iban = protector.Unprotect(employee.IbanProtected, nameof(EmployeeCard.Iban)),
     };
+
+    public PastEmploymentDto Read(PastEmployment employment) => new(
+        employment.Id,
+        employment.HireDate,
+        employment.TerminationDate,
+        protector.Unprotect(employment.TerminationReasonProtected, nameof(EmployeeCard.TerminationReason)),
+        employment.JobTitle,
+        employment.Department,
+        employment.OccupationCode,
+        employment.ContractType,
+        employment.WorkType);
 }

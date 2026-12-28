@@ -1,6 +1,9 @@
 using Ekipzen.Api.Hosting;
 using Ekipzen.Application.Common;
 using Ekipzen.Application.Features.Personnel;
+using Ekipzen.Domain.Common;
+using Ekipzen.Domain.Payroll.WorkPay;
+using Ekipzen.Domain.Personnel;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 
@@ -21,6 +24,11 @@ public sealed class EmployeesController(ISender sender) : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public Task<PagedResult<EmployeeListItemDto>> Search(
         SearchEmployeesQuery query, CancellationToken cancellationToken) => sender.Send(query, cancellationToken);
+
+    /// <summary>Kartın resmî listelerden seçilen kodları: ayrılış nedenleri ve teşviklerin kanun numaraları.</summary>
+    [HttpGet("kodlar")]
+    [ProducesResponseType<EmployeeCodesDto>(StatusCodes.Status200OK)]
+    public EmployeeCodesDto Codes() => new(TerminationReasons.All, InsuranceIncentives.All);
 
     [HttpGet("{personelId:int}")]
     [ProducesResponseType<EmployeeDto>(StatusCodes.Status200OK)]
@@ -59,6 +67,10 @@ public sealed class EmployeesController(ISender sender) : ControllerBase
             new RehireEmployeeCommand(personelId, request.RequestId, request.Version, request.Employee),
             cancellationToken);
 }
+
+/// <param name="TerminationReasons">SGK'nın ayrılış nedenleri.</param>
+/// <param name="Incentives">Sigorta primi teşvikleri; ilki "teşvik yok".</param>
+public sealed record EmployeeCodesDto(IReadOnlyList<NamedCode> TerminationReasons, IReadOnlyList<NamedCode> Incentives);
 
 /// <param name="Version">Kart okunurken gelen değer.</param>
 /// <param name="DatesWereWrong">Düzeltme biten çalışma dönemini siliyorsa kişinin ayrıca verdiği onay.</param>

@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using Ekipzen.Application.Common;
+using Ekipzen.Domain.Personnel;
 using FluentValidation;
 
 namespace Ekipzen.Application.Features.Personnel;
@@ -96,6 +97,11 @@ public sealed class EmployeeCardValidator : AbstractValidator<EmployeeCard>
             .WithMessage("İşten ayrılış tarihi işe giriş tarihinden önce olamaz.")
             .Must(date => date is null || date <= clock.TodayInTurkey())
             .WithMessage("İşten ayrılış tarihi ileride olamaz. Kişi ayrılınca yazın.");
+        RuleFor(x => x.TerminationReason)
+            .Must(code => code is null || TerminationReasons.Contains(code))
+            .WithMessage("Ayrılış nedeni SGK'nın listesinden seçilmeli.")
+            .Must((card, code) => code is null || card.TerminationDate is not null)
+            .WithMessage("Ayrılış nedeni yalnız işten ayrılış tarihiyle birlikte yazılır.");
         RuleFor(x => x.JobTitle).MaximumLength(150).MustBeReadable().WithName("Görev");
         RuleFor(x => x.Department).MaximumLength(150).MustBeReadable().WithName("Bölüm");
         RuleFor(x => x.OccupationCode)

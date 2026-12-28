@@ -1,5 +1,6 @@
 using Ekipzen.Application;
 using Ekipzen.Application.Features.Personnel;
+using Ekipzen.Domain.Personnel;
 using FluentAssertions;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
@@ -173,6 +174,22 @@ public sealed class PersonelKartiTests
     }
 
     /// <summary>Biçimi farklı yazılmış aynı kart aynı sayılır; tekrar gönderim bununla tanınır.</summary>
+    /// <summary>Neden zorunlu değildir; yazılırsa SGK'nın listesinden ve ayrılış tarihiyle birlikte olur.</summary>
+    [Fact]
+    public void AyrilisNedeni_ListedenVeTarihiyleYazilir()
+    {
+        var ayrilan = Gecerli with { TerminationDate = SabitSaat.Bugun };
+
+        Hatalar(ayrilan).Should().BeEmpty();
+        TerminationReasons.All.SelectMany(neden => Hatalar(ayrilan with { TerminationReason = neden.Code })).Should().BeEmpty();
+        foreach (var yanlis in new[] { "06", "3", "51", "istifa" })
+        {
+            Hatalar(ayrilan with { TerminationReason = yanlis }).Should().Equal(nameof(EmployeeCard.TerminationReason));
+        }
+
+        Hatalar(Gecerli with { TerminationReason = "03" }).Should().Equal(nameof(EmployeeCard.TerminationReason));
+    }
+
     [Fact]
     public void Metinler_TekBicimeGetirilir()
     {

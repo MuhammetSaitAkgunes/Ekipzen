@@ -102,6 +102,27 @@ public static partial class CellReader
             : CellReading<T?>.Failed($"Tanınmadı. Şunlardan biri yazılmalı: {expected}.");
     }
 
+    /// <summary>
+    /// Resmî listeden kod. Sayıya dönünce baştaki sıfırları kaybolur ("03" 3 olur); yanında açıklaması yazılabilir
+    /// ("03 - İstifa"). Yalnız açıklama yazılmışsa tahmin edilmez: benzer nedenlerin sonuçları farklıdır.
+    /// </summary>
+    /// <param name="cell">Kodun yazıldığı hücre.</param>
+    /// <param name="length">Kodun hane sayısı.</param>
+    /// <param name="isKnown">Kod listede var mı?</param>
+    /// <param name="expected">Tanınmayınca kişiye gösterilen örnek.</param>
+    public static CellReading<string> Code(SheetCell cell, int length, Func<string, bool> isKnown, string expected)
+    {
+        var text = Whole(cell) is { } digits ? new(digits) : Text(cell);
+        if (text.Value is null)
+        {
+            return text;
+        }
+
+        var number = LeadingNumber().Match(text.Value);
+        var code = number.Groups["code"].Value.PadLeft(length, '0');
+        return number.Success && isKnown(code) ? new(code) : CellReading<string>.Failed($"Tanınmadı. {expected}");
+    }
+
     private static string? Whole(SheetCell cell) =>
         cell.Kind == CellKind.Number && double.IsInteger(cell.Number) && cell.Number is >= 0 and <= LargestExact
             ? cell.Number.ToString("0", CultureInfo.InvariantCulture)
@@ -127,6 +148,9 @@ public static partial class CellReader
 
     /// <summary>Boş bırakmak yerine konan çizgi.</summary>
     private static bool IsPlaceholder(string text) => text.Trim().All(c => c is '-' or '–' or '—');
+
+    [GeneratedRegex(@"^\s*(?<code>[0-9]+)(?![0-9]|[.,/]\w)")]
+    private static partial Regex LeadingNumber();
 
     [GeneratedRegex(@"\s+mezun(u)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Graduate();

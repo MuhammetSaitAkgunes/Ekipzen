@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Ekipzen.Infrastructure.Pay;
 
-/// <summary>Kural ile ücretin ortak yanları: ikisi de ay başından geçerlidir ve sürümle korunur.</summary>
+/// <summary>Kural, ücret ve sigorta durumunun ortak yanları: hepsi ay başından geçerlidir ve sürümle korunur.</summary>
 internal static class PayTermRecords
 {
     /// <summary>Kişi kaydın şu anki halini mi gördü? Yeni kayıtta ikisi de yoktur.</summary>
@@ -15,6 +15,48 @@ internal static class PayTermRecords
     /// <param name="version">Kişinin gördüğü sürüm; yeni kayıtta boş.</param>
     public static bool IsRead(this IPayTerm? stored, byte[]? version) =>
         stored is null ? version is null : version is not null && stored.Version.AsSpan().SequenceEqual(version);
+
+    /// <summary>Ayın kaydını yazar: varsa düzeltir, yoksa ekler. Yanıtı ulaşmayan istek yeniden gelirse ikinci kez yazmaz.</summary>
+    /// <param name="db">Firmanın veritabanı.</param>
+    /// <param name="find">Ayın kaydını okur.</param>
+    /// <param name="version">Kişinin gördüğü sürüm; yeni kayıtta boş.</param>
+    /// <param name="isWritten">Kayıtta zaten bu gönderimin değerleri mi var?</param>
+    /// <param name="write">Değerleri kayda yazar; kayıt yoksa yenisini bağlama ekler.</param>
+    /// <param name="changed">Kayıt başkasınca değişmişse atılacak hata; kaydın durup durmadığını alır.</param>
+    /// <param name="cancellationToken">İptal.</param>
+    /// <exception cref="ConflictException">Kayıt okunduktan sonra değişmiş.</exception>
+    public static async Task SaveTermAsync<T>(
+        this TenantDbContext db, Func<Task<T?>> find, byte[]? version, Func<T, bool> isWritten, Action<T?> write,
+        Func<bool, ConflictException> changed, CancellationToken cancellationToken)
+        where T : class, IPayTerm
+    {
+        var term = await find();
+        if (term is not null && isWritten(term))
+        {
+            return;
+        }
+
+        if (!term.IsRead(version))
+        {
+            throw changed(term is not null);
+        }
+
+        write(term);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException || SqlErrors.IsDuplicateKey(ex))
+        {
+            // Okuma ile yazma arasına giren istek bu gönderimin kendisi olabilir.
+            db.ChangeTracker.Clear();
+            term = await find();
+            if (term is null || !isWritten(term))
+            {
+                throw changed(term is not null);
+            }
+        }
+    }
 
     /// <summary>Kaydı siler. Aynı anda silen iki istek de başarılıdır; araya düzeltme girdiyse silinmez.</summary>
     /// <param name="db">Firmanın veritabanı.</param>

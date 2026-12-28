@@ -49,6 +49,9 @@ public sealed class Employee : ITenantScoped
     /// <summary>Son çalışma günü. Boşsa personel çalışıyordur.</summary>
     public DateOnly? TerminationDate { get; set; }
 
+    /// <summary>Ayrılış nedeninin kodu (<see cref="TerminationReasons"/>), şifreli: hastalığı ele verebilir.</summary>
+    public string? TerminationReasonProtected { get; set; }
+
     public string? JobTitle { get; set; }
 
     public string? Department { get; set; }
@@ -104,6 +107,7 @@ public sealed class Employee : ITenantScoped
             HireDate = HireDate,
             TerminationDate = TerminationDate
                 ?? throw new InvalidOperationException("Çalışan personelin bitmiş dönemi yoktur."),
+            TerminationReasonProtected = TerminationReasonProtected,
             JobTitle = JobTitle,
             Department = Department,
             OccupationCode = OccupationCode,

@@ -319,6 +319,5 @@ public sealed class EmployeeStore(
         employee.Id,
         employee.Version,
         mapper.Read(employee),
-        [.. employee.PastEmployments.OrderByDescending(p => p.HireDate).Select(p => new PastEmploymentDto(
-            p.Id, p.HireDate, p.TerminationDate, p.JobTitle, p.Department, p.OccupationCode, p.ContractType, p.WorkType))]);
+        [.. employee.PastEmployments.OrderByDescending(p => p.HireDate).Select(mapper.Read)]);
 }

@@ -74,7 +74,7 @@ public sealed class CalismaDonemiTests
         ];
         string[] kayda = ["Id", "TenantId", "EmployeeId", "RehireRequestId", "CreatedAtUtc", "CreatedByUserId"];
 
-        var doneme = Alanlar(typeof(PastEmployment)).Except(kayda);
+        var doneme = Alanlar(typeof(PastEmployment)).Except(kayda).Select(alan => alan.Replace("Protected", string.Empty, StringComparison.Ordinal));
 
         Alanlar(typeof(EmployeeCard)).Should().BeEquivalentTo(kisiye.Concat(doneme));
     }
