@@ -458,7 +458,8 @@ public sealed class IzinTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFikstu
 
         var satir = await TestSunucusu.OkuAsync<string>(izinler.Firma.DatabaseName,
             "SELECT CONCAT((SELECT * FROM LeaveRequests FOR JSON PATH), (SELECT * FROM LeaveMovements FOR JSON PATH))");
-        satir.Should().Contain("TypeProtected").And.NotContainAny("sick", "Bel", "Doğum");
+        // Kısa ve düz harfli parça aranmaz: şifreli metnin içinde rastgele de çıkabilir.
+        satir.Should().Contain("TypeProtected").And.NotContainAny("\"sick\"", "Bel fıtığı", "Bel ameliyatı", "Doğum");
         (await izinler.OkuAsync()).Requests.Should().ContainSingle().Which.Should().BeEquivalentTo(new { Leave = rapor, Reason = "Bel ameliyatı" });
     }
 

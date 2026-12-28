@@ -289,16 +289,17 @@ public sealed class EkKazancTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFi
         var izlenen = new Hesaplar(ayse.Puantaj with { Izin = ayse.Puantaj.Izin with { Uygulama = uygulama } });
         await izlenen.Puantaj.YazAsync(Calisma("2026-11-10", 60));
 
-        await TamamAsync(izlenen.UcretYazAsync("2026-11", 73_123.45m));
-        (await izlenen.HesapAsync(2026, 11)).Total.Should().Be(487.49m);
+        await TamamAsync(izlenen.UcretYazAsync("2026-11", 9_873_123.45m));
+        (await izlenen.HesapAsync(2026, 11)).Total.Should().Be(65_820.82m);
         HttpResponseMessage[] hatalar =
         [
-            await izlenen.UcretYazAsync("2026-11", 73_123.46m), await izlenen.UcretYazAsync("2026-11", 73_123.455m),
-            await izlenen.UcretYazAsync("2026-10", -73_123m),
+            await izlenen.UcretYazAsync("2026-11", 9_873_123.46m), await izlenen.UcretYazAsync("2026-11", 9_873_123.455m),
+            await izlenen.UcretYazAsync("2026-10", -9_873_123.45m),
         ];
         hatalar.Select(h => (int)h.StatusCode).Should().Equal(409, 400, 400);
 
-        string[] gizliler = ["73123", "73.123", "73,123", "487.49", "487,49"];
+        // Noktasız rakam aranmaz: kayıt numaralarında ve şifreli metinde rastgele de çıkabilir.
+        string[] gizliler = ["9873123.", "9873123,", "9.873.123", "9,873,123", "65820.8", "65820,8", "65.820,8", "65,820.8"];
         var yazilanlar = gunluk.Olaylar
             .Select(o => o.RenderMessage() + string.Join(' ', o.Properties.Values) + o.Exception)
             .Concat(await Task.WhenAll(hatalar.Select(h => h.Content.ReadAsStringAsync())))
