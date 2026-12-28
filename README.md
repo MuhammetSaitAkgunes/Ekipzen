@@ -241,6 +241,20 @@ TC, IBAN, belgeler ve belge adları şifrelidir ve aşağıdaki Data Protection 
 TC özetinin anahtarı `NationalIdKeys` tablosundaki tek satırdır. Silinirse TC'li işler 500 döner ve yenisi
 üretilmez; satır yedekten geri konur.
 
+### Bordro programına giden dosyalar
+
+Müşavir ya da firma yetkilisi indirir (`/app/f/{firmaId}/dosyalar`), çalışan göremez.
+
+| İstek (`/api/firmalar/{firmaId}/dosyalar` altında) | Yaptığı |
+|---|---|
+| `GET /bicimler` | Dosya biçimleri: programdan bağımsız Genel Excel ve program çevirileri |
+| `GET /personel?format=&year=&month=` | O ay çalışanlar; `startsInMonth` o ay işe gireni, `missing` biçimin istediği boş alanları söyler |
+| `POST /personel` | Seçilen kişilerin (`people`) dosyasını indirir. Birinin eksiği varsa 409, dosya üretilmez |
+| `GET /indirmeler` | Kimin hangi ayın dosyasını ne zaman indirdiği; yalnız firma yetkilisi |
+
+Dosya sunucuda saklanmaz. Yeni bir program, `Infrastructure/PayrollFiles` altında kendi klasöründe `IPayrollFileFormat`
+uygulayan bir sınıftır; uygulama onu kendisi bulur.
+
 ### Çalışanın kendi uçları
 
 Hepsi `/api/firmalar/{firmaId}/ben` altındadır ve yalnız çalışan girişiyle açılır; firma yetkilisi de 404 alır. Kimin kaydı
