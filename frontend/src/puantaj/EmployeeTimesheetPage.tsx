@@ -1,4 +1,4 @@
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { ApiError } from "../api/client";
 import { useEmployeeTimesheet, type EmployeeTimesheet, type TimesheetTotals } from "../api/timesheets";
 import { useOpenCompany } from "../firma/CompanyFrame";
@@ -9,7 +9,7 @@ import { Message } from "../ui/Message";
 import { Section } from "../ui/Section";
 import { DayMark, Legend } from "./DayMark";
 import { EntriesSection } from "./EntriesSection";
-import { describeIssue, formatCount, formatHours } from "./labels";
+import { describeIssue, formatCount, formatHours, solvedIn } from "./labels";
 import { useMonth } from "./month";
 import { MonthBar } from "./MonthBar";
 
@@ -38,7 +38,7 @@ export function EmployeeTimesheetPage() {
               {back}
             </div>
           </div>
-          <Issues issues={person.issues} />
+          <Issues companyId={companyId} issues={person.issues} />
           <EntriesSection key={month} owner={{ companyId, employeeId }} month={month} person={person} />
           <Section title="Günler">
             <Calendar days={person.days} />
@@ -51,7 +51,9 @@ export function EmployeeTimesheetPage() {
   );
 }
 
-function Issues({ issues }: Pick<EmployeeTimesheet, "issues">) {
+const solutions = { workPatterns: "Çalışma düzenini aç", leaves: "İzinleri aç" };
+
+function Issues({ companyId, issues }: Pick<EmployeeTimesheet, "issues"> & { companyId: number }) {
   const groups = [
     { title: "Belirsiz kalanlar", look: "ez-form-error", items: issues.filter((issue) => issue.isUnclear) },
     { title: "Uyarılar", look: "ez-form-warning", items: issues.filter((issue) => !issue.isUnclear) },
@@ -59,7 +61,16 @@ function Issues({ issues }: Pick<EmployeeTimesheet, "issues">) {
   return groups.filter(({ items }) => items.length > 0).map(({ title, look, items }) => (
     <section key={title} className={look} aria-label={title}>
       <h2>{title}</h2>
-      <ul>{items.map((issue) => <li key={`${issue.kind}-${issue.date}-${issue.entryId}`}>{describeIssue(issue)}</li>)}</ul>
+      <ul>
+        {items.map((issue) => {
+          const screen = solvedIn[issue.kind];
+          return (
+            <li key={`${issue.kind}-${issue.date}-${issue.entryId}`}>
+              {describeIssue(issue)} {screen && <Link to={paths[screen](companyId)}>{solutions[screen]}</Link>}
+            </li>
+          );
+        })}
+      </ul>
     </section>
   ));
 }

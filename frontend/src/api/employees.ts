@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery, type QueryClient } from "@tanstack/react-query";
 import { apiFetch } from "./client";
+import { reloadLeaves } from "./leaves";
 
 /** Karttaki alanlar; tarihler `2026-01-05` biçimindedir. Boş alan `null` gelir. */
 export type EmployeeCard = {
@@ -82,10 +83,11 @@ export const updateEmployee = (companyId: number, { id, version }: Employee, emp
 export const rehireEmployee = (companyId: number, { id, version }: Employee, requestId: string, employee: EmployeeCard) =>
   apiFetch<Employee>(`${root(companyId)}/${id}/yeniden-ise-al`, { method: "POST", body: { requestId, version, employee } });
 
-/** Kaydedilen kart hemen görünür, listeler yeniden okunur. */
+/** Kaydedilen kart hemen görünür; listeler ve tarihlere bağlı izin hesabı yeniden okunur. */
 export const rememberEmployee = (client: QueryClient, companyId: number, saved: Employee) => {
   client.setQueryData(cardKey(companyId, saved.id), saved);
   void client.invalidateQueries({ queryKey: listKey(companyId) });
+  void reloadLeaves(client, companyId);
 };
 
 /** Eldeki kart eskimiş; sıradaki açılışta sunucudan okunur. */

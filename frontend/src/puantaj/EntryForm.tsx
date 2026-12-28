@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { ApiError, isOutcomeUnknown } from "../api/client";
 import { addEntry, addSickReport, useMissingReasons, type EntryDetails, type Month, type TimesheetEntry } from "../api/timesheets";
+import type { LeaveOwner } from "../api/leaves";
+import { useFocusedForm } from "../izin/useFocusedForm";
 import { Button } from "../ui/Button";
 import { Field, SelectField } from "../ui/Field";
 import { FormError, fieldError, useSubmit } from "../ui/form";
@@ -8,7 +10,7 @@ import { SICK_REPORT, emptyValues, formKinds, isRange, isWork, toEntry, toValues
 import { lastDay } from "./month";
 
 type Props = {
-  owner: { companyId: number; employeeId: number };
+  owner: LeaveOwner;
   month: Month;
   requestId: string;
   replaced?: TimesheetEntry;
@@ -24,7 +26,6 @@ const shownFields = ["Kind", "StartDate", "EndDate", "Minutes", "MealDays", "Rea
 /** Yeni istisna ve düzeltme. Kuralları sunucu denetler; hatalar kutuların altında görünür. */
 export function EntryForm({ owner, month, requestId, replaced, onSaved, onLeave }: Props) {
   const [values, setValues] = useState<Values>(() => (replaced ? toValues(replaced.entry) : emptyValues));
-  const form = useRef<HTMLFormElement>(null);
   const { busy, error, submit } = useSubmit(async () => {
     const entry = toEntry(values, month);
     await (values.kind === SICK_REPORT
@@ -33,11 +34,7 @@ export function EntryForm({ owner, month, requestId, replaced, onSaved, onLeave 
     await onSaved();
   });
 
-  // Form, basılan düğmenin yerini alır; klavye ve ekran okuyucu sayfanın başına düşmemeli.
-  useEffect(() => form.current?.querySelector<HTMLElement>("select, input")?.focus(), []);
-  useEffect(() => {
-    if (error) form.current?.querySelector<HTMLElement>("[aria-invalid]")?.focus();
-  }, [error]);
+  const form = useFocusedForm(error);
 
   const bind = (name: keyof Values, field: string) => ({
     value: values[name],

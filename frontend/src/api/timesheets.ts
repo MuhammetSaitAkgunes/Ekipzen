@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery, type QueryClient } from "@tanstack/react-query";
 import { apiFetch } from "./client";
+import { reloadLeaves, type LeaveOwner, type LeaveRequest } from "./leaves";
 
 export type DayKind =
   | "OutsideEmployment" | "Unknown" | "Work" | "HalfHoliday" | "Holiday" | "WeeklyRest" | "Off" | "AnnualLeave" | "PaidLeave" | "Missing";
@@ -54,15 +55,7 @@ export type EntryDetails = {
 /** @property version Geri alırken ve düzeltirken geri gönderilir. */
 export type TimesheetEntry = { id: number; version: string; entry: EntryDetails; unreadable: boolean };
 
-/** Aya değen bekleyen ya da onaylı izin; istirahat raporu da böyledir. */
-export type MonthLeave = {
-  id: number;
-  version: string;
-  leave: { type: string | null; startDate: string; endDate: string };
-  status: "Pending" | "Approved";
-  unreadable: boolean;
-};
-
+/** @property leaves Aya değen bekleyen ve onaylı izinler; istirahat raporu da buradadır. */
 export type EmployeeTimesheet = {
   employeeId: number;
   firstName: string;
@@ -71,7 +64,7 @@ export type EmployeeTimesheet = {
   totals: TimesheetTotals;
   issues: TimesheetIssue[];
   entries: TimesheetEntry[];
-  leaves: MonthLeave[];
+  leaves: LeaveRequest[];
 };
 
 /** @property unclear Bütün firmada ayı belirsiz kalan kişi sayısı. */
@@ -84,11 +77,10 @@ export type CompanyTimesheet = {
 
 /** `2026-11` */
 export type Month = string;
-type Owner = { companyId: number; employeeId: number };
 
 const monthQuery = (month: Month) => `year=${Number(month.slice(0, 4))}&month=${Number(month.slice(5))}`;
 const companyRoot = (companyId: number) => `/firmalar/${companyId}`;
-const employeeRoot = ({ companyId, employeeId }: Owner) => `${companyRoot(companyId)}/personel/${employeeId}`;
+const employeeRoot = ({ companyId, employeeId }: LeaveOwner) => `${companyRoot(companyId)}/personel/${employeeId}`;
 const monthsKey = (companyId: number) => ["timesheets", companyId];
 
 export const useCompanyTimesheet = (companyId: number, month: Month, onlyUnclear: boolean, page: number) =>
@@ -101,7 +93,7 @@ export const useCompanyTimesheet = (companyId: number, month: Month, onlyUnclear
     staleTime: 0,
   });
 
-export const useEmployeeTimesheet = (owner: Owner, month: Month) =>
+export const useEmployeeTimesheet = (owner: LeaveOwner, month: Month) =>
   useQuery({
     queryKey: [...monthsKey(owner.companyId), month, "employee", owner.employeeId],
     queryFn: ({ signal }) => apiFetch<EmployeeTimesheet>(`${employeeRoot(owner)}/puantaj?${monthQuery(month)}`, { signal }),
@@ -115,30 +107,20 @@ export const useMissingReasons = (companyId: number) =>
     staleTime: Infinity,
   });
 
-export const useLeaveTypeNames = (companyId: number) =>
-  useQuery({
-    queryKey: ["leave-type-names", companyId],
-    queryFn: ({ signal }) => apiFetch<MissingReason[]>(`${companyRoot(companyId)}/izin-turleri`, { signal }),
-    staleTime: Infinity,
-  });
-
 /** @param requestId Form başına bir kez üretilir. @param replaced Düzeltmede yerine geçilen kayıt. */
-export const addEntry = (owner: Owner, requestId: string, entry: EntryDetails, replaced?: TimesheetEntry) =>
+export const addEntry = (owner: LeaveOwner, requestId: string, entry: EntryDetails, replaced?: TimesheetEntry) =>
   apiFetch<TimesheetEntry>(`${employeeRoot(owner)}/puantaj-kayitlari`, {
     method: "POST",
     body: { requestId, entry, replaced: replaced ? { id: replaced.id, version: replaced.version } : null },
   });
 
-export const withdrawEntry = (owner: Owner, { id, version }: TimesheetEntry) =>
+export const withdrawEntry = (owner: LeaveOwner, { id, version }: TimesheetEntry) =>
   apiFetch<void>(`${employeeRoot(owner)}/puantaj-kayitlari/${id}/geri-al`, { method: "POST", body: { version } });
 
 /** Rapor onaylı izin olarak yazılır. @param requestId Form başına bir kez üretilir. */
-export const addSickReport = (owner: Owner, requestId: string, startDate: string | null, endDate: string | null) =>
+export const addSickReport = (owner: LeaveOwner, requestId: string, startDate: string | null, endDate: string | null) =>
   apiFetch<unknown>(`${employeeRoot(owner)}/raporlar`, { method: "POST", body: { requestId, startDate, endDate } });
 
-export const cancelLeave = (owner: Owner, { id, version }: MonthLeave) =>
-  apiFetch<unknown>(`${employeeRoot(owner)}/izinler/${id}/iptal`, { method: "POST", body: { version, reason: null } });
-
-/** Bir kayıt firmanın ayını, yıllık sınır yüzünden sonraki ayları da değiştirir. */
+/** İstisna ya da rapor yazılınca: ay da, raporun göründüğü izin ekranları da yeniden okunur. */
 export const reloadTimesheets = (client: QueryClient, companyId: number) =>
-  client.invalidateQueries({ queryKey: monthsKey(companyId) });
+  Promise.all([client.invalidateQueries({ queryKey: monthsKey(companyId) }), reloadLeaves(client, companyId)]);

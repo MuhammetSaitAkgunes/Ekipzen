@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
-import { cancelLeave, reloadTimesheets, useLeaveTypeNames, withdrawEntry, type EmployeeTimesheet, type Month, type MonthLeave, type TimesheetEntry } from "../api/timesheets";
+import { closeLeave, useLeaveTypes, type LeaveOwner, type LeaveRequest } from "../api/leaves";
+import { reloadTimesheets, withdrawEntry, type EmployeeTimesheet, type Month, type TimesheetEntry } from "../api/timesheets";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 import { formatDate } from "../ui/dates";
@@ -9,14 +10,13 @@ import { Section } from "../ui/Section";
 import { EntryForm } from "./EntryForm";
 import { entryKinds, formatHours } from "./labels";
 
-type Owner = { companyId: number; employeeId: number };
 /** Düzeltmede form açılırken okunan kayıt tutulur: arkada tazelenen ay, başkasının değişikliğini ezdirirdi. */
 type Opened = { requestId: string; replaced?: TimesheetEntry };
 
 const SICK = "sick";
 
 /** Ayın istisnaları: puantaj kayıtları ve izinler. */
-export function EntriesSection({ owner, month, person }: { owner: Owner; month: Month; person: EmployeeTimesheet }) {
+export function EntriesSection({ owner, month, person }: { owner: LeaveOwner; month: Month; person: EmployeeTimesheet }) {
   const queryClient = useQueryClient();
   const [opened, setOpened] = useState<Opened>();
   const [notice, setNotice] = useState<string>();
@@ -49,7 +49,7 @@ export function EntriesSection({ owner, month, person }: { owner: Owner; month: 
         ))}
         {person.leaves.map((leave) => (
           <LeaveRow key={`izin-${leave.id}`} companyId={owner.companyId} leave={leave} onCancel={async () => {
-            await cancelLeave(owner, leave);
+            await closeLeave(owner, leave, "iptal", "");
             await finish("Rapor iptal edildi.");
           }} />
         ))}
@@ -80,8 +80,8 @@ function EntryRow({ entry: { entry, unreadable }, onEdit, onWithdraw }: { entry:
 }
 
 /** Buradan yalnız rapor iptal edilir; öteki izinlerin kararı ve bakiyesi izin ekranındadır. */
-function LeaveRow({ companyId, leave: { leave, status, unreadable }, onCancel }: { companyId: number; leave: MonthLeave; onCancel: () => Promise<void> }) {
-  const typeName = useLeaveTypeNames(companyId).data?.find(({ code }) => code === leave.type)?.name ?? "İzin";
+function LeaveRow({ companyId, leave: { leave, status, unreadable }, onCancel }: { companyId: number; leave: LeaveRequest; onCancel: () => Promise<void> }) {
+  const typeName = useLeaveTypes(companyId).data?.find(({ code }) => code === leave.type)?.name ?? "İzin";
   const range = formatRange(leave.startDate, leave.endDate);
   return (
     <li className="ez-doc">

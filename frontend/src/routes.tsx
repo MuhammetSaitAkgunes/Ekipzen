@@ -10,6 +10,8 @@ import { CompanyGapsPage } from "./eksikler/CompanyGapsPage";
 import { CompaniesPage } from "./firma/CompaniesPage";
 import { CompanyFrame } from "./firma/CompanyFrame";
 import { CompanyHome } from "./firma/CompanyHome";
+import { LeavesPage } from "./izin/LeavesPage";
+import { WorkPatternsPage } from "./izin/WorkPatternsPage";
 import { paths } from "./paths";
 import { ImportPage } from "./personel/aktar/ImportPage";
 import { EditEmployeePage } from "./personel/EditEmployeePage";
@@ -56,6 +58,8 @@ export const routes: RouteObject[] = [
                 children: [
                   { index: true, element: <CompanyHome /> },
                   { path: "eksik-belgeler", element: <CompanyGapsPage /> },
+                  { path: "izinler", element: <LeavesPage /> },
+                  { path: "calisma-duzeni", element: <WorkPatternsPage /> },
                   { path: "puantaj", element: <TimesheetPage /> },
                   { path: "puantaj/:employeeId", element: <EmployeeTimesheetPage /> },
                   { path: "personel", element: <EmployeesPage /> },

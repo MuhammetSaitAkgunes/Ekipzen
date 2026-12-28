@@ -1,6 +1,7 @@
 import { ApiError } from "../api/client";
 import type { EntryDetails, EntryKind, Month } from "../api/timesheets";
-import { entryKinds, formatHours, parseHours } from "./labels";
+import { parseHours } from "../izin/fields";
+import { entryKinds, formatHours } from "./labels";
 import { lastDay } from "./month";
 
 /** Rapor puantaj kaydı değil izindir; formda yan yana dururlar. */

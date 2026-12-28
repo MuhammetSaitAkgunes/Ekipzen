@@ -97,6 +97,12 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
   türü, notu ve gerekçesi sağlık bilgisi sayılır: şifreli yazılır, bunları taşıyan kayıtların `ToString` metni boştur.
 - Bir günün çalışma günü, hafta tatili ya da çalışılmayan gün olduğu yalnız `WorkSchedule` ile sorulur; kişinin kendi
   düzeni firmanınkinin yerine geçer. Resmî tatil `HolidayCalendar`, izin türü `LeaveCatalog` içindedir.
+- Puantajın ayı saklanmaz: `EmployeeMonth`, düzen, resmî tatil, izin ve istisnadan (`TimesheetEntries`) okunurken
+  hesaplar. Kapanış, dosya ve bordro toplamı yalnız `ITimesheetReader` üzerinden okur, tabloları kendisi toplamaz.
+  Prim günü ile çalışılan gün ayrı alanlardır; güvenle bulunamayan sayı boş döner, tahmin edilmez.
+- Puantaja yazan her işlem `TimesheetStore` üzerinden geçer ve önce personelin satırını kilitler. Satır değişmez ve
+  silinmez, geri alınır. Rapor ve ücretsiz izin buraya değil izne yazılır. Eksik günün nedeni ve notu şifrelidir,
+  bunları taşıyan kayıtların `ToString` metni boştur; neden `MissingReasonCatalog` içindedir.
 - Mevzuattan gelen gün ve süre kodun içine gömülmez: kaynağı ve okunduğu günle, geçerlilik tarihli satır olarak durur.
 - Excel aktarımı (`Features/Personnel/Import`) kendi kuralını yazmaz: hücreyi karta çevirir, kararı kartın kuralları
   verir. Yeni bir sütun yazımı yalnız `ColumnMatcher` listesine eklenir. Emin olunamayan hücre tahmin edilmez, hata olur.

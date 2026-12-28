@@ -39,15 +39,15 @@ const issues: Record<IssueKind, string> = {
   YearlyOvertimeExceeded: "Yıl başından beri fazla çalışma 270 saati aştı.",
 };
 
+/** Sorunun çözüldüğü öteki ekran. */
+export const solvedIn: Partial<Record<IssueKind, "workPatterns" | "leaves">> = { WorkPatternMissing: "workPatterns", LeavePending: "leaves" };
+
 export const describeIssue = ({ kind, date }: TimesheetIssue) => (date ? `${formatDate(date)}: ${issues[kind]}` : issues[kind]);
 
 const hours = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 1 });
 
 /** `90` → `1,5` */
 export const formatHours = (minutes: number) => hours.format(minutes / 60);
-
-/** `1,5` ya da `1.5` → `90`. Okunamayan `null` döner. */
-export const parseHours = (text: string) => (/^\d{1,2}([.,]\d{1,2})?$/.test(text.trim()) ? Math.round(Number(text.trim().replace(",", ".")) * 60) : null);
 
 /** Günün tam anlatımı; hücrenin üstünde ve ekran okuyucuda. */
 export const describeDay = ({ date, kind, holiday, reason, workedMinutes }: TimesheetDay) =>

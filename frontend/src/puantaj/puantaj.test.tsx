@@ -1,10 +1,11 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, test } from "vitest";
 import { startSession } from "../api/session";
-import type { EmployeeTimesheet, EntryDetails, MonthLeave, TimesheetDay, TimesheetEntry } from "../api/timesheets";
+import type { LeaveRequest } from "../api/leaves";
+import type { EmployeeTimesheet, EntryDetails, TimesheetDay, TimesheetEntry } from "../api/timesheets";
 import { renderApp } from "../test/renderApp";
 import { fakeServer, person, problem, sessionOf } from "../test/server";
-import { formatHours, parseHours } from "./labels";
+import { formatHours } from "./labels";
 import { addMonths, lastDay } from "./month";
 
 const MONTH = "/firmalar/12/puantaj?year=2026&month=11&onlyUnclear=false&page=1";
@@ -32,7 +33,9 @@ const entry = (id: number, details: Partial<EntryDetails>): TimesheetEntry => ({
   id, version: `s${id}`, unreadable: false,
   entry: { kind: "Absence", startDate: "2026-11-03", endDate: "2026-11-03", minutes: null, mealDays: null, reason: "absent", note: null, ...details },
 });
-const sick: MonthLeave = { id: 8, version: "s8", leave: { type: "sick", startDate: "2026-11-05", endDate: "2026-11-09" }, status: "Approved", unreadable: false };
+const sick: LeaveRequest = {
+  id: 8, version: "s8", leave: { type: "sick", startDate: "2026-11-05", endDate: "2026-11-09", note: null }, status: "Approved", days: 5, legalLimit: null, reason: null, unreadable: false,
+};
 
 const month = (items: EmployeeTimesheet[], unclear = 0) => ({ body: { year: 2026, month: 11, holidays: [], unclear, people: { items, total: items.length, page: 1, pageSize: 25 } } });
 
@@ -98,6 +101,7 @@ test("kişinin ayı toplamları, belirsizleri ve istisnalarıyla görünür", as
     leaves: [sick, { ...sick, id: 9, status: "Pending", leave: { ...sick.leave, type: "annual" } }],
     issues: [
       { kind: "EntryOverlapsLeave", isUnclear: true, date: "2026-11-05", entryId: 1 },
+      { kind: "WorkPatternMissing", isUnclear: true, date: "2026-11-01", entryId: null },
       { kind: "MealDaysExceedWorkedDays", isUnclear: false, date: null, entryId: null },
     ],
   }, { premiumDays: null, mealDays: 24, mealDaysEntered: true, missingByReason: [{ reason: { code: "absent", name: "Devamsızlık" }, days: 1 }, { reason: { code: "sick", name: "İstirahat" }, days: 5 }] }) } });
@@ -107,7 +111,9 @@ test("kişinin ayı toplamları, belirsizleri ve istisnalarıyla görünür", as
   expect(totals.getByText("Prim günü").parentElement).toHaveTextContent("Prim günü?");
   expect(totals.getByText("Yemek günü").parentElement).toHaveTextContent("Yemek günü24");
   expect(totals.getByText("Eksik gün").parentElement).toHaveTextContent("1 Devamsızlık, 5 İstirahat");
-  expect((await section("Belirsiz kalanlar")).getByRole("listitem")).toHaveTextContent("5 Kasım 2026: Aynı günde hem izin");
+  const unclear = await section("Belirsiz kalanlar");
+  expect(unclear.getAllByRole("listitem")[0]).toHaveTextContent("5 Kasım 2026: Aynı günde hem izin");
+  expect(unclear.getByRole("link", { name: "Çalışma düzenini aç" })).toHaveAttribute("href", "/app/f/12/calisma-duzeni");
   expect((await section("Uyarılar")).getByRole("listitem")).toHaveTextContent("Yemek günü, çalışılan günden çok.");
 
   const rows = (await section("İstisnalar")).getAllByRole("listitem");
@@ -236,8 +242,6 @@ test("bu firmada olmayan personelin puantajı açılmaz", async () => {
 });
 
 test("saat ve ay çevrimleri", () => {
-  expect(["1,5", "1.5", " 2 ", "0,25"].map(parseHours)).toEqual([90, 90, 120, 15]);
-  expect(["", "iki", "1,555", "-1", "100"].map(parseHours)).toEqual([null, null, null, null, null]);
   expect(formatHours(90)).toBe("1,5");
   expect([addMonths("2026-12", 1), addMonths("2026-01", -1)]).toEqual(["2027-01", "2025-12"]);
   expect([lastDay("2026-11"), lastDay("2028-02"), lastDay("2026-12")]).toEqual(["2026-11-30", "2028-02-29", "2026-12-31"]);

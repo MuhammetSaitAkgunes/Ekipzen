@@ -178,6 +178,21 @@ yanıt vermeyen firma `available: false` ile listede kalır, nedeni günlüktedi
 Karar istekleri okunan talebin `version` değerini taşır. Kod `leaves_outside_employment`, personelin tarih
 düzeltmesinin girilmiş bir izni çalışma döneminin dışında bırakacağını söyler.
 
+### Puantaj
+
+| İstek (`/api/firmalar/{firmaId}` altında) | Yaptığı |
+|---|---|
+| `GET /puantaj?year=2026&month=11` | Firmanın ayı: o ay çalışan herkesin günleri, toplamları ve belirsiz kalanları; sayfalı, `onlyUnclear` süzgeciyle |
+| `GET /personel/{personelId}/puantaj?year=2026&month=11` | Tek kişinin aynı ayı |
+| `POST /personel/{personelId}/puantaj-kayitlari` | İstisna yazar (`requestId`, `entry`): eksik gün (`Absence`), fazla çalışma (`Overtime`), fazla süreli çalışma (`ExtraHours`), hafta tatilinde (`RestDayWork`) ve resmî tatilde (`HolidayWork`) çalışma, yemek günü (`MealDays`). `replaced` doluysa o kaydın yerine geçer |
+| `POST .../puantaj-kayitlari/{kayitId}/geri-al` | Yanlış kaydı geri alır; satır silinmez |
+| `POST /personel/{personelId}/raporlar` | İstirahat raporunu onaylı izin olarak yazar; geri almak izni iptal etmektir |
+| `GET /eksik-gun-nedenleri` | Eksik günde seçilebilen nedenler |
+
+Ay saklanmaz, her okumada hesaplanır. `totals` içinde prim günü (`premiumDays`) ile çalışılan gün (`workedDays`) ayrıdır;
+güvenle bulunamayan sayı boş gelir ve nedeni `issues` içindedir. Kod `timesheet_entry_overlaps`, aynı günde bağdaşmayan
+başka bir kayıt olduğunu söyler.
+
 ### Özlük belgeleri
 
 | İstek (`/api/firmalar/{firmaId}` altında) | Yaptığı |
