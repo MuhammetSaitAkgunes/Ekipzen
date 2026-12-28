@@ -267,9 +267,10 @@ public sealed class LeaveStore(TenantDbContext db, LeaveMapper mapper, ICurrentU
         var opened = await FindOpeningAsync(employeeId, period, cancellationToken);
         if (adjustment.Kind == LeaveMovementKind.Adjustment)
         {
-            if (date <= opened)
+            // Açılış gününe yazılabilir: son çalışma gününde ya da bugün yapılan yanlış açılış başka türlü düzelmezdi.
+            if (date < opened)
             {
-                throw Invalid(MovementDate, $"Düzeltme, açılış gününden ({opened:dd.MM.yyyy}) sonra olmalı.");
+                throw Invalid(MovementDate, $"Düzeltme, açılış gününden ({opened:dd.MM.yyyy}) önce olamaz.");
             }
 
             return;

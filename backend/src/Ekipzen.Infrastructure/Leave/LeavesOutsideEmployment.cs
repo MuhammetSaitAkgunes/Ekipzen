@@ -6,7 +6,8 @@ namespace Ekipzen.Infrastructure.Leave;
 
 /// <summary>
 /// İzin ve defter satırları tarihleriyle çalışma dönemine bağlıdır. Dönemin dışında kalan kayıt bakiyeden sessizce
-/// düşerdi; bu yüzden tarih düzeltmesi onu dışarıda bırakamaz. Ters düzeltmeyle sıfırlanmış defter satırları engel değildir.
+/// düşerdi; bu yüzden tarih düzeltmesi onu dışarıda bırakamaz. Aynı günde
+/// tersi yazılmış defter satırları engel değildir; ayrı günlerdeki çiftin yarısı sonraki döneme kayabilirdi.
 /// </summary>
 internal static class LeavesOutsideEmployment
 {
@@ -23,7 +24,9 @@ internal static class LeavesOutsideEmployment
         var (first, last) = (after ?? DateOnly.MinValue, end ?? DateOnly.MaxValue);
         return await Requests(db, employeeId, first).AnyAsync(r => r.StartDate < start || r.EndDate > last, cancellationToken)
             || await Manual(db, employeeId, first)
-                .Where(m => m.Date < start || m.Date > last).SumAsync(m => m.Days, cancellationToken) != 0;
+                .Where(m => m.Date < start || m.Date > last)
+                .GroupBy(m => m.Date)
+                .AnyAsync(day => day.Sum(m => m.Days) != 0, cancellationToken);
     }
 
     private static IQueryable<LeaveRequest> Requests(TenantDbContext db, int employeeId, DateOnly after) =>

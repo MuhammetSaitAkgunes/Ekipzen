@@ -206,7 +206,7 @@ public sealed class EmployeeStore(
             employee.Id, before, card.HireDate!.Value, card.TerminationDate, cancellationToken))
         {
             throw new ConflictException(
-                "Yeni tarihlerin dışında izin kaydı kalıyor. Önce o izinleri iptal edin, açılış ya da düzeltme varsa tersini yazın.",
+                "Yeni tarihlerin dışında izin kaydı kalıyor. Önce o izinleri iptal edin; açılış ya da düzeltme varsa tersini aynı güne yazın.",
                 ErrorCodes.LeavesOutsideEmployment,
                 employee.Id);
         }

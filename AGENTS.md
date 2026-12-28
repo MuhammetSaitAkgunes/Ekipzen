@@ -92,7 +92,8 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
   hizmet yıllarının kazandırdığı izinden hesaplar. Defter satırı değişmez ve silinmez; onaylanan gün `LeaveRequest.Days`
   içinde kalır, iptalde aynısı döner.
 - İzin ve defter satırı bir çalışma dönemine tarihiyle bağlıdır (dönemler kesişmez, ayrı anahtar yoktur). Personelin
-  tarihini değiştiren her yol `AnyLeaveOutsideAsync` denetiminden geçer.
+  tarihini değiştiren her yol `AnyLeaveOutsideAsync` denetiminden geçer; dönemin dışında kalan defter satırları gün gün
+  sıfır olmalıdır.
 - İzne yazan her işlem `LeaveStore` üzerinden geçer ve önce personelin satırını kilitler (`LockEmployeeAsync`). İznin
   türü, notu ve gerekçesi sağlık bilgisi sayılır: şifreli yazılır, bunları taşıyan kayıtların `ToString` metni boştur.
 - Bir günün çalışma günü, hafta tatili ya da çalışılmayan gün olduğu yalnız `WorkSchedule` ile sorulur; kişinin kendi

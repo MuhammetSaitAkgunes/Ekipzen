@@ -251,7 +251,7 @@ public sealed class IzinTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFikstu
 
         kart = await izinler.KartAsync();
         (await SorunAsync(await izinler.KartiDuzeltAsync(kart, gecGiris, tarihYanlisti: true))).Code.Should().Be("leaves_outside_employment");
-        await izinler.HareketDeneAsync(Duzeltme("2026-01-02", -10));
+        await izinler.HareketDeneAsync(Duzeltme("2025-12-31", -10));
         (await izinler.KartiDuzeltAsync(kart, gecGiris, tarihYanlisti: true)).StatusCode.Should().Be(HttpStatusCode.OK, "tersi yazılmış açılış engel değildir");
     }
 
@@ -268,11 +268,53 @@ public sealed class IzinTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFikstu
         (await izinler.HareketDeneAsync(Acilis("2026-01-10"))).StatusCode.Should().Be(HttpStatusCode.OK);
 
         (await izinler.HareketDeneAsync(Acilis("2026-01-05"))).StatusCode.Should().Be(HttpStatusCode.Conflict);
-        await AlanHatasiAsync(await izinler.HareketDeneAsync(Duzeltme("2026-01-10", 1)), "Movement.Date");
+        await AlanHatasiAsync(await izinler.HareketDeneAsync(Duzeltme("2026-01-09", 1)), "Movement.Date");
         await AlanHatasiAsync(await izinler.GirDeneAsync(IzinKarti("2026-01-10", "2026-01-13")), "Leave.StartDate");
         await AlanHatasiAsync(await izinler.HareketDeneAsync(Duzeltme("2024-12-31", 1)), "Movement.Date");
         await izinler.GirAsync(IzinKarti("2026-01-10", "2026-01-11", "sick"));
         await izinler.GirAsync(IzinKarti("2026-01-12", "2026-01-13"));
+    }
+
+    /// <summary>Son çalışma gününe yazılan açılışın sonrası yoktur; bugüne yazılanınki de yarına kadar yazılamaz.</summary>
+    [Fact]
+    public async Task YanlisAcilis_YazildigiGunDuzeltilir()
+    {
+        var izinler = await HazirAsync(acilis: null);
+        var kart = await izinler.KartAsync();
+        await izinler.KartiDuzeltAsync(kart, kart.Employee with { TerminationDate = Tarih("2026-11-30") });
+        await izinler.AcilisAsync("2026-11-30", 21);
+
+        (await izinler.HareketDeneAsync(Duzeltme("2026-11-30", -9))).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        (await izinler.HesapAsync()).Available.Should().Be(12);
+    }
+
+    /// <summary>
+    /// Açılışın tersi başka bir güne yazılırsa çift, ayrılışla yeniden işe girişin arasında bölünür ve yarısı yeni
+    /// döneme kayardı.
+    /// </summary>
+    [Fact]
+    public async Task DonemDisindaKalanAcilis_AyniGunSifirlanir_YeniDonemeKaymaz()
+    {
+        var izinler = await HazirAsync(acilis: 10);
+        var kart = await izinler.KartAsync();
+        var ayrilis = kart.Employee with { TerminationDate = Tarih("2025-11-30") };
+        await izinler.HareketDeneAsync(Duzeltme("2026-02-02", -10));
+
+        var sorun = await SorunAsync(await izinler.KartiDuzeltAsync(kart, ayrilis));
+        sorun.Code.Should().Be("leaves_outside_employment", "toplam sıfır ama günler ayrı ayrı sıfır değil");
+        sorun.Title.Should().Contain("aynı güne");
+
+        await izinler.HareketDeneAsync(Duzeltme("2026-02-02", 10));
+        await izinler.HareketDeneAsync(Duzeltme("2025-12-31", -10));
+        var ayrilan = await OkuAsync<Application.Features.Personnel.EmployeeDto>(await izinler.KartiDuzeltAsync(kart, ayrilis));
+        (await izinler.YenidenIseAlAsync(ayrilan, kart.Employee with { HireDate = Tarih("2026-01-15") }))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var hesaplar = (await izinler.OkuAsync()).Accounts;
+        hesaplar[0].Entries.Where(e => e.Kind != null).Sum(e => e.Days).Should().Be(0, "yeni döneme düşen çift birbirini götürür");
+        hesaplar[1].Entries.Should().BeEmpty();
+        hesaplar[0].Entries.Where(e => e.Kind == null).Should().OnlyContain(e => e.Balance == 14 || e.ServiceYear > 1);
     }
 
     [Fact]
