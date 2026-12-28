@@ -102,4 +102,47 @@ public sealed class GecerliOranTests
         PayRates.Of(kurallar, Kisi, new(2025, 5, 1), PayTerms.ContractStart(donemler, new(2025, 5, 1))).Find(PayItem.Overtime)!.Value
             .Should().Be(3m);
     }
+
+    /// <summary>10 Aralık'ta çıkıp 11'inde giren kişi: ayın iki dönemi ayrı ayrı okunur, biri ötekinin kaydını görmez.</summary>
+    [Fact]
+    public void AyniAydaIkiDonem_HerBiriKendiKaydiniOkur()
+    {
+        EmploymentPeriod eski = new(new(2025, 3, 17), new(2026, 12, 10), 0, 0), yeni = new(new(2026, 12, 11), null, 0, 0);
+        EmploymentPeriod[] donemler = [eski, yeni];
+        EmployeePayrollStatus ocak = Durum(new(2026, 1, 1)), aralik = Durum(new(2026, 12, 1)), donus = Durum(new(2026, 12, 11)),
+            subat = Durum(new(2027, 2, 1));
+        DateOnly ay = new(2026, 12, 1);
+
+        PayTerms.TermsFrom(donemler, eski).Should().Be(DateOnly.MinValue);
+        PayTerms.TermsFrom(donemler, yeni).Should().Be(new DateOnly(2026, 12, 11));
+        new[] { ocak }.InForce(donemler, eski, ay).Should().BeSameAs(ocak);
+        new[] { ocak }.InForce(donemler, yeni, ay).Should().BeNull("eski dönemin kaydı yeni döneme taşınmaz");
+        new[] { ocak, aralik }.InForce(donemler, yeni, ay).Should().BeNull("ayın başı eski dönemindir");
+
+        EmployeePayrollStatus[] hepsi = [subat, donus, ocak, aralik];
+        hepsi.InForce(donemler, eski, ay).Should().BeSameAs(aralik);
+        hepsi.InForce(donemler, yeni, ay).Should().BeSameAs(donus);
+        hepsi.InForce(donemler, yeni, new(2027, 1, 1)).Should().BeSameAs(donus);
+        hepsi.InForce(donemler, yeni, new(2027, 2, 1)).Should().BeSameAs(subat);
+        hepsi.InForce(donemler, eski, new(2026, 11, 1)).Should().BeSameAs(ocak);
+    }
+
+    [Fact]
+    public void AraVeripDonende_GirisAyininBasiYeniDonemindir_TarihDuzeltmesiKaydiEskisineVermez()
+    {
+        EmploymentPeriod eski = new(new(2025, 3, 17), new(2026, 6, 30), 0, 0), yeni = new(new(2026, 11, 17), null, 0, 0);
+        EmployeePayrollStatus agustos = Durum(new(2026, 8, 1)), kasim = Durum(new(2026, 11, 1));
+
+        PayTerms.TermsFrom([eski, yeni], yeni).Should().Be(new DateOnly(2026, 11, 1));
+        new[] { agustos, kasim }.InForce([eski, yeni], yeni, new(2026, 11, 1)).Should().BeSameAs(kasim);
+        new[] { agustos }.InForce([eski, yeni], yeni, new(2026, 11, 1)).Should().BeNull("ayrıldıktan sonraki kayıt da eskisindendir");
+
+        EmploymentPeriod ayrilan = eski with { End = new(2026, 12, 10) };
+        var donus = Durum(new(2026, 12, 11));
+        new[] { donus }.InForce([ayrilan, yeni with { Start = new(2026, 12, 14) }], yeni with { Start = new(2026, 12, 14) }, new(2026, 12, 1))
+            .Should().BeSameAs(donus, "giriş günü birkaç gün ileri düzeltilince kayıt yeni dönemde kalır");
+        new[] { donus }.InForce([ayrilan, yeni with { Start = new(2027, 1, 4) }], ayrilan, new(2026, 12, 1)).Should().BeNull();
+    }
+
+    private static EmployeePayrollStatus Durum(DateOnly gun) => new() { EffectiveFrom = gun, CreatedAtUtc = default, CreatedByUserId = "x" };
 }

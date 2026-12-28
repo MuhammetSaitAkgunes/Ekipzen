@@ -66,7 +66,7 @@ public sealed class EmployeeImportHandler(
         var rowId = selection.RowIds(requestId);
         var valid = rows.Where(row => row.Issues.Count == 0).ToList();
         var outcomes = await run(
-            valid.ConvertAll(row => new ImportEntry(rowId(row.Number), row.Card)), cancellationToken);
+            valid.ConvertAll(row => new ImportEntry(rowId(row.Number), row.Card, row.Status)), cancellationToken);
         var byRow = valid.Zip(outcomes).ToDictionary(pair => pair.First.Number, pair => pair.Second);
 
         return new EmployeeImportReport(

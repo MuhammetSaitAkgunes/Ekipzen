@@ -35,6 +35,9 @@ public sealed record EmployeeCard
     /// <summary>Son çalışma günü. Boşsa personel çalışıyordur.</summary>
     public DateOnly? TerminationDate { get; init; }
 
+    /// <summary>SGK'nın ayrılış nedeni kodu (<see cref="TerminationReasons"/>).</summary>
+    public string? TerminationReason { get; init => field = InputText.Compact(value); }
+
     public string? JobTitle { get; init => field = InputText.Clean(value); }
 
     public string? Department { get; init => field = InputText.Clean(value); }

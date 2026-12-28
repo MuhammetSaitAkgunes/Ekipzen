@@ -1,7 +1,10 @@
 using Ekipzen.Application.Common;
-using Ekipzen.Application.Features.Personnel;
+using Ekipzen.Application.Features.Pay;
 using Ekipzen.Application.Features.Personnel.Import;
+using Ekipzen.Domain.Payroll.WorkPay;
 using Ekipzen.Domain.Personnel;
+using Ekipzen.Domain.Timesheets;
+using Ekipzen.Infrastructure.Pay;
 using Ekipzen.Infrastructure.Tenancy;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,6 +13,7 @@ namespace Ekipzen.Infrastructure.Personnel.Import;
 public sealed class EmployeeImportStore(
     TenantDbContext db,
     EmployeeCardMapper mapper,
+    PayrollStatusMapper statusMapper,
     NationalIdHasher hasher,
     ICurrentUser user,
     TimeProvider clock) : IEmployeeImportStore
@@ -52,15 +56,14 @@ public sealed class EmployeeImportStore(
         var results = rows.Zip(hashes, (row, hash) =>
         {
             var found = registered.Find(row, hash);
-            return (Found: found, Added: found is null ? NewEmployee(row, hash) : null);
+            return (Found: found, Added: found is null ? Add(row, hash) : null);
         }).ToList();
 
-        db.AddRange(results.Select(result => result.Added).OfType<Employee>());
         await db.SaveChangesAsync(cancellationToken);
         return results.ConvertAll(result => result.Found ?? new ImportOutcome(ImportRowStatus.Added, result.Added!.Id));
     }
 
-    private Employee NewEmployee(ImportEntry row, byte[]? hash)
+    private Employee Add(ImportEntry row, byte[]? hash)
     {
         var employee = new Employee
         {
@@ -69,7 +72,28 @@ public sealed class EmployeeImportStore(
             CreatedByUserId = user.RequiredUserId,
         };
         mapper.Write(row.Card, hash, employee);
+        db.Add(employee);
+        if (row.Status is { } values)
+        {
+            AddStatus(values, employee);
+        }
+
         return employee;
+    }
+
+    /// <summary>Dosya tarih söylemez: durum işe girişten beri geçerli sayılır, sonra değişirse yeni ay eklenir.</summary>
+    private void AddStatus(PayrollStatusValues values, Employee employee)
+    {
+        var hired = TimesheetMonth.Of(employee.HireDate).First;
+        var status = new EmployeePayrollStatus
+        {
+            Employee = employee,
+            EffectiveFrom = hired < PayItemCatalog.FirstMonth ? PayItemCatalog.FirstMonth : hired,
+            CreatedAtUtc = employee.CreatedAtUtc,
+            CreatedByUserId = employee.CreatedByUserId,
+        };
+        statusMapper.Write(values, status);
+        db.Add(status);
     }
 
     /// <summary>Yalnız ilk numara veritabanından anahtarı okur; ötekiler bellekte hesaplanır.</summary>

@@ -15,17 +15,24 @@ public static class TurkishText
     /// Yazım farklarını yok sayan anahtar: "T.C. KİMLİK NO", "TC Kimlik No" ve "tc kimlik no" aynıdır,
     /// Türkçe harfsiz yazılan "ISE GIRIS" ile "İşe Giriş" de.
     /// </summary>
-    public static string Key(string? value)
+    public static string Key(string? value) => string.Concat(Words(value));
+
+    /// <summary>Aynı anahtarın kelimeleri. "25-I" ile "25 i" aynıdır, "25 işveren" ile "25 işverenin" değildir.</summary>
+    public static string[] Words(string? value)
     {
-        var key = new StringBuilder();
+        var words = new StringBuilder();
         foreach (var c in Lower(value).Normalize(NormalizationForm.FormD))
         {
             if (char.IsLetterOrDigit(c))
             {
-                key.Append(c == 'ı' ? 'i' : c);
+                words.Append(c == 'ı' ? 'i' : c);
+            }
+            else if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
+            {
+                words.Append(' ');
             }
         }
 
-        return key.ToString();
+        return words.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries);
     }
 }

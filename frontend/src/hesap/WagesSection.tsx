@@ -9,8 +9,11 @@ import { TermList } from "./TermList";
 import { useTermEditor } from "./useTermEditor";
 import { WageForm } from "./WageForm";
 
-/** Personelin aylık ücretleri. Zam yeni bir aydır; eskisi geçmiş aylar için kalır. */
-export function WagesSection({ owner }: { owner: LeaveOwner }) {
+/**
+ * Personelin aylık ücretleri. Zam yeni bir aydır; eskisi geçmiş aylar için kalır.
+ * @param periodStart Süren çalışma döneminin ilk ayı; kişi yeniden işe alınmadıysa boş.
+ */
+export function WagesSection({ owner, periodStart }: { owner: LeaveOwner; periodStart: string }) {
   const wages = useWages(owner);
   const editor = useTermEditor<Wage>(owner.companyId);
 
@@ -21,6 +24,7 @@ export function WagesSection({ owner }: { owner: LeaveOwner }) {
         <WageForm
           initial={initial}
           previous={wages.data?.[0]}
+          periodStart={periodStart}
           save={async (effectiveFrom, amount, basis) => {
             await saveWage(owner, effectiveFrom, initial?.version ?? null, amount, basis);
             await editor.close("Ücret kaydedildi.");

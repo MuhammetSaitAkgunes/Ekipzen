@@ -1,6 +1,9 @@
 using Ekipzen.Api.Hosting;
 using Ekipzen.Application.Common;
 using Ekipzen.Application.Features.Personnel;
+using Ekipzen.Domain.Common;
+using Ekipzen.Domain.Payroll.WorkPay;
+using Ekipzen.Domain.Personnel;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 
@@ -21,6 +24,11 @@ public sealed class EmployeesController(ISender sender) : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public Task<PagedResult<EmployeeListItemDto>> Search(
         SearchEmployeesQuery query, CancellationToken cancellationToken) => sender.Send(query, cancellationToken);
+
+    /// <summary>Kartın resmî listelerden seçilen kodları: ayrılış nedenleri ve teşviklerin kanun numaraları.</summary>
+    [HttpGet("kodlar")]
+    [ProducesResponseType<EmployeeCodesDto>(StatusCodes.Status200OK)]
+    public EmployeeCodesDto Codes() => new(TerminationReasons.All, InsuranceIncentives.All);
 
     [HttpGet("{personelId:int}")]
     [ProducesResponseType<EmployeeDto>(StatusCodes.Status200OK)]
@@ -58,7 +66,21 @@ public sealed class EmployeesController(ISender sender) : ControllerBase
         sender.Send(
             new RehireEmployeeCommand(personelId, request.RequestId, request.Version, request.Employee),
             cancellationToken);
+
+    /// <summary>Biten dönemin ayrılış nedenini yazar ya da düzeltir. Dönemin tarihleri ve iş bilgileri değişmez.</summary>
+    [HttpPut("{personelId:int}/onceki-donemler/{donemId:int}/ayrilis-nedeni")]
+    [ProducesResponseType<EmployeeDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public Task<EmployeeDto> CorrectPastReason(
+        int personelId, int donemId, CorrectPastReasonRequest request, CancellationToken cancellationToken) =>
+        sender.Send(
+            new CorrectPastReasonCommand(personelId, donemId, request.Version, request.TerminationReason), cancellationToken);
 }
+
+/// <param name="TerminationReasons">SGK'nın ayrılış nedenleri.</param>
+/// <param name="Incentives">Sigorta primi teşvikleri; ilki "teşvik yok".</param>
+public sealed record EmployeeCodesDto(IReadOnlyList<NamedCode> TerminationReasons, IReadOnlyList<NamedCode> Incentives);
 
 /// <param name="Version">Kart okunurken gelen değer.</param>
 /// <param name="DatesWereWrong">Düzeltme biten çalışma dönemini siliyorsa kişinin ayrıca verdiği onay.</param>
@@ -68,3 +90,11 @@ public sealed record UpdateEmployeeRequest(byte[] Version, EmployeeCard Employee
 /// <param name="Version">Kart okunurken gelen değer.</param>
 /// <param name="Employee">Kişinin kartı; iş bilgileri yeni dönemindir.</param>
 public sealed record RehireEmployeeRequest(Guid RequestId, byte[] Version, EmployeeCard Employee);
+
+/// <param name="Version">Kart okunurken gelen değer.</param>
+/// <param name="TerminationReason">SGK'nın kodu; boşsa neden silinir.</param>
+public sealed record CorrectPastReasonRequest(byte[] Version, string? TerminationReason)
+{
+    /// <summary>Ayrılış nedeni günlüğe düşmemeli.</summary>
+    public override string ToString() => nameof(CorrectPastReasonRequest);
+}

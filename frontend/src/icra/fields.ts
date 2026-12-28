@@ -23,6 +23,12 @@ export const statuses: Record<GarnishmentStatus, string> = {
   Closed: "Kapandı",
 };
 
+/** Süren nafakanın aylık tutarı, birikmiş nafakanın borcu ve oranı vardır; ikisi karışırsa sunucu reddeder. */
+export const amountHints = (deductionType: string) =>
+  deductionType === "Alimony"
+    ? { debtAmount: "Yalnız birikmiş nafaka. Süren nafakada boş kalır.", rate: "Birikmiş nafakanın kesinti oranı: 1/4 ya da %25.", monthlyAmount: "Süren nafakanın aylık tutarı." }
+    : { debtAmount: "48.250,75 gibi.", rate: "Yazıdaki gibi: 1/4 ya da %25.", monthlyAmount: "Yazı her ay sabit tutar istiyorsa." };
+
 const percent = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 2 });
 
 /** `1/4` → `1/4 (%25)` */

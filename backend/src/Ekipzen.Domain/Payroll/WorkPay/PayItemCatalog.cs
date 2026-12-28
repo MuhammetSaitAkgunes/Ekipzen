@@ -45,7 +45,7 @@ public static class PayItemCatalog
         Multiplier(PayItem.HolidayWork, "Resmî tatilde çalışma", PayUnit.DailyWage, 1m, LabourLaw("47")),
         new(PayItem.MonthlyHours, "Aylık çalışma saati", PayUnit.Hours, LegalLimit.AtMost, SmallestMonthlyHours, 744m,
             [new(FirstMonth, 225m, [LabourLaw("63"), HourlyWageRuling])]),
-        new(PayItem.DailyMeal, "Günlük yemek tutarı", PayUnit.Money, LegalLimit.None, 0m, 100_000m, []),
+        new(PayItem.DailyMeal, "Günlük yemek tutarı (KDV hariç)", PayUnit.Money, LegalLimit.None, 0m, 100_000m, []),
     ];
 
     private static readonly Dictionary<PayItem, PayItemDefinition> ByItem = Items.ToDictionary(definition => definition.Item);

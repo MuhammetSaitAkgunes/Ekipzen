@@ -13,7 +13,7 @@ export type PayItemInfo = {
   item: PayItem; limit: "None" | "AtLeast" | "AtMost"; law: number | null; sources: { title: string; url: string }[];
 };
 
-/** Bir ayın başından, sonraki kayda kadar geçerli şart. @property effectiveFrom Ayın ilk günü. @property isCurrent Bu ay geçerli olan. */
+/** Bir günden sonraki kayda kadar geçerli şart. @property effectiveFrom Ayın ilk günü; durumda yeniden işe giriş günü de olur. @property isCurrent Bu ay geçerli olan. */
 export type PayTerm = { effectiveFrom: string; version: string; isCurrent: boolean };
 /** @property values Yalnız yazılan kalemler; ötekiler bir üstten (firma, kanun) gelir. */
 export type PayRule = PayTerm & { values: { item: PayItem; value: number }[] };
@@ -26,6 +26,19 @@ export type PayRules = { applied: AppliedRate[]; rules: PayRule[]; contractStart
 export type WageBasis = "Net" | "Gross";
 /** @property amount Kayıt okunamıyorsa `null`. */
 export type Wage = PayTerm & { amount: number | null; basis: WageBasis };
+
+export type InsuranceStatus = "FullCoverage" | "SupportPremium" | "ApprenticeOrIntern" | "Other";
+export type DisabilityDegree = "None" | "First" | "Second" | "Third";
+/** Yazılmayan alan `null`. @property incentive Teşvikin kanun numarası; `00000` teşvik olmadığını söyler. */
+export type PayrollStatusValues = {
+  insurance: InsuranceStatus | null; incentive: string | null; disability: DisabilityDegree | null; appliesMinimumWageExemption: boolean | null;
+};
+/** @property values Kayıt okunamıyorsa `null`. */
+export type PayrollStatus = PayTerm & { values: PayrollStatusValues | null };
+/** Yeniden işe alınış. @property termsFrom Daha önce başlayan kayıt eski dönemindir. Ay ortasıysa kişi o ay çıkıp girmiştir. */
+export type Rehire = { hiredOn: string; termsFrom: string };
+/** İkisi de en yenisi önce. */
+export type PayrollStatuses = { rehires: Rehire[]; statuses: PayrollStatus[] };
 
 export type PayNotice =
   | "WageMissing" | "WageUnreadable" | "PartTimeHoursMissing" | "MonthlyHoursAboveSchedule" | "MonthlyHoursBelowSchedule"
@@ -47,6 +60,7 @@ const employee = ({ companyId, employeeId }: LeaveOwner) => `${company(companyId
 const rulesPath = ({ companyId, employeeId }: RuleOwner) =>
   `${employeeId === undefined ? company(companyId) : employee({ companyId, employeeId })}/hesap-kurallari`;
 const wagesPath = (owner: LeaveOwner) => `${employee(owner)}/ucretler`;
+const statusesPath = (owner: LeaveOwner) => `${employee(owner)}/sigorta-durumu`;
 const allKey = (companyId: number) => ["pay", companyId];
 
 export const usePayItems = (companyId: number) =>
@@ -66,6 +80,12 @@ export const useWages = (owner: LeaveOwner) =>
   useQuery({
     queryKey: [...allKey(owner.companyId), "wages", owner.employeeId],
     queryFn: ({ signal }) => apiFetch<Wage[]>(wagesPath(owner), { signal }),
+  });
+
+export const usePayrollStatuses = (owner: LeaveOwner) =>
+  useQuery({
+    queryKey: [...allKey(owner.companyId), "statuses", owner.employeeId],
+    queryFn: ({ signal }) => apiFetch<PayrollStatuses>(statusesPath(owner), { signal }),
   });
 
 /** Ay değişince ya da puantaja kayıt yazılınca puantajla birlikte yeniden okunur. */
@@ -88,6 +108,12 @@ export const saveWage = (owner: LeaveOwner, effectiveFrom: string, version: stri
 
 export const deleteWage = (owner: LeaveOwner, { effectiveFrom, version }: PayTerm) =>
   apiFetch<void>(`${wagesPath(owner)}/${effectiveFrom}/sil`, { method: "POST", body: { version } });
+
+export const savePayrollStatus = (owner: LeaveOwner, effectiveFrom: string, version: string | null, values: PayrollStatusValues) =>
+  apiFetch<void>(`${statusesPath(owner)}/${effectiveFrom}`, { method: "PUT", body: { version, values } });
+
+export const deletePayrollStatus = (owner: LeaveOwner, { effectiveFrom, version }: PayTerm) =>
+  apiFetch<void>(`${statusesPath(owner)}/${effectiveFrom}/sil`, { method: "POST", body: { version } });
 
 /** Firmanın kuralı değişince kişinin geçerli değerleri de değişir. */
 export const reloadPay = (client: QueryClient, companyId: number) => client.invalidateQueries({ queryKey: allKey(companyId) });

@@ -38,14 +38,14 @@ Mali müşavirler ve müşteri firmaları arasında personel verisinin WhatsApp,
 3. Ay sonu kapanışı: kontrol listesi, firma onayı, ay kilidi, Luca dosyaları
 4. Kontrol modunda bordro: Ekipzen hesaplar, Luca'nın sonucuyla karşılaştırır; resmî bordro Luca'da kalır
 5. Müşavir paneli: firma başına kapanış durumu, toplu hatırlatma
-6. Yeni arayüz tasarımı ve son tur (ayrılış nedeni, belge erişim kaydı)
+6. Yeni arayüz tasarımı ve son tur (belge erişim kaydı)
 
 ## 3. Özellikler
 Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://claude.ai/artifact/ABL2WKxJBqU5vj5L9ptCzo
 
 | Özellik | Yeni depo | Arşiv | Not |
 |---|---|---|---|
-| 1. Kayıt ve Excel aktarımı | Personel kartı (ekleme, düzeltme, liste, arama, yeniden işe alma) ve Excel aktarımı var | Yarım | Şablon şart değil; müşavirin gerçek dosyasıyla denenmedi |
+| 1. Kayıt ve Excel aktarımı | Personel kartı (ekleme, düzeltme, liste, arama, yeniden işe alma, SGK ayrılış nedeni), aylara göre sigorta ve vergi durumu ve Excel aktarımı var | Yarım | Şablon şart değil; müşavirin gerçek dosyasıyla denenmedi |
 | 2. Özlük arşivi | Var: kategorili yükleme, son tarih, açma ve indirme, düzeltme, geri çekme | Yarım | Arşivinkinde kategori ve geçerlilik tarihi yok |
 | 3. Eksik belge listesi | Var (bütün firmalar tek listede, süresi dolanlar ayrı, süzgeçler) | Yarım, zayıf | Kayıt elle açılıyor, dosyayla bağı yok |
 | 4. Yetki | Sunucu tarafı ve ekranları var (giriş, davet, iki adımlı kurulum, Firmalarım); yetkili ve müşavir erişimini operatör, çalışanınkini firma yetkilisi açar | Firma tarafı var, müşavir yok | En büyük iş; bir e-posta tek firmaya bağlı |
@@ -73,6 +73,7 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 - Özlük belgeleri: türler, zorunlulukları ve süreleri kodda tek listede (`DocumentCatalog`); eksik belge listesi ve süre bildirimi oradan sorar. Dosyaların hepsi web klasörünün dışında, firmaya göre ayrılmış klasörde şifreli durur (`Documents:Path`); belge adı ve açıklaması da şifreli. PDF, JPG, PNG, Word; en çok 10 MB. Belge silinmez, nedeniyle geri çekilir
 - Personel: ayrılan silinmez, son çalışma günü yazılır. Zorunlu olan ad, soyad ve işe giriş tarihi; TC girilirse doğru ve firmada tek olmalı. Yanıtı ulaşmayan kayıt aynı gönderim numarasıyla yinelenir, ikinci kart açılmaz. İki kişinin düzeltmesi birbirini ezmez
 - Çalışma dönemleri: kart süren ya da en son dönemi anlatır. Ayrılan kişi kartından yeniden işe alınır; biten dönem tarihleri ve iş bilgileriyle `PastEmployments` tablosunda saklanır, kartta okunur. Dönemler kesişemez. Biten dönemi silen ya da ayrılışını 30 günden çok ileri alan düzeltme ancak kişi "tarih yanlış yazılmıştı" derse kaydedilir; onay yalnız sorulan tarihler için geçerlidir. Excel aktarımı dönem açmaz, geri dönmüş görünen kişiyi atlayıp karta yönlendirir
+- Sigorta ve vergi durumu: sigortalılık, prim teşvikinin kanun numarası, engellilik derecesi ve asgari ücret istisnası ay başından, aynı ay çıkıp yeniden girende giriş gününden geçerli yazılır, hepsi isteğe bağlı. Ayrılış nedeni karttadır, biten dönemle saklanır ve orada sonradan düzeltilebilir. Teşvik, derece ve neden sağlık bilgisi gibi şifreli durur. Kod listeleri SGK'dan, kaynağıyla kodda
 - Belge süreleri: son tarihine 30 gün kalan ve geçen belgeler kişinin bütün firmaları için tek ekranda (`/app/belge-sureleri`). E-postayı operatörün isteği gönderir (`operator.http`), içeride zamanlayıcı yok. 30 gün kala, 7 gün kala ve son tarih geçince birer kez; kişi başına tek ileti, yalnız sayı ve bağlantı. Kime haber verildiği platform veritabanında durur
 - İcra: personelin birden çok dosyası olur, sıra bütün olarak tek istekle verilir. Oran yazıdan gelir ve kesir olarak durur (1/3 yuvarlanmaz); kodda mevzuat oranı yoktur. Kapanan dosya silinmez, sıradan çıkar. Yazının dosyası özlük arşivindedir, icra kaydı yalnız belge numarasını tutar
 - İzin: talep ile karar ayrı adımdır, onayla gün bakiyeden düşer, iptalle aynen döner. Bakiye saklanmaz, defterdeki satırlar ile hizmet yıllarının kazandırdığı izinden (İş Kanunu md. 53) okunurken hesaplanır; Ekipzen'den öncesi açılış bakiyesiyle girilir. Yıllık izinde hafta tatili ve resmî tatil sayılmaz, yarım gün tatil yarım gün sayılır; çalışılmayan ama hafta tatili olmayan cumartesi sayılır. İznin türü ve notu şifreli durur
@@ -97,8 +98,8 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 ## 6. Şu anki durum
 - **Konum:** şimdilik Pixmod'un bir modülü olarak sunulur. Firmaları biz kurarız. Müşavir erişimini biz açarız; firmanın onayı zorunludur, onay veren kişi ve tarih kayda geçer.
 - **Pilot:** bir mali müşavir ofisinde ve birkaç firmayla açılacak.
-- **Ana dalda:** pilotun altı maddesi, çalışma dönemleri, izin, istisnayla puantaj, bordro hesabının çekirdeği, firma ve kişi oranlarıyla puantaj hesabı (1–19. adımlar).
-- **Şu an üzerinde çalışılan:** çalışanın kendi girişi (20. adım, `faz3/calisan-girisi`).
+- **Ana dalda:** pilotun altı maddesi, çalışma dönemleri, izin, istisnayla puantaj, bordro hesabının çekirdeği, firma ve kişi oranlarıyla puantaj hesabı, çalışanın kendi girişi (1–20. adımlar).
+- **Şu an üzerinde çalışılan:** personel kartının bordro ve bildirim için eksik alanları (21. adım, `faz3/kart-alanlari`).
 - **Sıradaki adım:** ay sonu kapanışı. Ürün, altı paket bitince müşavire gösterilecek. Turhost'ta deneme kurulumu sona bırakıldı.
 - **Gerçek veriden önce şart (öneri):** firma silme, yedekten dönüş denemesi.
 - **Açık sorular:**
@@ -110,6 +111,11 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 
 ## 7. Karar günlüğü
 > Kural: kayıt başına en fazla 3-4 satır. En yeni kayıt en üste.
+
+### 2026-12-28 — Kartın bordro ve bildirim alanları (21. adım)
+- **Ne yapıldı:** SGK ayrılış nedeni karta ve biten döneme, sigortalılık, teşvik, engellilik derecesi ve asgari ücret istisnası aylara göre ayrı kayda eklendi; Excel'den de gelir. Yalnız oranı ya da yalnız borcu yazılan nafaka artık kaydedilmez, bırakılan istek arıza sayılmaz.
+- **Neden:** ay sonu dosyaları ve bordro bunları ister. Ocakta değişen teşvik, henüz kapanmamış aralığı değiştirmesin diye durum tarihlidir.
+- **Alternatif / ödün:** bordroyu etkilemeyen bildirim alanları (cinsiyet, doğum yeri, medeni hal) alınmadı; dosyanın zorunlu sütunları belli olunca eklenecek. Biten dönemin yalnız ayrılış nedeni sonradan düzeltilir. Ücret aynı ayın iki dönemi için ayrı yazılamaz; ayın kapanışıyla (22. adım) ele alınacak.
 
 ### 2026-12-28 — Çalışanın kendi girişi (20. adım)
 - **Ne yapıldı:** firma yetkilisi personelini davet eder; çalışan telefondan izin ister, kalan iznini görür, belge gönderir. Firma ikisini de kendi ekranında görüp karar verir.

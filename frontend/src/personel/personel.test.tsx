@@ -26,6 +26,7 @@ const serverWith = (handlers: Parameters<typeof fakeServer>[0]) =>
     "GET /firmalar": { body: [{ id: 12, name: "Defne A.Ş.", role: "Advisor", available: true }] },
     "GET /firmalar/12": { body: { id: 12, name: "Defne A.Ş.", role: "Advisor" } },
     [LIST]: page([]),
+    "GET /firmalar/12/personel/kodlar": { body: { terminationReasons: [{ code: "03", name: "İstifa" }, { code: "10", name: "Ölüm" }], incentives: [] } },
     ...handlers,
   });
 
@@ -220,15 +221,15 @@ test.each(["99", "abc"])("firmada olmayan personel (%s) bulunamadı der", async 
   expect(await screen.findByRole("heading", { name: "Personel bulunamadı" })).toBeInTheDocument();
 });
 
-const left: Employee = { ...ayse, employee: { ...ayse.employee, terminationDate: "2026-03-31", jobTitle: "Uzman", phone: "0555 000 00 00" } };
+const left: Employee = { ...ayse, employee: { ...ayse.employee, terminationDate: "2026-03-31", terminationReason: "03", jobTitle: "Uzman", phone: "0555 000 00 00" } };
 const REHIRE = "POST /firmalar/12/personel/5/yeniden-ise-al";
 
 test("ayrılan personel kartından yeniden işe alınır, önceki dönemi kartta kalır", async () => {
   const back: Employee = {
     ...left,
     version: "AAI=",
-    employee: { ...left.employee, hireDate: "2026-06-01", terminationDate: null, jobTitle: "Şef" },
-    pastEmployments: [{ id: 1, hireDate: "2026-01-05", terminationDate: "2026-03-31", jobTitle: "Uzman", department: null, occupationCode: null, contractType: "Indefinite", workType: null }],
+    employee: { ...left.employee, hireDate: "2026-06-01", terminationDate: null, terminationReason: null, jobTitle: "Şef" },
+    pastEmployments: [{ id: 1, hireDate: "2026-01-05", terminationDate: "2026-03-31", terminationReason: "03", jobTitle: "Uzman", department: null, occupationCode: null, contractType: "Indefinite", workType: null }],
   };
   const server = serverWith({ "GET /firmalar/12/personel/5": { body: left }, [REHIRE]: { body: back } });
   const { user, address } = renderApp("/app/f/12/personel/5");
@@ -237,6 +238,8 @@ test("ayrılan personel kartından yeniden işe alınır, önceki dönemi kartta
   expect(await screen.findByText(/^5 Ocak 2026 - 31 Mart 2026 dönemi iş bilgileriyle kartta saklanır/)).toBeInTheDocument();
   expect(screen.getByLabelText("İşe giriş tarihi")).toHaveValue("");
   expect(screen.getByLabelText("İşten ayrılış tarihi")).toHaveValue("");
+  expect(screen.getByLabelText("SGK ayrılış nedeni")).toHaveValue("");
+  expect(screen.queryByText(/ayrılış nedeni yazılmamış/)).toBeNull();
   expect(screen.getByLabelText("Telefon")).toHaveValue("0555 000 00 00");
   await user.type(screen.getByLabelText("İşe giriş tarihi"), "2026-06-01");
   await user.clear(screen.getByLabelText("Görev"));
@@ -246,6 +249,7 @@ test("ayrılan personel kartından yeniden işe alınır, önceki dönemi kartta
   const past = within(await screen.findByRole("region", { name: "Önceki çalışma dönemleri" }));
   expect(past.getByRole("heading", { name: "5 Ocak 2026 - 31 Mart 2026" })).toBeInTheDocument();
   expect(past.getByText("Uzman")).toBeInTheDocument();
+  expect(past.getByText("03 - İstifa")).toBeInTheDocument();
   expect(past.getByText("Belirsiz süreli")).toBeInTheDocument();
   expect(within(screen.getByRole("region", { name: "İş" })).getByText("Şef")).toBeInTheDocument();
   expect(screen.getByText("Çalışıyor")).toBeInTheDocument();
@@ -379,4 +383,73 @@ test("yeniden işe alma formu, açıkken yapılan düzeltmeyi ezmez", async () =
   expect(server.sent(REHIRE)[0]!.body).toMatchObject({ version: "AAE=" });
   await user.click(screen.getByRole("link", { name: "Kartı aç" }));
   expect(await screen.findByText("0555 000 00 01")).toBeInTheDocument();
+});
+
+test("ayrılış nedeni listeden seçilir; liste okunamazsa kayıtlı neden silinmeden kaydedilir", async () => {
+  const PUT = "PUT /firmalar/12/personel/5";
+  let codes: { status?: number; body?: unknown } = { body: { terminationReasons: [{ code: "03", name: "İstifa" }, { code: "10", name: "Ölüm" }], incentives: [] } };
+  const server = serverWith({
+    "GET /firmalar/12/personel/kodlar": () => codes,
+    "GET /firmalar/12/personel/5": { body: { ...left, employee: { ...left.employee, terminationReason: null } } },
+    [PUT]: { body: left },
+  });
+  const first = renderApp("/app/f/12/personel/5/duzelt");
+  await first.user.selectOptions(await screen.findByLabelText("SGK ayrılış nedeni"), await screen.findByRole("option", { name: "03 - İstifa" }));
+  await first.user.click(screen.getByRole("button", { name: "Kaydet" }));
+  await screen.findByText("Kaydedildi.");
+  expect(within(screen.getByRole("region", { name: "İş" })).getByText("03 - İstifa")).toBeInTheDocument();
+  expect(server.sent(PUT)[0]!.body).toMatchObject({ employee: { terminationDate: "2026-03-31", terminationReason: "03" } });
+  first.unmount();
+
+  codes = problem(500, "Beklenmeyen hata.");
+  const broken = serverWith({ "GET /firmalar/12/personel/kodlar": codes, "GET /firmalar/12/personel/5": { body: left }, [PUT]: { body: left } });
+  const second = renderApp("/app/f/12/personel/5/duzelt");
+  expect(await screen.findByLabelText("SGK ayrılış nedeni")).toHaveValue("03");
+  await second.user.click(screen.getByRole("button", { name: "Kaydet" }));
+  await screen.findByText("Kaydedildi.");
+  expect(broken.sent(PUT)[0]!.body).toMatchObject({ employee: { terminationReason: "03" } });
+});
+
+test("nedeni yazılmamış dönem için yeniden işe almadan önce uyarılır", async () => {
+  serverWith({ "GET /firmalar/12/personel/5": { body: { ...left, employee: { ...left.employee, terminationReason: null } } } });
+  renderApp("/app/f/12/personel/5/yeniden-ise-al");
+
+  expect(await screen.findByText(/SGK ayrılış nedeni yazılmamış/)).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "kartta" })).toHaveAttribute("href", "/app/f/12/personel/5/duzelt");
+});
+
+test("biten dönemin yalnız ayrılış nedeni düzeltilir; kart arada değiştiyse güncel karta dönülür", async () => {
+  const FIX = "PUT /firmalar/12/personel/5/onceki-donemler/1/ayrilis-nedeni";
+  const period = { hireDate: "2025-01-05", terminationDate: "2025-03-31", terminationReason: null, jobTitle: "Uzman", department: null, occupationCode: null, contractType: null, workType: null };
+  const saved = (version: string, terminationReason: string | null): Employee => ({ ...ayse, version, pastEmployments: [{ id: 1, ...period, terminationReason }] });
+  let current = saved("AAE=", null);
+  const server = serverWith({
+    "GET /firmalar/12/personel/5": () => ({ body: current }),
+    [FIX]: ({ body }) => {
+      const { version, terminationReason } = body as { version: string; terminationReason: string };
+      if (version !== current.version) return problem(409, "Kart siz düzeltirken değiştirildi.", { code: "record_changed" });
+      current = saved("AAM=", terminationReason);
+      return { body: current };
+    },
+  });
+  const { user } = renderApp("/app/f/12/personel/5");
+  const open = async () => user.click(await screen.findByRole("button", { name: "Ayrılış nedenini düzelt: 5 Ocak 2025 - 31 Mart 2025" }));
+  const choose = () => user.selectOptions(screen.getByLabelText("Yeni SGK ayrılış nedeni"), "03 - İstifa");
+  const past = within(await screen.findByRole("region", { name: "Önceki çalışma dönemleri" }));
+
+  await open();
+  current = saved("AAI=", null);
+  await choose();
+  await user.click(past.getByRole("button", { name: "Kaydet" }));
+  expect(await past.findByRole("alert")).toHaveTextContent("Kart siz düzeltirken değiştirildi.");
+  await user.click(past.getByRole("button", { name: "Güncel karta dön" }));
+
+  await open();
+  await choose();
+  await user.click(past.getByRole("button", { name: "Kaydet" }));
+  await open();
+  expect(past.getAllByText("03 - İstifa")).toHaveLength(2);
+  expect(server.sent(FIX).map(({ body }) => body)).toEqual([
+    { version: "AAE=", terminationReason: "03" }, { version: "AAI=", terminationReason: "03" },
+  ]);
 });

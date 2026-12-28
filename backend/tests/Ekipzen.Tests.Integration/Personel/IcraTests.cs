@@ -41,7 +41,6 @@ public sealed class IcraTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFikstu
         FileNumber = "2026/90002 Esas",
         ServedOn = new DateOnly(2026, 11, 2),
         DeductionType = DeductionType.Alimony,
-        Rate = "1/4",
         MonthlyAmount = 6_000m,
         Status = GarnishmentStatus.Open,
     };

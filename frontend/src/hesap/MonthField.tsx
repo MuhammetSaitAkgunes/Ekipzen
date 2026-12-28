@@ -1,18 +1,19 @@
-import { formatMonth } from "../puantaj/month";
 import { today } from "../ui/dates";
 import { Field, SelectField } from "../ui/Field";
+import { formatStart, startsMidMonth } from "./starts";
 
 const YEARS_BACK = 10;
 const months = Array.from({ length: 12 }, (_, index) => String(index + 1).padStart(2, "0"));
 const monthName = new Intl.DateTimeFormat("tr-TR", { month: "long", timeZone: "UTC" });
 
-/** @property value Ayın ilk günü, `2026-11-01`. @property fixed Kayıtlı bir değerin ayı değişmez. */
+/** @property value Ayın bir günü, `2026-11-01`; seçilince ilk günü gelir. @property fixed Kayıtlı bir değerin ayı değişmez. */
 type Props = { value: string; fixed: boolean; error?: string; onChange: (value: string) => void };
 
 /** Geçerli olduğu ilk ay. Tarayıcıların bir bölümü ay kutusunu (`type="month"`) çizmediği için iki seçim kutusudur. */
 export function MonthField({ value, fixed, error, onChange }: Props) {
   if (fixed) {
-    return <Field label="Geçerli olduğu ilk ay" readOnly value={formatMonth(value.slice(0, 7))} hint="Ay yanlışsa bu kaydı silip yenisini ekleyin." error={error} />;
+    const unit = startsMidMonth(value) ? "gün" : "ay";
+    return <Field label={`Geçerli olduğu ilk ${unit}`} readOnly value={formatStart(value)} hint="Yanlışsa bu kaydı silip yenisini ekleyin." error={error} />;
   }
 
   const [year = "", month = ""] = value.split("-");
@@ -28,6 +29,3 @@ export function MonthField({ value, fixed, error, onChange }: Props) {
     </div>
   );
 }
-
-/** İlk kayıt yılın başından, sonrakiler bu aydan başlar diye önerilir. */
-export const suggestMonth = (hasEarlier: boolean) => `${hasEarlier ? today().slice(0, 7) : `${today().slice(0, 4)}-01`}-01`;

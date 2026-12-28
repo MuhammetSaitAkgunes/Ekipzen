@@ -1,4 +1,5 @@
 import type { ImportColumn, ImportField, Mapping } from "../../api/employeeImport";
+import { statusFields } from "../../hesap/labels";
 import { cardSections } from "../fields";
 
 const FULL_NAME: ImportField = "FullName";
@@ -7,8 +8,8 @@ const separateNames: ImportField[] = ["FirstName", "LastName"];
 /** Seçilebilecek karşılıklar, karttaki sırayla. */
 export const importFields: { name: ImportField; label: string }[] = [
   { name: FULL_NAME, label: "Ad soyad (tek sütun)" },
-  ...cardSections.flatMap(({ fields }) =>
-    fields.map(({ name, label }) => ({ name: `${name[0]!.toUpperCase()}${name.slice(1)}` as ImportField, label }))),
+  ...[...cardSections.flatMap(({ fields }) => fields.map(({ name, label }) => [name, label] as const)), ...Object.entries(statusFields)]
+    .map(([name, label]) => ({ name: `${name[0]!.toUpperCase()}${name.slice(1)}` as ImportField, label })),
 ];
 
 export const labelOf = (field: ImportField) => importFields.find(({ name }) => name === field)?.label ?? field;

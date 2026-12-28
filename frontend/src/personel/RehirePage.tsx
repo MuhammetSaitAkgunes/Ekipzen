@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router";
 import { rehireEmployee, type Employee } from "../api/employees";
 import { paths } from "../paths";
 import { ButtonLink } from "../ui/Button";
@@ -15,7 +16,7 @@ function RehireForm({ employee, companyId }: { employee: Employee; companyId: nu
   // Form açılırken okunan kart ve numara tutulur: yanıtı gelmeyen gönderim aynısıyla yinelenir.
   const [opened] = useState(employee);
   const [requestId] = useState(() => crypto.randomUUID());
-  const { firstName, lastName, hireDate, terminationDate } = opened.employee;
+  const { firstName, lastName, hireDate, terminationDate, terminationReason } = opened.employee;
   const card = paths.employee(companyId, opened.id);
 
   if (!hireDate || !terminationDate) {
@@ -33,9 +34,15 @@ function RehireForm({ employee, companyId }: { employee: Employee; companyId: nu
         {formatDate(hireDate)} - {formatDate(terminationDate)} dönemi iş bilgileriyle kartta saklanır. Aşağıya yeni işe giriş tarihini
         yazın; öteki bilgiler eski karttan geldi, değişeni düzeltin.
       </p>
+      {!terminationReason && (
+        <p className="ez-notice">
+          Bu dönemin SGK ayrılış nedeni yazılmamış. Şimdi <Link to={paths.editEmployee(companyId, opened.id)}>kartta</Link> ya da
+          sonra kişinin sayfasındaki önceki çalışma dönemlerinde yazabilirsiniz.
+        </p>
+      )}
       <EmployeeForm
         companyId={companyId}
-        initial={{ ...opened.employee, hireDate: null, terminationDate: null }}
+        initial={{ ...opened.employee, hireDate: null, terminationDate: null, terminationReason: null }}
         cancelTo={card}
         save={(values) => rehireEmployee(companyId, opened, requestId, values)}
       />

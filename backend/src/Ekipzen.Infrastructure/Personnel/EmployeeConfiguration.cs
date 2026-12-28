@@ -7,12 +7,17 @@ namespace Ekipzen.Infrastructure.Personnel;
 internal sealed class EmployeeConfiguration : IEntityTypeConfiguration<Employee>
 {
     /// <summary>Şifreli metin aslından uzundur ve uzunluğu Data Protection'ın biçimine bağlıdır; pay bırakıldı.</summary>
-    private const int ProtectedLength = 512;
+    internal const int ProtectedLength = 512;
 
     public void Configure(EntityTypeBuilder<Employee> employee)
     {
-        employee.ToTable("Employees", table => table.HasCheckConstraint(
-            "CK_Employees_TerminationDate", "[TerminationDate] IS NULL OR [TerminationDate] >= [HireDate]"));
+        employee.ToTable("Employees", table =>
+        {
+            table.HasCheckConstraint(
+                "CK_Employees_TerminationDate", "[TerminationDate] IS NULL OR [TerminationDate] >= [HireDate]");
+            table.HasCheckConstraint(
+                "CK_Employees_TerminationReason", "[TerminationReasonProtected] IS NULL OR [TerminationDate] IS NOT NULL");
+        });
 
         employee.Property(e => e.FirstName).HasMaxLength(100);
         employee.Property(e => e.LastName).HasMaxLength(100);
@@ -24,6 +29,7 @@ internal sealed class EmployeeConfiguration : IEntityTypeConfiguration<Employee>
         employee.Property(e => e.Address).HasMaxLength(500);
         employee.Property(e => e.EmergencyContactName).HasMaxLength(200);
         employee.Property(e => e.EmergencyContactPhone).HasMaxLength(32);
+        employee.Property(e => e.TerminationReasonProtected).HasMaxLength(ProtectedLength);
         employee.Property(e => e.JobTitle).HasMaxLength(150);
         employee.Property(e => e.Department).HasMaxLength(150);
         employee.Property(e => e.OccupationCode).HasMaxLength(7);

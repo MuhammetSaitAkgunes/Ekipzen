@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery, type QueryClient } from "@tanstack/react-query";
 import { apiFetch } from "./client";
 import { reloadLeaves } from "./leaves";
+import { reloadPay } from "./pay";
 
 /** Karttaki alanlar; tarihler `2026-01-05` biçimindedir. Boş alan `null` gelir. */
 export type EmployeeCard = {
@@ -16,6 +17,8 @@ export type EmployeeCard = {
   emergencyContactPhone: string | null;
   hireDate: string | null;
   terminationDate: string | null;
+  /** SGK'nın iki haneli kodu. */
+  terminationReason: string | null;
   jobTitle: string | null;
   department: string | null;
   occupationCode: string | null;
@@ -25,7 +28,7 @@ export type EmployeeCard = {
 };
 
 /** Biten bir çalışma dönemi ve o dönemin iş bilgileri. */
-export type PastEmployment = Pick<EmployeeCard, "jobTitle" | "department" | "occupationCode" | "contractType" | "workType"> & {
+export type PastEmployment = Pick<EmployeeCard, "terminationReason" | "jobTitle" | "department" | "occupationCode" | "contractType" | "workType"> & {
   id: number;
   hireDate: string;
   terminationDate: string;
@@ -36,6 +39,11 @@ export type PastEmployment = Pick<EmployeeCard, "jobTitle" | "department" | "occ
  * @property pastEmployments Önceki dönemler, en yenisi önce; kartın kendisi en son dönemi anlatır.
  */
 export type Employee = { id: number; version: string; employee: EmployeeCard; pastEmployments: PastEmployment[] };
+
+/** Resmî bir listedeki kod, `03`, ve listedeki açıklaması. */
+export type NamedCode = { code: string; name: string };
+/** @property incentives Sigorta primi teşviklerinin kanun numaraları. */
+export type EmployeeCodes = { terminationReasons: NamedCode[]; incentives: NamedCode[] };
 
 /** @property terminationDate Boşsa personel çalışıyordur. */
 export type EmployeeListItem = {
@@ -71,6 +79,14 @@ export const useEmployee = (companyId: number, id: number) =>
     queryFn: ({ signal }) => apiFetch<Employee>(`${root(companyId)}/${id}`, { signal }),
   });
 
+/** Sürüm değişmeden değişmez; sayfa açık kaldıkça bir kez okunur. */
+export const useEmployeeCodes = (companyId: number) =>
+  useQuery({
+    queryKey: ["employee-codes", companyId],
+    queryFn: ({ signal }) => apiFetch<EmployeeCodes>(`${root(companyId)}/kodlar`, { signal }),
+    staleTime: Infinity,
+  });
+
 /** @param requestId Form başına bir kez üretilir; yinelenen gönderim ikinci bir kart açmaz. */
 export const createEmployee = (companyId: number, requestId: string, employee: EmployeeCard) =>
   apiFetch<Employee>(root(companyId), { method: "POST", body: { requestId, employee } });
@@ -83,13 +99,24 @@ export const updateEmployee = (companyId: number, { id, version }: Employee, emp
 export const rehireEmployee = (companyId: number, { id, version }: Employee, requestId: string, employee: EmployeeCard) =>
   apiFetch<Employee>(`${root(companyId)}/${id}/yeniden-ise-al`, { method: "POST", body: { requestId, version, employee } });
 
-/** Kaydedilen kart hemen görünür; listeler ve tarihlere bağlı izin hesabı yeniden okunur. */
+/** Biten dönemin yalnız ayrılış nedeni. @param reason Boşsa neden silinir. */
+export const correctPastReason = (companyId: number, { id, version }: Employee, pastEmploymentId: number, reason: string | null) =>
+  apiFetch<Employee>(`${root(companyId)}/${id}/onceki-donemler/${pastEmploymentId}/ayrilis-nedeni`, {
+    method: "PUT", body: { version, terminationReason: reason },
+  });
+
+/** Kaydedilen kart hemen görünür; listeler, izin hesabı ve ücret kayıtları yeniden okunur: ikisi de çalışma dönemlerine bağlıdır. */
 export const rememberEmployee = (client: QueryClient, companyId: number, saved: Employee) => {
   client.setQueryData(cardKey(companyId, saved.id), saved);
   void client.invalidateQueries({ queryKey: listKey(companyId) });
   void reloadLeaves(client, companyId);
+  void reloadPay(client, companyId);
 };
 
 /** Eldeki kart eskimiş; sıradaki açılışta sunucudan okunur. */
 export const forgetEmployee = (client: QueryClient, companyId: number, id: number) =>
   client.removeQueries({ queryKey: cardKey(companyId, id) });
+
+/** Açık duran kart başka biri düzeltince eskir; yerinde yeniden okunur. */
+export const reloadEmployee = (client: QueryClient, companyId: number, id: number) =>
+  client.invalidateQueries({ queryKey: cardKey(companyId, id) });

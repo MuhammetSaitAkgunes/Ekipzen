@@ -1,7 +1,10 @@
 using System.Globalization;
 using Ekipzen.Application;
+using Ekipzen.Application.Features.Pay;
 using Ekipzen.Application.Features.Personnel;
 using Ekipzen.Application.Features.Personnel.Import;
+using Ekipzen.Domain.Payroll;
+using Ekipzen.Domain.Payroll.WorkPay;
 using Ekipzen.Domain.Personnel;
 using FluentAssertions;
 using FluentValidation;
@@ -86,6 +89,72 @@ public sealed class SatirOkumaTests
         Hata(ImportField.OccupationCode, SheetCell.Of(2411.055)).Should().Contain("2411.05 biçiminde");
     }
 
+    /// <summary>Resmî kod baştaki sıfırını yitirse de tanınır; yalnız açıklaması yazılan neden tahmin edilmez.</summary>
+    [Theory]
+    [InlineData("3", "03")]
+    [InlineData("03", "03")]
+    [InlineData("03 - İstifa", "03")]
+    [InlineData("03-Belirsiz süreli iş sözleşmesinin işçi tarafından feshi (İSTİFA)", "03")]
+    [InlineData("08 emeklilik", "08")]
+    [InlineData("15 toplu işçi çıkarma", "15")]
+    [InlineData("25-II", null)]
+    [InlineData("25 II-e", null)]
+    [InlineData("25-II-g devamsızlık", null)]
+    [InlineData("25/II-e", null)]
+    [InlineData("25-I", null)]
+    [InlineData("25 işveren feshi", null)]
+    [InlineData("25 ahlak ve iyi niyet", null)]
+    [InlineData("17. madde", null)]
+    [InlineData("17-ihbar", null)]
+    [InlineData("14. madde kıdem", null)]
+    [InlineData("15 yıl 3600 gün", null)]
+    [InlineData("03 04", null)]
+    [InlineData("04 istifa", null)]
+    [InlineData("Kod: 3", null)]
+    [InlineData("İstifa", null)]
+    [InlineData("6", null)]
+    [InlineData("3,5", null)]
+    [InlineData("003", null)]
+    [InlineData("-3", null)]
+    public void AyrilisNedeni_KodundanOkunur(string yazilan, string? beklenen)
+    {
+        var satir = Oku((ImportField.TerminationDate, SheetCell.Of("30.11.2026")), (ImportField.TerminationReason, SheetCell.Of(yazilan)));
+
+        satir.Card.TerminationReason.Should().Be(beklenen);
+        satir.Issues.Select(s => (s.Field, s.Message)).Should().Equal(beklenen is null
+            ? [(ImportField.TerminationReason, "Tanınmadı. Yalnız SGK'nın ayrılış nedeni kodu yazılmalı, ör. 03.")]
+            : Array.Empty<(ImportField, string)>());
+    }
+
+    [Fact]
+    public void AyrilisNedeni_SayiHucresindenDeOkunur_TarihsizYazilamaz()
+    {
+        Oku((ImportField.TerminationDate, SheetCell.Of("30.11.2026")), (ImportField.TerminationReason, SheetCell.Of(4d)))
+            .Card.TerminationReason.Should().Be("04");
+        Hata(ImportField.TerminationReason, SheetCell.Of(3d)).Should().Contain("ayrılış tarihiyle birlikte");
+    }
+
+    [Fact]
+    public void SigortaVeVergiDurumu_YazimFarkiylaOkunur()
+    {
+        Durum(ImportField.Insurance, SheetCell.Of("SGDP")).Should().Be(Bos with { Insurance = InsuranceStatus.SupportPremium });
+        Durum(ImportField.Incentive, SheetCell.Of(5510d)).Should().Be(Bos with { Incentive = "05510" });
+        Durum(ImportField.Incentive, SheetCell.Of("05510 sayılı Kanun")).Should().Be(Bos with { Incentive = "05510" });
+        Durum(ImportField.Incentive, SheetCell.Of("YOK")).Should().Be(Bos with { Incentive = InsuranceIncentives.None });
+        Durum(ImportField.Disability, SheetCell.Of(2d)).Should().Be(Bos with { Disability = DisabilityDegree.Second });
+        Durum(ImportField.Disability, SheetCell.Of("Yok")).Should().Be(Bos with { Disability = DisabilityDegree.None });
+        Durum(ImportField.AppliesMinimumWageExemption, SheetCell.Of("hayır")).Should().Be(Bos with { AppliesMinimumWageExemption = false });
+        Durum(ImportField.Incentive, SheetCell.Of("-")).Should().BeNull("hiçbir şey yazılmamış satır durum kaydı açmaz");
+
+        foreach (var belirsiz in new[] { "99999", "Engelli", "5510 - 6111", "5510+14857", "5510, 6111", "4857 30" })
+        {
+            Hata(ImportField.Incentive, SheetCell.Of(belirsiz)).Should().Contain("Tek bir teşvik kanun numarası");
+        }
+
+        Hata(ImportField.Disability, SheetCell.Of("%60")).Should().StartWith("Tanınmadı.");
+        Hata(ImportField.Insurance, SheetCell.Of("Bilmiyorum")).Should().StartWith("Tanınmadı.");
+    }
+
     [Fact]
     public void Secenekler_YazimFarkiylaTaninir_TaninmayanSoylenir()
     {
@@ -146,6 +215,7 @@ public sealed class SatirOkumaTests
     [Fact]
     public void ButunKartAlanlari_DosyadanGelebilir() =>
         typeof(EmployeeCard).GetProperties().Select(alan => alan.Name)
+            .Concat(typeof(PayrollStatusValues).GetProperties().Select(alan => alan.Name))
             .Should().BeEquivalentTo(Enum.GetNames<ImportField>().Except([nameof(ImportField.FullName)]));
 
     [Fact]
@@ -194,6 +264,15 @@ public sealed class SatirOkumaTests
 
         string.Create(CultureInfo.InvariantCulture, $"{satir} {new SheetRow(2, [SheetCell.Of(Tc)])} {SheetCell.Of(Tc)}")
             .Should().NotContain("1111").And.NotContain("Ayşe");
+    }
+
+    private static PayrollStatusValues Bos => new(null, null, null, null);
+
+    private PayrollStatusValues? Durum(ImportField alan, SheetCell hucre)
+    {
+        var satir = Oku((alan, hucre));
+        satir.Issues.Should().BeEmpty();
+        return satir.Status;
     }
 
     private EmployeeCard Kart(ImportField alan, SheetCell hucre)

@@ -166,7 +166,7 @@ test("bir alan tek sütundan gelir, ad soyad birlikte ve ayrı ayrı seçilemez"
   expect(assign({ 0: "FullName" }, 1, "FirstName")).toEqual({ 1: "FirstName" });
   expect(assign({ 0: "Phone" }, 0, null)).toEqual({});
   expect(missingFields({ 0: "FirstName" })).toEqual(["Soyad", "İşe giriş tarihi"]);
-  expect(new Set(importFields.map(({ name }) => name)).size).toBe(19);
+  expect(new Set(importFields.map(({ name }) => name)).size).toBe(24);
 });
 
 test("personel listesinden açılır", async () => {

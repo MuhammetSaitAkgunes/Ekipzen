@@ -1,12 +1,13 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import { ApiError, isOutcomeUnknown } from "../api/client";
-import { forgetEmployee, rememberEmployee, type Employee, type EmployeeCard } from "../api/employees";
+import { forgetEmployee, rememberEmployee, useEmployeeCodes, type Employee, type EmployeeCard, type EmployeeCodes } from "../api/employees";
 import { paths } from "../paths";
 import { Button, ButtonLink } from "../ui/Button";
 import { Field, SelectField } from "../ui/Field";
 import { FormError, fieldError, useSubmit } from "../ui/form";
+import { CodeSelect } from "./CodeSelect";
 import { cardSections, serverField, type CardField } from "./fields";
 
 type Values = Record<keyof EmployeeCard, string>;
@@ -36,6 +37,7 @@ export function EmployeeForm({ companyId, initial, cancelTo, save, onError, chil
   const form = useRef<HTMLFormElement>(null);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const codes = useEmployeeCodes(companyId);
 
   const { busy, error, submit } = useSubmit(async () => {
     const card = toCard(values);
@@ -66,7 +68,7 @@ export function EmployeeForm({ companyId, initial, cancelTo, save, onError, chil
           <legend>{section.title}</legend>
           <div className="ez-grid">
             {section.fields.map((field) => (
-              <CardInput key={field.name} field={field} value={values[field.name]} error={fieldError(error, serverField(field.name))} onChange={(value) => set(field.name, value)} />
+              <CardInput key={field.name} field={field} codes={codes} value={values[field.name]} error={fieldError(error, serverField(field.name))} onChange={(value) => set(field.name, value)} />
             ))}
           </div>
         </fieldset>
@@ -81,12 +83,13 @@ export function EmployeeForm({ companyId, initial, cancelTo, save, onError, chil
   );
 }
 
-type InputProps = { field: CardField; value: string; error?: string; onChange: (value: string) => void };
+type InputProps = { field: CardField; codes: UseQueryResult<EmployeeCodes>; value: string; error?: string; onChange: (value: string) => void };
 
-function CardInput({ field, value, error, onChange }: InputProps) {
+function CardInput({ field, codes, value, error, onChange }: InputProps) {
   const { label, hint, required, type = "text", inputMode, options } = field;
   // Tarayıcı bu bilgileri başka birinin formuna önermemeli.
   const shared = { label, hint, error, required, value, autoComplete: "off" };
+  if (field.codes) return <CodeSelect label={label} hint={hint} error={error} value={value} query={codes} list={field.codes} onChange={onChange} />;
   if (!options) return <Field {...shared} type={type} inputMode={inputMode} onChange={(event) => onChange(event.target.value)} />;
 
   return (

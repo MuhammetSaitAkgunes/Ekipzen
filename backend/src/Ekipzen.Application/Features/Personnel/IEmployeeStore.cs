@@ -39,6 +39,12 @@ public interface IEmployeeStore
     /// <exception cref="NotFoundException">Bu firmada böyle bir personel yok.</exception>
     Task<EmployeeDto> RehireAsync(
         int id, Guid requestId, byte[] version, EmployeeCard card, CancellationToken cancellationToken);
+
+    /// <summary>Biten dönemin yalnız ayrılış nedenini yazar. Aynı nedenle yeniden çağrılırsa yazmaz.</summary>
+    /// <exception cref="ConflictException">Kart bu arada değişmiş.</exception>
+    /// <exception cref="NotFoundException">Bu firmada böyle bir personel ya da personelin böyle bir dönemi yok.</exception>
+    Task<EmployeeDto> CorrectPastReasonAsync(
+        int id, int pastEmploymentId, byte[] version, string? reason, CancellationToken cancellationToken);
 }
 
 /// <param name="Version">Düzeltirken geri gönderilir.</param>
@@ -50,11 +56,16 @@ public sealed record PastEmploymentDto(
     int Id,
     DateOnly HireDate,
     DateOnly TerminationDate,
+    string? TerminationReason,
     string? JobTitle,
     string? Department,
     string? OccupationCode,
     ContractType? ContractType,
-    WorkType? WorkType);
+    WorkType? WorkType)
+{
+    /// <summary>Ayrılış nedeni günlüğe düşmemeli.</summary>
+    public override string ToString() => nameof(PastEmploymentDto);
+}
 
 /// <summary>Listede TC'nin kendisi yoktur, yalnız girilip girilmediği görünür.</summary>
 /// <param name="TerminationDate">Boşsa personel çalışıyordur.</param>

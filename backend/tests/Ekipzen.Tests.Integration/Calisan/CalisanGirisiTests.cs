@@ -179,15 +179,17 @@ public sealed class CalisanGirisiTests(FirmaFiksturu fikstur) : IClassFixture<Fi
     }
 
     /// <summary>Hesabı olmayan adrese iki istek birlikte gelirse ikincisi çakışma alır; adres günlüğe düşmez.</summary>
-    [Fact]
-    public async Task HesabiOlmayanAdreseAyniAndaIkiDavet_IkincisiCakismaAlir()
+    [Theory]
+    [InlineData("INSERT INTO [AspNetUsers]")]
+    [InlineData("[NormalizedUserName] = @")]
+    public async Task HesabiOlmayanAdreseAyniAndaIkiDavet_IkincisiCakismaAlir(string bekleyenKomut)
     {
         var gunluk = new Gunluk();
         var durak = new Durak();
         await using var yavas = fikstur.Kimlik.YeniUygulama(servisler: s =>
         {
             s.AddSingleton<ILogEventSink>(gunluk);
-            s.ConfigureDbContext<PlatformDbContext>(o => o.AddInterceptors(new KomutuBekleten(durak, "INSERT INTO [AspNetUsers]")));
+            s.ConfigureDbContext<PlatformDbContext>(o => o.AddInterceptors(new KomutuBekleten(durak, bekleyenKomut)));
         });
         var yetkili = await FirmaTarafi.YetkiliAsync(fikstur);
         var personel = await yetkili.PersonelEkleAsync();
@@ -198,7 +200,9 @@ public sealed class CalisanGirisiTests(FirmaFiksturu fikstur) : IClassFixture<Fi
         (await yetkili.DavetAsync(personel, eposta)).StatusCode.Should().Be(HttpStatusCode.OK);
         durak.Birak();
 
-        (await geciken).StatusCode.Should().Be(HttpStatusCode.Conflict);
+        var yanit = await geciken;
+        yanit.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await Kisi.SorunAsync(yanit)).Title.Should().Be("Bu adrese aynı anda başka bir istekle hesap açıldı. Yeniden deneyin.");
         (await fikstur.ErisimlerAsync(yetkili.Firma.Id)).Should().ContainSingle(e => e.EmployeeId == personel);
         gunluk.Olaylar.Select(o => o.RenderMessage() + string.Join(' ', o.Properties.Values) + o.Exception)
             .Where(y => y.Contains(eposta, StringComparison.OrdinalIgnoreCase)).Should().BeEmpty();

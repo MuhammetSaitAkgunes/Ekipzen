@@ -17,6 +17,14 @@ public sealed class GlobalExceptionHandler(
     public async ValueTask<bool> TryHandleAsync(
         HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
+        if (httpContext.RequestAborted.IsCancellationRequested && SqlErrors.IsCanceledCommand(exception))
+        {
+            // Çerçeve bırakılan isteği kendisi 499 yazar, ama yalnız OperationCanceledException gelirse. Kimse yanıtı beklemiyor.
+            logger.LogInformation("İstek bırakıldı, süren sorgu iptal edildi.");
+            httpContext.Response.StatusCode = StatusCodes.Status499ClientClosedRequest;
+            return true;
+        }
+
         ProblemDetails? problem = exception switch
         {
             ValidationException validation => new ValidationProblemDetails(ErrorsByField(validation))
