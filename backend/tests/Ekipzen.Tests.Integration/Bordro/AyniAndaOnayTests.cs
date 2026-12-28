@@ -115,7 +115,7 @@ public sealed class AyniAndaOnayTests(FirmaFiksturu fikstur) : IClassFixture<Fir
             """);
 
         var onay = musavir.OnaylaDeneAsync(ozet);
-        while (await TestSunucusu.OkuAsync<int>(yetkili.Kapanis.Veritabani, """
+        while (!onay.IsCompleted && await TestSunucusu.OkuAsync<int>(yetkili.Kapanis.Veritabani, """
             SELECT COUNT(*) FROM sys.dm_tran_locks
             WHERE resource_type = 'APPLICATION' AND resource_database_id = DB_ID() AND request_mode = 'X' AND request_status = 'GRANT'
             """) == 0)
@@ -128,5 +128,47 @@ public sealed class AyniAndaOnayTests(FirmaFiksturu fikstur) : IClassFixture<Fir
         (await onay).StatusCode.Should().Be(HttpStatusCode.NoContent, "onay, ay daha kapalıyken bitti");
         var ay = await musavir.AyAsync();
         (ay.State, ay.History[0].IsInForce).Should().Be((PayrollState.MonthOpen, false));
+    }
+
+    /// <summary>
+    /// Bordroyu değiştiren her işlem ay kilidini bekler: sürmekte olan bir onayın ya da kapanışın ortasına giremez. Kilidi tutan
+    /// oturum, bekleyen biri çıkana kadar bırakmaz; kimse beklemezse hata verir.
+    /// </summary>
+    [Fact]
+    public async Task BordroyuDegistirenIslemler_AyKilidiniBekler()
+    {
+        var (yetkili, musavir) = await Bordrolar.KapaliAsync(fikstur);
+        var girdi = (await yetkili.KisiAsync()).Entry.Version;
+        await BekletirAsync(() => yetkili.GirdiYazAsync(Bordrolar.Matrah with { Bonus = 1m }, surum: girdi));
+        await BekletirAsync(() => yetkili.DokumYazAsync([new(Domain.Payroll.Payslips.StatementLine.NetPay, 1m)]));
+        await BekletirAsync(() => yetkili.AyarYazAsync("2026-11"));
+        await BekletirAsync(async () => await yetkili.AyarSilAsync((await yetkili.AyarlarAsync())[0]));
+        await BekletirAsync(async () => await musavir.OnaylaDeneAsync((await musavir.AyAsync()).Fingerprint));
+        await BekletirAsync(async () => await musavir.GeriAlDeneAsync((await musavir.AyAsync()).History[0].Id));
+
+        async Task BekletirAsync(Func<Task<HttpResponseMessage>> istek)
+        {
+            var kilit = TestSunucusu.CalistirAsync(yetkili.Kapanis.Veritabani, """
+                BEGIN TRAN;
+                EXEC sp_getapplock @Resource = N'Ekipzen.Months', @LockMode = N'Exclusive', @LockOwner = N'Transaction';
+                DECLARE @i int = 0;
+                WHILE NOT EXISTS (SELECT 1 FROM sys.dm_tran_locks
+                    WHERE resource_type = 'APPLICATION' AND resource_database_id = DB_ID() AND request_status = 'WAIT')
+                BEGIN
+                    SET @i += 1;
+                    IF @i > 100 THROW 51000, N'Kilidi bekleyen olmadı.', 1;
+                    WAITFOR DELAY '00:00:00.050';
+                END
+                COMMIT;
+                """);
+            while (!kilit.IsCompleted && await TestSunucusu.OkuAsync<int>(yetkili.Kapanis.Veritabani,
+                "SELECT COUNT(*) FROM sys.dm_tran_locks WHERE resource_type = 'APPLICATION' AND resource_database_id = DB_ID()") == 0)
+            {
+                await Task.Delay(20);
+            }
+
+            (await istek()).StatusCode.Should().Be(HttpStatusCode.NoContent);
+            await kilit;
+        }
     }
 }
