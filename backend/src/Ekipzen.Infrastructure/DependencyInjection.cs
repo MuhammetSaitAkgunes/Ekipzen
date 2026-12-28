@@ -7,6 +7,7 @@ using Ekipzen.Application.Features.Expiry;
 using Ekipzen.Application.Features.Garnishments;
 using Ekipzen.Application.Features.Leave;
 using Ekipzen.Application.Features.Pay;
+using Ekipzen.Application.Features.PayrollFiles;
 using Ekipzen.Application.Features.Personnel;
 using Ekipzen.Application.Features.Personnel.Import;
 using Ekipzen.Application.Features.Self;
@@ -19,6 +20,7 @@ using Ekipzen.Infrastructure.Identity;
 using Ekipzen.Infrastructure.Leave;
 using Ekipzen.Infrastructure.Notifications;
 using Ekipzen.Infrastructure.Pay;
+using Ekipzen.Infrastructure.PayrollFiles;
 using Ekipzen.Infrastructure.Personnel;
 using Ekipzen.Infrastructure.Personnel.Import;
 using Ekipzen.Infrastructure.Platform;
@@ -46,6 +48,7 @@ public static class DependencyInjection
         AddLeave(services);
         AddTimesheets(services);
         AddPay(services);
+        AddPayrollFiles(services);
         AddDocuments(services);
         AddExpiryReminders(services);
         AddIdentity(services);
@@ -123,6 +126,20 @@ public static class DependencyInjection
         services.AddScoped<PayrollStatusMapper>();
         services.AddScoped<IPayrollStatusStore, PayrollStatusStore>();
         services.AddScoped<IPayReader, PayReader>();
+    }
+
+    /// <remarks>Dosya biçimleri derlemeden bulunur: yeni bir çevirici yalnız kendi sınıfıdır, adı burada geçmez.</remarks>
+    private static void AddPayrollFiles(IServiceCollection services)
+    {
+        foreach (var format in typeof(DependencyInjection).Assembly.GetTypes()
+            .Where(type => type.IsClass && type.IsAssignableTo(typeof(IPayrollFileFormat))))
+        {
+            services.AddSingleton(typeof(IPayrollFileFormat), format);
+        }
+
+        services.AddSingleton<PayrollFileFormats>();
+        services.AddScoped<IPayrollFileReader, PayrollFileReader>();
+        services.AddScoped<IPayrollFileLog, PayrollFileLog>();
     }
 
     /// <remarks>Dosyaların klasörünü (<see cref="DocumentStorageFolder"/>) barındırma ayarı verir.</remarks>

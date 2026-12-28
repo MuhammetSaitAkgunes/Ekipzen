@@ -27,6 +27,10 @@ public sealed record ParsedRow(
 /// <param name="rules">Formun da uyduğu kurallar; aktarımın ayrı bir kuralı yoktur.</param>
 public sealed class EmployeeRowParser(IReadOnlyDictionary<ImportField, int> columns, IValidator<EmployeeCard> rules)
 {
+    private static readonly Dictionary<string, Gender> Genders = Choices(
+        (Gender.Female, ["Kadın", "K", "Bayan"]),
+        (Gender.Male, ["Erkek", "E", "Bay"]));
+
     private static readonly Dictionary<string, EducationLevel> EducationLevels = Choices(
         (EducationLevel.NotLiterate, ["Okur yazar değil", "Okuma yazma bilmiyor"]),
         (EducationLevel.PrimarySchool, ["İlkokul", "İlk"]),
@@ -35,8 +39,10 @@ public sealed class EmployeeRowParser(IReadOnlyDictionary<ImportField, int> colu
             "Anadolu lisesi", "Fen lisesi", "Meslek lisesi", "Teknik lise", "Endüstri meslek lisesi", "EML", "Ticaret lisesi",
             "Ticaret meslek lisesi", "Kız meslek lisesi", "Sağlık meslek lisesi", "Mesleki ve teknik anadolu lisesi", "İmam hatip lisesi",
             "Açık lise", "Açıköğretim lisesi"]),
-        (EducationLevel.University, ["Üniversite", "Yüksekokul", "Yüksekokul ya da üniversite", "Yüksekokul veya fakülte", "Lisans", "Ön lisans",
-            "Fakülte", "Meslek yüksekokulu", "MYO", "Açıköğretim fakültesi", "AÖF"]),
+        (EducationLevel.HigherEducation, ["Yüksekokul ya da üniversite", "Yüksekokul veya üniversite", "Yüksekokul veya fakülte",
+            "Yüksekokul ya da üniversite (hangisi belirtilmemiş)", "Açıköğretim fakültesi", "AÖF"]),
+        (EducationLevel.College, ["Yüksekokul", "Ön lisans", "Meslek yüksekokulu", "MYO"]),
+        (EducationLevel.University, ["Üniversite", "Lisans", "Fakülte"]),
         (EducationLevel.Masters, ["Yüksek lisans", "Y. lisans", "Master"]),
         (EducationLevel.Doctorate, ["Doktora"]));
 
@@ -78,8 +84,9 @@ public sealed class EmployeeRowParser(IReadOnlyDictionary<ImportField, int> colu
             LastName = lastName,
             NationalId = Take(ImportField.NationalId, CellReader.NationalId),
             BirthDate = Take(ImportField.BirthDate, CellReader.Date),
+            Gender = Take(ImportField.Gender, cell => CellReader.Choice(cell, Genders, "Kadın, Erkek")),
             EducationLevel = Take(ImportField.EducationLevel, cell => CellReader.Choice(
-                cell, EducationLevels, "Okur yazar değil, İlkokul, Ortaokul, Lise, Üniversite, Yüksek lisans, Doktora")),
+                cell, EducationLevels, "Okur yazar değil, İlkokul, Ortaokul, Lise, Yüksekokul, Üniversite, Yüksek lisans, Doktora")),
             Phone = Take(ImportField.Phone, CellReader.Phone),
             Email = Take(ImportField.Email, CellReader.Text),
             Address = Take(ImportField.Address, CellReader.Text),

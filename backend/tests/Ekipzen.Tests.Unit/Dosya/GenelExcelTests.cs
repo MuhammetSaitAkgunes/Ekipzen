@@ -1,0 +1,71 @@
+using Ekipzen.Application.Features.PayrollFiles;
+using Ekipzen.Domain.Timesheets;
+using Ekipzen.Infrastructure.PayrollFiles.General;
+using FluentAssertions;
+using static Ekipzen.Tests.Unit.Dosya.DosyaKisileri;
+
+namespace Ekipzen.Tests.Unit.Dosya;
+
+/// <summary>Hiçbir programa bağlı olmayan Excel: sütun başlığıyla değeri birlikte okunur.</summary>
+public sealed class GenelExcelTests
+{
+    private static readonly GeneralFormat Genel = new();
+
+    [Fact]
+    public void PersonelSayfasi_KartinHepsiniOkunurAdlarlaYazar()
+    {
+        var kart = Ayse with { TerminationDate = new(2026, 11, 20), TerminationReason = "03", Department = "Muhasebe" };
+        var bos = new EmployeeFileRow { EmployeeId = 2, Card = new() { FirstName = "Ali", LastName = "Kaya", HireDate = Ayse.HireDate } };
+
+        var sayfa = OkunanSayfa.Oku(Genel.Write(new EmployeeFileData(FirmaAdi, Kasim, [PersonelSatiri(kart), bos]))).Should().ContainSingle().Which;
+
+        sayfa[0, 0].Should().Be("Örnek Gıda A.Ş. · Kasım 2026");
+        Satir(sayfa, 2).Should().Equal(new Dictionary<string, object?>
+        {
+            ["Ad"] = "Ayşe", ["Soyad"] = "Yılmaz", ["TC kimlik no"] = "11111111110", ["İşe giriş"] = new DateTime(2026, 11, 2),
+            ["Son çalışma günü"] = new DateTime(2026, 11, 20),
+            ["SGK ayrılış nedeni"] = "03 - Belirsiz süreli iş sözleşmesinin işçi tarafından feshi (istifa)",
+            ["Aylık ücret"] = 35_300d, ["Net/brüt"] = "Net", ["Doğum tarihi"] = new DateTime(1990, 5, 17), ["Cinsiyet"] = "Kadın",
+            ["Öğrenim durumu"] = "Yüksekokul", ["Görev"] = "Muhasebe elemanı", ["Bölüm"] = "Muhasebe", ["SGK meslek kodu"] = "3313.03",
+            ["Sözleşme türü"] = "Belirsiz süreli", ["Çalışma şekli"] = "Tam zamanlı", ["Sigorta durumu"] = "Tüm sigorta kolları",
+            ["Teşvik kanun no"] = "05510 - İşveren payında puan indirimi (5510 md. 81/1-ı)", ["Engellilik derecesi"] = "Yok",
+            ["Asgari ücret vergi istisnası bu işyerinde"] = "Evet", ["IBAN"] = "TR330006100519786457841326", ["Telefon"] = "0555 000 00 00",
+            ["E-posta"] = "ayse@ornek.test", ["Adres"] = "Deneme Mah. 1. Sok. No: 2, İzmit",
+        });
+        Satir(sayfa, 3).Values.Count(deger => deger is not null).Should().Be(3, "eksik bilgi boş görünür, uydurulmaz");
+        Genel.Check(bos).Missing.Should().BeEmpty("genel Excel hiçbir alanı zorunlu tutmaz");
+    }
+
+    /// <summary>Kabul ölçütü: başka program kullanan müşavir girişi buradan yapabilir; toplamlar ve günler ayrı sayfadadır.</summary>
+    [Fact]
+    public void AySayfalari_ToplamlariVeGunleriYazar()
+    {
+        var satir = PuantajSatiri(Kasim, toplam: t => t with
+            {
+                OvertimeMinutes = 150, ExtraHoursMinutes = 60, RestDayWorkDays = 1, RestDayWorkMinutes = 300, HolidayWorkDays = 1,
+                HolidayWorkHalfDays = 1, HolidayWorkMinutes = 240, MealDays = 18,
+            },
+            gunler: [Eksik(9, "sick"), Eksik(10, "absent"), new(new(2026, 11, 3), TimesheetDayKind.AnnualLeave)]);
+
+        var sayfalar = OkunanSayfa.Oku(Genel.Write(new TimesheetFileData(FirmaAdi, Kasim, [satir])));
+
+        sayfalar.Select(s => s.Ad).Should().Equal("Ay toplamları", "Günler", "Açıklama");
+        Satir(sayfalar[0], 2).Should().Contain(new Dictionary<string, object?>
+        {
+            ["Ad"] = "Ayşe", ["TC kimlik no"] = "11111111110", ["İşe giriş"] = new DateTime(2025, 1, 6), ["Son çalışma günü"] = null,
+            ["Prim günü"] = 28d, ["Çalışılan gün"] = 18d, ["Hafta tatili"] = 5d, ["Çalışılmayan gün"] = 4d, ["Resmî tatil"] = 0d,
+            ["Yıllık izin"] = 1d, ["Diğer ücretli izin"] = 0d, ["Eksik gün"] = 2d, ["Eksik gün nedenleri"] = "1 gün İstirahat, 1 gün Devamsızlık",
+            ["SGK eksik gün kodu"] = "12", ["Fazla çalışma (saat)"] = 2.5, ["Fazla süreli çalışma (saat)"] = 1d,
+            ["Hafta tatilinde çalışma (gün)"] = 1d, ["Hafta tatilinde çalışma (saat)"] = 5d, ["Resmî tatilde çalışma (gün)"] = 0.5,
+            ["Resmî tatilde çalışma (saat)"] = 4d, ["Yemek günü"] = 18d, ["Aylık ücret"] = 35_300d, ["Net/brüt"] = "Net",
+            ["Sigorta durumu"] = "Tüm sigorta kolları",
+        });
+        sayfalar[1].Satirlar[1][5..8].Should().Equal("1 Paz", "2 Pzt", "3 Sal");
+        sayfalar[1].Satirlar[2][5..16].Should().Equal("HT", "Ç", "Yİ", "Ç", "Ç", "Ç", "BG", "HT", "EG", "EG", "Ç");
+        sayfalar[1].Satirlar[2].Should().HaveCount(35);
+        sayfalar[2].Satirlar.Select(s => s[0]).Should().Contain(["Ç", "YT", "RT", "HT", "BG", "Yİ", "Üİ", "EG", "-"]);
+    }
+
+    private static Dictionary<string, object?> Satir(OkunanSayfa sayfa, int satir) =>
+        sayfa.Satirlar[1].Zip(sayfa.Satirlar[satir]).ToDictionary(hucre => (string)hucre.First!, hucre => hucre.Second);
+}

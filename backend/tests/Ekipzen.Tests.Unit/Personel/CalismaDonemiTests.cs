@@ -69,7 +69,7 @@ public sealed class CalismaDonemiTests
     {
         string[] kisiye =
         [
-            "FirstName", "LastName", "NationalId", "BirthDate", "EducationLevel", "Phone", "Email", "Address",
+            "FirstName", "LastName", "NationalId", "BirthDate", "Gender", "EducationLevel", "Phone", "Email", "Address",
             "EmergencyContactName", "EmergencyContactPhone", "Iban",
         ];
         string[] kayda = ["Id", "TenantId", "EmployeeId", "RehireRequestId", "CreatedAtUtc", "CreatedByUserId"];

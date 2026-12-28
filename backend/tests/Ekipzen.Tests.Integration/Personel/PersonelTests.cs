@@ -33,6 +33,7 @@ public sealed partial class PersonelTests(FirmaFiksturu fikstur) : IClassFixture
         LastName = "Yılmaz",
         NationalId = Tc,
         BirthDate = new DateOnly(1990, 5, 17),
+        Gender = Gender.Female,
         EducationLevel = EducationLevel.University,
         Phone = "0555 000 00 00",
         Email = "ayse@ornek.test",
