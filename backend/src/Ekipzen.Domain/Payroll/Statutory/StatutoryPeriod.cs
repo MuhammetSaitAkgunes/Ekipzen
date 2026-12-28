@@ -58,11 +58,6 @@ public sealed record StatutoryPeriod
 
     public required decimal MonthlyMinimumWage { get; init; }
 
-    public required decimal OvertimeMultiplier { get; init; }
-
-    /// <summary>Saat ücretini bulmak için aylık ücretin bölündüğü saat.</summary>
-    public required decimal MonthlyWorkingHours { get; init; }
-
     public required decimal StampTaxRate { get; init; }
 
     public required PremiumFigures Premium { get; init; }

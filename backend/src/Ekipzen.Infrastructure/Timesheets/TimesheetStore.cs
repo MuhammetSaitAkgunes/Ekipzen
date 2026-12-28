@@ -57,7 +57,7 @@ public sealed class TimesheetStore(TenantDbContext db, TimesheetMapper mapper, I
         await EnsureFitsDayAsync(written, cancellationToken);
         await EnsureFreeAsync(written, cancellationToken);
         db.Add(written);
-        await db.SaveChangesAsync(cancellationToken);
+        await db.SaveNewAsync(() => FindSubmittedAsync(employeeId, requestId, entry, cancellationToken), cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return mapper.ToDto(written);
     }

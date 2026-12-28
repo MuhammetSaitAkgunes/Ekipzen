@@ -19,8 +19,6 @@ public sealed class TebligOrnekleriTests
         LastMonth = new DateOnly(2022, 12, 1),
         VerifiedOn = new DateOnly(2026, 12, 28),
         MonthlyMinimumWage = 5_004m,
-        OvertimeMultiplier = 1.5m,
-        MonthlyWorkingHours = 225m,
         StampTaxRate = 0.00759m,
         Premium = StatutoryCalendar.Official.Find(new DateOnly(2026, 1, 1))!.Premium with { MonthlyCeiling = 37_530m },
         Tax = new TaxFigures

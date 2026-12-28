@@ -6,6 +6,7 @@ using Ekipzen.Application.Features.Documents;
 using Ekipzen.Application.Features.Expiry;
 using Ekipzen.Application.Features.Garnishments;
 using Ekipzen.Application.Features.Leave;
+using Ekipzen.Application.Features.Pay;
 using Ekipzen.Application.Features.Personnel;
 using Ekipzen.Application.Features.Personnel.Import;
 using Ekipzen.Application.Features.Self;
@@ -17,6 +18,7 @@ using Ekipzen.Infrastructure.Garnishments;
 using Ekipzen.Infrastructure.Identity;
 using Ekipzen.Infrastructure.Leave;
 using Ekipzen.Infrastructure.Notifications;
+using Ekipzen.Infrastructure.Pay;
 using Ekipzen.Infrastructure.Personnel;
 using Ekipzen.Infrastructure.Personnel.Import;
 using Ekipzen.Infrastructure.Platform;
@@ -43,6 +45,7 @@ public static class DependencyInjection
         AddPersonnel(services);
         AddLeave(services);
         AddTimesheets(services);
+        AddPay(services);
         AddDocuments(services);
         AddExpiryReminders(services);
         AddIdentity(services);
@@ -110,6 +113,14 @@ public static class DependencyInjection
         services.AddScoped<TimesheetMapper>();
         services.AddScoped<ITimesheetStore, TimesheetStore>();
         services.AddScoped<ITimesheetReader, TimesheetReader>();
+    }
+
+    private static void AddPay(IServiceCollection services)
+    {
+        services.AddScoped<WageMapper>();
+        services.AddScoped<IPayRuleStore, PayRuleStore>();
+        services.AddScoped<IWageStore, WageStore>();
+        services.AddScoped<IPayReader, PayReader>();
     }
 
     /// <remarks>Dosyaların klasörünü (<see cref="DocumentStorageFolder"/>) barındırma ayarı verir.</remarks>

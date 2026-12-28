@@ -207,6 +207,20 @@ Ay saklanmaz, her okumada hesaplanır. `totals` içinde prim günü (`premiumDay
 güvenle bulunamayan sayı boş gelir ve nedeni `issues` içindedir. Kod `timesheet_entry_overlaps`, aynı günde bağdaşmayan
 başka bir kayıt olduğunu söyler.
 
+### Hesap kuralları, ücret ve ek kazanç
+
+| İstek (`/api/firmalar/{firmaId}` altında) | Yaptığı |
+|---|---|
+| `GET /hesap-kalemleri` | Firma ve kişi için değiştirilebilen kalemler, kanundaki değerleri ve dayanakları |
+| `GET /hesap-kurallari` | Bu ay geçerli değerler, kaynaklarıyla (`Law`, `Company`, `Employee`), ve firmanın kuralları |
+| `PUT /hesap-kurallari/{ay}` | O aydan (`2026-11-01`) geçerli kuralı yazar: `version`, `values` (yalnız farklı kalemler). Kanunun altındaki değer 400 döner |
+| `POST /hesap-kurallari/{ay}/sil` | Yanlış ayla girilen kuralı siler; `version` okunan kuraldakidir |
+| `.../personel/{personelId}/hesap-kurallari` | Aynı istekler, kişinin kendi kuralı için; yazılmayan kalem firmadan, o da yoksa kanundan gelir |
+| `GET`, `PUT` ve `POST .../personel/{personelId}/ucretler` | Tarihli aylık ücret (`amount`, `basis`: `Net` ya da `Gross`); adresler kuraldaki gibidir |
+| `GET /personel/{personelId}/puantaj/hesap?year=2026&month=11` | Ayın ek kazançları: miktar, uygulanan değer, kaynağı, tutar. Bordro değildir; vergi, prim ve kesinti içermez |
+
+Ücret yoksa `amount` ve `total` boş gelir, nedeni `notices` içindedir. Yeni kural ya da zam geçmiş ayları değiştirmez.
+
 ### Özlük belgeleri
 
 | İstek (`/api/firmalar/{firmaId}` altında) | Yaptığı |

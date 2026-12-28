@@ -41,7 +41,21 @@ public sealed record TimesheetTotals
 
     public required int HolidayWorkDays { get; init; }
 
+    /// <summary><see cref="HolidayWorkDays"/> içinden arifeye düşenler: günün yalnız yarısı tatildir.</summary>
+    public required int HolidayWorkHalfDays { get; init; }
+
     public required int HolidayWorkMinutes { get; init; }
+
+    /// <summary>
+    /// Tatil çalışmasının o günkü olağan çalışma süresini aşan ve ayrıca fazla çalışma olarak yazılmamış kısmı.
+    /// </summary>
+    public required int RestWorkExcessMinutes { get; init; }
+
+    /// <summary>Ayın çalışılan son gününde geçerli haftalık çalışma süresi. Düzen girilmemişse boş.</summary>
+    public required int? WeeklyMinutes { get; init; }
+
+    /// <summary>Kişi ayın bir gününde bile kısmi süreli çalışıyor.</summary>
+    public required bool IsPartTime { get; init; }
 
     public override string ToString() => nameof(TimesheetTotals);
 }

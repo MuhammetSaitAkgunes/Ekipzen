@@ -14,6 +14,7 @@ import { CompaniesPage } from "./firma/CompaniesPage";
 import { CompanyFrame } from "./firma/CompanyFrame";
 import { CompanyHome } from "./firma/CompanyHome";
 import { SubmissionsPage } from "./gelen/SubmissionsPage";
+import { PayRulesPage } from "./hesap/PayRulesPage";
 import { LeavesPage } from "./izin/LeavesPage";
 import { WorkPatternsPage } from "./izin/WorkPatternsPage";
 import { paths } from "./paths";
@@ -74,6 +75,7 @@ export const routes: RouteObject[] = [
                   { path: "gelen-belgeler", element: <SubmissionsPage /> },
                   { path: "izinler", element: <LeavesPage /> },
                   { path: "calisma-duzeni", element: <WorkPatternsPage /> },
+                  { path: "hesap-kurallari", element: <PayRulesPage /> },
                   { path: "puantaj", element: <TimesheetPage /> },
                   { path: "puantaj/:employeeId", element: <EmployeeTimesheetPage /> },
                   { path: "personel", element: <EmployeesPage /> },

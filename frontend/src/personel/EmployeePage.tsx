@@ -1,6 +1,8 @@
 import { useLocation } from "react-router";
 import type { Employee } from "../api/employees";
 import { DocumentsSection } from "../belgeler/DocumentsSection";
+import { PayRulesSection } from "../hesap/PayRulesSection";
+import { WagesSection } from "../hesap/WagesSection";
 import { GarnishmentsSection } from "../icra/GarnishmentsSection";
 import { LeavesSection } from "../izin/LeavesSection";
 import { WorkPatternSection } from "../izin/WorkPatternSection";
@@ -51,6 +53,8 @@ function Card({ employee: { id, employee, pastEmployments }, companyId }: { empl
       <LeavesSection companyId={companyId} employeeId={id} />
       <LoginSection companyId={companyId} employeeId={id} knownEmail={employee.email} />
       <WorkPatternSection owner={{ companyId, employeeId: id }} title="Kişinin çalışma düzeni" empty="Firmanın çalışma düzeniyle çalışıyor. Günleri farklıysa kendi düzenini ekleyin." />
+      <WagesSection owner={{ companyId, employeeId: id }} />
+      <PayRulesSection owner={{ companyId, employeeId: id }} title="Kişinin hesap kuralları" />
     </>
   );
 }

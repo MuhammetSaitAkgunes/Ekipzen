@@ -353,7 +353,9 @@ public sealed class IcraTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFikstu
             .Concat(await Task.WhenAll(hatalar.Select(h => h.Content.ReadAsStringAsync())))
             .ToList();
         yazilanlar.Should().Contain(y => y.Contains("INSERT INTO [Garnishments]"), "günlük gerçekten en ayrıntılı düzeyde");
-        yazilanlar.Where(y => new[] { "48250", "90001", "Uydurma Alacak", "Deneme 3" }.Any(y.Contains)).Should().BeEmpty();
+        // Yalnız rakam aranmaz: istek süresinde ve kayıt numaralarında rastgele de çıkabilir.
+        string[] gizliler = ["48250.7", "48250,7", "48.250,7", "48,250.7", "2026/90001", "Uydurma Alacak", "Deneme 3"];
+        yazilanlar.Where(y => gizliler.Any(y.Contains)).Should().BeEmpty();
     }
 
     [Fact]

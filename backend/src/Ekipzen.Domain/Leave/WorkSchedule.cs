@@ -15,6 +15,10 @@ public sealed class WorkSchedule(IEnumerable<WorkPattern> patterns, int employee
     ];
 
     /// <returns>O günü kapsayan düzen yoksa <c>null</c>.</returns>
-    public WorkPatternDay? DayOn(DateOnly date) =>
-        _inPrecedence.Find(p => p.EffectiveFrom <= date)?.Days.Single(d => d.Day == date.DayOfWeek);
+    public WorkPatternDay? DayOn(DateOnly date) => PatternOn(date)?.Days.Single(d => d.Day == date.DayOfWeek);
+
+    /// <summary>O gün geçerli düzenin haftalık çalışma süresi.</summary>
+    public int? WeeklyMinutesOn(DateOnly date) => PatternOn(date)?.Days.Sum(d => d.Minutes);
+
+    private WorkPattern? PatternOn(DateOnly date) => _inPrecedence.Find(p => p.EffectiveFrom <= date);
 }

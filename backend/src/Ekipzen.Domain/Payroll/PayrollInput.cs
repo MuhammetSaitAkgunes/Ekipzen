@@ -1,3 +1,5 @@
+using Ekipzen.Domain.Payroll.WorkPay;
+
 namespace Ekipzen.Domain.Payroll;
 
 /// <summary>Çalışanın sigorta ve vergi durumu. Yalnız <see cref="Standard"/> hesaplanır, ötekiler reddedilir.</summary>
@@ -89,8 +91,22 @@ public sealed record PayrollInput
     /// <summary>Prim ödenen gün, ay kaç çekerse çeksin en çok 30. Ücret de bu güne göre oranlanır.</summary>
     public required int PremiumDays { get; init; }
 
-    /// <summary>Yalnız yüzde elli zamlı fazla çalışma. Tatil çalışmasının tutarı <see cref="OtherEarnings"/> alanına yazılır.</summary>
+    /// <summary>
+    /// Firmanın ve kişinin hesap değerleri. Boşsa kanundakiler uygulanır. Puantajın hesabı da aynı değerleri ve aynı formülü
+    /// kullanır (<see cref="PayRates.AmountOf"/>).
+    /// </summary>
+    public PayRates? Rates { get; init; }
+
+    /// <summary>Haftalık 45 saati aşan çalışma.</summary>
     public decimal OvertimeHours { get; init; }
+
+    /// <summary>Haftası 45 saatten kısa olanın 45 saate kadarki fazla süreli çalışması.</summary>
+    public decimal ExtraHours { get; init; }
+
+    public decimal RestDayWorkDays { get; init; }
+
+    /// <summary>Resmî tatilde çalışılan gün; arife yarım gündür.</summary>
+    public decimal HolidayWorkDays { get; init; }
 
     public decimal Bonus { get; init; }
 

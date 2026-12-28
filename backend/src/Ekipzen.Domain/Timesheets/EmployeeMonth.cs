@@ -120,8 +120,27 @@ public sealed class EmployeeMonth
             RestDayWorkDays = restWork.Count,
             RestDayWorkMinutes = restWork.Sum(e => e.Minutes),
             HolidayWorkDays = holidayWork.Count,
+            HolidayWorkHalfDays = holidayWork.Count(e => IsHalfHoliday(e.StartDate)),
             HolidayWorkMinutes = holidayWork.Sum(e => e.Minutes),
+            RestWorkExcessMinutes = restWork.Concat(holidayWork).Sum(ExcessMinutes),
+            WeeklyMinutes = _sources.Schedule.WeeklyMinutesOn(LastEmployedDay()),
+            IsPartTime = _sources.IsPartTime,
         };
+    }
+
+    private DateOnly LastEmployedDay() =>
+        Days.LastOrDefault(d => d.Kind != TimesheetDayKind.OutsideEmployment)?.Date ?? _month.Last;
+
+    private bool IsHalfHoliday(DateOnly date) => HolidayCalendar.Find(date) is { IsHalfDay: true };
+
+    /// <remarks>Tatilin karşılığı gündür; aşan saat fazla çalışmadır ve ancak öyle yazılırsa ücreti çıkar.</remarks>
+    private int ExcessMinutes(MonthEntry work)
+    {
+        var day = Math.Max(WorkTimeRules.NormalDayMinutes, _sources.Schedule.DayOn(work.StartDate)?.Minutes ?? 0);
+        var covered = IsHalfHoliday(work.StartDate) ? day / 2 : day;
+        var overtime = _sources.Entries
+            .Where(e => e.Kind == TimesheetEntryKind.Overtime && e.StartDate == work.StartDate).Sum(e => e.Minutes);
+        return Math.Max(0, work.Minutes - covered - overtime);
     }
 
     /// <summary>Düzeni bilinmeyen gün ücretlidir, prim gününü değiştirmez; açılamayan izin ise ücretsiz olabilir.</summary>

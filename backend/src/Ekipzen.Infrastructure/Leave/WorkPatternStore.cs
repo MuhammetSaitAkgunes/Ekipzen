@@ -62,7 +62,19 @@ public sealed class WorkPatternStore(TenantDbContext db, ICurrentUser user, Time
         if (await FindAsync(employeeId, effectiveFrom, cancellationToken) is { } pattern)
         {
             db.Remove(pattern);
-            await db.SaveChangesAsync(cancellationToken);
+            try
+            {
+                await db.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                // Aynı düzeni aynı anda silen öteki istek önce davrandıysa sonuç istenendir; düzelttiyse silinmez.
+                db.ChangeTracker.Clear();
+                if (await FindAsync(employeeId, effectiveFrom, cancellationToken) is not null)
+                {
+                    throw Changed(exists: true);
+                }
+            }
         }
     }
 

@@ -54,7 +54,7 @@ public sealed class LeaveStore(TenantDbContext db, LeaveMapper mapper, ICurrentU
             CreatedByUserId = user.RequiredUserId,
         };
         db.Add(request);
-        await db.SaveChangesAsync(cancellationToken);
+        await db.SaveNewAsync(() => FindSubmittedAsync(employeeId, requestId, leave, cancellationToken), cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return mapper.ToDto(request, days);
     }
@@ -143,7 +143,7 @@ public sealed class LeaveStore(TenantDbContext db, LeaveMapper mapper, ICurrentU
             CreatedAtUtc = Now,
             CreatedByUserId = user.RequiredUserId,
         });
-        await db.SaveChangesAsync(cancellationToken);
+        await db.SaveNewAsync(() => IsSubmittedAsync(employeeId, requestId, adjustment, cancellationToken), cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }
 
