@@ -100,6 +100,18 @@ test("dosya eklenir; tutar kuruşu bozulmadan, boş kutu boş gider", async () =
   expect(address()).toBe("/app/f/12/personel/5");
 });
 
+test("nafaka seçilince kutular süren ve birikmiş nafakayı ayırır", async () => {
+  serverWith({ [`GET ${ROOT}`]: { body: [] } });
+  const { user, section } = openPage();
+  await user.click(await (await section()).findByRole("button", { name: "İcra dosyası ekle" }));
+  expect(screen.getByLabelText("Borç tutarı (TL)")).toHaveAccessibleDescription("48.250,75 gibi.");
+
+  await user.selectOptions(screen.getByLabelText("Kesinti türü"), "Nafaka");
+
+  expect(screen.getByLabelText("Borç tutarı (TL)")).toHaveAccessibleDescription("Yalnız birikmiş nafaka. Süren nafakada boş kalır.");
+  expect(screen.getByLabelText("Aylık sabit kesinti (TL)")).toHaveAccessibleDescription("Süren nafakanın aylık tutarı.");
+});
+
 test("yazı kayıtla birlikte arşive yüklenir; kayıt reddedilirse dosya ikinci kez gönderilmez", async () => {
   let documents: EmployeeDocument[] = [];
   const answers = [problem(400, "Doğrulama hatası.", { errors: { "Garnishment.Rate": ["Oranı yazın."] } }), { body: file(1) }];

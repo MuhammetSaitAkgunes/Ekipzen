@@ -6,7 +6,7 @@ import type { Garnishment, GarnishmentCard, GarnishmentInput } from "../api/garn
 import { Button } from "../ui/Button";
 import { Field, SelectField } from "../ui/Field";
 import { FormError, fieldError, useSubmit } from "../ui/form";
-import { LETTER, NEW_FILE, deductionTypes, emptyValues, serverField, statuses, toInput, toValues, type Name, type Values } from "./fields";
+import { LETTER, NEW_FILE, amountHints, deductionTypes, emptyValues, serverField, statuses, toInput, toValues, type Name, type Values } from "./fields";
 
 type Props = {
   folder: Folder;
@@ -65,6 +65,8 @@ export function GarnishmentForm({ folder, letters, initial, save, onSaved, onLea
     },
   });
 
+  const hints = amountHints(values.deductionType);
+
   return (
     <form ref={form} className="ez-form" onSubmit={submit}>
       <div className="ez-grid">
@@ -76,9 +78,9 @@ export function GarnishmentForm({ folder, letters, initial, save, onSaved, onLea
           <option value="">Seçilmedi</option>
           <Options of={deductionTypes} />
         </SelectField>
-        <Field label="Borç tutarı (TL)" inputMode="decimal" hint="48.250,75 gibi. Nafakada boş kalabilir." {...bind("debtAmount")} />
-        <Field label="Kesinti oranı" hint="Yazıdaki gibi: 1/4 ya da %25." {...bind("rate")} />
-        <Field label="Aylık sabit kesinti (TL)" inputMode="decimal" hint="Yazı her ay sabit tutar istiyorsa." {...bind("monthlyAmount")} />
+        <Field label="Borç tutarı (TL)" inputMode="decimal" hint={hints.debtAmount} {...bind("debtAmount")} />
+        <Field label="Kesinti oranı" hint={hints.rate} {...bind("rate")} />
+        <Field label="Aylık sabit kesinti (TL)" inputMode="decimal" hint={hints.monthlyAmount} {...bind("monthlyAmount")} />
         <SelectField label="Durum" required {...bind("status")}>
           <Options of={statuses} />
         </SelectField>

@@ -23,6 +23,9 @@ public sealed class IcraKartiTests
         Status = GarnishmentStatus.Open,
     };
 
+    private static readonly GarnishmentCard SurenNafaka =
+        Gecerli with { DeductionType = DeductionType.Alimony, DebtAmount = null, Rate = null, MonthlyAmount = 3_000m };
+
     private readonly IValidator<GarnishmentCard> _kurallar;
 
     public IcraKartiTests()
@@ -72,7 +75,33 @@ public sealed class IcraKartiTests
         Hatalar(Gecerli with { DebtAmount = null }).Should().Equal(nameof(GarnishmentCard.DebtAmount));
         Hatalar(Gecerli with { DebtAmount = null, DeductionType = DeductionType.PublicDebt })
             .Should().Equal(nameof(GarnishmentCard.DebtAmount));
-        Hatalar(Gecerli with { DebtAmount = null, DeductionType = DeductionType.Alimony }).Should().BeEmpty();
+        Hatalar(SurenNafaka).Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// Kabul ölçütü: bordronun hesaplayamadığı nafaka kayıtta reddedilir. Oran birikmiş borca, aylık tutar süren nafakaya
+    /// aittir; oranı olup borcu olmayan ya da borcu olup oranı olmayan kayıt eksiktir.
+    /// </summary>
+    [Fact]
+    public void Nafaka_YalnizOranlaYaDaYalnizBorclaGirilemez()
+    {
+        Hatalar(SurenNafaka with { Rate = "1/4", MonthlyAmount = null }).Should().Equal(nameof(GarnishmentCard.DebtAmount));
+        Hatalar(SurenNafaka with { Rate = "1/4" }).Should().Equal(nameof(GarnishmentCard.DebtAmount));
+        Hatalar(SurenNafaka with { DebtAmount = 9_000m, MonthlyAmount = null }).Should().Equal(nameof(GarnishmentCard.Rate));
+        Hatalar(SurenNafaka with { DebtAmount = 9_000m }).Should().Equal(nameof(GarnishmentCard.Rate));
+
+        Hatalar(SurenNafaka with { DebtAmount = 9_000m, Rate = "1/4", MonthlyAmount = null }).Should().BeEmpty();
+        Hatalar(SurenNafaka with { DebtAmount = 9_000m, Rate = "1/4" }).Should().BeEmpty();
+        Hatalar(Gecerli with { Rate = null, MonthlyAmount = 500m }).Should().BeEmpty("kural yalnız nafakanındır");
+    }
+
+    [Fact]
+    public void EksikYazilmisEskiNafaka_KapatilabilirVeDurdurulabilir()
+    {
+        var eski = SurenNafaka with { Rate = "1/4" };
+
+        Hatalar(eski with { Status = GarnishmentStatus.Suspended }).Should().BeEmpty();
+        Hatalar(eski with { Status = GarnishmentStatus.Closed, ClosedOn = Bugun }).Should().BeEmpty();
     }
 
     [Fact]
