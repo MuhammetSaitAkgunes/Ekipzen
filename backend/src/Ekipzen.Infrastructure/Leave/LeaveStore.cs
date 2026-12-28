@@ -209,7 +209,7 @@ public sealed class LeaveStore(TenantDbContext db, LeaveMapper mapper, ICurrentU
 
     private static EmploymentPeriod FindPeriod(Employee employee, DateOnly start, DateOnly end, string field = StartDate) =>
         EmploymentPeriod.Of(employee).FirstOrDefault(p => p.Contains(start) && p.Contains(end))
-        ?? throw Invalid(field, "Tarih, personelin çalıştığı bir dönemin içinde olmalı.");
+        ?? throw Invalid(field, "Tarih, işyerinde çalışılan bir dönemin içinde olmalı.");
 
     private static void EnsureCountable(LeaveDays days, LeaveType type, DateOnly start, DateOnly end)
     {
@@ -217,7 +217,7 @@ public sealed class LeaveStore(TenantDbContext db, LeaveMapper mapper, ICurrentU
         {
             case LeaveDaysGap.WorkPattern:
                 throw Invalid(
-                    StartDate, "Bu tarih için firmanın çalışma düzeni girilmemiş. Önce o yazılmalı.");
+                    StartDate, "Bu tarih için çalışma düzeni girilmemiş, izin günü sayılamıyor. Düzeni firma girer.");
             case LeaveDaysGap.HolidayCalendar:
                 throw Invalid(
                     StartDate,
@@ -239,7 +239,7 @@ public sealed class LeaveStore(TenantDbContext db, LeaveMapper mapper, ICurrentU
         if (existing is not null)
         {
             throw new ConflictException(
-                $"Bu personelin {existing.StartDate:dd.MM.yyyy} - {existing.EndDate:dd.MM.yyyy} arasında başka bir izni var.",
+                $"{existing.StartDate:dd.MM.yyyy} - {existing.EndDate:dd.MM.yyyy} arasında başka bir izin var.",
                 ErrorCodes.LeaveOverlaps,
                 existing.Id);
         }

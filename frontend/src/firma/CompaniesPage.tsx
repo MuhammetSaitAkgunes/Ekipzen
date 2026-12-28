@@ -34,7 +34,7 @@ function Companies({ items, busy, onRetry }: CompaniesProps) {
   if (items.length === 0) {
     return (
       <Message title="Açık bir firmanız yok">
-        <p>Bir firmaya erişiminiz açıldığında burada görünür. Erişiminiz olması gerekiyorsa Ekipzen'e başvurun.</p>
+        <p>Bir firmaya erişiminiz açıldığında burada görünür. Çalışansanız firmanıza, değilseniz Ekipzen'e başvurun.</p>
       </Message>
     );
   }

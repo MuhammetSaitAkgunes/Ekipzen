@@ -165,6 +165,30 @@ public sealed class CalisanIzniTests(FirmaFiksturu fikstur) : IClassFixture<Firm
             .Should().Be(HttpStatusCode.Conflict, "aynı günlerde bekleyen talep var");
     }
 
+    /// <summary>Firmanın da çalışanın da okuduğu iletiler kişiden "personel" diye söz etmez, yapamayacağı işi istemez.</summary>
+    [Fact]
+    public async Task CalisaninOkuduguIletiler_OnaSoylenir()
+    {
+        var (calisan, _) = await KurAsync();
+        await calisan.IzinIsteAsync(Ilk, Son);
+        var duzensiz = await (await FirmaTarafi.YetkiliAsync(fikstur)).CalisanAsync();
+
+        string[] iletiler =
+        [
+            await IletiAsync(await calisan.IzinIsteDeneAsync(Ilk, Son)),
+            await IletiAsync(await calisan.IzinIsteDeneAsync("2020-03-02", "2020-03-03")),
+            await IletiAsync(await duzensiz.IzinIsteDeneAsync(Ilk, Son)),
+        ];
+
+        iletiler.Should().AllSatisfy(i => i.Should().NotContainEquivalentOf("personel").And.NotContain("yazılmalı"));
+
+        static async Task<string> IletiAsync(HttpResponseMessage yanit)
+        {
+            yanit.IsSuccessStatusCode.Should().BeFalse();
+            return await yanit.Content.ReadAsStringAsync();
+        }
+    }
+
     /// <summary>Onay ile geri alma aynı anda gelirse yalnız biri olur; kayıt ikisinin karışımı kalmaz.</summary>
     [Fact]
     public async Task OnayIleGeriAlma_AyniAndaGelirse_BiriOlur()

@@ -11,7 +11,7 @@ import { Loaded } from "../ui/Loaded";
 /** Çalışanın kendi sayfası. Telefonda tek elle kullanılsın diye menü ekranın altındadır. */
 export function MyFrame() {
   const id = parseId(useParams().companyId);
-  return id === null ? <NoAccess /> : <Frame key={id} id={id} />;
+  return id === null ? <NoAccess contact="firmanıza" /> : <Frame key={id} id={id} />;
 }
 
 function Frame({ id }: { id: number }) {
@@ -19,7 +19,7 @@ function Frame({ id }: { id: number }) {
   const companies = useCompanies().data ?? [];
 
   // Veri önceden okunmuş olsa da bakılır: giriş sayfa açıkken kapatılmış olabilir.
-  if (profile.error instanceof ApiError && profile.error.status === 404) return <NoAccess />;
+  if (profile.error instanceof ApiError && profile.error.status === 404) return <NoAccess contact="firmanıza" />;
 
   return (
     <div className="ez-page">
