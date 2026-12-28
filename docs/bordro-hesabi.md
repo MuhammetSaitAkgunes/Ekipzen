@@ -1,8 +1,8 @@
 # Bordro hesabı: kapsamı, kuralları ve kaynakları
 
-**Durum (28 Aralık 2026):** resmî örneklerle ve bir Luca bordrosuyla sınandı, ancak **bir mali müşavir henüz onaylamadı**.
+**Durum (28 Aralık 2026):** resmî örneklerle ve başka bir programda (Luca) hazırlanmış bir bordroyla sınandı, ancak **bir mali müşavir henüz onaylamadı**.
 Arşivdeki uzman kabul formu da (`docs/bordro-mevzuat-dogrulama-talebi.md`, 7 Eylül 2026) imzalanmamıştı. Sonuç yalnız
-karşılaştırma içindir; resmî bordro mali müşavirin programındadır.
+karşılaştırma içindir; resmî bordro mali müşavirin programındadır. Hesap yalnız mevzuata dayanır, hiçbir bordro programına bağlı değildir.
 
 Kod: `backend/src/Ekipzen.Domain/Payroll`. Testler: `backend/tests/Ekipzen.Tests.Unit/Bordro`.
 
@@ -20,8 +20,8 @@ olabilir. Kalemler: ücret, yüzde elli zamlı fazla çalışma, ikramiye, nakit
 - kanuni tutarları kesinleşmemiş ay; nisan 2026'da yemek yardımı olan bordro (primden istisna tutar 17 Nisan'da değişti)
 
 Yemek günü çalışılan günden çoksa ya da çalışılan gün verilmemişse bordro hesaplanır, ama uyarı taşır: istisna yalnız
-çalışılan güne tanınır. Luca'nın dökümüyle karşılaştırmada kalem başına 5 kuruşa kadar fark görülmez (`LucaTolerance`);
-bu pay Ekipzen'in kendi hesabına ve resmî örneklere uygulanmaz.
+çalışılan güne tanınır. Müşavirin programındaki bordroyla karşılaştırmada kalem başına 5 kuruşa kadar fark görülmez
+(`ExternalStatementTolerance`); bu pay Ekipzen'in kendi hesabına ve resmî örneklere uygulanmaz.
 
 ## Kurallar ve dayanağı
 
@@ -33,7 +33,7 @@ bu pay Ekipzen'in kendi hesabına ve resmî örneklere uygulanmaz.
 | Birden çok işverende istisnayı yalnız en yüksek ücreti ödeyen uygular | GVGT 319, m. 7 |
 | Damga vergisi, asgari ücreti aşan tutarın oranla çarpımıdır; tek seferde yuvarlanır | GVGT 319, örnek tablolar |
 | Gelir vergisinden istisna yemek, damga vergisinden de istisnadır | 488 sayılı Kanun (2) sayılı tablo IV/34; GVGT 319, Örnek 6; İstanbul Defterdarlığı özelgesi 12.8.2024, 1082044 |
-| İşveren payı ile Hazine'nin karşıladığı indirim ayrı ayrı yuvarlanır | Luca bordrosu; ÇSGB maliyet tablolarıyla da uyumlu |
+| İşveren payı ile Hazine'nin karşıladığı indirim ayrı ayrı yuvarlanır | Uygulamadaki bordro; ÇSGB maliyet tablolarıyla da uyumlu |
 | Süren nafaka önce ve bütün; kalan nette icralar sırayla, öndeki bitmeden sonrakine geçilmez | İcra ve İflas Kanunu m. 83; Yargıtay 12. HD (ikincil kaynaktan okundu) |
 | İcranın oranı ve tutarı yazıdan gelir; kod oran önermez, sınırlamaz | Ekipzen kararı |
 | Yarım kuruş yukarı yuvarlanır | GVGT 319, örnek tablolar |

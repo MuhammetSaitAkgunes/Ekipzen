@@ -103,7 +103,7 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 > Kural: kayıt başına en fazla 3-4 satır. En yeni kayıt en üste.
 
 ### 2026-12-28 — Bordro hesabının çekirdeği (18. adım)
-- **Ne yapıldı:** arşivdeki hesap yeniden yazıldı; netten brüte hesap ve icra kesintisi eklendi. 319 sayılı tebliğin ay ay tabloları ve gerçek bir Luca bordrosu kalem kalem tutuyor. Arşivin dört yanlışı düzeldi: istisna matrahının başlangıcı, damganın yuvarlanması, yemekte damga, yemeğin değişen prim sınırı.
+- **Ne yapıldı:** arşivdeki hesap yeniden yazıldı; netten brüte hesap ve icra kesintisi eklendi. 319 sayılı tebliğin ay ay tabloları ve başka bir programda (Luca) hazırlanmış bir bordro kalem kalem tutuyor. Arşivin dört yanlışı düzeldi: istisna matrahının başlangıcı, damganın yuvarlanması, yemekte damga, yemeğin değişen prim sınırı.
 - **Neden:** kapanan puantaj gelince tablo ve ekran bunun üstüne kurulacak; hesap önce tek başına sınanabilsin diye veritabanı ve uç yok.
 - **Alternatif / ödün:** emekli, teşvikli gibi durumlar ve tavanı aşan ikramiye reddedilir. 2027, vergi tarifesi yayımlanana kadar kapalı. Hesabı bir mali müşavir henüz onaylamadı.
 

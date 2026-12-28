@@ -57,8 +57,8 @@ public sealed class NettenBruteTests
     [InlineData(99.95, true)]
     [InlineData(100.06, false)]
     [InlineData(99.94, false)]
-    public void LucaFarki_BesKurusaKadarGorulmez(decimal hesaplanan, bool ayni) =>
-        LucaTolerance.Matches(hesaplanan, 100m).Should().Be(ayni);
+    public void DisBordroFarki_BesKurusaKadarGorulmez(decimal hesaplanan, bool ayni) =>
+        ExternalStatementTolerance.Matches(hesaplanan, 100m).Should().Be(ayni);
 
     /// <summary>Dilim geçişi, tavan, eksik gün, engellilik ve ikinci işveren dahil, hiçbir net kuruş şaşmaz.</summary>
     [Fact]
