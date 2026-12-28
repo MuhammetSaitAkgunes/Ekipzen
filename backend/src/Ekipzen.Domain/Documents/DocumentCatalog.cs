@@ -1,4 +1,5 @@
 using static Ekipzen.Domain.Documents.DocumentRequirement;
+using static Ekipzen.Domain.Documents.EmployeeDocumentUse;
 
 namespace Ekipzen.Domain.Documents;
 
@@ -9,6 +10,9 @@ namespace Ekipzen.Domain.Documents;
 /// <remarks>
 /// İş Kanunu'nun 75. maddesi belgeleri tek tek saymaz. Zorunlu işaretliler, bir kanunun her çalışan için
 /// istediği ya da ispatını işverene bıraktığı belgelerdir; yaygın ama kişiye ve işe bağlı olanlar isteğe bağlıdır.
+/// Çalışana açılanlar (<see cref="EmployeeDocumentUse"/>) kendisinin getirdiği ya da kendisine verilen belgelerdir. İcra
+/// yazısı, kesinti, tutanak, uyarı ve ayrılış evrakı firmanın kendi işidir; ücret yazan belgeler (sözleşme, ek
+/// sözleşme, pusula) de çalışan ücretini burada görmediği için kapalıdır.
 /// </remarks>
 public static class DocumentCatalog
 {
@@ -16,53 +20,53 @@ public static class DocumentCatalog
     [
         new("identity", "Kimlik ve işe başvuru",
         [
-            new("identity_card", "Kimlik fotokopisi", Always),
-            new("residence_record", "Yerleşim yeri belgesi (ikametgâh)"),
-            new("family_register", "Nüfus kayıt örneği"),
-            new("photo", "Vesikalık fotoğraf"),
-            new("diploma", "Diploma ya da öğrenim belgesi"),
-            new("vocational_certificate", "Mesleki yeterlilik ya da ustalık belgesi", HasExpiry: true),
-            new("criminal_record", "Adli sicil kaydı"),
-            new("military_status", "Askerlik durum belgesi", HasExpiry: true),
-            new("driving_license", "Sürücü belgesi", HasExpiry: true),
-            new("work_permit", "Çalışma izni (yabancı personel)", HasExpiry: true),
+            new("identity_card", "Kimlik fotokopisi", Always, ForEmployee: SendAndView),
+            new("residence_record", "Yerleşim yeri belgesi (ikametgâh)", ForEmployee: SendAndView),
+            new("family_register", "Nüfus kayıt örneği", ForEmployee: SendAndView),
+            new("photo", "Vesikalık fotoğraf", ForEmployee: SendAndView),
+            new("diploma", "Diploma ya da öğrenim belgesi", ForEmployee: SendAndView),
+            new("vocational_certificate", "Mesleki yeterlilik ya da ustalık belgesi", HasExpiry: true, ForEmployee: SendAndView),
+            new("criminal_record", "Adli sicil kaydı", ForEmployee: SendAndView),
+            new("military_status", "Askerlik durum belgesi", HasExpiry: true, ForEmployee: SendAndView),
+            new("driving_license", "Sürücü belgesi", HasExpiry: true, ForEmployee: SendAndView),
+            new("work_permit", "Çalışma izni (yabancı personel)", HasExpiry: true, ForEmployee: SendAndView),
             new("job_application", "İş başvuru formu ya da özgeçmiş"),
         ]),
         new("employment", "Sözleşme ve SGK",
         [
             new("employment_contract", "İş sözleşmesi", Always, HasExpiry: true),
-            new("sgk_entry", "SGK işe giriş bildirgesi", Always),
-            new("privacy_notice", "KVKK aydınlatma metni", Always),
-            new("explicit_consent", "Açık rıza beyanı"),
+            new("sgk_entry", "SGK işe giriş bildirgesi", Always, ForEmployee: View),
+            new("privacy_notice", "KVKK aydınlatma metni", Always, ForEmployee: View),
+            new("explicit_consent", "Açık rıza beyanı", ForEmployee: View),
             new("contract_amendment", "Ek sözleşme ya da görev değişikliği"),
-            new("job_description", "Görev tanımı"),
-            new("overtime_consent", "Fazla çalışma onayı"),
-            new("family_status", "Aile durumu bildirimi"),
+            new("job_description", "Görev tanımı", ForEmployee: View),
+            new("overtime_consent", "Fazla çalışma onayı", ForEmployee: View),
+            new("family_status", "Aile durumu bildirimi", ForEmployee: SendAndView),
         ]),
         new("health", "Sağlık",
         [
-            new("health_report", "Sağlık raporu (işe giriş ve periyodik)", Always, HasExpiry: true),
-            new("sick_leave_report", "İstirahat raporu"),
-            new("disability_report", "Engelli sağlık kurulu raporu", HasExpiry: true),
-            new("other_health", "Diğer sağlık belgesi", HasExpiry: true, IsMixed: true),
+            new("health_report", "Sağlık raporu (işe giriş ve periyodik)", Always, HasExpiry: true, ForEmployee: SendAndView),
+            new("sick_leave_report", "İstirahat raporu", ForEmployee: SendAndView),
+            new("disability_report", "Engelli sağlık kurulu raporu", HasExpiry: true, ForEmployee: SendAndView),
+            new("other_health", "Diğer sağlık belgesi", HasExpiry: true, IsMixed: true, ForEmployee: Send),
         ]),
         new("safety", "İş sağlığı ve güvenliği",
         [
-            new("safety_training", "İSG eğitim belgesi", Always, HasExpiry: true),
-            new("protective_equipment", "Koruyucu donanım teslim tutanağı"),
-            new("safety_instruction", "İSG talimatı ya da bilgilendirme yazısı"),
+            new("safety_training", "İSG eğitim belgesi", Always, HasExpiry: true, ForEmployee: View),
+            new("protective_equipment", "Koruyucu donanım teslim tutanağı", ForEmployee: View),
+            new("safety_instruction", "İSG talimatı ya da bilgilendirme yazısı", ForEmployee: View),
             new("work_accident", "İş kazası ya da meslek hastalığı kaydı"),
         ]),
         new("pay_and_leave", "Ücret ve izin",
         [
             new("pay_slip", "İmzalı ücret pusulası"),
-            new("leave_form", "İzin formu"),
+            new("leave_form", "İzin formu", ForEmployee: View),
             new("wage_attachment", "İcra yazısı"),
             new("wage_deduction", "Avans ya da kesinti belgesi"),
         ]),
         new("records", "Tutanak ve yazışma",
         [
-            new("equipment_handover", "Zimmet tutanağı"),
+            new("equipment_handover", "Zimmet tutanağı", ForEmployee: View),
             new("incident_report", "Tutanak"),
             new("warning_letter", "Uyarı ya da savunma yazısı"),
         ]),
@@ -76,7 +80,7 @@ public static class DocumentCatalog
         ]),
         new("other", "Diğer",
         [
-            new("other", "Diğer belge", HasExpiry: true, IsMixed: true),
+            new("other", "Diğer belge", HasExpiry: true, IsMixed: true, ForEmployee: Send),
         ]),
     ];
 

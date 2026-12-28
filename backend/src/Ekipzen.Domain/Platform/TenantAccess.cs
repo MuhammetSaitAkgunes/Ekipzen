@@ -23,9 +23,18 @@ public sealed class TenantAccess
 
     public DateOnly? ConsentDate { get; private set; }
 
+    /// <summary>Yalnız çalışanda: firmanın kendi veritabanındaki personel numarası. Kişi yalnız bu kaydı görür.</summary>
+    public int? EmployeeId { get; private set; }
+
     public DateTime GrantedAtUtc { get; private set; }
 
+    /// <summary>Erişimi açan firma yetkilisi. Operatörün açtığında boştur; onun hesabı yoktur.</summary>
+    public string? GrantedByUserId { get; private set; }
+
     public DateTime? RevokedAtUtc { get; private set; }
+
+    /// <summary>Erişimi kapatan firma yetkilisi. Operatörün kapattığında boştur.</summary>
+    public string? RevokedByUserId { get; private set; }
 
     public static TenantAccess ForCompanyAdmin(string userId, int tenantId, DateTime grantedAtUtc) =>
         Create(userId, tenantId, AccessRole.CompanyAdmin, grantedAtUtc);
@@ -43,8 +52,28 @@ public sealed class TenantAccess
         return access;
     }
 
-    /// <summary>İlk kapanış zamanı korunur; ikinci çağrı kaydı değiştirmez.</summary>
-    public void Revoke(DateTime revokedAtUtc) => RevokedAtUtc ??= revokedAtUtc;
+    /// <summary>Çalışanın girişini operatör değil firmanın yetkilisi açar.</summary>
+    public static TenantAccess ForEmployee(
+        string userId, int tenantId, int employeeId, DateTime grantedAtUtc, string grantedByUserId)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(employeeId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(grantedByUserId);
+
+        var access = Create(userId, tenantId, AccessRole.Employee, grantedAtUtc);
+        access.EmployeeId = employeeId;
+        access.GrantedByUserId = grantedByUserId;
+        return access;
+    }
+
+    /// <summary>İlk kapanış korunur; ikinci çağrı kaydı değiştirmez.</summary>
+    public void Revoke(DateTime revokedAtUtc, string? revokedByUserId = null)
+    {
+        if (RevokedAtUtc is null)
+        {
+            RevokedAtUtc = revokedAtUtc;
+            RevokedByUserId = revokedByUserId;
+        }
+    }
 
     private static TenantAccess Create(string userId, int tenantId, AccessRole role, DateTime grantedAtUtc)
     {

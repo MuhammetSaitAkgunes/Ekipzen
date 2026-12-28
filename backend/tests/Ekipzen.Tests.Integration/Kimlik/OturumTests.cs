@@ -27,7 +27,7 @@ public sealed class OturumTests(KimlikFiksturu fikstur) : IClassFixture<KimlikFi
 
         var giris = await fikstur.GirisAsync(eposta);
         var ben = await (await fikstur.BenKimimAsync(giris.AccessToken)).Content.ReadFromJsonAsync<UserDto>();
-        ben.Should().Be(new UserDto(giris.User.Id, "Ayşe Yılmaz", eposta, TwoFactorEnabled: false));
+        ben.Should().Be(new UserDto(giris.User.Id, "Ayşe Yılmaz", eposta, TwoFactorEnabled: false, TwoFactorRequired: true));
 
         var yeni = await KimlikFiksturu.OkuAsync(await fikstur.YenileAsync(giris.RefreshToken));
         (await fikstur.BenKimimAsync(yeni.AccessToken)).StatusCode.Should().Be(HttpStatusCode.OK);

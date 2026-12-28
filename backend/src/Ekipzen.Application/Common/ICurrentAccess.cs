@@ -12,3 +12,12 @@ public interface ICurrentAccess
 
     AccessRole Role { get; }
 }
+
+/// <summary>
+/// İsteği kendi girişinden yapan çalışan. Numara istekten değil erişim kaydından gelir; çalışanın uçları personel
+/// numarasını yalnız buradan alır. Başka bir uçta <see cref="InvalidOperationException"/> fırlatır.
+/// </summary>
+public interface ICurrentEmployee
+{
+    int Id { get; }
+}

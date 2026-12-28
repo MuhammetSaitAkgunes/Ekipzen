@@ -41,6 +41,26 @@ public sealed class TenantAccessTests
     }
 
     [Fact]
+    public void CalisanErisimi_PersoneliVeAcaniTasir_BunlarsizAcilmaz()
+    {
+        var erisim = TenantAccess.ForEmployee(Kisi, Firma, 7, Simdi, "yetkili-1");
+        var personelsiz = () => TenantAccess.ForEmployee(Kisi, Firma, 0, Simdi, "yetkili-1");
+        var acansiz = () => TenantAccess.ForEmployee(Kisi, Firma, 7, Simdi, " ");
+
+        (erisim.Role, erisim.EmployeeId, erisim.GrantedByUserId).Should().Be((AccessRole.Employee, 7, "yetkili-1"));
+        personelsiz.Should().Throw<ArgumentException>();
+        acansiz.Should().Throw<ArgumentException>();
+    }
+
+    /// <summary>Firmanın verisine giren roller tek tek sayılır; yeni rol kendiliğinden bu alana girmez.</summary>
+    [Fact]
+    public void FirmaAlani_YalnizYetkiliVeMusavireAciktir()
+    {
+        AccessArea.Company.Roles().Should().BeEquivalentTo([AccessRole.CompanyAdmin, AccessRole.Advisor]);
+        AccessArea.Self.Roles().Should().Equal(AccessRole.Employee);
+    }
+
+    [Fact]
     public void KapatilanErisim_IlkKapanisZamaniniKorur()
     {
         var erisim = TenantAccess.ForCompanyAdmin(Kisi, Firma, Simdi);

@@ -1,7 +1,10 @@
 namespace Ekipzen.Application.Features.Auth;
 
-/// <param name="TwoFactorEnabled"><c>false</c> ise kişi firma verisine ulaşamaz, önce kurulumu yapmalı.</param>
-public sealed record UserDto(string Id, string Name, string Email, bool TwoFactorEnabled);
+/// <param name="TwoFactorRequired">
+/// İki adımlı giriş bu hesap için şart mı. Şartken <paramref name="TwoFactorEnabled"/> <c>false</c> ise kişi hiçbir kayda
+/// ulaşamaz, önce kurulumu yapmalı. Değilse isterse kurar.
+/// </param>
+public sealed record UserDto(string Id, string Name, string Email, bool TwoFactorEnabled, bool TwoFactorRequired);
 
 /// <summary>Firma ve rol bilerek yoktur: aktif firma adrestedir, rol her istekte erişim kaydından okunur.</summary>
 public sealed record AuthResponse(

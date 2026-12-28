@@ -13,7 +13,7 @@ public sealed class TenantAccessMiddleware(RequestDelegate next)
 {
     public async Task InvokeAsync(HttpContext context, ICurrentUser user, TenantAccessGate gate)
     {
-        if (!TenantRoute.Matches(context.GetEndpoint()))
+        if (TenantRoute.AreaOf(context.GetEndpoint()) is not { } area)
         {
             await next(context);
             return;
@@ -21,7 +21,7 @@ public sealed class TenantAccessMiddleware(RequestDelegate next)
 
         var tenantId = Convert.ToInt32(
             context.Request.RouteValues[TenantRoute.IdParameter], CultureInfo.InvariantCulture);
-        await gate.EnterAsync(user.RequiredSession, tenantId, context.RequestAborted);
+        await gate.EnterAsync(user.RequiredSession, tenantId, area, context.RequestAborted);
 
         try
         {

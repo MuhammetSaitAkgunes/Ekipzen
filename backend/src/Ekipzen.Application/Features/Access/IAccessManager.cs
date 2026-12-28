@@ -10,6 +10,9 @@ public interface IAccessManager
     /// </summary>
     Task<GrantAccessResult> GrantAsync(GrantAccessCommand request, CancellationToken cancellationToken);
 
-    /// <summary>Erişimi kapatır. Kayıt ve firmanın onayı kanıt olarak kalır.</summary>
+    /// <summary>
+    /// Kişinin bu firmadaki bütün erişimini kapatır; aynı firmada çalışan girişi de varsa o da kapanır. Kayıtlar ve
+    /// firmanın onayı kanıt olarak kalır.
+    /// </summary>
     Task RevokeAsync(RevokeAccessCommand request, CancellationToken cancellationToken);
 }

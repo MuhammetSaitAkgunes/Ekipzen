@@ -82,6 +82,28 @@ public sealed class SureBildirimiTests : IAsyncLifetime
         Iletiler(oteki).Should().BeEmpty();
     }
 
+    /// <summary>İleti firmanın bütün personeline ilişkindir; çalışan girişi olana gitmez.</summary>
+    [Fact]
+    public async Task CalisanErisimiOlana_IletiGitmez()
+    {
+        var yetkili = await KisiAsync();
+        var calisan = await KisiAsync();
+        var firma = await _fikstur.KuruluFirmaAsync("Çınar Ltd.", yetkili);
+        var personel = await PersonelAsync(firma, "Uydurma", "Kişi");
+        await YukleAsync(firma, personel, await TokenAsync(yetkili), "health_report", Bugun.AddDays(10));
+        await using (var platform = _fikstur.Kimlik.Veritabani.YeniBaglam())
+        {
+            var kimlikler = await platform.Users.ToDictionaryAsync(u => u.Email!, u => u.Id);
+            platform.Add(TenantAccess.ForEmployee(kimlikler[calisan], firma.Id, personel, DateTime.UtcNow, kimlikler[yetkili]));
+            await platform.SaveChangesAsync();
+        }
+
+        await GonderAsync();
+
+        Iletiler(yetkili).Should().ContainSingle();
+        Iletiler(calisan).Should().BeEmpty();
+    }
+
     /// <summary>İstek her gün gelir; kişi 30 gün kala, 7 gün kala ve son tarih geçince birer kez haber alır.</summary>
     [Fact]
     public async Task HerGunGelenIstekte_YalnizUcKezHaberVerilir()

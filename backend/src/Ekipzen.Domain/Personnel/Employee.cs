@@ -87,6 +87,15 @@ public sealed class Employee : ITenantScoped
             || terminationDate < HireDate
             || hireDate > left);
 
+    /// <summary>
+    /// Kişi, o anda açılmış girişiyle bugün girebilir mi? Son çalışma gününden sonra giremez. Yeniden işe alınınca eski
+    /// giriş kendiliğinden açılmaz: araya yıllar girmiş, adres el değiştirmiş olabilir; firma yeniden davet eder.
+    /// </summary>
+    /// <remarks>Saklanmaz, sorulur: ayrılış tarihi düzeltilince sonuç da düzelir. Önceki dönemler okunmuş olmalıdır.</remarks>
+    public bool AllowsLogin(DateTime grantedAtUtc, DateOnly today) =>
+        (TerminationDate is null || today <= TerminationDate)
+        && !PastEmployments.Any(p => p.CreatedAtUtc >= grantedAtUtc);
+
     /// <summary>Biten dönemi iş bilgileriyle saklar. Ardından satıra yeni dönem yazılır.</summary>
     public void KeepFinishedEmployment(Guid rehireRequestId, DateTime nowUtc, string userId) =>
         _pastEmployments.Add(new PastEmployment

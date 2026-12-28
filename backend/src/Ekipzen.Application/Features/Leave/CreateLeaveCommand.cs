@@ -21,5 +21,5 @@ public sealed class CreateLeaveCommandValidator : AbstractValidator<CreateLeaveC
 public sealed class CreateLeaveCommandHandler(ILeaveStore leaves) : IRequestHandler<CreateLeaveCommand, LeaveRequestDto>
 {
     public Task<LeaveRequestDto> Handle(CreateLeaveCommand request, CancellationToken cancellationToken) =>
-        leaves.CreateAsync(request.EmployeeId, request.RequestId, request.Leave, cancellationToken);
+        leaves.CreateAsync(request.EmployeeId, request.RequestId, request.Leave, byEmployee: false, cancellationToken);
 }

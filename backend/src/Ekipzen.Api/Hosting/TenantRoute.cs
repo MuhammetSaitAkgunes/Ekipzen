@@ -1,3 +1,5 @@
+using Ekipzen.Domain.Platform;
+
 namespace Ekipzen.Api.Hosting;
 
 /// <summary>
@@ -13,7 +15,21 @@ public static class TenantRoute
 
     public const string Prefix = List + "/{" + IdParameter + ":int}";
 
-    public static bool Matches(Endpoint? endpoint) =>
-        (endpoint as RouteEndpoint)?.RoutePattern.RawText?.TrimStart('/') is { } route
-        && (route == Prefix || route.StartsWith(Prefix + "/", StringComparison.Ordinal));
+    /// <summary>
+    /// Çalışanın kendi uçları. Çalışan yalnız bu önekle başlayan uçlara girer, firma yetkilisi ve müşavir ise yalnız
+    /// ötekilere: başka bir adrese yazılan yeni uç çalışana kendiliğinden kapalıdır.
+    /// </summary>
+    public const string SelfPrefix = Prefix + "/ben";
+
+    /// <summary>Ucun firma alanı; firma ucu değilse <c>null</c>.</summary>
+    public static AccessArea? AreaOf(Endpoint? endpoint) =>
+        (endpoint as RouteEndpoint)?.RoutePattern.RawText?.TrimStart('/') switch
+        {
+            { } route when IsUnder(route, SelfPrefix) => AccessArea.Self,
+            { } route when IsUnder(route, Prefix) => AccessArea.Company,
+            _ => null,
+        };
+
+    private static bool IsUnder(string route, string prefix) =>
+        route == prefix || route.StartsWith(prefix + "/", StringComparison.Ordinal);
 }

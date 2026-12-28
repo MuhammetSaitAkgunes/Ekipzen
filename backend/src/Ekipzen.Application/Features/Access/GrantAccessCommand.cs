@@ -21,7 +21,8 @@ public sealed class GrantAccessCommandValidator : AbstractValidator<GrantAccessC
     {
         RuleFor(x => x.Name).NotEmpty().MaximumLength(128);
         RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(256);
-        RuleFor(x => x.Role).NotNull();
+        RuleFor(x => x.Role).NotNull()
+            .NotEqual(AccessRole.Employee).WithMessage("Çalışanın girişini firmanın yetkilisi, personelin sayfasından açar.");
 
         When(x => x.Role == AccessRole.CompanyAdmin, () =>
         {
@@ -29,7 +30,8 @@ public sealed class GrantAccessCommandValidator : AbstractValidator<GrantAccessC
             const string message = "Onay yalnız müşavir erişiminde yazılır.";
             RuleFor(x => x.ConsentGivenBy).Null().WithMessage(message);
             RuleFor(x => x.ConsentDate).Null().WithMessage(message);
-        }).Otherwise(() =>
+        });
+        When(x => x.Role is null or AccessRole.Advisor, () =>
         {
             RuleFor(x => x.ConsentGivenBy)
                 .NotEmpty().WithMessage("Müşavir erişimini firma adına yazılı onaylayan kişi yazılmalı.")

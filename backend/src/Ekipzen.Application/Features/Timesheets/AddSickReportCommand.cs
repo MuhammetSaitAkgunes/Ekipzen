@@ -38,7 +38,7 @@ public sealed class AddSickReportCommandHandler(ILeaveStore leaves) : IRequestHa
     /// <summary>İki adım da yinelenebilir: arada kesilen istek yeniden gelince yarım kalan onayı tamamlar.</summary>
     public async Task<LeaveRequestDto> Handle(AddSickReportCommand request, CancellationToken cancellationToken)
     {
-        var report = await leaves.CreateAsync(request.EmployeeId, request.RequestId, request.Leave, cancellationToken);
+        var report = await leaves.CreateAsync(request.EmployeeId, request.RequestId, request.Leave, byEmployee: false, cancellationToken);
         return report.Status == LeaveRequestStatus.Pending
             ? await leaves.ApproveAsync(request.EmployeeId, report.Id, report.Version, allowOverdraft: false, cancellationToken)
             : report;

@@ -15,6 +15,7 @@ public sealed class IdentityService(
     UserManager<PlatformUser> users,
     PasswordVerifier passwords,
     TwoFactorCodes codes,
+    TwoFactorPolicy twoFactor,
     SessionStore sessions,
     AccessTokenIssuer accessTokens,
     ILogger<IdentityService> logger) : IIdentityService
@@ -44,7 +45,7 @@ public sealed class IdentityService(
         // Başarısızda da kaydedilir, yoksa hatalı deneme sayacı geri alınırdı.
         await transaction.CommitAsync(cancellationToken);
 
-        return session is null ? throw rejection! : Respond(user!, session);
+        return session is null ? throw rejection! : await RespondAsync(user!, session, cancellationToken);
     }
 
     public async Task<AuthResponse> RefreshAsync(string refreshToken, CancellationToken cancellationToken)
@@ -55,7 +56,7 @@ public sealed class IdentityService(
             throw new UnauthorizedException(SessionEnded);
         }
 
-        return Respond(user, rotated);
+        return await RespondAsync(user, rotated, cancellationToken);
     }
 
     public Task LogoutAsync(string refreshToken, CancellationToken cancellationToken) =>
@@ -102,7 +103,7 @@ public sealed class IdentityService(
     }
 
     public async Task<UserDto?> FindUserAsync(string userId, CancellationToken cancellationToken) =>
-        await users.FindByIdAsync(userId) is { } user ? ToDto(user) : null;
+        await users.FindByIdAsync(userId) is { } user ? await ToDtoAsync(user, cancellationToken) : null;
 
     /// <summary>
     /// Yalnız parola doğrulandıktan sonra çağrılır; yanıtlar bu yüzden parolayı bilmeyene bir şey
@@ -155,15 +156,17 @@ public sealed class IdentityService(
         await sessions.EndAllAsync(user.Id, cancellationToken);
         var session = await sessions.StartAsync(user.Id, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return Respond(user, session);
+        return await RespondAsync(user, session, cancellationToken);
     }
 
-    private AuthResponse Respond(PlatformUser user, OpenedSession session)
+    private async Task<AuthResponse> RespondAsync(
+        PlatformUser user, OpenedSession session, CancellationToken cancellationToken)
     {
         var (accessToken, expiresAtUtc) = accessTokens.Issue(session.Session);
-        return new AuthResponse(accessToken, expiresAtUtc, session.RefreshToken, ToDto(user));
+        return new AuthResponse(accessToken, expiresAtUtc, session.RefreshToken, await ToDtoAsync(user, cancellationToken));
     }
 
-    private static UserDto ToDto(PlatformUser user) =>
-        new(user.Id, user.DisplayName, user.Email!, user.TwoFactorEnabled);
+    private async Task<UserDto> ToDtoAsync(PlatformUser user, CancellationToken cancellationToken) => new(
+        user.Id, user.DisplayName, user.Email!, user.TwoFactorEnabled,
+        await twoFactor.IsRequiredAsync(user.Id, cancellationToken));
 }

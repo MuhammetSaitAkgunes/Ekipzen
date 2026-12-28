@@ -9,12 +9,18 @@ namespace Ekipzen.Application.Features.Leave;
 /// Onaylandıysa o anda sayılan, bekliyorsa bugünkü düzenle sayılacak gün. Reddedilende ve sayılamayanda boş.
 /// </param>
 /// <param name="LegalLimit">Kanundaki süre, takvim günü. Aşılması engellenmez, ekran uyarır.</param>
-/// <param name="Reason">Reddin ya da iptalin gerekçesi.</param>
+/// <param name="Reason">Reddin ya da iptalin gerekçesi, firmanın kendi notu.</param>
 /// <param name="Unreadable">Kayıt bu firmanın anahtarlarıyla açılamadı; tür ve metinler boştur.</param>
 public sealed record LeaveRequestDto(
     int Id, byte[] Version, LeaveDetails Leave, LeaveRequestStatus Status, decimal? Days, int? LegalLimit, string? Reason,
     bool Unreadable = false)
 {
+    /// <summary>Talebi çalışan kendi girişinden açtı; notu da onundur.</summary>
+    public bool RequestedByEmployee { get; init; }
+
+    /// <summary>Reddederken ya da iptal ederken çalışana yazılan açıklama; o da okur.</summary>
+    public string? MessageToEmployee { get; init; }
+
     /// <summary>Gerekçe ve türü ele veren kanunî süre sağlık bilgisi taşıyabilir; günlüğe düşmemeli.</summary>
     public override string ToString() => nameof(LeaveRequestDto);
 }

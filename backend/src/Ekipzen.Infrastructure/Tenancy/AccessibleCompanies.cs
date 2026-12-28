@@ -1,6 +1,7 @@
 using System.Globalization;
 using Ekipzen.Application.Common;
 using Ekipzen.Application.Common.Exceptions;
+using Ekipzen.Domain.Platform;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -26,17 +27,31 @@ public sealed class AccessibleCompanies(
     private static readonly StringComparer TurkishOrder =
         StringComparer.Create(CultureInfo.GetCultureInfo("tr-TR"), ignoreCase: true);
 
-    public async Task<IReadOnlyList<CompanyReading<TResult>>> ReadAsync<TService, TResult>(
+    public async Task<IReadOnlyList<ListedCompany>> ListAsync(CancellationToken cancellationToken)
+    {
+        // Firmanın içinden bir şey okunmaz; seçilebilmesi yeter.
+        static Task<int> Open(ICurrentTenant tenant, CancellationToken token) => Task.FromResult(tenant.Id);
+
+        var readings = await ReadAsync<ICurrentTenant, int>(AccessArea.Company, Open, cancellationToken);
+        var own = await ReadAsync<ICurrentTenant, int>(AccessArea.Self, Open, cancellationToken);
+        return [.. InOrder(readings.Concat(own), r => r.Company).Select(r => new ListedCompany(r.Company, r.Available))];
+    }
+
+    public Task<IReadOnlyList<CompanyReading<TResult>>> ReadAsync<TService, TResult>(
         Func<TService, CancellationToken, Task<TResult>> read, CancellationToken cancellationToken)
+        where TService : notnull => ReadAsync(AccessArea.Company, read, cancellationToken);
+
+    private async Task<IReadOnlyList<CompanyReading<TResult>>> ReadAsync<TService, TResult>(
+        AccessArea area, Func<TService, CancellationToken, Task<TResult>> read, CancellationToken cancellationToken)
         where TService : notnull
     {
         var session = user.RequiredSession;
-        var companies = await gate.ListOpenAsync(session, cancellationToken);
+        var companies = await gate.ListOpenAsync(session, area, cancellationToken);
 
         var readings = new List<CompanyReading<TResult>>(companies.Count);
-        foreach (var company in companies.OrderBy(c => c.Name, TurkishOrder).ThenBy(c => c.Id))
+        foreach (var company in InOrder(companies, c => c))
         {
-            if (await ReadOneAsync(session, company, read, cancellationToken) is { } reading)
+            if (await ReadOneAsync(session, company, area, read, cancellationToken) is { } reading)
             {
                 readings.Add(reading);
             }
@@ -45,10 +60,14 @@ public sealed class AccessibleCompanies(
         return readings;
     }
 
+    private static IEnumerable<T> InOrder<T>(IEnumerable<T> items, Func<T, AccessibleCompany> company) =>
+        items.OrderBy(i => company(i).Name, TurkishOrder).ThenBy(i => company(i).Id).ThenBy(i => company(i).Role);
+
     /// <summary>Erişim, liste okunduktan sonra kapatılmışsa <c>null</c> döner.</summary>
     private async Task<CompanyReading<TResult>?> ReadOneAsync<TService, TResult>(
         UserSession session,
         AccessibleCompany company,
+        AccessArea area,
         Func<TService, CancellationToken, Task<TResult>> read,
         CancellationToken cancellationToken)
         where TService : notnull
@@ -60,7 +79,7 @@ public sealed class AccessibleCompanies(
         var entered = false;
         try
         {
-            if (!await TryEnterAsync(scope.ServiceProvider, session, company.Id, limit.Token))
+            if (!await TryEnterAsync(scope.ServiceProvider, session, company.Id, area, limit.Token))
             {
                 return null;
             }
@@ -85,11 +104,11 @@ public sealed class AccessibleCompanies(
     }
 
     private static async Task<bool> TryEnterAsync(
-        IServiceProvider services, UserSession session, int tenantId, CancellationToken cancellationToken)
+        IServiceProvider services, UserSession session, int tenantId, AccessArea area, CancellationToken cancellationToken)
     {
         try
         {
-            await services.GetRequiredService<TenantAccessGate>().EnterAsync(session, tenantId, cancellationToken);
+            await services.GetRequiredService<TenantAccessGate>().EnterAsync(session, tenantId, area, cancellationToken);
             return true;
         }
         catch (NotFoundException)
