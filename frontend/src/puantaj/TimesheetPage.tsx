@@ -4,12 +4,12 @@ import { useCompanyTimesheet, type CompanyTimesheet, type EmployeeTimesheet, typ
 import { useOpenCompany } from "../firma/CompanyFrame";
 import { paths } from "../paths";
 import { Badge } from "../ui/Badge";
-import { Loaded } from "../ui/Loaded";
 import { Pager } from "../ui/Pager";
 import { DayMark, Legend } from "./DayMark";
 import { formatCount, formatHours } from "./labels";
 import { formatMonth, useMonth } from "./month";
 import { MonthBar } from "./MonthBar";
+import { MonthLoaded } from "./MonthLoaded";
 
 /** Firmanın bir ayı. Herkes tam çalışmış sayılır; yalnız istisnalar kişinin sayfasından yazılır. */
 export function TimesheetPage() {
@@ -30,19 +30,15 @@ export function TimesheetPage() {
         <div className="ez-head__actions"><MonthBar month={month} onChange={changeMonth} /></div>
       </div>
       <p className="ez-hint">Herkes çalışma düzenindeki kadar çalışmış sayılır. Onaylı izinler ve resmî tatiller kendiliğinden gelir; eksik günü, raporu ve mesaiyi yazmak için kişinin adına basın.</p>
-      <Loaded query={timesheet}>
-        {(data) => (
-          <>
-            <label className="ez-check">
-              <input type="checkbox" checked={list.onlyUnclear} onChange={(event) => setList({ onlyUnclear: event.target.checked, page: 1 })} />
-              Yalnız belirsiz kalanlar ({data.unclear})
-            </label>
-            {data.people.total === 0
-              ? <Nobody month={month} onlyUnclear={list.onlyUnclear} />
-              : <Grid companyId={companyId} month={month} people={data.people} onPage={(page) => setList({ ...list, page })} />}
-          </>
-        )}
-      </Loaded>
+      <label className="ez-check">
+        <input type="checkbox" checked={list.onlyUnclear} onChange={(event) => setList({ onlyUnclear: event.target.checked, page: 1 })} />
+        Yalnız belirsiz kalanlar{timesheet.data && ` (${timesheet.data.unclear})`}
+      </label>
+      <MonthLoaded query={timesheet}>
+        {({ people }) => (people.total === 0
+          ? <Nobody month={month} onlyUnclear={list.onlyUnclear} />
+          : <Grid companyId={companyId} month={month} people={people} onPage={(page) => setList({ ...list, page })} />)}
+      </MonthLoaded>
     </>
   );
 }

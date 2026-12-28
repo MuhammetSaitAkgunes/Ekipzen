@@ -25,5 +25,5 @@ public static class TimesheetRules
     /// <param name="daysInMonth">Ayın gün sayısı.</param>
     /// <param name="paidDays">Çalışma döneminin içinde kalan ve ücreti ödenen günler, tatiller dahil.</param>
     public static int PremiumDays(int daysInMonth, int paidDays) =>
-        paidDays == daysInMonth ? FullMonth : Math.Min(paidDays, FullMonth);
+        paidDays == daysInMonth ? FullMonth : paidDays;
 }

@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery, type QueryClient } from "@tanstack/react-query";
+import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { apiFetch } from "./client";
 import { reloadLeaves, type LeaveOwner, type LeaveRequest } from "./leaves";
 
@@ -88,7 +88,6 @@ export const useCompanyTimesheet = (companyId: number, month: Month, onlyUnclear
     queryKey: [...monthsKey(companyId), month, onlyUnclear, page],
     queryFn: ({ signal }) =>
       apiFetch<CompanyTimesheet>(`${companyRoot(companyId)}/puantaj?${monthQuery(month)}&onlyUnclear=${onlyUnclear}&page=${page}`, { signal }),
-    placeholderData: keepPreviousData,
     // İzin ve personel başka ekranlarda değişir; ay her açılışta yeniden hesaplanmalı.
     staleTime: 0,
   });

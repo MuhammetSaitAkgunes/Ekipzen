@@ -241,6 +241,19 @@ test("bu firmada olmayan personelin puantajı açılmaz", async () => {
   expect(await screen.findByRole("heading", { name: "Personel bulunamadı" })).toBeInTheDocument();
 });
 
+test("tatilleri bilinmeyen ayda nedeni yazar, önceki aya dönülebilir", async () => {
+  serverWith({
+    "GET /firmalar/12/personel/5/puantaj?year=2032&month=1": problem(400, "Doğrulama hatası.", { errors: { Year: ["Puantaj yalnız 2025-2031 yıllarında tutulur."] } }),
+    "GET /firmalar/12/personel/5/puantaj?year=2031&month=12": { body: timesheet() },
+  });
+  const { user } = renderApp("/app/f/12/puantaj/5?ay=2032-01");
+
+  expect(await screen.findByText("Puantaj yalnız 2025-2031 yıllarında tutulur.")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Yeniden dene" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Önceki ay: Aralık 2031" }));
+  expect(await screen.findByRole("heading", { name: "Ayşe Yılmaz" })).toBeInTheDocument();
+});
+
 test("saat ve ay çevrimleri", () => {
   expect(formatHours(90)).toBe("1,5");
   expect([addMonths("2026-12", 1), addMonths("2026-01", -1)]).toEqual(["2027-01", "2025-12"]);

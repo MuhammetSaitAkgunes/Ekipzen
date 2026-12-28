@@ -257,6 +257,19 @@ public sealed class AyHesabiTests
         kisaHafta.Totals.ExtraHoursMinutes.Should().Be(60);
     }
 
+    /// <summary>Arifede düzenin yarısı sayılır; yıllık sınır yalnız mesai yazılan ayda, hafta pazartesiden sayılır.</summary>
+    [Fact]
+    public void SinirUyarilari_KendiGununeVeHaftasinaBakar()
+    {
+        Hesapla(Ekim, kayitlar: [Calisma(TimesheetEntryKind.Overtime, "2026-10-28", 390)]).Issues.Should().BeEmpty("4,5 + 6,5 saat");
+        EmployeeMonth.Calculate(Kasim, new([SurenDonem], Takvim(Duzen(DayKind.Off)), [], [], EarlierOvertimeMinutes: 300 * 60))
+            .Issues.Should().BeEmpty("bu ay fazla çalışma yok");
+
+        var duzenDegisen = Hesapla(Kasim, [Duzen(DayKind.Off, dakika: 528), Duzen(DayKind.Off, "2026-11-09")],
+            kayitlar: [Calisma(TimesheetEntryKind.ExtraHours, "2026-11-06", 60)]);
+        duzenDegisen.Issues.Should().BeEmpty("o hafta 44 + 1 saat");
+    }
+
     [Fact]
     public void Nedenler_BirbirindenAyridir_UcretsizIzinTurlerininHepsininNedeniVar()
     {

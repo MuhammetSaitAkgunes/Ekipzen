@@ -4,7 +4,6 @@ import { useEmployeeTimesheet, type EmployeeTimesheet, type TimesheetTotals } fr
 import { useOpenCompany } from "../firma/CompanyFrame";
 import { parseId, paths } from "../paths";
 import { ButtonLink } from "../ui/Button";
-import { Loaded } from "../ui/Loaded";
 import { Message } from "../ui/Message";
 import { Section } from "../ui/Section";
 import { DayMark, Legend } from "./DayMark";
@@ -12,6 +11,7 @@ import { EntriesSection } from "./EntriesSection";
 import { describeIssue, formatCount, formatHours, solvedIn } from "./labels";
 import { useMonth } from "./month";
 import { MonthBar } from "./MonthBar";
+import { MonthLoaded } from "./MonthLoaded";
 
 const WEEK = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
 
@@ -27,27 +27,30 @@ export function EmployeeTimesheetPage() {
     return <Message title="Personel bulunamadı" actions={back} />;
   }
 
+  const name = timesheet.data && `${timesheet.data.firstName} ${timesheet.data.lastName}`;
   return (
-    <Loaded query={timesheet}>
-      {(person) => (
-        <>
-          <div className="ez-head">
-            <h1>{person.firstName} {person.lastName}</h1>
-            <div className="ez-head__actions">
-              <MonthBar month={month} onChange={setMonth} />
-              {back}
-            </div>
-          </div>
-          <Issues companyId={companyId} issues={person.issues} />
-          <EntriesSection key={month} owner={{ companyId, employeeId }} month={month} person={person} />
-          <Section title="Günler">
-            <Calendar days={person.days} />
-            <Legend />
-          </Section>
-          <Section title="Ay toplamı"><Totals totals={person.totals} /></Section>
-        </>
-      )}
-    </Loaded>
+    <>
+      <div className="ez-head">
+        <h1>{name ?? "Puantaj"}</h1>
+        <div className="ez-head__actions">
+          <MonthBar month={month} onChange={setMonth} />
+          {back}
+        </div>
+      </div>
+      <MonthLoaded query={timesheet}>
+        {(person) => (
+          <>
+            <Issues companyId={companyId} issues={person.issues} />
+            <EntriesSection key={month} owner={{ companyId, employeeId }} month={month} person={person} />
+            <Section title="Günler">
+              <Calendar days={person.days} />
+              <Legend />
+            </Section>
+            <Section title="Ay toplamı"><Totals totals={person.totals} /></Section>
+          </>
+        )}
+      </MonthLoaded>
+    </>
   );
 }
 
