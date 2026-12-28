@@ -52,7 +52,7 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 | 5. Süre bildirimi | Var: bütün firmalar tek ekranda, operatörün isteğiyle e-posta | Yarım, zayıf | İsteği her gün gönderecek dış tetikleyici barındırmayla kurulacak |
 | 6. İcra kaydı | Var: dosyalar, sıra, durum, bağlı yazı; kesinti hesabı yok | Yok | Sıfırdan yazıldı |
 | TenantId | Var; ilk ürün tablosu personel | Var | Pixmod ortak çekirdeğine taşınacak |
-| İzin | Tablolar ve kurallar var (çalışma düzeni, resmî tatil, talep, onay, iptal, bakiye); ekranı yazılıyor | Var | Arşivdeki sabit 24 gün yerine kanundaki süreler |
+| İzin | Var: çalışma düzeni, resmî tatil, talep, onay, iptal, bakiye defteri | Var | Arşivdeki sabit 24 gün yerine kanundaki süreler |
 | Bordro motoru | Yok | Var | Kontrol modunda, ikincil modül |
 
 ## 4. Mimari ve teknoloji
