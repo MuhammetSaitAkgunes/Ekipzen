@@ -119,7 +119,7 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
   türü, notu ve gerekçesi sağlık bilgisi sayılır: şifreli yazılır, bunları taşıyan kayıtların `ToString` metni boştur.
 - Bir günün çalışma günü, hafta tatili ya da çalışılmayan gün olduğu yalnız `WorkSchedule` ile sorulur; kişinin kendi
   düzeni firmanınkinin yerine geçer. Resmî tatil `HolidayCalendar`, izin türü `LeaveCatalog` içindedir.
-- Puantajın ayı saklanmaz: `EmployeeMonth`, düzen, resmî tatil, izin ve istisnadan (`TimesheetEntries`) okunurken
+- Açık ayın puantajı saklanmaz: `EmployeeMonth`, düzen, resmî tatil, izin ve istisnadan (`TimesheetEntries`) okunurken
   hesaplar. Kapanış, dosya ve bordro toplamı yalnız `ITimesheetReader` üzerinden okur, tabloları kendisi toplamaz.
   Prim günü ile çalışılan gün ayrı alanlardır; güvenle bulunamayan sayı boş döner, tahmin edilmez.
 - Puantaja yazan her işlem `TimesheetStore` üzerinden geçer ve önce personelin satırını kilitler. Satır değişmez ve
@@ -132,7 +132,15 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
 - Sözleşmeyle değişebilen kalemler (fazla çalışma katsayısı, tatil çalışması, aylık saat, yemek) `PayItemCatalog`
   içindedir; kanundaki değer de yalnız orada durur. Uygulanan değeri ve tutarı `PayRates` bulur: kişi, firma, kanun
   sırasıyla. Puantajın ek kazancı (`ExtraPay`) da bordro da onu kullanır, formül ikinci bir yerde yazılmaz.
-- Ücret ve hesap kuralı ay başından geçerlidir; yeni değer yeni aydır, eskisi düzeltilmez. Çalışanın hakkını kanunun
+- Kapalı ay (`MonthClosings`) değişmez. Denetim tek yerdedir: `TenantDbContext.SaveChangesAsync` değişen satırların hangi günlere
+  dokunduğuna `ClosedMonthGuard` ile bakar. Bu yüzden ayı değiştiren tabloya `ExecuteUpdate`, `ExecuteDelete` ya da elle SQL ile
+  yazılmaz ve yeni firma tablosu ayı değiştirip değiştirmediğiyle birlikte listeye girer (`KapaliAyaYazilamazTests`).
+- Ay kilidi (`MonthLock`) her zaman personelin satırından önce alınır; ters sıra kapanışla karşılıklı kilitlenir. Yazan işlem
+  kilidi paylaşır, kapatan ve geri açan tek başına alır.
+- Kapalı ay her yerde donmuş kayıttan (`IClosedMonthReader`) okunur; kayıt açılamazsa hata döner, canlı hesaba dönülmez. Donmuş
+  biçim (`ClosedMonth`) yalnız alan eklenerek büyür, alan adı değişmez (`DonmusKaydinBicimi_Degismez`). İçinde ücret ve sağlık
+  bilgisi vardır: şifreli yazılır, günlüğe düşmez. Kapanış satırı silinmez, geri açılan ay iz olarak kalır.
+- Ücret ve hesap kuralı ay başından, kişininki yeniden işe giriş gününden de geçerlidir; yeni değer yeni aydır, eskisi düzeltilmez. Çalışanın hakkını kanunun
   altına düşüren değer kaydedilmez. Ücret şifrelidir, taşıyan kayıtların `ToString` metni boştur; ücreti olmayan ayda
   tutar uydurulmaz, boş döner.
 - Bordronun kuralı değişecekse önce resmî örnek testi (`TebligOrnekleriTests`) ya da yeni bir kaynak gösterilir; tek bir
