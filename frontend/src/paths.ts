@@ -16,6 +16,8 @@ export const paths = {
   companyGaps: (companyId: number) => `/app/f/${companyId}/eksik-belgeler`,
   leaves: (companyId: number) => `/app/f/${companyId}/izinler`,
   workPatterns: (companyId: number) => `/app/f/${companyId}/calisma-duzeni`,
+  timesheets: (companyId: number, month?: string) => `/app/f/${companyId}/puantaj${month ? `?ay=${month}` : ""}`,
+  employeeTimesheet: (companyId: number, id: number, month: string) => `/app/f/${companyId}/puantaj/${id}?ay=${month}`,
   employees: (companyId: number) => `/app/f/${companyId}/personel`,
   newEmployee: (companyId: number) => `/app/f/${companyId}/personel/yeni`,
   importEmployees: (companyId: number) => `/app/f/${companyId}/personel/aktar`,
