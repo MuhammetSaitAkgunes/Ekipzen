@@ -58,6 +58,21 @@ public enum EmployerDiscount
     Manufacturing,
 }
 
+/// <summary>
+/// Yemek yardımının ödenme biçimi. İstisna sınırı aynıdır; sınırı aşan kısım nakitte brüt ücrete eklenir, kartta ise
+/// net ödenmiş ücret sayılır (Gelir Vergisi Genel Tebliği 322 ve 186).
+/// </summary>
+public enum MealPayment
+{
+    /// <summary>Kimse seçmemiş. Yemek yardımı varsa bordro reddedilir.</summary>
+    Unspecified,
+
+    Cash,
+
+    /// <summary>Yemek kartı, yemek çeki ya da yemek veren işletmeye ödeme.</summary>
+    Card,
+}
+
 /// <summary>Bir personelin bir aylık bordrosunun girdisi. Tutarlar lira, en çok iki ondalıklıdır.</summary>
 public sealed record PayrollInput
 {
@@ -85,8 +100,13 @@ public sealed record PayrollInput
     /// <summary>Bütünüyle vergi ve prime tabi öteki ödemeler.</summary>
     public decimal OtherEarnings { get; init; }
 
-    /// <summary>İşyerinde yemek verilmeyen günler için nakit ya da yemek kartıyla ödenen ayın toplamı.</summary>
+    /// <summary>
+    /// İşyerinde yemek verilmeyen günler için ödenen ayın toplamı. Kartta katma değer vergisi hariç tutar yazılır: vergi
+    /// istisnasının günlük sınırına KDV dahil değildir (Gelir Vergisi Genel Tebliği 186, bölüm 3).
+    /// </summary>
     public decimal MealAllowance { get; init; }
+
+    public MealPayment MealPayment { get; init; }
 
     /// <summary>Yemek yardımı ödenen gün.</summary>
     public int MealDays { get; init; }

@@ -17,6 +17,7 @@ public sealed class NettenBruteTests
         {
             Basis = WageBasis.Net,
             MealAllowance = 6_600m,
+            MealPayment = MealPayment.Card,
             MealDays = 22,
             WorkedDays = 22,
             EmployerDiscount = EmployerDiscount.General,
@@ -93,6 +94,7 @@ public sealed class NettenBruteTests
             Bonus = 2_500m,
             TransportAllowance = 1_000m,
             MealAllowance = 8_000m,
+            MealPayment = MealPayment.Cash,
             MealDays = 22,
         };
 

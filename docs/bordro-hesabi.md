@@ -17,6 +17,9 @@ olabilir. Kalemler: ücret, yüzde elli zamlı fazla çalışma, ikramiye, nakit
 - sendika aidatı ya da şahıs sigortası gibi matrah indirimi olan çalışan
 - prim tavanını aşan ek ödeme (aşan kısım sonraki iki ayın primine eklenir) ve bu devri taşıyan sonraki aylar
 - prim günü olmayan ayda ödeme, asgari ücretin altındaki ücret
+- brüt ücretle birlikte istisna sınırını aşan yemek kartı (aşan kısım net ödenmiş ücrettir), ödenme biçimi seçilmemiş yemek yardımı
+- oran ile borçtan yalnız biri yazılmış nafaka: oranın ya da borcun süren mi birikmiş mi nafakaya ait olduğu anlaşılmaz
+- önceki aylardan gelen asgari ücret matrahı, yılın önceki aylarının toplamını aşan bordro (yılbaşında sıfırlanmamış değer)
 - kanuni tutarları kesinleşmemiş ay; nisan 2026'da yemek yardımı olan bordro (primden istisna tutar 17 Nisan'da değişti)
 
 Yemek günü çalışılan günden çoksa ya da çalışılan gün verilmemişse bordro hesaplanır, ama uyarı taşır: istisna yalnız
@@ -33,8 +36,12 @@ Yemek günü çalışılan günden çoksa ya da çalışılan gün verilmemişse
 | Birden çok işverende istisnayı yalnız en yüksek ücreti ödeyen uygular | GVGT 319, m. 7 |
 | Damga vergisi, asgari ücreti aşan tutarın oranla çarpımıdır; tek seferde yuvarlanır | GVGT 319, örnek tablolar |
 | Gelir vergisinden istisna yemek, damga vergisinden de istisnadır | 488 sayılı Kanun (2) sayılı tablo IV/34; GVGT 319, Örnek 6; İstanbul Defterdarlığı özelgesi 12.8.2024, 1082044 |
+| İstisnanın günlük sınırı nakitte de kartta da aynıdır; kartta sınıra KDV dahil değildir, tutar KDV hariç yazılır | GVGT 322; GVGT 186, bölüm 3. SGK'nın kartta KDV'ye bakışı için kaynak bulunamadı |
+| Sınırı aşan yemek nakitte brüt ücrete eklenir, kartta net ödenmiş ücrettir ve brütü bulunur | GVGT 322, Örnek 2; GVGT 186, bölüm 3 |
+| Asgari ücretin vergisi o ayınkini aşamaz; bu yüzden önceki aylardan gelen matrah da denetlenir | GVGT 319, m. 4/3 |
 | İşveren payı ile Hazine'nin karşıladığı indirim ayrı ayrı yuvarlanır | Uygulamadaki bordro; ÇSGB maliyet tablolarıyla da uyumlu |
 | Süren nafaka önce ve bütün; kalan nette icralar sırayla, öndeki bitmeden sonrakine geçilmez | İcra ve İflas Kanunu m. 83; Yargıtay 12. HD (ikincil kaynaktan okundu) |
+| Birikmiş nafaka, süren nafakadan kalan netin payından ve sırası gelince kesilir; borç ve oran birlikte yazılır | Yargıtay 12. HD 2010/20139 E., 2011/681 K. (ikincil kaynaktan okundu) |
 | İcranın oranı ve tutarı yazıdan gelir; kod oran önermez, sınırlamaz | Ekipzen kararı |
 | Yarım kuruş yukarı yuvarlanır | GVGT 319, örnek tablolar |
 

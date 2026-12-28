@@ -120,6 +120,40 @@ public sealed class IcraKesintisiTests
         Hesap.Calculate(Net40Bin(Dosya with { MonthlyAmount = 1_000m }))
             .Refusals.Should().ContainSingle().Which.Reason.Should().Be(RefusalReason.NotSupported);
 
+    /// <summary>
+    /// Süren nafaka aylık tutarla, birikmiş nafaka borç ve oranla yazılır. Yalnız biri yazılmışsa oranın ya da borcun
+    /// hangisi için olduğu bilinmez: süren nafaka icranın arkasında bekletilebilir, birikmiş borç hiç kesilmeyebilir.
+    /// </summary>
+    [Theory]
+    [InlineData(null, true, null)]
+    [InlineData(6_000, true, null)]
+    [InlineData(6_000, false, 20_000)]
+    [InlineData(null, false, 20_000)]
+    public void Nafakada_OranIleBorcBirlikteYazilmamissa_Reddedilir(int? aylik, bool oranVar, int? borc)
+    {
+        var nafaka = Nafaka with
+        {
+            GarnishmentId = 2,
+            SortOrder = 2,
+            MonthlyAmount = aylik,
+            RateNumerator = oranVar ? 1 : null,
+            RateDenominator = oranVar ? 2 : null,
+            DebtAmount = borc,
+        };
+
+        Hesap.Calculate(Net40Bin(Dosya, nafaka))
+            .Refusals.Should().ContainSingle().Which.Reason.Should().Be(RefusalReason.NotSupported);
+        Kesinti(Dosya, nafaka with { Status = GarnishmentStatus.Closed })
+            .Garnishments.Should().Equal([Kesilen(1, 10_000m)], "kapanan dosya bordroyu durdurmaz");
+        Kesinti(Dosya, nafaka with { Status = GarnishmentStatus.Suspended })
+            .Garnishments.Should().Equal(Kesilen(1, 10_000m), Satir(2, GarnishmentLineState.Suspended));
+    }
+
+    [Fact]
+    public void YalnizBirikmisNafaka_SirayaGirer() =>
+        Kesinti(Nafaka with { MonthlyAmount = null, RateNumerator = 1, RateDenominator = 4, DebtAmount = 20_000m })
+            .Garnishments.Should().Equal(Kesilen(1, 10_000m));
+
     [Fact]
     public void IcraKaydinin_AlanlariOkunur()
     {

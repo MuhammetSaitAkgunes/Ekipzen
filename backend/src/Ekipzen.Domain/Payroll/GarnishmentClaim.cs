@@ -23,7 +23,7 @@ public sealed record GarnishmentClaim
     /// <summary>Nafakada süren aylık nafaka, ötekilerde borca sayılan aylık sabit kesinti.</summary>
     public decimal? MonthlyAmount { get; init; }
 
-    /// <summary>Birikmiş borç. Boşsa sınırı yoktur, dosya kendiliğinden bitmez.</summary>
+    /// <summary>Birikmiş borç. Yalnız süren nafakada boştur; nafakada oranla birlikte yazılır, çünkü oran bu borca uygulanır.</summary>
     public decimal? DebtAmount { get; init; }
 
     /// <summary>Önceki bordrolarda borca sayılan kesintilerin toplamı (<see cref="GarnishmentLine.TowardDebt"/>).</summary>

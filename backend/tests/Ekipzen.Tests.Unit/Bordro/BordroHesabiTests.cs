@@ -29,6 +29,19 @@ public sealed class BordroHesabiTests
             [.. Enumerable.Repeat(4_211.33m, 6), 4_537.75m, .. Enumerable.Repeat(5_615.10m, 5)]);
     }
 
+    /// <summary>Yıl değişince sıfırlanmayan değer istisnayı büyütür ve neti sessizce fazla gösterirdi.</summary>
+    [Theory]
+    [InlineData(1, 0, 0.01)]
+    [InlineData(2, 28_075.50, 28_075.51)]
+    [InlineData(12, 308_830.50, 308_830.51)]
+    public void AsgariUcretMatrahi_OncekiAylarinToplaminiAsamaz(int ay, decimal enCok, decimal fazla)
+    {
+        var girdi = Girdi(60_000m) with { Month = new DateOnly(2026, ay, 1) };
+
+        Hesapla(girdi with { MinimumWageTaxBaseBefore = enCok }).NetPay.Should().BePositive();
+        Reddedilir(girdi with { MinimumWageTaxBaseBefore = fazla }, RefusalReason.InvalidInput);
+    }
+
     /// <summary>10.000 lirası %15'ten, 32.500 lirası %20'den.</summary>
     [Fact]
     public void DilimDegisenAy_IkiOranlaVergilenir()
@@ -62,8 +75,8 @@ public sealed class BordroHesabiTests
     public void Yemek_GunlukSinirinUstuVergiVePrimeTabi()
     {
         var yemeksiz = Hesapla(Girdi(50_000m));
-        var sinirda = Hesapla(Girdi(50_000m) with { MealAllowance = 6_600m, MealDays = 22 });
-        var ustunde = Hesapla(Girdi(50_000m) with { MealAllowance = 7_000m, MealDays = 22 });
+        var sinirda = Hesapla(Girdi(50_000m) with { MealAllowance = 6_600m, MealPayment = MealPayment.Cash, MealDays = 22 });
+        var ustunde = Hesapla(Girdi(50_000m) with { MealAllowance = 7_000m, MealPayment = MealPayment.Cash, MealDays = 22 });
 
         sinirda.NetPay.Should().Be(yemeksiz.NetPay + 6_600m);
         (ustunde.PremiumExemptMeal, ustunde.TaxExemptMeal, ustunde.PremiumBase).Should().Be((6_600m, 6_600m, 50_400m));
@@ -75,10 +88,34 @@ public sealed class BordroHesabiTests
     [Fact]
     public void Yemek_MarttaPrimSiniriDahaDusuk()
     {
-        var bordro = Hesapla(Girdi(50_000m) with { Month = new DateOnly(2026, 3, 1), MealAllowance = 7_000m, MealDays = 22 });
+        var bordro = Hesapla(Girdi(50_000m) with { Month = new DateOnly(2026, 3, 1), MealAllowance = 7_000m, MealPayment = MealPayment.Cash, MealDays = 22 });
 
         (bordro.PremiumExemptMeal, bordro.TaxExemptMeal).Should().Be((3_476m, 6_600m));
         (bordro.PremiumBase, bordro.TaxBase).Should().Be((53_524m, 42_371.40m));
+    }
+
+    /// <summary>Sınırdaki kart 300 lira + KDV'dir; KDV'li 330 yazılırsa sınırı aşar ve yanlış hesaplanmaz, reddedilir.</summary>
+    [Theory]
+    [InlineData(11, 6_600.01)]
+    [InlineData(11, 7_260)]
+    [InlineData(3, 3_476.01)]
+    public void YemekKarti_BrutUcretteSiniriAsarsaReddedilir(int ay, decimal tutar)
+    {
+        var girdi = Girdi(60_000m) with { Month = new DateOnly(2026, ay, 1), MealAllowance = tutar, MealDays = 22 };
+
+        Reddedilir(girdi with { MealPayment = MealPayment.Card }, RefusalReason.NotSupported);
+        Hesapla(girdi with { MealPayment = MealPayment.Cash }).NetPay.Should().BePositive();
+    }
+
+    /// <summary>Kartta aşan kısım net ödenmiş ücrettir; brütü bulunur ve kart tutarı çalışana eksiksiz kalır.</summary>
+    [Fact]
+    public void YemekKarti_SinirdaYaDaNetUcretteHesaplanir()
+    {
+        var kart = Girdi(60_000m) with { MealAllowance = 6_600m, MealPayment = MealPayment.Card, MealDays = 22 };
+        Hesapla(kart).NetPay.Should().Be(47_356.63m + 6_600m);
+
+        var bordro = Hesapla(kart with { Basis = WageBasis.Net, MonthlyWage = 47_356.63m, MealAllowance = 8_800m });
+        (bordro.NetPay, bordro.IncomeTax, bordro.Earnings[EarningKind.Meal]).Should().Be((56_156.63m, 3_831.03m, 9_677.31m));
     }
 
     [Fact]
@@ -87,7 +124,8 @@ public sealed class BordroHesabiTests
         var nisan = Girdi(50_000m) with { Month = new DateOnly(2026, 4, 1) };
 
         Hesapla(nisan).NetPay.Should().BePositive();
-        Reddedilir(nisan with { MealAllowance = 6_600m, MealDays = 22 }, RefusalReason.NotSupported);
+        Reddedilir(nisan with { MealAllowance = 6_600m, MealPayment = MealPayment.Cash, MealDays = 22 }, RefusalReason.NotSupported);
+        Reddedilir(nisan with { MealAllowance = 6_600m, MealPayment = MealPayment.Card, MealDays = 22 }, RefusalReason.NotSupported);
     }
 
     /// <summary>İstisna yalnız çalışılan güne tanınır; fazla gün sessizce geçmez.</summary>
@@ -101,7 +139,7 @@ public sealed class BordroHesabiTests
         var girdi = Girdi(50_000m) with { WorkedDays = calisilan };
         PayrollWarning[] beklenen = uyari is null ? [] : [uyari.Value];
 
-        Hesapla(girdi with { MealAllowance = 7_200m, MealDays = 24 }).Warnings.Should().Equal(beklenen);
+        Hesapla(girdi with { MealAllowance = 7_200m, MealPayment = MealPayment.Cash, MealDays = 24 }).Warnings.Should().Equal(beklenen);
         Hesapla(girdi).Warnings.Should().BeEmpty("yemek yardımı yoksa karşılaştırılacak bir şey de yoktur");
     }
 
@@ -142,6 +180,7 @@ public sealed class BordroHesabiTests
             TransportAllowance = 1_250.75m,
             OtherEarnings = 640m,
             MealAllowance = 8_000m,
+            MealPayment = MealPayment.Cash,
             MealDays = 21,
             EmployerDiscount = EmployerDiscount.General,
             OtherDeductions = 1_000m,
@@ -175,8 +214,10 @@ public sealed class BordroHesabiTests
         { "asgari netin altı", Girdi(28_075.49m) with { Basis = WageBasis.Net }, RefusalReason.InvalidInput },
         { "31 prim günü", Girdi(50_000m, 31), RefusalReason.InvalidInput },
         { "eksi gün", Girdi(50_000m, -1), RefusalReason.InvalidInput },
-        { "yemek günü yok", Girdi(50_000m) with { MealAllowance = 100m }, RefusalReason.InvalidInput },
-        { "yemek günü prim gününden çok", Girdi(50_000m, 20) with { MealAllowance = 100m, MealDays = 21 }, RefusalReason.InvalidInput },
+        { "yemek günü yok", Girdi(50_000m) with { MealAllowance = 100m, MealPayment = MealPayment.Cash }, RefusalReason.InvalidInput },
+        { "yemek günü prim gününden çok", Girdi(50_000m, 20) with { MealAllowance = 100m, MealPayment = MealPayment.Cash, MealDays = 21 }, RefusalReason.InvalidInput },
+        { "yemeğin ödenme biçimi seçilmemiş", Girdi(50_000m) with { MealAllowance = 100m, MealDays = 20 }, RefusalReason.InvalidInput },
+        { "bilinmeyen yemek ödemesi", Girdi(50_000m) with { MealPayment = (MealPayment)9 }, RefusalReason.InvalidInput },
         { "günsüz ayda ödeme", Girdi(50_000m, 0) with { Bonus = 1_000m }, RefusalReason.NotSupported },
         { "tavanı aşan ikramiye", Girdi(290_000m) with { Bonus = 10_000m }, RefusalReason.NotSupported },
         { "eksi tutar", Girdi(50_000m) with { Bonus = -1m }, RefusalReason.InvalidInput },

@@ -90,7 +90,7 @@ public sealed class TebligOrnekleriTests
     [Fact]
     public void Ornek6_IstisnaVeEngellilikIndirimi()
     {
-        var girdi = Ucret(9_000m) with { MealAllowance = 2_122m, MealDays = 22, Disability = DisabilityDegree.Third };
+        var girdi = Ucret(9_000m) with { MealAllowance = 2_122m, MealPayment = MealPayment.Card, MealDays = 22, Disability = DisabilityDegree.Third };
         Dogrula(
         [
             .. Aylar(4, 359.49m, 30.33m, 9_382.18m, girdi),

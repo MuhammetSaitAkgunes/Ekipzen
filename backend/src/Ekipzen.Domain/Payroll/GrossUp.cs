@@ -11,17 +11,18 @@ internal static class GrossUp
         foreach (var kind in Enum.GetValues<EarningKind>().Where(kind => agreed[kind] > 0m))
         {
             target += agreed[kind];
-            gross = gross.With(kind, SmallestGross(target, amount => netOf(gross.With(kind, amount))));
+            gross = gross.With(kind, GrossGiving(target, amount => netOf(gross.With(kind, amount))));
         }
 
         return gross;
     }
 
     /// <remarks>
+    /// Aynı neti birkaç kuruş arayla birden çok brüt verebilir; bunlardan biri bulunur, en küçüğü olmayabilir.
     /// Brüt bir kuruş artınca kesintilerin toplamı azalmaz, yani net en çok bir kuruş artar. Bu yüzden netin hedefin
     /// altından üstüne geçtiği yerde net hedefe tam eşittir; arama kuruş farkı bırakamaz.
     /// </remarks>
-    private static decimal SmallestGross(decimal target, Func<decimal, decimal> netOf)
+    private static decimal GrossGiving(decimal target, Func<decimal, decimal> netOf)
     {
         var below = 0m;
         var enough = target;

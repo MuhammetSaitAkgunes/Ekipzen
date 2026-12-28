@@ -9,14 +9,16 @@ namespace Ekipzen.Domain.Payroll;
 /// </summary>
 internal static class GarnishmentDeductions
 {
-    public static IReadOnlyList<GarnishmentLine> From(decimal netPay, PayrollInput input)
+    /// <summary>Ayın bordrosuna giren dosyalar; kapananlar ve aydan sonra tebliğ edilenler girmez.</summary>
+    public static IEnumerable<GarnishmentClaim> ClaimsOf(PayrollInput input)
     {
         var nextMonth = input.Month.AddMonths(1);
-        var claims = input.Garnishments
-            .Where(claim => claim.Status != GarnishmentStatus.Closed && claim.ServedOn < nextMonth)
-            .OrderBy(claim => claim.SortOrder ?? int.MaxValue)
-            .ToList();
+        return input.Garnishments.Where(claim => claim.Status != GarnishmentStatus.Closed && claim.ServedOn < nextMonth);
+    }
 
+    public static IReadOnlyList<GarnishmentLine> From(decimal netPay, PayrollInput input)
+    {
+        var claims = ClaimsOf(input).OrderBy(claim => claim.SortOrder ?? int.MaxValue).ToList();
         var alimony = CurrentAlimony(netPay, claims);
         var queue = new Queue(netPay - alimony.Values.Sum());
         return [.. claims.Select(claim => queue.Next(claim, alimony.GetValueOrDefault(claim)))];
