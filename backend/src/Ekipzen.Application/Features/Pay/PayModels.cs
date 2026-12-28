@@ -19,7 +19,9 @@ public sealed record PayRuleDto(DateOnly EffectiveFrom, byte[] Version, bool IsC
 
 /// <param name="Applied">Bu ay geçerli değerler ve kaynakları.</param>
 /// <param name="Rules">Firmanın ya da kişinin kendi kuralları, en yenisi önce.</param>
-public sealed record PayRulesDto(IReadOnlyCollection<AppliedRate> Applied, IReadOnlyList<PayRuleDto> Rules);
+/// <param name="ContractStart">Kişinin süren çalışma döneminin ilk ayı; daha eski kuralları bu dönemde sayılmaz.</param>
+public sealed record PayRulesDto(
+    IReadOnlyCollection<AppliedRate> Applied, IReadOnlyList<PayRuleDto> Rules, DateOnly ContractStart);
 
 /// <param name="EffectiveFrom">Geçerli olduğu ilk ayın ilk günü; her ayda tek ücret vardır.</param>
 /// <param name="Version">Düzeltirken ve silerken geri gönderilir.</param>

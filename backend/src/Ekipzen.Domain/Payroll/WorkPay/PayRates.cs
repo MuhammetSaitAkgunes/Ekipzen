@@ -17,7 +17,14 @@ public sealed class PayRates
 {
     private readonly Dictionary<PayItem, AppliedRate> _rates;
 
-    private PayRates(IEnumerable<AppliedRate> rates) => _rates = rates.ToDictionary(rate => rate.Item);
+    private PayRates(IEnumerable<AppliedRate> rates, bool hasLapsedRule)
+    {
+        _rates = rates.ToDictionary(rate => rate.Item);
+        HasLapsedRule = hasLapsedRule;
+    }
+
+    /// <summary>Kişinin önceki çalışma döneminden kalan, bu dönemde sayılmayan ve yerine yenisi yazılmamış kuralı var.</summary>
+    public bool HasLapsedRule { get; }
 
     /// <summary>Bütün kalemler, ekrandaki sırayla. Kimsenin değer yazmadığı ve kanunda da olmayan kalem yoktur.</summary>
     public IReadOnlyCollection<AppliedRate> All => _rates.Values;
@@ -31,14 +38,15 @@ public sealed class PayRates
     /// <param name="contractStart"><see cref="PayTerms.ContractStart"/>; kişinin daha eski kuralları sayılmaz.</param>
     public static PayRates Of(IReadOnlyCollection<PayRule> rules, int? employeeId, DateOnly month, DateOnly contractStart)
     {
-        var own = employeeId is null ? null : rules.Where(rule => rule.EmployeeId == employeeId).InForce(month, contractStart);
+        PayRule[] personal = employeeId is null ? [] : [.. rules.Where(rule => rule.EmployeeId == employeeId)];
+        var own = personal.InForce(month, contractStart);
         var company = rules.Where(rule => rule.EmployeeId is null).InForce(month, DateOnly.MinValue);
         return new PayRates(PayItemCatalog.Items
             .Select(item =>
                 Written(own, item, month, PayRateSource.Employee)
                 ?? Written(company, item, month, PayRateSource.Company)
                 ?? (item.LawOn(month) is { } law ? new AppliedRate(item.Item, law.Value, PayRateSource.Law) : null))
-            .OfType<AppliedRate>());
+            .OfType<AppliedRate>(), own is null && personal.InForce(month, DateOnly.MinValue) is { Values.Count: > 0 });
     }
 
     public AppliedRate? Find(PayItem item) => _rates.GetValueOrDefault(item);

@@ -30,11 +30,17 @@ public enum PayNotice
     /// <summary>Haftalık düzen, saat ücretinin bölündüğü saatin karşılığından kısa: saat ücreti düşük çıkıyor olabilir.</summary>
     MonthlyHoursAboveSchedule,
 
+    /// <summary>Aylık saat, haftalık düzenin karşılığından çok küçük: yanlış yazılmış ya da düzen değişince kalmış olabilir.</summary>
+    MonthlyHoursBelowSchedule,
+
     /// <summary>Tatil çalışmasının günlük çalışma süresini aşan kısmı yazılmamış fazla çalışmadır, hesapta yoktur.</summary>
     RestWorkBeyondDay,
 
     /// <summary>Çalışılan gün belirsiz olduğu için yemek günü de belirsiz.</summary>
     MealDaysUnknown,
+
+    /// <summary>Kişinin önceki çalışma dönemindeki kuralı bu dönemde sayılmıyor, yenisi de yazılmamış.</summary>
+    EmployeeRuleLapsed,
 }
 
 /// <summary>
@@ -44,6 +50,12 @@ public enum PayNotice
 public sealed class ExtraPay
 {
     private const decimal MinutesInHour = 60m;
+
+    /// <summary>
+    /// Aylık saat, düzenin karşılığının bu payından azsa uyarılır. Kanundan değil: 45 saatlik işyerinde kullanılan 200 ve
+    /// 187,5 uyarısız kalsın, düzen değişince unutulan saat yakalansın diye seçildi.
+    /// </summary>
+    private const decimal SmallestShareOfSchedule = 0.8m;
 
     private readonly TimesheetTotals _totals;
     private readonly PayRates _rates;
@@ -80,6 +92,10 @@ public sealed class ExtraPay
     /// <summary>Aylık saat, kişinin haftalık düzeninin karşılığından büyük ya da düzeni bilinmiyor.</summary>
     private bool ExceedsSchedule =>
         _totals.WeeklyMinutes is not { } week || _rates.Find(PayItem.MonthlyHours)!.Value > WorkTimeRules.MonthlyHours(week);
+
+    private bool FallsFarBelowSchedule =>
+        _totals.WeeklyMinutes is { } week
+        && _rates.Find(PayItem.MonthlyHours)!.Value < WorkTimeRules.MonthlyHours(week) * SmallestShareOfSchedule;
 
     private bool LacksPartTimeHours => _totals.IsPartTime && ExceedsSchedule;
 
@@ -120,8 +136,10 @@ public sealed class ExtraPay
             (PayNotice.PartTimeHoursMissing, UsesHourlyWage && LacksPartTimeHours),
             (PayNotice.MonthlyHoursAboveSchedule,
                 UsesHourlyWage && !_totals.IsPartTime && _totals.WeeklyMinutes is not null && ExceedsSchedule),
+            (PayNotice.MonthlyHoursBelowSchedule, UsesHourlyWage && FallsFarBelowSchedule),
             (PayNotice.RestWorkBeyondDay, _totals.RestWorkExcessMinutes > 0),
             (PayNotice.MealDaysUnknown, Lines.Any(line => line.Quantity is null)),
+            (PayNotice.EmployeeRuleLapsed, _rates.HasLapsedRule),
         ];
         return all.Where(found => found.Applies).Select(found => found.Notice);
     }

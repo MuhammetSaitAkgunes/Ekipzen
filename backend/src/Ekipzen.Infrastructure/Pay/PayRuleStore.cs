@@ -25,7 +25,8 @@ public sealed class PayRuleStore(TenantDbContext db, ICurrentUser user, TimeProv
         var current = listed.InForce(month, contractStart);
         return new PayRulesDto(
             PayRates.Of(rules, employeeId, month, contractStart).All,
-            listed.ConvertAll(r => new PayRuleDto(r.EffectiveFrom, r.Version, r == current, ValuesOf(r))));
+            listed.ConvertAll(r => new PayRuleDto(r.EffectiveFrom, r.Version, r == current, ValuesOf(r))),
+            contractStart);
     }
 
     public async Task SaveAsync(

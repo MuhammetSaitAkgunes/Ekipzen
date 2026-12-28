@@ -8,13 +8,16 @@ namespace Ekipzen.Tests.Unit.EkKazanc;
 
 public sealed class HesapFormuTests
 {
-    /// <summary>Kabul ölçütü: kanunun altındaki değer reddedilir ve dayanağı söylenir; tam sınır ve üstü geçer.</summary>
+    /// <summary>
+    /// Kabul ölçütü: kanunun altındaki değer reddedilir ve dayanağı söylenir; tam sınır ve üstü geçer. Sınırı madde değil
+    /// karar koyduysa ikisi de yazılır, yoksa maddeye bakan bulamazdı.
+    /// </summary>
     [Theory]
-    [InlineData(PayItem.Overtime, 1.49, 1.5, "Fazla çalışma en az 1,5 olabilir. Dayanak: 4857 sayılı İş Kanunu md. 41.")]
-    [InlineData(PayItem.ExtraHours, 1.24, 1.25, "Fazla süreli çalışma en az 1,25 olabilir. Dayanak: 4857 sayılı İş Kanunu md. 41.")]
-    [InlineData(PayItem.RestDayWork, 1, 1.5, "Hafta tatilinde çalışma en az 1,5 olabilir. Dayanak: 4857 sayılı İş Kanunu md. 46.")]
+    [InlineData(PayItem.Overtime, 1.49, 1.5, "Fazla çalışma en az 1,5 olabilir. Dayanak: 4857 sayılı İş Kanunu md. 41; İş Kanununa İlişkin Fazla Çalışma ve Fazla Sürelerle Çalışma Yönetmeliği md. 4.")]
+    [InlineData(PayItem.ExtraHours, 1.24, 1.25, "Fazla süreli çalışma en az 1,25 olabilir. Dayanak: 4857 sayılı İş Kanunu md. 41; İş Kanununa İlişkin Fazla Çalışma ve Fazla Sürelerle Çalışma Yönetmeliği md. 4.")]
+    [InlineData(PayItem.RestDayWork, 1, 1.5, "Hafta tatilinde çalışma en az 1,5 olabilir. Dayanak: 4857 sayılı İş Kanunu md. 46; Yargıtay 9. HD, 14.10.2019, E. 2016/7708 K. 2019/18054 (çalışılan hafta tatili bir buçuk yevmiye).")]
     [InlineData(PayItem.HolidayWork, 0, 1, "Resmî tatilde çalışma en az 1 olabilir. Dayanak: 4857 sayılı İş Kanunu md. 47.")]
-    [InlineData(PayItem.MonthlyHours, 225.01, 225, "Aylık çalışma saati en çok 225 olabilir. Dayanak: 4857 sayılı İş Kanunu md. 63.")]
+    [InlineData(PayItem.MonthlyHours, 225.01, 225, "Aylık çalışma saati en çok 225 olabilir. Dayanak: 4857 sayılı İş Kanunu md. 63; Yargıtay 9. HD, 27.11.2025, E. 2025/7762 K. 2025/9251 (haftası 45 saat olanda aylık ücret 225'e bölünür).")]
     public void KanununGerisi_DayanagiylaReddedilir(PayItem kalem, decimal gerisi, decimal sinir, string ileti)
     {
         Hatalar(Kural(kalem, gerisi)).Should().Equal((kalem.ToString(), ileti));
@@ -26,7 +29,8 @@ public sealed class HesapFormuTests
     [InlineData(PayItem.Overtime, 1.555)]
     [InlineData(PayItem.DailyMeal, -1)]
     [InlineData(PayItem.DailyMeal, 100_000.01)]
-    [InlineData(PayItem.MonthlyHours, 0)]
+    [InlineData(PayItem.MonthlyHours, 22)]
+    [InlineData(PayItem.MonthlyHours, 29.99)]
     public void AnlamsizDeger_KalemininAdiylaReddedilir(PayItem kalem, decimal deger) =>
         Hatalar(Kural(kalem, deger)).Should().ContainSingle().Which.Alan.Should().Be(kalem.ToString());
 

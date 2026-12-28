@@ -25,7 +25,8 @@ const fromLaw = items.flatMap(({ item, law: value }): AppliedRate[] => (value ==
 const rule = (effectiveFrom: string, values: PayRule["values"], extra: Partial<PayRule> = {}): PayRule => ({ effectiveFrom, version: `s-${effectiveFrom}`, isCurrent: false, values, ...extra });
 const wage = (effectiveFrom: string, extra: Partial<Wage> = {}): Wage => ({ effectiveFrom, version: `u-${effectiveFrom}`, isCurrent: false, amount: 45_000, basis: "Net", ...extra });
 
-const emptyRules: PayRules = { applied: fromLaw, rules: [] };
+const NO_START = "0001-01-01";
+const emptyRules: PayRules = { applied: fromLaw, rules: [], contractStart: NO_START };
 const card = {
   id: 5, version: "AAE=", pastEmployments: [],
   employee: { firstName: "Ayşe", lastName: "Yılmaz", hireDate: "2025-01-06", terminationDate: null },
@@ -55,6 +56,7 @@ test("firma kuralı menüden açılır, eklenir ve geçerli değer kaynağıyla 
       current = {
         applied: fromLaw.map((rate) => (rate.item === "Overtime" ? { ...rate, value: 2, source: "Company" } : rate)),
         rules: [rule(`${thisYear}-01-01`, [{ item: "Overtime", value: 2 }, { item: "DailyMeal", value: 212.5 }], { isCurrent: true })],
+        contractStart: NO_START,
       };
       return { status: 204 };
     },
@@ -62,9 +64,9 @@ test("firma kuralı menüden açılır, eklenir ve geçerli değer kaynağıyla 
   const { user } = renderApp("/app/f/12");
   await user.click(await screen.findByRole("link", { name: "Hesap kuralları" }));
 
-  expect(await screen.findByRole("row", { name: /^Fazla çalışma Saat ücreti × 1,5 Kanun Kanunda en az 1,5\./ })).toBeInTheDocument();
-  expect(screen.getByRole("row", { name: /^Aylık çalışma saati 225 saat Kanun Kanunda en çok 225\./ })).toBeInTheDocument();
-  expect(screen.getByRole("row", { name: /^Günlük yemek tutarı Yazılmadı Yok Kanunda yok\./ })).toBeInTheDocument();
+  expect(await screen.findByRole("row", { name: /^Fazla çalışma Saat ücreti × 1,5 Yasal değer En az 1,5\./ })).toBeInTheDocument();
+  expect(screen.getByRole("row", { name: /^Aylık çalışma saati 225 saat Yasal değer En çok 225\./ })).toBeInTheDocument();
+  expect(screen.getByRole("row", { name: /^Günlük yemek tutarı Yazılmadı Yok Yasal sınırı yok\./ })).toBeInTheDocument();
   expect(screen.getAllByRole("link", { name: law.title })[0]).toHaveAttribute("href", law.url);
 
   await user.click(screen.getByRole("button", { name: "Hesap kuralı ekle" }));
@@ -84,7 +86,7 @@ test("yeni kural geçerli olanın değerleriyle açılır; kanunun altındaki de
   const current = rule("2026-01-01", [{ item: "Overtime", value: 1.75 }, { item: "DailyMeal", value: 200 }], { isCurrent: true });
   const refusal = "Fazla çalışma en az 1,5 olabilir. Dayanak: 4857 sayılı İş Kanunu md. 41.";
   const server = serverWith({
-    [`GET ${FIRM}`]: { body: { applied: fromLaw, rules: [current] } },
+    [`GET ${FIRM}`]: { body: { applied: fromLaw, rules: [current], contractStart: NO_START } },
     [`PUT ${FIRM}/${thisMonth}`]: problem(400, "Doğrulama hatası.", { errors: { Overtime: [refusal] } }),
   });
   const { user } = renderApp("/app/f/12/hesap-kurallari");
@@ -108,16 +110,72 @@ test("yeni kural geçerli olanın değerleriyle açılır; kanunun altındaki de
   expect(overtime).toHaveAccessibleDescription(expect.stringContaining(refusal));
 });
 
+test("yeni kural seçilen ayda geçerli değerlerle dolar, kişinin yazdığı kutu ezilmez", async () => {
+  const [last, next, afterNext] = [-1, 1, 2].map((years) => String(Number(thisYear) + years)) as [string, string, string];
+  serverWith({ [`GET ${FIRM}`]: { body: { applied: fromLaw, contractStart: NO_START, rules: [
+    rule(`${next}-01-01`, [{ item: "Overtime", value: 3 }]),
+    rule(`${last}-06-01`, [{ item: "Overtime", value: 2 }, { item: "HolidayWork", value: 2 }], { isCurrent: true }),
+    rule(`${last}-01-01`, [{ item: "Overtime", value: 1.75 }]),
+  ] } } });
+  const { user } = renderApp("/app/f/12/hesap-kurallari");
+  await user.click(await screen.findByRole("button", { name: "Hesap kuralı ekle" }));
+  const overtime = screen.getByLabelText("Fazla çalışma");
+  const choose = async (month: string, year: string) => {
+    await user.selectOptions(screen.getByLabelText("Geçerli olduğu ilk ay"), month);
+    await user.selectOptions(screen.getByLabelText("Yıl"), year);
+  };
+
+  expect(overtime).toHaveValue("2");
+  await choose("Şubat", next);
+  expect(overtime).toHaveValue("3");
+  expect(screen.getByLabelText("Resmî tatilde çalışma")).toHaveValue("");
+  await choose("Mart", last);
+  expect(overtime).toHaveValue("1,75");
+
+  await user.clear(overtime);
+  await user.type(screen.getByLabelText("Günlük yemek tutarı"), "200");
+  await choose("Şubat", next);
+  expect(overtime).toHaveValue("");
+  expect(screen.getByLabelText("Günlük yemek tutarı")).toHaveValue("200");
+  expect(screen.queryByRole("option", { name: afterNext })).not.toBeInTheDocument();
+});
+
+test("yeniden işe alınanın yeni kuralı önceki dönemin değerleriyle dolmaz", async () => {
+  serverWith({ [`GET ${PERSON}/hesap-kurallari`]: { body: { applied: fromLaw, contractStart: thisMonth, rules: [rule("2020-01-01", [{ item: "Overtime", value: 3 }])] } } });
+  const { user } = renderApp("/app/f/12/personel/5");
+  const rules = await section("Kişinin hesap kuralları");
+  await user.click(await rules.findByRole("button", { name: "Hesap kuralı ekle" }));
+  const form = await section("Hesap kuralı ekle");
+  await user.selectOptions(form.getByLabelText("Yıl"), String(Number(thisYear) + 1));
+
+  expect(form.getByLabelText("Fazla çalışma")).toHaveValue("");
+});
+
+test("aynı anda gelen işlem yüzünden geri alınan okuma kendiliğinden yinelenir, yazma yinelenmez", async () => {
+  const clash = problem(409, "Aynı anda başka bir işlem yapıldığı için tamamlanamadı. Yeniden deneyin.");
+  let reads = 0;
+  const server = serverWith({
+    [`GET ${FIRM}`]: () => (++reads === 1 ? clash : { body: emptyRules }),
+    [`PUT ${FIRM}/${thisYear}-01-01`]: clash,
+  });
+  const { user } = renderApp("/app/f/12/hesap-kurallari");
+
+  await user.click(await screen.findByRole("button", { name: "Hesap kuralı ekle" }, { timeout: 3000 }));
+  await user.click(screen.getByRole("button", { name: "Kaydet" }));
+  expect(await screen.findByText(/Aynı anda başka bir işlem/)).toBeInTheDocument();
+  expect(server.sent(`PUT ${FIRM}/${thisYear}-01-01`)).toHaveLength(1);
+});
+
 test("kural düzeltilir, başkası değiştirdiyse güncele dönülür, sorularak silinir", async () => {
   const stored = rule("2026-03-01", [{ item: "HolidayWork", value: 2 }], { isCurrent: true });
   const server = serverWith({
-    [`GET ${FIRM}`]: { body: { applied: fromLaw, rules: [stored, rule("2026-01-01", [])] } },
+    [`GET ${FIRM}`]: { body: { applied: fromLaw, rules: [stored, rule("2026-01-01", [])], contractStart: NO_START } },
     [`PUT ${FIRM}/2026-03-01`]: problem(409, "Bu ay için başka bir kural kayıtlı. Güncel kuralı açıp düzeltin.", { code: "record_changed" }),
     [`POST ${FIRM}/2026-03-01/sil`]: { status: 204 },
   });
   const { user } = renderApp("/app/f/12/hesap-kurallari");
 
-  expect(await screen.findByText("Kendi değeri yok, kanundaki değerlere dönüldü.")).toBeInTheDocument();
+  expect(await screen.findByText("Kendi değeri yok, yasal değerlere dönüldü.")).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Düzelt: Mart 2026" }));
   expect(screen.getByLabelText("Geçerli olduğu ilk ay")).toHaveValue("Mart 2026");
   await user.clear(screen.getByLabelText("Resmî tatilde çalışma"));
@@ -135,7 +193,7 @@ test("kural düzeltilir, başkası değiştirdiyse güncele dönülür, sorulara
 
 test("kişinin kuralı kendi adresine yazılır, boş kalem firmaya döner", async () => {
   const server = serverWith({
-    [`GET ${PERSON}/hesap-kurallari`]: { body: { applied: [{ item: "Overtime", value: 2, source: "Company" }, { item: "HolidayWork", value: 2, source: "Employee" }], rules: [] } },
+    [`GET ${PERSON}/hesap-kurallari`]: { body: { applied: [{ item: "Overtime", value: 2, source: "Company" }, { item: "HolidayWork", value: 2, source: "Employee" }], rules: [], contractStart: NO_START } },
     [`PUT ${PERSON}/hesap-kurallari/2027-06-01`]: { status: 204 },
   });
   const { user } = renderApp("/app/f/12/personel/5");
@@ -232,17 +290,17 @@ test("puantaj kalemi, miktarı, oranı, kaynağı ve tutarı gösterir; bordro o
       { rate: { item: "Overtime", value: 2, source: "Company" }, quantity: 2.5, amount: 1_125 },
       { rate: { item: "HolidayWork", value: 1, source: "Law" }, quantity: 1, amount: 1_500 },
     ],
-    total: 2_625, notices: ["RestWorkBeyondDay"],
+    total: 2_625, notices: ["RestWorkBeyondDay", "MonthlyHoursBelowSchedule"],
   });
 
   const pay = await section("Ek kazançlar");
   expect(pay.getByText(/Bu bir bordro değildir.*vergi, prim ve kesinti içermez/)).toBeInTheDocument();
   expect(await pay.findByRole("row", { name: "Fazla çalışma 2,5 saat Saat ücreti × 2 Firma kuralı 1.125,00 TL" })).toBeInTheDocument();
-  expect(pay.getByRole("row", { name: "Resmî tatilde çalışma 1 gün Günlük ücret × 1 Kanun 1.500,00 TL" })).toBeInTheDocument();
+  expect(pay.getByRole("row", { name: "Resmî tatilde çalışma 1 gün Günlük ücret × 1 Yasal değer 1.500,00 TL" })).toBeInTheDocument();
   expect(pay.getByRole("row", { name: "Toplam 2.625,00 TL" })).toBeInTheDocument();
   expect(pay.getByText("Aylık ücret 45.000,00 TL (net). Saat ücreti, aylık ücret 200 saate bölünerek bulundu (kişi kuralı). Ücret net olduğu için tutarlar da nettir.")).toBeInTheDocument();
   expect(pay.getByText(/günlük çalışma süresi aşılmış/)).toBeInTheDocument();
-  expect(pay.queryByRole("link")).not.toBeInTheDocument();
+  expect(pay.getByText(/aylık saat, haftalık çalışma düzenine göre çok küçük/)).toBeInTheDocument();
 });
 
 test("ücret yoksa tutar uydurulmaz, kişinin sayfasına yönlendirilir", async () => {
@@ -252,7 +310,7 @@ test("ücret yoksa tutar uydurulmaz, kişinin sayfasına yönlendirilir", async 
   });
 
   const pay = await section("Ek kazançlar");
-  expect(await pay.findByRole("row", { name: "Fazla çalışma 1 saat Saat ücreti × 1,5 Kanun Hesaplanamadı" })).toBeInTheDocument();
+  expect(await pay.findByRole("row", { name: "Fazla çalışma 1 saat Saat ücreti × 1,5 Yasal değer Hesaplanamadı" })).toBeInTheDocument();
   expect(pay.getByRole("row", { name: "Toplam Hesaplanamadı" })).toBeInTheDocument();
   expect(pay.getByText(/geçerli bir ücret girilmemiş/)).toBeInTheDocument();
   expect(pay.getByRole("link", { name: "Kişinin sayfasını aç" })).toHaveAttribute("href", "/app/f/12/personel/5");

@@ -31,7 +31,7 @@ Yemek günü çalışılan günden çoksa ya da çalışılan gün verilmemişse
 Altı kalem firma ya da kişi için değiştirilebilir (`WorkPay/PayItemCatalog`). Değer yazılmamışsa kanundaki geçerlidir.
 Bordro ile puantajdaki "Ek kazançlar" bölümü aynı değeri ve aynı formülü (`PayRates.AmountOf`) kullanır.
 
-| Kalem | Kanundaki değer | Sınır | Dayanak (okundu: 28 Aralık 2026) |
+| Kalem | Yasal değer | Sınır | Dayanak (okundu: 28 Aralık 2026) |
 |---|---|---|---|
 | Fazla çalışma, saat ücretinin katı | 1,5 | en az | 4857 md. 41; Fazla Çalışma Yönetmeliği md. 4 |
 | Fazla süreli çalışma, saat ücretinin katı | 1,25 | en az | 4857 md. 41; Fazla Çalışma Yönetmeliği md. 4 |
@@ -42,7 +42,9 @@ Bordro ile puantajdaki "Ek kazançlar" bölümü aynı değeri ve aynı formül�
 
 - Saat ücreti aylık ücretin aylık saate, günlük ücret aylık ücretin 30'a bölünmesiyle bulunur.
 - Tatilde çalışılan gün, süresi kısa da olsa tam gün sayılır; arifede yarım gün sayılır.
+- Hafta tatilindeki 1,5 ile 225 saati kanun maddesi değil Yargıtay kararları söyler; ekran ve ret iletisi ikisini de yazar.
 - Kısmi süreli çalışanın saat ücreti, düzenine uyan bir aylık saat yazılmadan hesaplanmaz.
+- Aylık saat düzenin karşılığından büyükse ya da beşte dördünden azsa hesaplanır, uyarı çıkar. 30'dan küçük saat yazılamaz.
 - **Müşavire sorulacak:** hafta tatilindeki 1,5'in uygulaması, 45 saatten kısa haftada 225, arifenin yarım günü, fazla
   çalışmanın ücrete dahil olduğu sözleşmeler. O sözleşmelerde oran düşürülmez, ücrete dahil saat puantaja yazılmaz.
 - Yer altı işlerinde kanundaki sınırlar daha yüksektir; Ekipzen bunu bilmez, firma kendi değerini yazar.

@@ -17,6 +17,9 @@ public static class PayItemCatalog
 
     private const decimal LargestMultiplier = 10m;
 
+    /// <summary>Haftada altı saatin karşılığı; 225 yerine 22 yazılmasını yakalar.</summary>
+    private const decimal SmallestMonthlyHours = 30m;
+
     private static readonly StatutorySource OvertimeRegulation = new(
         "İş Kanununa İlişkin Fazla Çalışma ve Fazla Sürelerle Çalışma Yönetmeliği md. 4",
         new DateOnly(2004, 4, 6),
@@ -40,7 +43,7 @@ public static class PayItemCatalog
         Multiplier(PayItem.ExtraHours, "Fazla süreli çalışma", PayUnit.HourlyWage, 1.25m, LabourLaw("41"), OvertimeRegulation),
         Multiplier(PayItem.RestDayWork, "Hafta tatilinde çalışma", PayUnit.DailyWage, 1.5m, LabourLaw("46"), RestDayRuling),
         Multiplier(PayItem.HolidayWork, "Resmî tatilde çalışma", PayUnit.DailyWage, 1m, LabourLaw("47")),
-        new(PayItem.MonthlyHours, "Aylık çalışma saati", PayUnit.Hours, LegalLimit.AtMost, 1m, 744m,
+        new(PayItem.MonthlyHours, "Aylık çalışma saati", PayUnit.Hours, LegalLimit.AtMost, SmallestMonthlyHours, 744m,
             [new(FirstMonth, 225m, [LabourLaw("63"), HourlyWageRuling])]),
         new(PayItem.DailyMeal, "Günlük yemek tutarı", PayUnit.Money, LegalLimit.None, 0m, 100_000m, []),
     ];

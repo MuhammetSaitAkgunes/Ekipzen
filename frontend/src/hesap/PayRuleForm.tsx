@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ApiError } from "../api/client";
-import type { PayItem, PayItemInfo, PayRule } from "../api/pay";
+import type { PayItem, PayItemInfo, PayRule, PayRules } from "../api/pay";
 import { useFocusedForm } from "../izin/useFocusedForm";
 import { Button } from "../ui/Button";
 import { Field } from "../ui/Field";
@@ -16,13 +16,20 @@ type Props = {
   items: PayItemInfo[];
   /** Düzeltilen kural; yoksa yeni kural açılır. */
   initial?: PayRule;
-  /** Şu an geçerli kural. Yeni kural onun yerine geçeceği için değerleriyle dolu açılır; yoksa ötekiler sessizce düşerdi. */
-  previous?: PayRule;
+  /** Kayıtlı kurallar, en yenisi önce. */
+  written: PayRules;
   /** Boş bırakılan kalemin döndüğü yer: "firmanın değerlerine". */
   above: string;
   save: (effectiveFrom: string, values: Values) => Promise<void>;
   onLeave: () => void;
 };
+
+/**
+ * Seçilen ayda geçerli kural. Yeni kural onun yerine geçer; değerleriyle dolu açılmasa öteki kalemler sessizce düşerdi.
+ * Kişinin önceki çalışma döneminin kuralı süren döneme taşınmaz.
+ */
+const inForce = ({ rules, contractStart }: PayRules, month: string) =>
+  rules.find(({ effectiveFrom }) => effectiveFrom <= month && (month < contractStart || effectiveFrom >= contractStart));
 
 const toTexts = (rule?: PayRule): Texts => Object.fromEntries((rule?.values ?? []).map(({ item, value }) => [item, formatNumber(value)]));
 
@@ -36,9 +43,11 @@ const toValues = (texts: Texts): Values => {
   return written as Values;
 };
 
-export function PayRuleForm({ items, initial, previous, above, save, onLeave }: Props) {
-  const [effectiveFrom, setEffectiveFrom] = useState(initial?.effectiveFrom ?? suggestMonth(previous !== undefined));
-  const [texts, setTexts] = useState(() => toTexts(initial ?? previous));
+export function PayRuleForm({ items, initial, written, above, save, onLeave }: Props) {
+  const [effectiveFrom, setEffectiveFrom] = useState(initial?.effectiveFrom ?? suggestMonth(written.rules.some(({ isCurrent }) => isCurrent)));
+  // Yalnız kişinin yazdığı kutular tutulur; dokunulmayanlar seçilen ayı izler.
+  const [typed, setTyped] = useState<Texts>({});
+  const texts = { ...toTexts(initial ?? inForce(written, effectiveFrom)), ...typed };
   const { busy, error, submit } = useSubmit(() => save(effectiveFrom, toValues(texts)));
   const form = useFocusedForm(error);
 
@@ -56,7 +65,7 @@ export function PayRuleForm({ items, initial, previous, above, save, onLeave }: 
             hint={`${payItems[info.item].hint} ${describeLaw(info)}`.trim()}
             value={texts[info.item] ?? ""}
             error={fieldError(error, info.item)}
-            onChange={(event) => setTexts((current) => ({ ...current, [info.item]: event.target.value }))}
+            onChange={(event) => setTyped((current) => ({ ...current, [info.item]: event.target.value }))}
           />
         ))}
       </div>

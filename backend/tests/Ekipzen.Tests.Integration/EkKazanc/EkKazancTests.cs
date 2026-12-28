@@ -1,7 +1,10 @@
 using System.Net;
+using Ekipzen.Application.Features.Leave;
 using Ekipzen.Application.Features.Pay;
+using Ekipzen.Domain.Leave;
 using Ekipzen.Domain.Payroll;
 using Ekipzen.Domain.Payroll.WorkPay;
+using Ekipzen.Domain.Personnel;
 using Ekipzen.Domain.Platform;
 using Ekipzen.Domain.Timesheets;
 using Ekipzen.Tests.Integration.Firma;
@@ -113,7 +116,7 @@ public sealed class EkKazancTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFi
 
             yanit.StatusCode.Should().Be(HttpStatusCode.BadRequest);
             (await SorunAsync(yanit)).Errors.Should().ContainSingle().Which.Should().BeEquivalentTo(new KeyValuePair<string, string[]>(
-                "Overtime", ["Fazla çalışma en az 1,5 olabilir. Dayanak: 4857 sayılı İş Kanunu md. 41."]));
+                "Overtime", ["Fazla çalışma en az 1,5 olabilir. Dayanak: 4857 sayılı İş Kanunu md. 41; İş Kanununa İlişkin Fazla Çalışma ve Fazla Sürelerle Çalışma Yönetmeliği md. 4."]));
             (await ayse.KurallarAsync(firma)).Rules.Should().BeEmpty();
         }
 
@@ -257,6 +260,7 @@ public sealed class EkKazancTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFi
     {
         var ayse = await HazirAsync();
         await TamamAsync(ayse.UcretYazAsync("2025-01", 30_000m));
+        await TamamAsync(ayse.KuralYazAsync(firma: false, "2025-01", null, (PayItem.HolidayWork, 2m)));
         await ayse.Puantaj.YazAsync(Calisma("2026-06-09", 60));
         var kart = await ayse.Puantaj.Izin.KartAsync();
         (await ayse.Puantaj.Izin.KartiDuzeltAsync(kart, kart.Employee with { TerminationDate = Tarih("2026-06-30") })).EnsureSuccessStatusCode();
@@ -266,8 +270,34 @@ public sealed class EkKazancTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFi
         await ayse.Puantaj.YazAsync(Calisma("2026-11-10", 60));
 
         (await ayse.HesapAsync(2026, 6)).Total.Should().Be(200m);
-        (await ayse.HesapAsync(2026, 11)).Notices.Should().Equal(PayNotice.WageMissing);
+        (await ayse.HesapAsync(2026, 11)).Notices.Should().Equal(PayNotice.WageMissing, PayNotice.EmployeeRuleLapsed);
         (await ayse.UcretlerAsync()).Single().IsCurrent.Should().BeFalse();
+        (await ayse.KurallarAsync(firma: false)).ContractStart.Should().Be(Tarih("2026-11-01"), "yeni kural formu eski dönemden dolmamalı");
+    }
+
+    /// <summary>Tam süreliye geçenin kuralında kısmi süreli saat kalırsa tutar katlanır; hesap bunu söyler.</summary>
+    [Fact]
+    public async Task KismidenTamSureliyeGecende_KalanAylikSaat_Uyarilir()
+    {
+        var ayse = await HazirAsync();
+        await TamamAsync(ayse.UcretYazAsync("2026-01", 45_000m));
+        await ayse.Puantaj.YazAsync(Calisma("2026-11-10", 120));
+        WorkDay[] yarim = [.. Hafta().Select(g => g.Kind == DayKind.Work ? g with { Minutes = 240 } : g)];
+        (await ayse.Puantaj.Izin.KisiDuzeniYazAsync(Tarih("2026-01-01"), yarim)).EnsureSuccessStatusCode();
+        await CalismaSekliAsync(ayse, WorkType.PartTime);
+        await TamamAsync(ayse.KuralYazAsync(firma: false, "2026-01", null, (PayItem.MonthlyHours, 100m)));
+        (await ayse.HesapAsync(2026, 11)).Should().BeEquivalentTo(new { Total = 1_350m, Notices = Array.Empty<PayNotice>() });
+
+        await CalismaSekliAsync(ayse, WorkType.FullTime);
+        (await ayse.Puantaj.Izin.KisiDuzeniYazAsync(Tarih("2026-06-01"), Hafta())).EnsureSuccessStatusCode();
+
+        (await ayse.HesapAsync(2026, 11)).Notices.Should().Equal(PayNotice.MonthlyHoursBelowSchedule);
+    }
+
+    private static async Task CalismaSekliAsync(Hesaplar kisi, WorkType sekil)
+    {
+        var kart = await kisi.Puantaj.Izin.KartAsync();
+        (await kisi.Puantaj.Izin.KartiDuzeltAsync(kart, kart.Employee with { WorkType = sekil })).EnsureSuccessStatusCode();
     }
 
     /// <summary>

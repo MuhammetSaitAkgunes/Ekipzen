@@ -17,15 +17,19 @@ export type PayItemInfo = {
 export type PayTerm = { effectiveFrom: string; version: string; isCurrent: boolean };
 /** @property values Yalnız yazılan kalemler; ötekiler bir üstten (firma, kanun) gelir. */
 export type PayRule = PayTerm & { values: { item: PayItem; value: number }[] };
-/** @property applied Bu ay geçerli değerler. */
-export type PayRules = { applied: AppliedRate[]; rules: PayRule[] };
+/**
+ * @property applied Bu ay geçerli değerler.
+ * @property contractStart Kişinin süren çalışma döneminin ilk ayı; daha eski kuralları bu dönemde sayılmaz.
+ */
+export type PayRules = { applied: AppliedRate[]; rules: PayRule[]; contractStart: string };
 
 export type WageBasis = "Net" | "Gross";
 /** @property amount Kayıt okunamıyorsa `null`. */
 export type Wage = PayTerm & { amount: number | null; basis: WageBasis };
 
 export type PayNotice =
-  | "WageMissing" | "WageUnreadable" | "PartTimeHoursMissing" | "MonthlyHoursAboveSchedule" | "RestWorkBeyondDay" | "MealDaysUnknown";
+  | "WageMissing" | "WageUnreadable" | "PartTimeHoursMissing" | "MonthlyHoursAboveSchedule" | "MonthlyHoursBelowSchedule"
+  | "RestWorkBeyondDay" | "MealDaysUnknown" | "EmployeeRuleLapsed";
 
 /** @property quantity Saat ya da gün; belirsizse `null`. @property amount Hesaplanamadıysa `null`. */
 export type PayLine = { rate: AppliedRate; quantity: number | null; amount: number | null };

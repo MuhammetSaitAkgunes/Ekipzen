@@ -19,7 +19,7 @@ export const payItems: Record<PayItem, { name: string; hint: string; rate: (valu
 
 export const itemNames = Object.keys(payItems) as PayItem[];
 
-export const sources: Record<PayRateSource, string> = { Law: "Kanun", Company: "Firma kuralı", Employee: "Kişi kuralı" };
+export const sources: Record<PayRateSource, string> = { Law: "Yasal değer", Company: "Firma kuralı", Employee: "Kişi kuralı" };
 
 export const bases: Record<WageBasis, string> = { Net: "Net", Gross: "Brüt" };
 
@@ -27,10 +27,10 @@ export const formatRate = ({ item, value }: Pick<AppliedRate, "item" | "value">)
 
 export const formatQuantity = ({ rate, quantity }: PayLine) => (quantity === null ? "?" : `${formatNumber(quantity)} ${payItems[rate.item].unit}`);
 
-const limits = { AtLeast: "en az", AtMost: "en çok" };
+const limits = { AtLeast: "En az", AtMost: "En çok" };
 
-/** `Kanunda en az 1,5.` Kanunda yoksa boş. */
-export const describeLaw = ({ limit, law }: PayItemInfo) => (limit === "None" || law === null ? "" : `Kanunda ${limits[limit]} ${formatNumber(law)}.`);
+/** `En az 1,5.` Yasal sınırı yoksa boş. Sınırı kanun maddesi değil yargı kararı koymuş olabilir, dayanağı yanında yazar. */
+export const describeLaw = ({ limit, law }: PayItemInfo) => (limit === "None" || law === null ? "" : `${limits[limit]} ${formatNumber(law)}.`);
 
 /** @property solvedOnCard Kişinin sayfasında düzeltilir. */
 export const notices: Record<PayNotice, { text: string; solvedOnCard?: true }> = {
@@ -38,6 +38,8 @@ export const notices: Record<PayNotice, { text: string; solvedOnCard?: true }> =
   WageUnreadable: { text: "Ücret kaydı okunamıyor. Kişinin sayfasından yeniden yazın.", solvedOnCard: true },
   PartTimeHoursMissing: { text: "Kısmi süreli çalışanın saat ücreti, kendi aylık çalışma saati yazılmadan bulunamaz. Kişinin hesap kuralına yazın.", solvedOnCard: true },
   MonthlyHoursAboveSchedule: { text: "Haftalık çalışma düzeni, saat ücretinin bölündüğü aylık saatten kısa. Saat ücreti düşük çıkıyor olabilir; müşavirinize sorun." },
+  MonthlyHoursBelowSchedule: { text: "Hesap kuralındaki aylık saat, haftalık çalışma düzenine göre çok küçük. Saat ücreti yüksek çıkıyor; kuralı denetleyin.", solvedOnCard: true },
   RestWorkBeyondDay: { text: "Tatil gününde günlük çalışma süresi aşılmış. Aşan saat fazla çalışmadır; ayrıca yazılmadığı için hesapta yok." },
   MealDaysUnknown: { text: "Çalışılan gün belirsiz olduğu için yemek tutarı hesaplanamadı." },
+  EmployeeRuleLapsed: { text: "Kişinin önceki çalışma döneminde yazılmış hesap kuralı bu dönemde sayılmıyor. Sürüyorsa bu dönem için yeniden yazın.", solvedOnCard: true },
 };

@@ -50,7 +50,7 @@ public sealed class SavePayRuleCommandValidator : AbstractValidator<SavePayRuleC
         }
 
         return item.BrokenLaw(written.Value, month) is { } law
-            ? $"{item.Name} {(item.Limit == LegalLimit.AtLeast ? "en az" : "en çok")} {Text(law.Value)} olabilir. Dayanak: {law.Sources[0].Title}."
+            ? $"{item.Name} {(item.Limit == LegalLimit.AtLeast ? "en az" : "en çok")} {Text(law.Value)} olabilir. Dayanak: {string.Join("; ", law.Sources.Select(source => source.Title))}."
             : null;
     }
 

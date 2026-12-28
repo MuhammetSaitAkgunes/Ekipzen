@@ -107,6 +107,40 @@ public sealed class EkKazancTests
         hesap.Notices.Should().Equal(uyarir ? [PayNotice.MonthlyHoursAboveSchedule] : []);
     }
 
+    /// <summary>Gereğinden küçük saat, saat ücretini katlar: 225 yerine 22 ya da kısmi süreliyken yazılıp kalmış 100.</summary>
+    [Theory]
+    [InlineData(45, false, 200, false)]
+    [InlineData(45, false, 187.5, false)]
+    [InlineData(45, false, 180, false)]
+    [InlineData(45, false, 179.99, true)]
+    [InlineData(45, false, 100, true)]
+    [InlineData(20, true, 100, false)]
+    [InlineData(20, true, 80, false)]
+    [InlineData(20, true, 60, true)]
+    public void AylikSaatDuzeneGoreCokKucukse_HesaplarVeUyarir(int haftalikSaat, bool kismi, decimal aylikSaat, bool uyarir)
+    {
+        var hesap = ExtraPay.Calculate(
+            BosAy with { WeeklyMinutes = haftalikSaat * 60, IsPartTime = kismi, OvertimeMinutes = 60 },
+            Oranlar(Kural(Kasim, Kisi, (PayItem.MonthlyHours, aylikSaat))), Ucret);
+
+        hesap.Total.Should().Be(decimal.Round(45_000m * 1.5m / aylikSaat, 2, MidpointRounding.AwayFromZero));
+        hesap.Notices.Should().Equal(uyarir ? [PayNotice.MonthlyHoursBelowSchedule] : []);
+    }
+
+    /// <summary>İşe giriş tarihi düzelince ya da kişi yeniden işe alınınca eski kural sayılmaz; bu sessiz kalmamalı.</summary>
+    [Fact]
+    public void KisininKuraliDonemOncesindeKaldiysa_Soylenir()
+    {
+        PayNotice[] Uyarilar(params PayRule[] kurallar) =>
+            [.. ExtraPay.Calculate(BosAy, PayRates.Of(kurallar, Kisi, Kasim, Kasim), Ucret).Notices];
+        var eski = Kural(Kasim.AddMonths(-1), Kisi, (PayItem.Overtime, 2m));
+
+        Uyarilar(eski).Should().Equal(PayNotice.EmployeeRuleLapsed);
+        Uyarilar(eski, Kural(Kasim, Kisi)).Should().BeEmpty("yeni dönemin kuralı yazılmış");
+        Uyarilar(Kural(Kasim.AddMonths(-1), Kisi)).Should().BeEmpty("boş kuralın sayılmaması bir şey değiştirmez");
+        Uyarilar(Kural(Kasim.AddMonths(-1), null, (PayItem.Overtime, 2m))).Should().BeEmpty("firmanın kuralı sürer");
+    }
+
     [Fact]
     public void BelirsizMiktar_NedeniyleGelir()
     {

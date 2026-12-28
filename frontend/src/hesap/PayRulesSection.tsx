@@ -13,7 +13,7 @@ export function PayRulesSection({ owner, title }: { owner: RuleOwner; title: str
   const items = usePayItems(owner.companyId);
   const rules = usePayRules(owner);
   const editor = useTermEditor<PayRule>(owner.companyId);
-  const above = owner.employeeId === undefined ? "kanundaki değerlere" : "firmanın değerlerine";
+  const above = owner.employeeId === undefined ? "yasal değerlere" : "firmanın değerlerine";
 
   if (editor.isOpen && items.data && rules.data) {
     const { initial } = editor;
@@ -22,7 +22,7 @@ export function PayRulesSection({ owner, title }: { owner: RuleOwner; title: str
         <PayRuleForm
           items={items.data}
           initial={initial}
-          previous={rules.data.rules.find(({ isCurrent }) => isCurrent)}
+          written={rules.data}
           above={above}
           save={async (effectiveFrom, values) => {
             await savePayRule(owner, effectiveFrom, initial?.version ?? null, values);
@@ -68,7 +68,7 @@ function Applied({ applied, items }: { applied: AppliedRate[]; items: PayItemInf
     <div className="ez-table-wrap">
       <table className="ez-table ez-table--stack">
         <caption className="ez-hint">Bu ay geçerli değerler</caption>
-        <thead><tr><th scope="col">Kalem</th><th scope="col">Değer</th><th scope="col">Kaynağı</th><th scope="col">Kanundaki sınır</th></tr></thead>
+        <thead><tr><th scope="col">Kalem</th><th scope="col">Değer</th><th scope="col">Kaynağı</th><th scope="col">Yasal sınır</th></tr></thead>
         <tbody>
           {items.map((info) => {
             const rate = applied.find(({ item }) => item === info.item);
@@ -77,7 +77,7 @@ function Applied({ applied, items }: { applied: AppliedRate[]; items: PayItemInf
                 <td>{payItems[info.item].name}</td>
                 <td>{rate ? formatRate(rate) : "Yazılmadı"}</td>
                 <td data-label="Kaynağı">{rate ? <Badge tone={rate.source === "Law" ? "neutral" : "success"}>{sources[rate.source]}</Badge> : "Yok"}</td>
-                <td>{describeLaw(info) || "Kanunda yok."} {info.sources.map(({ title, url }) => <a key={url} href={url} target="_blank" rel="noreferrer">{title}</a>)}</td>
+                <td>{describeLaw(info) || "Yasal sınırı yok."} {info.sources.map(({ title, url }) => <a key={url} href={url} target="_blank" rel="noreferrer">{title}</a>)}</td>
               </tr>
             );
           })}
