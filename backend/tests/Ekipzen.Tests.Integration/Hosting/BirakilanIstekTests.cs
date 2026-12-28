@@ -1,4 +1,5 @@
 using System.Data.Common;
+using Ekipzen.Infrastructure;
 using Ekipzen.Infrastructure.Tenancy;
 using Ekipzen.Tests.Integration.Firma;
 using Ekipzen.Tests.Integration.Izin;
@@ -63,6 +64,21 @@ public sealed class BirakilanIstekTests(FirmaFiksturu fikstur) : IClassFixture<F
         gunluk.Olaylar.Should().Contain(o => o.Level == LogEventLevel.Error && o.Exception!.ToString().Contains("Gerçek arıza"));
     }
 
+    /// <summary>Kimse isteği bırakmamışken iptal edilen sorgu arızadır: 499 yazılsaydı günlükte görünmezdi.</summary>
+    [Fact]
+    public async Task BekleyenIstekteIptalEdilenSorgu_500Yazilir()
+    {
+        var gunluk = new Gunluk();
+        await using var uygulama = Uygulama(gunluk, new KendiliktenIptalEdilen("[Garnishments]"));
+        var kisi = await KisiAsync(uygulama);
+
+        var yanit = await uygulama.CreateClient().SendAsync(Istek(kisi, "icra"));
+
+        ((int)yanit.StatusCode).Should().Be(500);
+        (await YazilanKodAsync(gunluk, $"{kisi.PersonelAdresi}/icra")).Should().Be(500);
+        gunluk.Olaylar.Should().Contain(o => o.Level == LogEventLevel.Error && SqlErrors.IsCanceledCommand(o.Exception!));
+    }
+
     private WebApplicationFactory<Program> Uygulama(Gunluk gunluk, IInterceptor araci) => fikstur.Kimlik.YeniUygulama(servisler: s =>
     {
         s.AddSingleton<ILogEventSink>(gunluk);
@@ -117,6 +133,25 @@ public sealed class BirakilanIstekTests(FirmaFiksturu fikstur) : IClassFixture<F
             await durak.BekleAsync();
             command.CommandText = "THROW 50000, N'Gerçek arıza', 1;";
             return InterceptionResult<DbDataReader>.SuppressWithResult(await command.ExecuteReaderAsync(CancellationToken.None));
+        }
+    }
+
+    /// <summary>Süren komutu, istekten bağımsız olarak iptal eder.</summary>
+    private sealed class KendiliktenIptalEdilen(string parca) : DbCommandInterceptor
+    {
+        public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+        {
+            if (!command.CommandText.Contains(parca, StringComparison.Ordinal))
+            {
+                return result;
+            }
+
+            command.CommandText = UzunSorgu;
+            var suren = command.ExecuteReaderAsync(CancellationToken.None);
+            await Task.Delay(500, CancellationToken.None);
+            command.Cancel();
+            return InterceptionResult<DbDataReader>.SuppressWithResult(await suren);
         }
     }
 }
