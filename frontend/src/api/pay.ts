@@ -13,19 +13,20 @@ export type PayItemInfo = {
   item: PayItem; limit: "None" | "AtLeast" | "AtMost"; law: number | null; sources: { title: string; url: string }[];
 };
 
-/** Bir günden sonraki kayda kadar geçerli şart. @property effectiveFrom Ayın ilk günü; durumda yeniden işe giriş günü de olur. @property isCurrent Bu ay geçerli olan. */
+/** Bir günden sonraki kayda kadar geçerli şart. @property effectiveFrom Ayın ilk günü ya da kişinin yeniden işe giriş günü. @property isCurrent Bu ay geçerli olan. */
 export type PayTerm = { effectiveFrom: string; version: string; isCurrent: boolean };
 /** @property values Yalnız yazılan kalemler; ötekiler bir üstten (firma, kanun) gelir. */
 export type PayRule = PayTerm & { values: { item: PayItem; value: number }[] };
-/**
- * @property applied Bu ay geçerli değerler.
- * @property contractStart Kişinin süren çalışma döneminin ilk ayı; daha eski kuralları bu dönemde sayılmaz.
- */
-export type PayRules = { applied: AppliedRate[]; rules: PayRule[]; contractStart: string };
+/** Yeniden işe alınış. @property termsFrom Daha önce başlayan kayıt eski dönemindir. Ay ortasıysa kişi o ay çıkıp girmiştir. */
+export type Rehire = { hiredOn: string; termsFrom: string };
+/** @property applied Bu ay geçerli değerler. @property rehires En yenisi önce; firmada boş. */
+export type PayRules = { applied: AppliedRate[]; rules: PayRule[]; rehires: Rehire[] };
 
 export type WageBasis = "Net" | "Gross";
 /** @property amount Kayıt okunamıyorsa `null`. */
 export type Wage = PayTerm & { amount: number | null; basis: WageBasis };
+/** İkisi de en yenisi önce. */
+export type Wages = { rehires: Rehire[]; wages: Wage[] };
 
 export type InsuranceStatus = "FullCoverage" | "SupportPremium" | "ApprenticeOrIntern" | "Other";
 export type DisabilityDegree = "None" | "First" | "Second" | "Third";
@@ -35,8 +36,6 @@ export type PayrollStatusValues = {
 };
 /** @property values Kayıt okunamıyorsa `null`. */
 export type PayrollStatus = PayTerm & { values: PayrollStatusValues | null };
-/** Yeniden işe alınış. @property termsFrom Daha önce başlayan kayıt eski dönemindir. Ay ortasıysa kişi o ay çıkıp girmiştir. */
-export type Rehire = { hiredOn: string; termsFrom: string };
 /** İkisi de en yenisi önce. */
 export type PayrollStatuses = { rehires: Rehire[]; statuses: PayrollStatus[] };
 
@@ -47,10 +46,19 @@ export type PayNotice =
 /** @property quantity Saat ya da gün; belirsizse `null`. @property amount Hesaplanamadıysa `null`. */
 export type PayLine = { rate: AppliedRate; quantity: number | null; amount: number | null };
 
-/** @property monthlyHours Saat ücretinin böleni; saatle hesaplanan kalem yoksa `null`. @property total Bir satırın tutarı bulunamadıysa `null`. */
-export type EmployeePay = {
+/**
+ * Kişinin ayda çalıştığı bir dönem.
+ * @property leftOn Son çalışma günü, bu ayın içindeyse.
+ * @property monthlyHours Saat ücretinin böleni; saatle hesaplanan kalem yoksa `null`.
+ * @property total Bir satırın tutarı bulunamadıysa `null`.
+ */
+export type PeriodPay = {
+  hiredOn: string; leftOn: string | null;
   wage: { amount: number; basis: WageBasis } | null; monthlyHours: AppliedRate | null; lines: PayLine[]; total: number | null; notices: PayNotice[];
 };
+
+/** @property periods Kişi ay içinde çıkıp yeniden girdiyse ikidir; her birinin ücreti ve kuralı ayrıdır. */
+export type EmployeePay = { periods: PeriodPay[] };
 
 /** Personel numarası yoksa firmanın kendisi. */
 export type RuleOwner = { companyId: number; employeeId?: number };
@@ -79,7 +87,7 @@ export const usePayRules = (owner: RuleOwner) =>
 export const useWages = (owner: LeaveOwner) =>
   useQuery({
     queryKey: [...allKey(owner.companyId), "wages", owner.employeeId],
-    queryFn: ({ signal }) => apiFetch<Wage[]>(wagesPath(owner), { signal }),
+    queryFn: ({ signal }) => apiFetch<Wages>(wagesPath(owner), { signal }),
   });
 
 export const usePayrollStatuses = (owner: LeaveOwner) =>

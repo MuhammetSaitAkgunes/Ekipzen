@@ -1,6 +1,6 @@
 import { screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, test } from "vitest";
-import type { AppliedRate, EmployeePay, PayItemInfo, PayrollStatus, PayrollStatuses, PayRule, PayRules, Wage } from "../api/pay";
+import type { AppliedRate, PayItemInfo, PayrollStatus, PayrollStatuses, PayRule, PayRules, PeriodPay, Wage } from "../api/pay";
 import { startSession } from "../api/session";
 import { renderApp } from "../test/renderApp";
 import { fakeServer, person, problem, sessionOf } from "../test/server";
@@ -25,8 +25,7 @@ const fromLaw = items.flatMap(({ item, law: value }): AppliedRate[] => (value ==
 const rule = (effectiveFrom: string, values: PayRule["values"], extra: Partial<PayRule> = {}): PayRule => ({ effectiveFrom, version: `s-${effectiveFrom}`, isCurrent: false, values, ...extra });
 const wage = (effectiveFrom: string, extra: Partial<Wage> = {}): Wage => ({ effectiveFrom, version: `u-${effectiveFrom}`, isCurrent: false, amount: 45_000, basis: "Net", ...extra });
 
-const NO_START = "0001-01-01";
-const emptyRules: PayRules = { applied: fromLaw, rules: [], contractStart: NO_START };
+const emptyRules: PayRules = { applied: fromLaw, rules: [], rehires: [] };
 const card = {
   id: 5, version: "AAE=", pastEmployments: [],
   employee: { firstName: "Ayşe", lastName: "Yılmaz", hireDate: "2025-01-06", terminationDate: null },
@@ -40,7 +39,7 @@ const serverWith = (handlers: Parameters<typeof fakeServer>[0]) =>
     [`GET ${FIRM}`]: { body: emptyRules },
     [`GET ${PERSON}`]: { body: card },
     [`GET ${PERSON}/hesap-kurallari`]: { body: emptyRules },
-    [`GET ${PERSON}/ucretler`]: { body: [] },
+    [`GET ${PERSON}/ucretler`]: { body: { rehires: [], wages: [] } },
     [`GET ${PERSON}/sigorta-durumu`]: { body: { rehires: [], statuses: [] } },
     "GET /firmalar/12/personel/kodlar": { body: { terminationReasons: [], incentives: [{ code: "00000", name: "Teşvik yok" }, { code: "05510", name: "Puan indirimi" }] } },
     ...handlers,
@@ -58,7 +57,7 @@ test("firma kuralı menüden açılır, eklenir ve geçerli değer kaynağıyla 
       current = {
         applied: fromLaw.map((rate) => (rate.item === "Overtime" ? { ...rate, value: 2, source: "Company" } : rate)),
         rules: [rule(`${thisYear}-01-01`, [{ item: "Overtime", value: 2 }, { item: "DailyMeal", value: 212.5 }], { isCurrent: true })],
-        contractStart: NO_START,
+        rehires: [],
       };
       return { status: 204 };
     },
@@ -88,7 +87,7 @@ test("yeni kural geçerli olanın değerleriyle açılır; kanunun altındaki de
   const current = rule("2026-01-01", [{ item: "Overtime", value: 1.75 }, { item: "DailyMeal", value: 200 }], { isCurrent: true });
   const refusal = "Fazla çalışma en az 1,5 olabilir. Dayanak: 4857 sayılı İş Kanunu md. 41.";
   const server = serverWith({
-    [`GET ${FIRM}`]: { body: { applied: fromLaw, rules: [current], contractStart: NO_START } },
+    [`GET ${FIRM}`]: { body: { applied: fromLaw, rules: [current], rehires: [] } },
     [`PUT ${FIRM}/${thisMonth}`]: problem(400, "Doğrulama hatası.", { errors: { Overtime: [refusal] } }),
   });
   const { user } = renderApp("/app/f/12/hesap-kurallari");
@@ -114,7 +113,7 @@ test("yeni kural geçerli olanın değerleriyle açılır; kanunun altındaki de
 
 test("yeni kural seçilen ayda geçerli değerlerle dolar, kişinin yazdığı kutu ezilmez", async () => {
   const [last, next, afterNext] = [-1, 1, 2].map((years) => String(Number(thisYear) + years)) as [string, string, string];
-  serverWith({ [`GET ${FIRM}`]: { body: { applied: fromLaw, contractStart: NO_START, rules: [
+  serverWith({ [`GET ${FIRM}`]: { body: { applied: fromLaw, rehires: [], rules: [
     rule(`${next}-01-01`, [{ item: "Overtime", value: 3 }]),
     rule(`${last}-06-01`, [{ item: "Overtime", value: 2 }, { item: "HolidayWork", value: 2 }], { isCurrent: true }),
     rule(`${last}-01-01`, [{ item: "Overtime", value: 1.75 }]),
@@ -143,7 +142,7 @@ test("yeni kural seçilen ayda geçerli değerlerle dolar, kişinin yazdığı k
 });
 
 test("yeniden işe alınanın yeni kuralı önceki dönemin değerleriyle dolmaz", async () => {
-  serverWith({ [`GET ${PERSON}/hesap-kurallari`]: { body: { applied: fromLaw, contractStart: thisMonth, rules: [rule("2020-01-01", [{ item: "Overtime", value: 3 }])] } } });
+  serverWith({ [`GET ${PERSON}/hesap-kurallari`]: { body: { applied: fromLaw, rehires: [{ hiredOn: `${today().slice(0, 7)}-15`, termsFrom: thisMonth }], rules: [rule("2020-01-01", [{ item: "Overtime", value: 3 }])] } } });
   const { user } = renderApp("/app/f/12/personel/5");
   const rules = await section("Kişinin hesap kuralları");
   await user.click(await rules.findByRole("button", { name: "Hesap kuralı ekle" }));
@@ -171,7 +170,7 @@ test("aynı anda gelen işlem yüzünden geri alınan okuma kendiliğinden yinel
 test("kural düzeltilir, başkası değiştirdiyse güncele dönülür, sorularak silinir", async () => {
   const stored = rule("2026-03-01", [{ item: "HolidayWork", value: 2 }], { isCurrent: true });
   const server = serverWith({
-    [`GET ${FIRM}`]: { body: { applied: fromLaw, rules: [stored, rule("2026-01-01", [])], contractStart: NO_START } },
+    [`GET ${FIRM}`]: { body: { applied: fromLaw, rules: [stored, rule("2026-01-01", [])], rehires: [] } },
     [`PUT ${FIRM}/2026-03-01`]: problem(409, "Bu ay için başka bir kural kayıtlı. Güncel kuralı açıp düzeltin.", { code: "record_changed" }),
     [`POST ${FIRM}/2026-03-01/sil`]: { status: 204 },
   });
@@ -195,7 +194,7 @@ test("kural düzeltilir, başkası değiştirdiyse güncele dönülür, sorulara
 
 test("kişinin kuralı kendi adresine yazılır, boş kalem firmaya döner", async () => {
   const server = serverWith({
-    [`GET ${PERSON}/hesap-kurallari`]: { body: { applied: [{ item: "Overtime", value: 2, source: "Company" }, { item: "HolidayWork", value: 2, source: "Employee" }], rules: [], contractStart: NO_START } },
+    [`GET ${PERSON}/hesap-kurallari`]: { body: { applied: [{ item: "Overtime", value: 2, source: "Company" }, { item: "HolidayWork", value: 2, source: "Employee" }], rules: [], rehires: [] } },
     [`PUT ${PERSON}/hesap-kurallari/2027-06-01`]: { status: 204 },
   });
   const { user } = renderApp("/app/f/12/personel/5");
@@ -220,7 +219,7 @@ test("ücret tarihli yazılır; tutar okunamazsa ya da net brüt seçilmezse gö
   let current: Wage[] = [];
   const address = `${PERSON}/ucretler/${thisYear}-01-01`;
   const server = serverWith({
-    [`GET ${PERSON}/ucretler`]: () => ({ body: current }),
+    [`GET ${PERSON}/ucretler`]: () => ({ body: { rehires: [], wages: current } }),
     [`PUT ${address}`]: () => {
       current = [wage(`${thisYear}-01-01`, { isCurrent: true })];
       return { status: 204 };
@@ -248,7 +247,7 @@ test("ücret tarihli yazılır; tutar okunamazsa ya da net brüt seçilmezse gö
 test("zamda net brüt seçimi önceki ücretten gelir; okunamayan ücret yeniden yazılır, sorularak silinir", async () => {
   const unreadable = wage("2026-02-01", { amount: null, isCurrent: true });
   const server = serverWith({
-    [`GET ${PERSON}/ucretler`]: { body: [unreadable, wage("2025-01-01", { basis: "Gross" })] },
+    [`GET ${PERSON}/ucretler`]: { body: { rehires: [], wages: [unreadable, wage("2025-01-01", { basis: "Gross" })] } },
     [`PUT ${PERSON}/ucretler/2026-02-01`]: { status: 204 },
     [`POST ${PERSON}/ucretler/2025-01-01/sil`]: { status: 204 },
   });
@@ -272,13 +271,13 @@ test("zamda net brüt seçimi önceki ücretten gelir; okunamayan ücret yeniden
   expect(await screen.findByText("Ücret silindi.")).toBeInTheDocument();
 });
 
-const openMonth = (pay: EmployeePay) => {
+const openMonth = (...periods: Partial<PeriodPay>[]) => {
   serverWith({
     [`GET ${PERSON}/puantaj?year=2026&month=11`]: { body: {
       employeeId: 5, firstName: "Ayşe", lastName: "Yılmaz", days: [{ date: "2026-11-01", kind: "WeeklyRest", holiday: null, leave: null, reason: null, workedMinutes: 0 }],
-      issues: [], entries: [], leaves: [], totals: { missingByReason: [] },
+      issues: [], entries: [], leaves: [], totals: { missingByReason: [] }, closing: null, isLeftOut: false,
     } },
-    [`GET ${PERSON}/puantaj/hesap?year=2026&month=11`]: { body: pay },
+    [`GET ${PERSON}/puantaj/hesap?year=2026&month=11`]: { body: { periods: periods.map((period) => ({ hiredOn: "2025-01-06", leftOn: null, ...period })) } },
     "GET /firmalar/12/eksik-gun-nedenleri": { body: [] },
     "GET /firmalar/12/izin-turleri": { body: [] },
   });
@@ -456,21 +455,44 @@ describe("aynı ayda çıkıp yeniden giren kişi", () => {
     expect(form.queryByLabelText("Çalışma dönemi")).toBeNull();
   });
 
-  test("ücret ve kişi kuralı için de yeni dönemin ilk ayı önerilir", async () => {
-    const period = { hireDate: "2025-01-06", terminationDate: `${nextYear}-06-10`, terminationReason: "03", jobTitle: null, department: null, occupationCode: null, contractType: null, workType: null };
-    serverWith({
-      [`GET ${PERSON}`]: { body: { ...card, employee: { ...card.employee, hireDate: entry }, pastEmployments: [{ id: 1, ...period }] } },
-      [`GET ${PERSON}/ucretler`]: { body: [wage(`${thisYear}-01-01`)] },
-      [`GET ${PERSON}/hesap-kurallari`]: { body: { ...emptyRules, contractStart: `${nextYear}-06-01` } },
+  test("ücret ve kişi kuralı da dönem dönem yazılır, eski dönemin değerleriyle dolmaz", async () => {
+    const { rehires } = body;
+    const server = serverWith({
+      [`GET ${PERSON}/ucretler`]: { body: { rehires, wages: [wage(`${thisYear}-01-01`)] } },
+      [`GET ${PERSON}/hesap-kurallari`]: { body: { ...emptyRules, rehires, rules: [rule(`${thisYear}-01-01`, [{ item: "Overtime", value: 3 }])] } },
+      [`PUT ${PERSON}/ucretler/${entry}`]: { status: 204 },
+      [`PUT ${PERSON}/hesap-kurallari/${nextYear}-06-01`]: { status: 204 },
     });
     const { user } = renderApp("/app/f/12/personel/5");
 
-    for (const [name, button] of [["Ücret", "Ücret ekle"], ["Kişinin hesap kuralları", "Hesap kuralı ekle"]] as const) {
-      await user.click(await (await section(name)).findByRole("button", { name: button }));
-      const form = await section(button);
-      expect(form.getByLabelText("Geçerli olduğu ilk ay")).toHaveDisplayValue("Haziran");
-      expect(form.getByLabelText("Yıl")).toHaveValue(nextYear);
-      await user.click(form.getByRole("button", { name: "Vazgeç" }));
-    }
+    await user.click(await (await section("Ücret")).findByRole("button", { name: "Ücret ekle" }));
+    let form = await section("Ücret ekle");
+    expect(form.getByLabelText("Çalışma dönemi")).toHaveDisplayValue(`11 Haziran ${nextYear} girişli dönem`);
+    await user.type(form.getByLabelText("Aylık ücret (TL)"), "60.000");
+    await user.click(form.getByRole("button", { name: "Kaydet" }));
+    await screen.findByText("Ücret kaydedildi.");
+    expect(server.sent(`PUT ${PERSON}/ucretler/${entry}`)[0]!.body).toEqual({ version: null, amount: "60000", basis: "Net" });
+
+    await user.click(await (await section("Kişinin hesap kuralları")).findByRole("button", { name: "Hesap kuralı ekle" }));
+    form = await section("Hesap kuralı ekle");
+    expect(form.getByLabelText("Fazla çalışma")).toHaveValue("");
+    await user.selectOptions(form.getByLabelText("Çalışma dönemi"), "Ay başında süren dönem");
+    expect(form.getByLabelText("Fazla çalışma")).toHaveValue("3");
+    await user.click(form.getByRole("button", { name: "Kaydet" }));
+    await screen.findByText("Hesap kuralı kaydedildi.");
+    expect(server.sent(`PUT ${PERSON}/hesap-kurallari/${nextYear}-06-01`)).toHaveLength(1);
+  });
+
+  test("ay içindeki iki dönemin ek kazancı ayrı ayrı görünür", async () => {
+    openMonth({ leftOn: "2026-11-10", lines: [], total: 0, notices: [] }, {
+      hiredOn: "2026-11-16", wage: { amount: 60_000, basis: "Net" }, monthlyHours: null,
+      lines: [{ rate: { item: "HolidayWork", value: 1, source: "Law" }, quantity: 1, amount: 2_000 }], total: 2_000, notices: ["EmployeeRuleLapsed"],
+    });
+
+    const pay = await section("Ek kazançlar");
+    expect(await pay.findByRole("heading", { name: "6 Ocak 2025 girişli dönem, 10 Kasım 2026 çıkışlı" })).toBeInTheDocument();
+    expect(pay.getByRole("heading", { name: "16 Kasım 2026 girişli dönem" })).toBeInTheDocument();
+    expect(pay.getAllByRole("table")).toHaveLength(1);
+    expect(pay.getByText(/önceki çalışma döneminde yazılmış hesap kuralı/)).toBeInTheDocument();
   });
 });

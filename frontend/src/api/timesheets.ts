@@ -9,7 +9,7 @@ export type EntryKind = "Absence" | "Overtime" | "ExtraHours" | "RestDayWork" | 
 
 export type IssueKind =
   | "WorkPatternMissing" | "LeavePending" | "LeaveUnreadable" | "EntryUnreadable" | "EntryOverlapsLeave" | "EntryOutsideEmployment"
-  | "WorkDoesNotFitDay" | "PartTimePremiumDays" | "MealDaysExceedWorkedDays" | "DailyLimitExceeded" | "ExtraHoursAboveWeeklyLimit"
+  | "WorkDoesNotFitDay" | "MealDaysInTwoPeriods" | "PartTimePremiumDays" | "MealDaysExceedWorkedDays" | "DailyLimitExceeded" | "ExtraHoursAboveWeeklyLimit"
   | "OvertimeOnRestDay" | "YearlyOvertimeExceeded";
 
 /** @property reason Eksik günün nedeni, adıyla. @property workedMinutes Düzenin dışında yazılan çalışma. */
@@ -58,7 +58,10 @@ export type TimesheetEntry = { id: number; version: string; entry: EntryDetails;
 /** Firmanın ayında bir satır; kayıtlar ve izinler yalnız kişinin kendi ayında gelir. */
 export type TimesheetRow = Pick<EmployeeTimesheet, "employeeId" | "firstName" | "lastName" | "days" | "totals" | "issues">;
 
-/** @property leaves Aya değen bekleyen ve onaylı izinler; istirahat raporu da buradadır. */
+/** Ay kapalıysa: kim ne zaman kapattı. Sayılar donmuş kayıttandır, aya yeni kayıt yazılamaz. */
+export type TimesheetClosing = { closedAtUtc: string; closedBy: string };
+
+/** @property isLeftOut Kapanıştan sonra eklendiği için donmuş ayda yok. @property leaves Aya değen bekleyen ve onaylı izinler; istirahat raporu da buradadır. */
 export type EmployeeTimesheet = {
   employeeId: number;
   firstName: string;
@@ -68,6 +71,8 @@ export type EmployeeTimesheet = {
   issues: TimesheetIssue[];
   entries: TimesheetEntry[];
   leaves: LeaveRequest[];
+  closing: TimesheetClosing | null;
+  isLeftOut: boolean;
 };
 
 /** @property unclear Bütün firmada ayı belirsiz kalan kişi sayısı. */
@@ -76,6 +81,7 @@ export type CompanyTimesheet = {
   month: number;
   unclear: number;
   people: { items: TimesheetRow[]; total: number; page: number; pageSize: number };
+  closing: TimesheetClosing | null;
 };
 
 /** `2026-11` */

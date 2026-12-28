@@ -2,8 +2,10 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { useCompanyTimesheet, type CompanyTimesheet, type Month, type TimesheetRow } from "../api/timesheets";
 import { useOpenCompany } from "../firma/CompanyFrame";
+import { ClosedNotice } from "../kapanis/ClosedNotice";
 import { paths } from "../paths";
 import { Badge } from "../ui/Badge";
+import { ButtonLink } from "../ui/Button";
 import { Pager } from "../ui/Pager";
 import { DayMark, Legend } from "./DayMark";
 import { formatCount, formatHours } from "./labels";
@@ -27,7 +29,10 @@ export function TimesheetPage() {
     <>
       <div className="ez-head">
         <h1>Puantaj</h1>
-        <div className="ez-head__actions"><MonthBar month={month} onChange={changeMonth} /></div>
+        <div className="ez-head__actions">
+          <MonthBar month={month} onChange={changeMonth} />
+          <ButtonLink variant="secondary" to={paths.closing(companyId, month)}>Ay kapanışı</ButtonLink>
+        </div>
       </div>
       <p className="ez-hint">Herkes çalışma düzenindeki kadar çalışmış sayılır. Onaylı izinler ve resmî tatiller kendiliğinden gelir; eksik günü, raporu ve mesaiyi yazmak için kişinin adına basın.</p>
       <label className="ez-check">
@@ -35,9 +40,14 @@ export function TimesheetPage() {
         Yalnız belirsiz kalanlar{timesheet.data && ` (${timesheet.data.unclear})`}
       </label>
       <MonthLoaded query={timesheet}>
-        {({ people }) => (people.total === 0
-          ? <Nobody month={month} onlyUnclear={list.onlyUnclear} />
-          : <Grid companyId={companyId} month={month} people={people} onPage={(page) => setList({ ...list, page })} />)}
+        {({ people, closing }) => (
+          <>
+            {closing && <ClosedNotice companyId={companyId} month={month} closing={closing} />}
+            {people.total === 0
+              ? <Nobody month={month} onlyUnclear={list.onlyUnclear} />
+              : <Grid companyId={companyId} month={month} people={people} onPage={(page) => setList({ ...list, page })} />}
+          </>
+        )}
       </MonthLoaded>
     </>
   );

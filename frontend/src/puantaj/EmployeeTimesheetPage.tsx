@@ -3,6 +3,7 @@ import { ApiError } from "../api/client";
 import { useEmployeeTimesheet, type EmployeeTimesheet, type TimesheetTotals } from "../api/timesheets";
 import { useOpenCompany } from "../firma/CompanyFrame";
 import { ExtraPaySection } from "../hesap/ExtraPaySection";
+import { ClosedNotice } from "../kapanis/ClosedNotice";
 import { parseId, paths } from "../paths";
 import { ButtonLink } from "../ui/Button";
 import { Message } from "../ui/Message";
@@ -41,6 +42,8 @@ export function EmployeeTimesheetPage() {
       <MonthLoaded query={timesheet}>
         {(person) => (
           <>
+            {person.closing && <ClosedNotice companyId={companyId} month={month} closing={person.closing} />}
+            {person.isLeftOut && <p className="ez-form-warning">Bu kişi ay kapatıldıktan sonra eklendi, kapanan ayda yok. Ayın sayılarına girmesi için ay geri açılıp yeniden onaylanmalı.</p>}
             <Issues companyId={companyId} issues={person.issues} />
             <EntriesSection key={month} owner={{ companyId, employeeId }} month={month} person={person} />
             <Section title="Günler">
