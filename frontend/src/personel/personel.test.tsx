@@ -396,7 +396,8 @@ test("ayrılış nedeni listeden seçilir; liste okunamazsa kayıtlı neden sili
   const first = renderApp("/app/f/12/personel/5/duzelt");
   await first.user.selectOptions(await screen.findByLabelText("SGK ayrılış nedeni"), await screen.findByRole("option", { name: "03 - İstifa" }));
   await first.user.click(screen.getByRole("button", { name: "Kaydet" }));
-  expect(await screen.findByText("03 - İstifa")).toBeInTheDocument();
+  await screen.findByText("Kaydedildi.");
+  expect(within(screen.getByRole("region", { name: "İş" })).getByText("03 - İstifa")).toBeInTheDocument();
   expect(server.sent(PUT)[0]!.body).toMatchObject({ employee: { terminationDate: "2026-03-31", terminationReason: "03" } });
   first.unmount();
 
