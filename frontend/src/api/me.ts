@@ -2,6 +2,7 @@ import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { apiDownload, apiFetch } from "./client";
 import { documentForm, type DocumentChoice, type DocumentUpload } from "./documents";
 import type { LeaveDetails, LeaveStatus, LeaveType } from "./leaves";
+import type { Earning } from "./payroll";
 import type { SubmissionStatus } from "./submissions";
 
 /** Çalışanın kendi kaydı. Adreslerde personel numarası yoktur; kimin kaydı olduğunu sunucu erişimden bilir. */
@@ -25,6 +26,12 @@ export type MySubmission = {
 };
 export type MyFiledDocument = { id: number; type: string; expiresOn: string | null; filedAtUtc: string };
 export type MyDocuments = { submissions: MySubmission[]; onFile: MyFiledDocument[] };
+
+export type MyPayslipMonth = { month: string; approvedAtUtc: string };
+/** @property garnishmentTotal İcra ve nafaka toplamı. @property amountPayable Ele geçen. */
+export type MyPayslip = MyPayslipMonth & { premiumDays: number; earnings: Earning[] } & Record<
+  | "grossPay" | "premiumBase" | "employeePremium" | "employeeUnemployment" | "taxBase" | "cumulativeTaxBase" | "incomeTaxExemption"
+  | "incomeTax" | "stampTax" | "netPay" | "garnishmentTotal" | "otherDeductions" | "amountPayable", number>;
 
 const root = (companyId: number) => `/firmalar/${companyId}/ben`;
 const leavesKey = (companyId: number) => ["me", companyId, "leaves"];
@@ -82,3 +89,18 @@ export const downloadMySubmission = (companyId: number, id: number) => apiDownlo
 export const downloadMyFiledDocument = (companyId: number, id: number) => apiDownload(`${root(companyId)}/dosyam/${id}/dosya`);
 
 export const reloadMyDocuments = (client: QueryClient, companyId: number) => client.invalidateQueries({ queryKey: documentsKey(companyId) });
+
+// Müşavir onayını geri alınca bordro kapanır; eski yanıt ekranda kalmamalı.
+export const useMyPayslips = (companyId: number) =>
+  useQuery({
+    queryKey: ["me", companyId, "payslips"],
+    queryFn: ({ signal }) => apiFetch<MyPayslipMonth[]>(`${root(companyId)}/bordrolar`, { signal }),
+    staleTime: 0,
+  });
+
+export const useMyPayslip = (companyId: number, month: string) =>
+  useQuery({
+    queryKey: ["me", companyId, "payslips", month],
+    queryFn: ({ signal }) => apiFetch<MyPayslip>(`${root(companyId)}/bordrolar/${month}`, { signal }),
+    staleTime: 0,
+  });

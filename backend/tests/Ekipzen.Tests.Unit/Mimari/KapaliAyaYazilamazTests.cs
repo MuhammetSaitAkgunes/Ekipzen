@@ -26,6 +26,9 @@ public sealed class KapaliAyaYazilamazTests
     private static readonly string[] AyiDegistirmeyen =
     [
         "ClosedEmployee", "DocumentOpening", "DocumentSubmission", "EmployeeDocument", "Garnishment", "LeaveMovement", "MonthClosing", "NationalIdKey",
+
+        // Kapanmış aydan sonra yazılırlar; onlara izin veren ya da vermeyen, ayın bordrosunun onayıdır.
+        "ApprovedPayroll", "ApprovedPayslip", "MonthlyPayRecord", "PayrollSettings",
     ];
 
     /// <summary>

@@ -100,11 +100,9 @@ public sealed class PayrollReader(
         [.. rows.Select(r => r.Payslip.ToListItem(r.FirstName, r.LastName))];
 
     private PayrollApprovalDto ToDto(ApprovedPayroll payroll) => new(
-        payroll.Id, Utc(payroll.ApprovedAtUtc), payroll.ApprovedByName,
+        payroll.Id, payroll.ApprovedAtUtc, payroll.ApprovedByName,
         IsInForce: payroll.WithdrawnAtUtc is null && payroll.Closing!.ReopenedAtUtc is null,
         payroll.WithdrawnAtUtc is { } withdrawnAt
-            ? new WithdrawalDto(Utc(withdrawnAt), payroll.WithdrawnByName!, mapper.ReadReason(payroll))
+            ? new WithdrawalDto(withdrawnAt, payroll.WithdrawnByName!, mapper.ReadReason(payroll))
             : null);
-
-    private static DateTime Utc(DateTime time) => DateTime.SpecifyKind(time, DateTimeKind.Utc);
 }

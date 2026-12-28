@@ -69,7 +69,8 @@ const rulesPath = ({ companyId, employeeId }: RuleOwner) =>
   `${employeeId === undefined ? company(companyId) : employee({ companyId, employeeId })}/hesap-kurallari`;
 const wagesPath = (owner: LeaveOwner) => `${employee(owner)}/ucretler`;
 const statusesPath = (owner: LeaveOwner) => `${employee(owner)}/sigorta-durumu`;
-const allKey = (companyId: number) => ["pay", companyId];
+/** Ücrete ve bordroya ait her okuma bunun altındadır; biri yazılınca hepsi tazelenir. */
+export const payKey = (companyId: number) => ["pay", companyId];
 
 export const usePayItems = (companyId: number) =>
   useQuery({
@@ -80,19 +81,19 @@ export const usePayItems = (companyId: number) =>
 
 export const usePayRules = (owner: RuleOwner) =>
   useQuery({
-    queryKey: [...allKey(owner.companyId), "rules", owner.employeeId ?? null],
+    queryKey: [...payKey(owner.companyId), "rules", owner.employeeId ?? null],
     queryFn: ({ signal }) => apiFetch<PayRules>(rulesPath(owner), { signal }),
   });
 
 export const useWages = (owner: LeaveOwner) =>
   useQuery({
-    queryKey: [...allKey(owner.companyId), "wages", owner.employeeId],
+    queryKey: [...payKey(owner.companyId), "wages", owner.employeeId],
     queryFn: ({ signal }) => apiFetch<Wages>(wagesPath(owner), { signal }),
   });
 
 export const usePayrollStatuses = (owner: LeaveOwner) =>
   useQuery({
-    queryKey: [...allKey(owner.companyId), "statuses", owner.employeeId],
+    queryKey: [...payKey(owner.companyId), "statuses", owner.employeeId],
     queryFn: ({ signal }) => apiFetch<PayrollStatuses>(statusesPath(owner), { signal }),
   });
 
@@ -124,4 +125,4 @@ export const deletePayrollStatus = (owner: LeaveOwner, { effectiveFrom, version 
   apiFetch<void>(`${statusesPath(owner)}/${effectiveFrom}/sil`, { method: "POST", body: { version } });
 
 /** Firmanın kuralı değişince kişinin geçerli değerleri de değişir. */
-export const reloadPay = (client: QueryClient, companyId: number) => client.invalidateQueries({ queryKey: allKey(companyId) });
+export const reloadPay = (client: QueryClient, companyId: number) => client.invalidateQueries({ queryKey: payKey(companyId) });

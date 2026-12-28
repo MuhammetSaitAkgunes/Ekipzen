@@ -11,20 +11,17 @@ namespace Ekipzen.Infrastructure.Self;
 public sealed class MyPayslipReader(TenantDbContext db, PayrollRecordMapper mapper) : IMyPayslipReader
 {
     public async Task<IReadOnlyList<MyPayslipMonthDto>> ListAsync(int employeeId, CancellationToken cancellationToken) =>
-        (await Visible(employeeId).OrderByDescending(p => p.Payroll!.Month)
-            .Select(p => new { p.Payroll!.Month, p.Payroll.ApprovedAtUtc }).ToListAsync(cancellationToken))
-        .ConvertAll(p => new MyPayslipMonthDto(p.Month, Utc(p.ApprovedAtUtc)));
+        await Visible(employeeId).OrderByDescending(p => p.Payroll!.Month)
+            .Select(p => new MyPayslipMonthDto(p.Payroll!.Month, p.Payroll.ApprovedAtUtc)).ToListAsync(cancellationToken);
 
     public async Task<MyPayslipDto> FindAsync(int employeeId, DateOnly month, CancellationToken cancellationToken)
     {
         var found = await Visible(employeeId).Where(p => p.Payroll!.Month == month)
             .Select(p => new { Row = p, p.Payroll!.ApprovedAtUtc }).FirstOrDefaultAsync(cancellationToken)
             ?? throw new NotFoundException("Bu ayın bordrosu yok.");
-        return MyPayslipDto.From(mapper.Read(found.Row, month), Utc(found.ApprovedAtUtc));
+        return MyPayslipDto.From(mapper.Read(found.Row, month), found.ApprovedAtUtc);
     }
 
     private IQueryable<ApprovedPayslip> Visible(int employeeId) =>
         db.Set<ApprovedPayslip>().AsNoTracking().InForce().Where(p => p.EmployeeId == employeeId && p.IsCalculated);
-
-    private static DateTime Utc(DateTime time) => DateTime.SpecifyKind(time, DateTimeKind.Utc);
 }

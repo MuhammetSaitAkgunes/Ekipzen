@@ -23,6 +23,9 @@ internal sealed class ApprovedPayrollConfiguration : IEntityTypeConfiguration<Ap
             // Silmeyi ve geri alınmış onayın değişmesini durdurur. EF kendisi kurmaz, migration'daki SQL kurar.
             table.HasTrigger("TR_ApprovedPayrolls_Keep");
         });
+        // Veritabanı saatin UTC olduğunu tutmaz.
+        payroll.Property(p => p.ApprovedAtUtc).HasConversion(time => time, time => DateTime.SpecifyKind(time, DateTimeKind.Utc));
+        payroll.Property(p => p.WithdrawnAtUtc).HasConversion(time => time, time => DateTime.SpecifyKind(time!.Value, DateTimeKind.Utc));
         payroll.Property(p => p.ApprovedByUserId).HasMaxLength(450);
         payroll.Property(p => p.ApprovedByName).HasMaxLength(128);
         payroll.Property(p => p.WithdrawnByUserId).HasMaxLength(450);

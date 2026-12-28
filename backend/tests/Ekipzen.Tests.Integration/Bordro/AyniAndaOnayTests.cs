@@ -53,7 +53,7 @@ public sealed class AyniAndaOnayTests(FirmaFiksturu fikstur) : IClassFixture<Fir
             ((int)yanitlar[0].StatusCode).Should().BeOneOf(204, 409);
             var ay = await musavir.AyAsync();
             ay.State.Should().Be(PayrollState.MonthOpen);
-            ay.History.Should().OnlyContain(o => !o.IsInForce);
+            ay.History.Should().NotContain(o => o.IsInForce);
             await calisan.GoremezAsync();
             await yetkili.Kapanis.KapatAsync();
             (await musavir.AyAsync()).State.Should().Be(PayrollState.Draft, "yeniden kapanan ay yeniden onay ister");
