@@ -2,7 +2,6 @@ using Ekipzen.Api.Hosting;
 using Ekipzen.Application.Features.Documents;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Net.Http.Headers;
 
 namespace Ekipzen.Api.Controllers;
 
@@ -19,7 +18,7 @@ public sealed class DocumentsController(ISender sender) : ControllerBase
     /// <summary>
     /// İsteğin sınırı belgeninkinden büyüktür: biraz büyük dosya, bağlantı kesilmeden anlaşılır bir yanıt alır.
     /// </summary>
-    private const int MaxRequestBytes = 2 * UploadedFile.MaxBytes;
+    internal const int MaxRequestBytes = 2 * UploadedFile.MaxBytes;
 
     [HttpGet]
     [ProducesResponseType<IReadOnlyList<EmployeeDocumentDto>>(StatusCodes.Status200OK)]
@@ -37,19 +36,9 @@ public sealed class DocumentsController(ISender sender) : ControllerBase
     public async Task<EmployeeDocumentDto> Upload(
         int personelId, [FromForm] UploadDocumentForm form, CancellationToken cancellationToken)
     {
-        var content = new byte[form.File.Length];
-        await using (var stream = form.File.OpenReadStream())
-        {
-            await stream.ReadExactlyAsync(content, cancellationToken);
-        }
-
-        var details = new DocumentDetails
-        {
-            Type = form.Type, ExpiresOn = form.ExpiresOn, Description = form.Description,
-        };
+        var (details, file) = await form.ReadAsync(cancellationToken);
         return await sender.Send(
-            new UploadDocumentCommand(personelId, form.RequestId, details, new UploadedFile(form.File.FileName, content)),
-            cancellationToken);
+            new UploadDocumentCommand(personelId, form.RequestId, details, file), cancellationToken);
     }
 
     [HttpPut("{belgeId:int}")]
@@ -72,16 +61,8 @@ public sealed class DocumentsController(ISender sender) : ControllerBase
 
     [HttpGet("{belgeId:int}/dosya")]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<FileContentResult> Download(int personelId, int belgeId, CancellationToken cancellationToken)
-    {
-        var file = await sender.Send(new OpenDocumentQuery(personelId, belgeId), cancellationToken);
-
-        // Ad sonuca verilseydi çerçeve onu günlüğe yazardı.
-        var disposition = new ContentDispositionHeaderValue("attachment");
-        disposition.SetHttpFileName(file.FileName);
-        Response.Headers.ContentDisposition = disposition.ToString();
-        return File(file.Content, file.ContentType);
-    }
+    public async Task<FileContentResult> Download(int personelId, int belgeId, CancellationToken cancellationToken) =>
+        this.Attachment(await sender.Send(new OpenDocumentQuery(personelId, belgeId), cancellationToken));
 }
 
 /// <summary>Dosyayla birlikte gelen form (<c>multipart/form-data</c>).</summary>
@@ -96,6 +77,16 @@ public sealed class UploadDocumentForm
     public string? Description { get; init; }
 
     public required IFormFile File { get; init; }
+
+    public async Task<(DocumentDetails Details, UploadedFile File)> ReadAsync(CancellationToken cancellationToken)
+    {
+        var content = new byte[File.Length];
+        await using var stream = File.OpenReadStream();
+        await stream.ReadExactlyAsync(content, cancellationToken);
+        return (
+            new DocumentDetails { Type = Type, ExpiresOn = ExpiresOn, Description = Description },
+            new UploadedFile(File.FileName, content));
+    }
 }
 
 /// <param name="Version">Belge okunurken gelen değer.</param>

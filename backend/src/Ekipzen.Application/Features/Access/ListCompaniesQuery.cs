@@ -15,14 +15,7 @@ public sealed class ListCompaniesQueryHandler(IAccessibleCompanies companies)
     : IRequestHandler<ListCompaniesQuery, IReadOnlyList<CompanyListItemDto>>
 {
     public async Task<IReadOnlyList<CompanyListItemDto>> Handle(
-        ListCompaniesQuery request, CancellationToken cancellationToken)
-    {
-        // Liste firmanın içinden bir şey okumaz; firmanın açılabilmesi yeter.
-        var readings = await companies.ReadAsync<ICurrentTenant, int>(
-            (tenant, _) => Task.FromResult(tenant.Id), cancellationToken);
-
-        return readings
-            .Select(r => new CompanyListItemDto(r.Company.Id, r.Company.Name, r.Company.Role, r.Available))
-            .ToList();
-    }
+        ListCompaniesQuery request, CancellationToken cancellationToken) =>
+        [.. (await companies.ListAsync(cancellationToken))
+            .Select(c => new CompanyListItemDto(c.Company.Id, c.Company.Name, c.Company.Role, c.Available))];
 }

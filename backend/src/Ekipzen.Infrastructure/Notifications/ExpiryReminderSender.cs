@@ -105,7 +105,8 @@ public sealed class ExpiryReminderSender(
 
     /// <remarks>
     /// Alıcılar firmalar okunduktan sonra sorulur: okuma sürerken erişimi kapatılan kişiye gönderilmez.
-    /// Davetini kabul etmemiş kişi henüz giremez; kabul edince sıradaki istekte haber alır.
+    /// Davetini kabul etmemiş kişi henüz giremez; kabul edince sıradaki istekte haber alır. Çalışana gitmez: sayı bütün
+    /// personelin belgelerini anlatır.
     /// </remarks>
     private async Task<List<PersonReminder>> FindUnsentAsync(
         IReadOnlyList<DueDocument> due, CancellationToken cancellationToken)
@@ -122,8 +123,9 @@ public sealed class ExpiryReminderSender(
                 .Select(r => new { r.UserId, r.TenantId, r.DocumentId, r.ExpiresOn, r.Stage })
                 .ToListAsync(cancellationToken))
             .ToLookup(r => (r.UserId, r.TenantId, r.DocumentId, r.ExpiresOn), r => r.Stage);
+        var roles = AccessArea.Company.Roles();
         var recipients = await platform.TenantAccesses
-            .Where(a => a.RevokedAtUtc == null && companyIds.Contains(a.TenantId))
+            .Where(a => a.RevokedAtUtc == null && roles.Contains(a.Role) && companyIds.Contains(a.TenantId))
             .Join(
                 platform.Users.Where(u => u.PasswordHash != null),
                 a => a.UserId,

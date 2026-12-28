@@ -4,7 +4,10 @@ using MediatR;
 namespace Ekipzen.Application.Features.Auth;
 
 /// <summary>Davetteki token kişinin kimlik kanıtıdır; ilk parolasını bununla belirler.</summary>
-public sealed record AcceptInviteCommand(string Email, string Token, string Password) : IRequest;
+public sealed record AcceptInviteCommand(string Email, string Token, string Password) : IRequest
+{
+    public override string ToString() => nameof(AcceptInviteCommand);
+}
 
 public sealed class AcceptInviteCommandValidator : AbstractValidator<AcceptInviteCommand>
 {

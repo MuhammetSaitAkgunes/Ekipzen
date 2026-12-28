@@ -12,6 +12,9 @@ public static class ErrorCodes
     /// <summary>Oturum var ama iki adımlı giriş kurulmamış.</summary>
     public const string TwoFactorSetupRequired = "two_factor_setup_required";
 
+    /// <summary>Bu işi yalnız firmanın yetkilisi yapabilir.</summary>
+    public const string CompanyAdminRequired = "company_admin_required";
+
     /// <summary>Bu TC kimlik numarasıyla kayıtlı bir personel var.</summary>
     public const string NationalIdInUse = "national_id_in_use";
 

@@ -20,7 +20,7 @@ public sealed class AccessManager(
     public async Task<GrantAccessResult> GrantAsync(GrantAccessCommand request, CancellationToken cancellationToken)
     {
         var tenant = await FindInstalledAsync(request.TenantId, cancellationToken);
-        var accesses = await AccessesAsync(request.TenantId, request.Email);
+        var accesses = (await AccessesAsync(request.TenantId, request.Email)).Where(a => a.Role != AccessRole.Employee);
         var open = await accesses.FirstOrDefaultAsync(a => a.RevokedAtUtc == null, cancellationToken);
         if (open is not null && !IsSame(open, request))
         {
@@ -46,12 +46,18 @@ public sealed class AccessManager(
     public async Task RevokeAsync(RevokeAccessCommand request, CancellationToken cancellationToken)
     {
         var accesses = await AccessesAsync(request.TenantId, request.Email);
-        var access = await accesses.FirstOrDefaultAsync(a => a.RevokedAtUtc == null, cancellationToken)
-            ?? throw new NotFoundException("Bu kişinin bu firmada açık erişimi yok.");
+        var open = await accesses.Where(a => a.RevokedAtUtc == null).ToListAsync(cancellationToken);
+        if (open.Count == 0)
+        {
+            throw new NotFoundException("Bu kişinin bu firmada açık erişimi yok.");
+        }
 
-        access.Revoke(Now);
+        // Çalışan girişi açık kalsaydı operatör kişiyi firmadan çıkardığını sanırdı.
+        open.ForEach(a => a.Revoke(Now));
         await platform.SaveChangesAsync(cancellationToken);
-        logger.LogInformation("Erişim kapatıldı. Firma={TenantId} Kişi={UserId}", access.TenantId, access.UserId);
+        logger.LogInformation(
+            "Erişim kapatıldı. Firma={TenantId} Kişi={UserId} Roller={Roles}",
+            request.TenantId, open[0].UserId, open.Select(a => a.Role));
     }
 
     /// <summary>

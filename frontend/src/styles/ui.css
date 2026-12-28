@@ -135,6 +135,12 @@
 :is(.ez-form-error, .ez-form-warning) h2 { color: inherit; font-size: var(--fs-14); }
 :is(.ez-form-error, .ez-form-warning) ul { padding-left: 1.125rem; }
 
+.ez-links { display: grid; gap: 0.5rem; list-style: none; }
+.ez-figure { color: var(--ez-text); font-size: var(--fs-30); font-weight: 800; line-height: 1.3; }
+.ez-pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.75rem; }
+.ez-pick .ez-btn { position: relative; cursor: pointer; }
+.ez-pick .ez-btn:focus-within { box-shadow: var(--ez-focus-ring); }
+
 .ez-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
 
 @media (max-width: 760px) {

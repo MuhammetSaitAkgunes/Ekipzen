@@ -9,9 +9,9 @@ import { AppBar } from "./AppBar";
 
 /**
  * Sunucu, erişimi olmayan firmayla hiç olmayan firmaya aynı "Firma bulunamadı" yanıtını verir; ekran da
- * hangisi olduğunu söyleyemez, kişiye ne yapacağını söyler.
+ * hangisi olduğunu söyleyemez, kişiye ne yapacağını söyler. Çalışanın girişini Ekipzen değil firması açar.
  */
-export function NoAccess() {
+export function NoAccess({ contact = "Ekipzen'e" }: { contact?: string }) {
   const email = useSession()?.user.email;
   const queryClient = useQueryClient();
 
@@ -25,7 +25,7 @@ export function NoAccess() {
       <main className="ez-page__main">
         <Message title="Bu firmaya erişiminiz yok" actions={<ButtonLink to={paths.home}>Firmalarıma dön</ButtonLink>}>
           <p>Adres yanlış yazılmış ya da erişiminiz kapatılmış olabilir.</p>
-          <p>Şu an <strong>{email}</strong> hesabıyla giriş yaptınız. Erişiminiz olması gerekiyorsa Ekipzen'e başvurun.</p>
+          <p>Şu an <strong>{email}</strong> hesabıyla giriş yaptınız. Erişiminiz olması gerekiyorsa {contact} başvurun.</p>
         </Message>
       </main>
     </div>

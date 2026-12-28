@@ -24,7 +24,7 @@ public sealed class LeaveStore(TenantDbContext db, LeaveMapper mapper, ICurrentU
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
     public async Task<LeaveRequestDto> CreateAsync(
-        int employeeId, Guid requestId, LeaveDetails leave, CancellationToken cancellationToken)
+        int employeeId, Guid requestId, LeaveDetails leave, bool byEmployee, CancellationToken cancellationToken)
     {
         await using var transaction = await db.LockEmployeeAsync(employeeId, cancellationToken);
         var days = await ReadDaysAsync(employeeId, cancellationToken);
@@ -49,6 +49,7 @@ public sealed class LeaveStore(TenantDbContext db, LeaveMapper mapper, ICurrentU
             StartDate = start,
             EndDate = end,
             NoteProtected = mapper.ProtectNote(leave.Note),
+            RequestedByEmployee = byEmployee,
             CreatedAtUtc = Now,
             CreatedByUserId = user.RequiredUserId,
         };
@@ -89,12 +90,12 @@ public sealed class LeaveStore(TenantDbContext db, LeaveMapper mapper, ICurrentU
     }
 
     public Task<LeaveRequestDto> RejectAsync(
-        int employeeId, int id, byte[] version, string? reason, CancellationToken cancellationToken) =>
+        int employeeId, int id, byte[] version, LeaveClosingNotes notes, CancellationToken cancellationToken) =>
         CloseAsync(employeeId, id, version, LeaveRequestStatus.Rejected, request =>
-            request.Reject(mapper.ProtectReason(reason), Now, user.RequiredUserId), cancellationToken);
+            request.Reject(mapper.Protect(notes), Now, user.RequiredUserId), cancellationToken);
 
     public Task<LeaveRequestDto> CancelAsync(
-        int employeeId, int id, byte[] version, string? reason, CancellationToken cancellationToken) =>
+        int employeeId, int id, byte[] version, LeaveClosingNotes notes, CancellationToken cancellationToken) =>
         CloseAsync(employeeId, id, version, LeaveRequestStatus.Cancelled, request =>
         {
             if (request is { Status: LeaveRequestStatus.Approved, IsAnnual: true, Days: { } used })
@@ -102,7 +103,21 @@ public sealed class LeaveStore(TenantDbContext db, LeaveMapper mapper, ICurrentU
                 Write(request, LeaveMovementKind.UsageReversal, used);
             }
 
-            request.Cancel(mapper.ProtectReason(reason), Now, user.RequiredUserId);
+            request.Cancel(mapper.Protect(notes), Now, user.RequiredUserId);
+        }, cancellationToken);
+
+    public Task<LeaveRequestDto> TakeBackAsync(
+        int employeeId, int id, byte[] version, CancellationToken cancellationToken) =>
+        CloseAsync(employeeId, id, version, LeaveRequestStatus.Cancelled, request =>
+        {
+            if (request is not { Status: LeaveRequestStatus.Pending, RequestedByEmployee: true })
+            {
+                throw new ConflictException(
+                    "Yalnız kendi istediğiniz ve henüz karar verilmemiş izni geri alabilirsiniz. Ötekiler için firmanıza başvurun.",
+                    recordId: id);
+            }
+
+            request.Cancel(new LeaveClosingTexts(null, null), Now, user.RequiredUserId);
         }, cancellationToken);
 
     public async Task AdjustAsync(
@@ -194,7 +209,7 @@ public sealed class LeaveStore(TenantDbContext db, LeaveMapper mapper, ICurrentU
 
     private static EmploymentPeriod FindPeriod(Employee employee, DateOnly start, DateOnly end, string field = StartDate) =>
         EmploymentPeriod.Of(employee).FirstOrDefault(p => p.Contains(start) && p.Contains(end))
-        ?? throw Invalid(field, "Tarih, personelin çalıştığı bir dönemin içinde olmalı.");
+        ?? throw Invalid(field, "Tarih, işyerinde çalışılan bir dönemin içinde olmalı.");
 
     private static void EnsureCountable(LeaveDays days, LeaveType type, DateOnly start, DateOnly end)
     {
@@ -202,7 +217,7 @@ public sealed class LeaveStore(TenantDbContext db, LeaveMapper mapper, ICurrentU
         {
             case LeaveDaysGap.WorkPattern:
                 throw Invalid(
-                    StartDate, "Bu tarih için çalışma düzeni girilmemiş. Önce onu yazın.");
+                    StartDate, "Bu tarih için çalışma düzeni girilmemiş, izin günü sayılamıyor. Düzeni firma girer.");
             case LeaveDaysGap.HolidayCalendar:
                 throw Invalid(
                     StartDate,
@@ -224,7 +239,7 @@ public sealed class LeaveStore(TenantDbContext db, LeaveMapper mapper, ICurrentU
         if (existing is not null)
         {
             throw new ConflictException(
-                $"Bu personelin {existing.StartDate:dd.MM.yyyy} - {existing.EndDate:dd.MM.yyyy} arasında başka bir izni var.",
+                $"{existing.StartDate:dd.MM.yyyy} - {existing.EndDate:dd.MM.yyyy} arasında başka bir izin var.",
                 ErrorCodes.LeaveOverlaps,
                 existing.Id);
         }

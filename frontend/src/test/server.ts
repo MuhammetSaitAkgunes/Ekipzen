@@ -6,7 +6,7 @@ type Answer = { status?: number; body?: unknown };
 type Handler = Answer | ((call: Call) => Answer | Promise<Answer>);
 
 export const person = (id: string, extra: Partial<User> = {}): User => ({
-  id, name: `Kişi ${id}`, email: `${id}@ornek.test`, twoFactorEnabled: true, ...extra,
+  id, name: `Kişi ${id}`, email: `${id}@ornek.test`, twoFactorEnabled: true, twoFactorRequired: true, ...extra,
 });
 
 export const sessionOf = (user: User, no = 1): Session => ({

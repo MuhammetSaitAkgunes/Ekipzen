@@ -76,7 +76,11 @@ public sealed class LeavesController(ISender sender) : ControllerBase
     private Task<LeaveRequestDto> CloseAsync(
         int employeeId, int id, CloseLeaveRequest request, LeaveClosing closing, CancellationToken cancellationToken) =>
         sender.Send(
-            new CloseLeaveCommand(employeeId, id, request.Version, closing) { Reason = request.Reason }, cancellationToken);
+            new CloseLeaveCommand(employeeId, id, request.Version, closing) 
+            {
+                Reason = request.Reason, MessageToEmployee = request.MessageToEmployee,
+            },
+            cancellationToken);
 }
 
 /// <param name="RequestId">Formla birlikte üretilir, yeniden göndermede değişmez.</param>
@@ -88,8 +92,9 @@ public sealed record CreateLeaveRequest(Guid RequestId, LeaveDetails Leave);
 public sealed record ApproveLeaveRequest(byte[] Version, bool AllowOverdraft = false);
 
 /// <param name="Version">Talep okunurken gelen değer.</param>
-/// <param name="Reason">İsteğe bağlı gerekçe.</param>
-public sealed record CloseLeaveRequest(byte[] Version, string? Reason)
+/// <param name="Reason">İsteğe bağlı gerekçe; firmanın kendi notudur.</param>
+/// <param name="MessageToEmployee">İsteğe bağlı; çalışan kendi girişinde okur.</param>
+public sealed record CloseLeaveRequest(byte[] Version, string? Reason, string? MessageToEmployee = null)
 {
     /// <summary>Gerekçe sağlık bilgisi taşıyabilir; çerçeve eylemin girdilerini ayrıntılı günlüğe yazar.</summary>
     public override string ToString() => nameof(CloseLeaveRequest);

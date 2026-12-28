@@ -130,7 +130,7 @@ const sendWithSession = async (path: string, options: RequestOptions) => {
   if (session && error.code === "two_factor_setup_required") {
     await replaceSession(session.refreshToken, {
       ...session,
-      user: { ...session.user, twoFactorEnabled: false },
+      user: { ...session.user, twoFactorEnabled: false, twoFactorRequired: true },
     });
   }
   throw error;

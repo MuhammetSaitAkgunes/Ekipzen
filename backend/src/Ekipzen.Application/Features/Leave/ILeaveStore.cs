@@ -9,8 +9,14 @@ namespace Ekipzen.Application.Features.Leave;
 /// </remarks>
 public interface ILeaveStore
 {
+    /// <param name="byEmployee">Talebi çalışan kendi girişinden açıyor.</param>
     /// <exception cref="ConflictException">O günlerde başka izin var ya da aynı gönderim başka içerikle kaydedilmiş.</exception>
-    Task<LeaveRequestDto> CreateAsync(int employeeId, Guid requestId, LeaveDetails leave, CancellationToken cancellationToken);
+    Task<LeaveRequestDto> CreateAsync(
+        int employeeId, Guid requestId, LeaveDetails leave, bool byEmployee, CancellationToken cancellationToken);
+
+    /// <summary>Çalışan, kendi açtığı ve karar verilmemiş talepten vazgeçer. Onaylı izni yalnız firma iptal eder.</summary>
+    /// <exception cref="ConflictException">Talep bu arada değişmiş ya da çalışanın geri alabileceği bir talep değil.</exception>
+    Task<LeaveRequestDto> TakeBackAsync(int employeeId, int id, byte[] version, CancellationToken cancellationToken);
 
     /// <param name="version">Talebin okunduğu andaki sürümü.</param>
     /// <param name="allowOverdraft">Kişi bakiyenin eksiye düşeceğini gördü ve kabul etti (avans izin).</param>
@@ -20,12 +26,12 @@ public interface ILeaveStore
 
     /// <exception cref="ConflictException">Talep bu arada değişmiş.</exception>
     Task<LeaveRequestDto> RejectAsync(
-        int employeeId, int id, byte[] version, string? reason, CancellationToken cancellationToken);
+        int employeeId, int id, byte[] version, LeaveClosingNotes notes, CancellationToken cancellationToken);
 
     /// <summary>Onaylı izinde düşülen gün aynen geri döner.</summary>
     /// <exception cref="ConflictException">Talep bu arada değişmiş ya da iptal edilecek durumda değil.</exception>
     Task<LeaveRequestDto> CancelAsync(
-        int employeeId, int id, byte[] version, string? reason, CancellationToken cancellationToken);
+        int employeeId, int id, byte[] version, LeaveClosingNotes notes, CancellationToken cancellationToken);
 
     /// <summary>Açılış bakiyesini ya da düzeltmeyi deftere yazar.</summary>
     /// <exception cref="ConflictException">Dönemin açılışı var ya da tarih, defterdeki kayıtlarla çelişiyor.</exception>

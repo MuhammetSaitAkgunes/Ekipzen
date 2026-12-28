@@ -17,10 +17,13 @@ export type LeaveDetails = { type: string | null; startDate: string; endDate: st
 /**
  * @property days Onaylandıysa düşülen, bekliyorsa düşülecek gün; sayılamıyorsa `null`.
  * @property legalLimit Kanundaki süre, takvim günü. Aşılması engellenmez, uyarılır.
- * @property reason Reddin ya da iptalin gerekçesi.
+ * @property reason Reddin ya da iptalin gerekçesi; firma içindir, çalışan görmez.
+ * @property messageToEmployee Çalışanın kendi ekranında okuduğu açıklama.
+ * @property requestedByEmployee Çalışan kendi girişinden istedi.
  */
 export type LeaveRequest = {
-  id: number; version: string; leave: LeaveDetails; status: LeaveStatus; days: number | null; legalLimit: number | null; reason: string | null; unreadable: boolean;
+  id: number; version: string; leave: LeaveDetails; status: LeaveStatus; days: number | null; legalLimit: number | null; reason: string | null;
+  messageToEmployee: string | null; requestedByEmployee: boolean; unreadable: boolean;
 };
 
 export type MovementKind = "Opening" | "Adjustment" | "Usage" | "UsageReversal";
@@ -104,8 +107,12 @@ export const createLeave = (owner: LeaveOwner, requestId: string, leave: Record<
 export const approveLeave = (owner: LeaveOwner, request: LeaveRequest, allowOverdraft: boolean) =>
   apiFetch<LeaveRequest>(`${requestPath(owner, request)}/onay`, { method: "POST", body: { version: request.version, allowOverdraft } });
 
-export const closeLeave = (owner: LeaveOwner, request: LeaveRequest, action: "ret" | "iptal", reason: string) =>
-  apiFetch<LeaveRequest>(`${requestPath(owner, request)}/${action}`, { method: "POST", body: { version: request.version, reason: reason || null } });
+/** @param messageToEmployee Çalışanın okuyacağı açıklama; `reason` firma içinde kalır. */
+export const closeLeave = (owner: LeaveOwner, request: LeaveRequest, action: "ret" | "iptal", reason: string, messageToEmployee = "") =>
+  apiFetch<LeaveRequest>(`${requestPath(owner, request)}/${action}`, {
+    method: "POST",
+    body: { version: request.version, reason: reason || null, messageToEmployee: messageToEmployee || undefined },
+  });
 
 /** @param requestId Form başına bir kez üretilir. */
 export const adjustBalance = (

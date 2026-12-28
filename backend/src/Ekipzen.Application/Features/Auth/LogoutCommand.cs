@@ -3,7 +3,10 @@ using MediatR;
 
 namespace Ekipzen.Application.Features.Auth;
 
-public sealed record LogoutCommand(string RefreshToken) : IRequest;
+public sealed record LogoutCommand(string RefreshToken) : IRequest
+{
+    public override string ToString() => nameof(LogoutCommand);
+}
 
 public sealed class LogoutCommandValidator : AbstractValidator<LogoutCommand>
 {

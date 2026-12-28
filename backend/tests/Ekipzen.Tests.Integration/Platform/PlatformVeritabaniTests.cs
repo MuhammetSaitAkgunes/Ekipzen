@@ -58,6 +58,40 @@ public sealed class PlatformVeritabaniTests(PlatformVeritabaniFiksturu fikstur)
         await VeritabaniReddederAsync(ekle, "IX_TenantAccesses_UserId_TenantId");
     }
 
+    /// <summary>Aynı kişi aynı firmada hem yetkili hem çalışan olabilir; iki personelin girişi ya da bir personelin iki girişi olamaz.</summary>
+    [Fact]
+    public async Task CalisanErisimi_YetkiliyleBirlikteDurur_KisiVePersonelBasinaTektir()
+    {
+        var (kisi, firma) = await KisiVeFirmaAsync();
+        var baskasi = await KisiEkleAsync(YeniEposta());
+        await ErisimEkleAsync(TenantAccess.ForCompanyAdmin(kisi, firma, Simdi));
+        await ErisimEkleAsync(TenantAccess.ForEmployee(kisi, firma, 7, Simdi, baskasi));
+
+        var ikinciPersonel = () => ErisimEkleAsync(TenantAccess.ForEmployee(kisi, firma, 8, Simdi, baskasi));
+        var ikinciKisi = () => ErisimEkleAsync(TenantAccess.ForEmployee(baskasi, firma, 7, Simdi, kisi));
+
+        await VeritabaniReddederAsync(ikinciPersonel, "IX_TenantAccesses_UserId_TenantId_Employee");
+        await VeritabaniReddederAsync(ikinciKisi, "IX_TenantAccesses_TenantId_EmployeeId");
+    }
+
+    [Theory]
+    [InlineData("Employee", null, "CK_TenantAccesses_Employee")]
+    [InlineData("CompanyAdmin", 7, "CK_TenantAccesses_Employee")]
+    [InlineData("YeniRol", null, "CK_TenantAccesses_Consent")]
+    public async Task RoluyleUyusmayanErisim_DogrudanSqlIleDeYazilamaz(string rol, int? personel, string kural)
+    {
+        var (kisi, firma) = await KisiVeFirmaAsync();
+        await using var baglam = fikstur.YeniBaglam();
+
+        var ekle = () => baglam.Database.ExecuteSqlAsync(
+            $"""
+             INSERT INTO TenantAccesses (UserId, TenantId, Role, EmployeeId, GrantedByUserId, GrantedAtUtc)
+             VALUES ({kisi}, {firma}, {rol}, {personel}, {kisi}, {Simdi})
+             """);
+
+        (await ekle.Should().ThrowAsync<SqlException>()).Which.Message.Should().Contain(kural);
+    }
+
     [Fact]
     public async Task AyniSureHaberi_AyniKisiyeIkinciKezYazilamaz()
     {

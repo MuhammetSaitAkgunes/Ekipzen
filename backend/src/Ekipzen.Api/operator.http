@@ -62,6 +62,7 @@ Content-Type: application/json
 
 ### Erişimi kapatma
 # Kişinin sonraki isteği reddedilir. Kayıt ve firmanın onayı silinmez.
+# Kişi aynı firmanın çalışanıysa o girişi de kapanır. Çalışan girişini tek başına firmanın yetkilisi açar ve kapatır.
 POST {{adres}}/api/operator/firmalar/1/erisimler/kapat
 X-Operator-Key: {{$processEnv EKIPZEN_OPERATOR_KEY}}
 Content-Type: application/json

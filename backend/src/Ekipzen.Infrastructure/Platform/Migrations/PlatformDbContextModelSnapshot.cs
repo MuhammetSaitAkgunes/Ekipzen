@@ -156,11 +156,22 @@ namespace Ekipzen.Infrastructure.Platform.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<int?>("EmployeeId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("GrantedAtUtc")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("GrantedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
                     b.Property<DateTime?>("RevokedAtUtc")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("RevokedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
 
                     b.Property<string>("Role")
                         .IsRequired()
@@ -178,13 +189,23 @@ namespace Ekipzen.Infrastructure.Platform.Migrations
 
                     b.HasIndex("TenantId");
 
-                    b.HasIndex("UserId", "TenantId")
+                    b.HasIndex("TenantId", "EmployeeId")
                         .IsUnique()
-                        .HasFilter("[RevokedAtUtc] IS NULL");
+                        .HasFilter("[RevokedAtUtc] IS NULL AND [EmployeeId] IS NOT NULL");
+
+                    b.HasIndex(new[] { "UserId", "TenantId" }, "IX_TenantAccesses_UserId_TenantId")
+                        .IsUnique()
+                        .HasFilter("[RevokedAtUtc] IS NULL AND [EmployeeId] IS NULL");
+
+                    b.HasIndex(new[] { "UserId", "TenantId" }, "IX_TenantAccesses_UserId_TenantId_Employee")
+                        .IsUnique()
+                        .HasFilter("[RevokedAtUtc] IS NULL AND [EmployeeId] IS NOT NULL");
 
                     b.ToTable("TenantAccesses", t =>
                         {
-                            t.HasCheckConstraint("CK_TenantAccesses_Consent", "[Role] = N'CompanyAdmin' OR ([ConsentGivenBy] IS NOT NULL AND LEN([ConsentGivenBy]) > 0 AND [ConsentDate] IS NOT NULL)");
+                            t.HasCheckConstraint("CK_TenantAccesses_Consent", "[Role] IN (N'CompanyAdmin', N'Employee') OR ([ConsentGivenBy] IS NOT NULL AND LEN([ConsentGivenBy]) > 0 AND [ConsentDate] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_TenantAccesses_Employee", "([Role] = N'Employee' AND [EmployeeId] IS NOT NULL AND [GrantedByUserId] IS NOT NULL) OR ([Role] <> N'Employee' AND [EmployeeId] IS NULL)");
                         });
                 });
 
@@ -239,7 +260,8 @@ namespace Ekipzen.Infrastructure.Platform.Migrations
                     b.Property<string>("NormalizedEmail")
                         .IsRequired()
                         .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
+                        .HasColumnType("nvarchar(256)")
+                        .UseCollation("Latin1_General_100_BIN2");
 
                     b.Property<string>("NormalizedUserName")
                         .HasMaxLength(256)

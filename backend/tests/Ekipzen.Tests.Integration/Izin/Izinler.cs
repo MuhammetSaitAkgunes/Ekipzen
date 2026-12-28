@@ -94,8 +94,11 @@ internal sealed record Izinler(FirmaFiksturu Fikstur, Tenant Firma, string Token
     public async Task<LeaveRequestDto> OnaylaAsync(LeaveRequestDto talep, bool avans = false) =>
         await OkuAsync<LeaveRequestDto>(await OnaylaDeneAsync(talep, avans));
 
-    public Task<HttpResponseMessage> KapatDeneAsync(LeaveRequestDto talep, string islem, string? neden = null) => GonderAsync(
-        HttpMethod.Post, $"{PersonelAdresi}/izinler/{talep.Id}/{islem}", new { version = talep.Version, reason = neden });
+    public Task<HttpResponseMessage> KapatDeneAsync(
+        LeaveRequestDto talep, string islem, string? neden = null, string? calisana = null) => GonderAsync(
+        HttpMethod.Post,
+        $"{PersonelAdresi}/izinler/{talep.Id}/{islem}",
+        new { version = talep.Version, reason = neden, messageToEmployee = calisana });
 
     public async Task<LeaveRequestDto> IptalAsync(LeaveRequestDto talep) =>
         await OkuAsync<LeaveRequestDto>(await KapatDeneAsync(talep, "iptal"));

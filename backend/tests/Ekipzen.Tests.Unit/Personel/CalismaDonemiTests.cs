@@ -6,6 +6,29 @@ namespace Ekipzen.Tests.Unit.Personel;
 
 public sealed class CalismaDonemiTests
 {
+    /// <summary>Giriş 1 Mart 2026'da açıldı, bugün 10 Mart.</summary>
+    [Theory]
+    [InlineData(null, null, true)]
+    [InlineData("2026-03-11", null, true)]
+    [InlineData("2026-03-10", null, true)]
+    [InlineData("2026-03-09", null, false)]
+    [InlineData(null, "2026-02-28", true)]
+    [InlineData(null, "2026-03-01", false)]
+    [InlineData(null, "2026-03-05", false)]
+    public void Giris_SonGundenSonraVeYenidenIseAlinincaKapanir(string? ayrilis, string? iseDonusKaydi, bool acik)
+    {
+        var personel = Personel(ayrilis is null ? null : DateOnly.Parse(ayrilis));
+        if (iseDonusKaydi is not null)
+        {
+            var onceki = personel.TerminationDate;
+            personel.TerminationDate = new DateOnly(2025, 12, 31);
+            personel.KeepFinishedEmployment(Guid.NewGuid(), DateTime.Parse(iseDonusKaydi), "yetkili-1");
+            personel.TerminationDate = onceki;
+        }
+
+        personel.AllowsLogin(new DateTime(2026, 3, 1), new DateOnly(2026, 3, 10)).Should().Be(acik);
+    }
+
     /// <summary>Biten dönem 5 Ocak - 30 Haziran 2024. Hangi yeni tarihler onu düzeltir, hangileri yok eder?</summary>
     [Theory]
     [InlineData("2024-01-05", "2024-06-30", false)]

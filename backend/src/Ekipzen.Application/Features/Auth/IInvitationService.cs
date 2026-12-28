@@ -1,3 +1,5 @@
+using Ekipzen.Application.Common.Exceptions;
+
 namespace Ekipzen.Application.Features.Auth;
 
 /// <param name="EmailSent">Kişinin parolalı hesabı zaten varsa <c>false</c>: davete gerek yoktur.</param>
@@ -13,6 +15,7 @@ public interface IInvitationService
     /// Hesabı yoksa parolasız açar ve davet gönderir. Tekrar çağrılabilir: e-posta kaybolduysa
     /// ya da gönderim yarıda kaldıysa yeni davet üretir.
     /// </summary>
+    /// <exception cref="ConflictException">Aynı adrese o anda başka bir istek hesap açtı.</exception>
     Task<InvitationResult> InviteAsync(
         string name, string email, string companyName, CancellationToken cancellationToken);
 

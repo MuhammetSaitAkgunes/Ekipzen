@@ -12,13 +12,15 @@ public sealed class LeaveMapper(PersonalDataProtector protector, ILogger<LeaveMa
     private const string Type = "Leave.Type";
     private const string Note = "Leave.Note";
     private const string Reason = "Leave.Reason";
+    private const string MessageToEmployee = "Leave.MessageToEmployee";
     private const string MovementNote = "Leave.MovementNote";
 
     public string ProtectType(LeaveType type) => protector.Protect(type.Code, Type)!;
 
     public string? ProtectNote(string? note) => protector.Protect(note, Note);
 
-    public string? ProtectReason(string? reason) => protector.Protect(reason, Reason);
+    public LeaveClosingTexts Protect(LeaveClosingNotes notes) => new(
+        protector.Protect(notes.Reason, Reason), protector.Protect(notes.MessageToEmployee, MessageToEmployee));
 
     public string? ProtectMovementNote(string? note) => protector.Protect(note, MovementNote);
 
@@ -57,14 +59,21 @@ public sealed class LeaveMapper(PersonalDataProtector protector, ILogger<LeaveMa
                 : request.Days;
             return new LeaveRequestDto(
                 request.Id, request.Version, ReadDetails(request), request.Status, counted,
-                type.LimitOn(request.StartDate), protector.Unprotect(request.ReasonProtected, Reason));
+                type.LimitOn(request.StartDate), protector.Unprotect(request.ReasonProtected, Reason))
+            {
+                RequestedByEmployee = request.RequestedByEmployee,
+                MessageToEmployee = protector.Unprotect(request.MessageToEmployeeProtected, MessageToEmployee),
+            };
         }
         catch (CryptographicException ex)
         {
             logger.LogError(ex, "{LeaveRequestId} numaralı iznin kaydı bu firmanın anahtarlarıyla açılamadı.", request.Id);
             var dates = new LeaveDetails { StartDate = request.StartDate, EndDate = request.EndDate };
             return new LeaveRequestDto(
-                request.Id, request.Version, dates, request.Status, request.Days, LegalLimit: null, Reason: null, Unreadable: true);
+                request.Id, request.Version, dates, request.Status, request.Days, LegalLimit: null, Reason: null, Unreadable: true)
+            {
+                RequestedByEmployee = request.RequestedByEmployee,
+            };
         }
     }
 

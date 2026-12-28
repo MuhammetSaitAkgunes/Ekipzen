@@ -4,7 +4,10 @@ using MediatR;
 
 namespace Ekipzen.Application.Features.Auth;
 
-public sealed record EnableTwoFactorCommand(string Password, string Code) : IRequest<AuthResponse>;
+public sealed record EnableTwoFactorCommand(string Password, string Code) : IRequest<AuthResponse>
+{
+    public override string ToString() => nameof(EnableTwoFactorCommand);
+}
 
 public sealed class EnableTwoFactorCommandValidator : AbstractValidator<EnableTwoFactorCommand>
 {

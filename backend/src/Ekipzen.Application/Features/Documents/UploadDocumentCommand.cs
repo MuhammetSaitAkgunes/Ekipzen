@@ -25,13 +25,10 @@ public sealed record UploadedFile(string FileName, byte[] Content)
     public override string ToString() => nameof(UploadedFile);
 }
 
-public sealed class UploadDocumentCommandValidator : AbstractValidator<UploadDocumentCommand>
+internal static class UploadedFileRules
 {
-    public UploadDocumentCommandValidator(IValidator<DocumentDetails> details)
-    {
-        RuleFor(x => x.RequestId).NotEmpty();
-        RuleFor(x => x.Document).NotNull().SetValidator(details);
-        RuleFor(x => x.File).Cascade(CascadeMode.Stop)
+    public static IRuleBuilderOptions<T, UploadedFile> MustBeAcceptable<T>(this IRuleBuilderInitial<T, UploadedFile> file) =>
+        file.Cascade(CascadeMode.Stop)
             .Must(f => f.Content.Length > 0).WithMessage("Dosya boş.")
             .Must(f => f.Content.Length <= UploadedFile.MaxBytes).WithMessage("Dosya en fazla 10 MB olabilir.")
             .Must(f => f.FileName.Length <= UploadedFile.MaxFileNameLength).WithMessage("Dosyanın adı çok uzun, kısaltıp yeniden seçin.")
@@ -40,6 +37,15 @@ public sealed class UploadDocumentCommandValidator : AbstractValidator<UploadDoc
             .Must(f => DocumentFormat.Of(f.FileName) is not null).WithMessage("PDF, JPG, PNG ya da Word (.docx) dosyası yükleyin.")
             .Must(f => DocumentFormat.Of(f.FileName)!.Matches(f.Content))
             .WithMessage("Dosyanın içeriği uzantısıyla uyuşmuyor. Asıl programında açıp yeniden kaydedin.");
+}
+
+public sealed class UploadDocumentCommandValidator : AbstractValidator<UploadDocumentCommand>
+{
+    public UploadDocumentCommandValidator(IValidator<DocumentDetails> details)
+    {
+        RuleFor(x => x.RequestId).NotEmpty();
+        RuleFor(x => x.Document).NotNull().SetValidator(details);
+        RuleFor(x => x.File).MustBeAcceptable();
     }
 }
 

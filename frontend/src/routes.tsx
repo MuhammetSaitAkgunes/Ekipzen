@@ -5,11 +5,15 @@ import { LoginPage } from "./auth/LoginPage";
 import { ResetPasswordPage } from "./auth/ResetPasswordPage";
 import { TwoFactorSetupPage } from "./auth/TwoFactorSetupPage";
 import { RequireSession, RequireTwoFactor } from "./auth/guards";
+import { MyDocumentsPage } from "./ben/MyDocumentsPage";
+import { MyFrame } from "./ben/MyFrame";
+import { MyLeavesPage } from "./ben/MyLeavesPage";
 import { AllGapsPage } from "./eksikler/AllGapsPage";
 import { CompanyGapsPage } from "./eksikler/CompanyGapsPage";
 import { CompaniesPage } from "./firma/CompaniesPage";
 import { CompanyFrame } from "./firma/CompanyFrame";
 import { CompanyHome } from "./firma/CompanyHome";
+import { SubmissionsPage } from "./gelen/SubmissionsPage";
 import { PayRulesPage } from "./hesap/PayRulesPage";
 import { LeavesPage } from "./izin/LeavesPage";
 import { WorkPatternsPage } from "./izin/WorkPatternsPage";
@@ -54,11 +58,21 @@ export const routes: RouteObject[] = [
               { path: paths.allGaps, element: <AllGapsPage /> },
               { path: paths.expiringDocuments, element: <ExpiringDocumentsPage /> },
               {
+                path: "/app/f/:companyId/ben",
+                element: <MyFrame />,
+                children: [
+                  { index: true, element: <MyLeavesPage /> },
+                  { path: "belgeler", element: <MyDocumentsPage /> },
+                  { path: "*", element: notFound },
+                ],
+              },
+              {
                 path: "/app/f/:companyId",
                 element: <CompanyFrame />,
                 children: [
                   { index: true, element: <CompanyHome /> },
                   { path: "eksik-belgeler", element: <CompanyGapsPage /> },
+                  { path: "gelen-belgeler", element: <SubmissionsPage /> },
                   { path: "izinler", element: <LeavesPage /> },
                   { path: "calisma-duzeni", element: <WorkPatternsPage /> },
                   { path: "hesap-kurallari", element: <PayRulesPage /> },

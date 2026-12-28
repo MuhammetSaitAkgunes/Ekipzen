@@ -15,7 +15,7 @@ type Closing = "ret" | "iptal";
 
 const closingTexts = { ret: { ask: "Talep reddedilsin mi?", button: "Reddet" }, iptal: { ask: "İzin iptal edilsin mi? Düşülen gün bakiyeye döner.", button: "İptal et" } };
 
-const formatRange = (start: string, end: string) => (start === end ? formatDate(start) : `${formatDate(start)} - ${formatDate(end)}`);
+export const formatRange = (start: string, end: string) => (start === end ? formatDate(start) : `${formatDate(start)} - ${formatDate(end)}`);
 
 /** Bir izin ve onunla yapılabilecekler: bekleyen onaylanır ya da reddedilir, onaylı olan iptal edilir. */
 export function LeaveRow({ owner, request, types, children }: Props) {
@@ -27,6 +27,7 @@ export function LeaveRow({ owner, request, types, children }: Props) {
       <div className="ez-head">
         <h3>{children}{range}</h3>
         <Badge tone={tones[status]}>{statuses[status]}</Badge>
+        {request.requestedByEmployee && <Badge>Çalışan istedi</Badge>}
         {!closing && !unreadable && <Actions owner={owner} request={request} label={range} onClose={setClosing} />}
       </div>
       <Details request={request} types={types} />
@@ -36,15 +37,15 @@ export function LeaveRow({ owner, request, types, children }: Props) {
 }
 
 function Details({ request, types }: { request: LeaveRequest; types: LeaveType[] }) {
-  const { leave, status, days, reason, unreadable } = request;
+  const { leave, status, days, reason, messageToEmployee, unreadable } = request;
+  const texts = [["Not", leave.note], ["Gerekçe", reason], ["Çalışana yazılan", messageToEmployee]] as const;
   const name = unreadable ? "Türü okunamıyor" : (types.find(({ code }) => code === leave.type)?.name ?? "İzin");
   return (
     <>
       <p>{name}{days !== null && `, ${formatDays(days)}`}</p>
       {status === "Pending" && days === null && !unreadable && <p className="ez-form-warning">Gün sayılamıyor: bu tarihler için çalışma düzeni yok.</p>}
       <OverLimit request={request} />
-      {leave.note && <p className="ez-hint">Not: {leave.note}</p>}
-      {reason && <p className="ez-hint">Gerekçe: {reason}</p>}
+      {texts.map(([label, text]) => text && <p key={label} className="ez-hint">{label}: {text}</p>)}
     </>
   );
 }
@@ -101,8 +102,9 @@ type CloseProps = { owner: LeaveOwner; request: LeaveRequest; closing: Closing; 
 function CloseForm({ owner, request, closing, onLeave }: CloseProps) {
   const queryClient = useQueryClient();
   const [reason, setReason] = useState("");
+  const [message, setMessage] = useState("");
   const { busy, error, submit } = useSubmit(async () => {
-    await closeLeave(owner, request, closing, reason.trim());
+    await closeLeave(owner, request, closing, reason.trim(), message.trim());
     await reloadLeaves(queryClient, owner.companyId);
     onLeave();
   });
@@ -115,8 +117,9 @@ function CloseForm({ owner, request, closing, onLeave }: CloseProps) {
   return (
     <form ref={form} className="ez-form" onSubmit={submit}>
       <p>{isWithdrawal ? "Talep geri alınsın mı?" : closingTexts[closing].ask}</p>
-      <Field label="Gerekçe" maxLength={500} autoComplete="off" hint="İsteğe bağlı. İzin kaydında kalır." value={reason} error={fieldError(error, "Reason")} onChange={(event) => setReason(event.target.value)} />
-      <FormError error={error} shown={["Reason"]} />
+      <Field label="Çalışana açıklama" maxLength={500} autoComplete="off" hint="İsteğe bağlı. Kendi girişi varsa kişi bunu okur." value={message} error={fieldError(error, "MessageToEmployee")} onChange={(event) => setMessage(event.target.value)} />
+      <Field label="Gerekçe" maxLength={500} autoComplete="off" hint="İsteğe bağlı. İzin kaydında kalır, çalışan görmez." value={reason} error={fieldError(error, "Reason")} onChange={(event) => setReason(event.target.value)} />
+      <FormError error={error} shown={["Reason", "MessageToEmployee"]} />
       <div className="ez-actions">
         <Button type="submit" disabled={busy}>{isWithdrawal ? "Talebi geri al" : closingTexts[closing].button}</Button>
         <Button variant="secondary" onClick={leave}>{error?.status === 409 ? "Güncel durumu göster" : "Vazgeç"}</Button>

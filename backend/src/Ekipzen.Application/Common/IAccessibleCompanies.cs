@@ -9,10 +9,16 @@ namespace Ekipzen.Application.Common;
 public interface IAccessibleCompanies
 {
     /// <summary>
-    /// <paramref name="read"/> işlemini her firma için, o firmanın veritabanına bağlı
+    /// Kişinin yetkilisi ya da müşaviri olduğu firmalar ve çalışanı olduğu firmalar. Yalnız firmanın açılıp açılmadığına
+    /// bakar, içinden bir şey okumaz. İkisi birden olan firma iki kez gelir, roller ayrıdır.
+    /// </summary>
+    Task<IReadOnlyList<ListedCompany>> ListAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// <paramref name="read"/> işlemini kişinin yetkilisi ya da müşaviri olduğu her firma için, o firmanın veritabanına bağlı
     /// <typeparamref name="TService"/> ile sırayla çalıştırır. Açılamayan, okunamayan ya da süresinde yanıt
     /// vermeyen firma ötekileri düşürmez, <see cref="CompanyReading{TResult}.Available"/> <c>false</c> döner.
-    /// Sonuç firma adına göre sıralıdır.
+    /// Sonuç firma adına göre sıralıdır. Kişinin yalnız çalışanı olduğu firma okunmaz.
     /// </summary>
     /// <remarks>
     /// Bağlantı okumadan hemen sonra kapanır: <paramref name="read"/> sorgu değil, belleğe alınmış sonuç dönmeli.
@@ -33,6 +39,9 @@ public sealed record AccessibleCompany
 
     public required AccessRole Role { get; init; }
 }
+
+/// <param name="Available">Firma şu an açılamıyorsa <c>false</c>. Neden yalnız günlüktedir.</param>
+public sealed record ListedCompany(AccessibleCompany Company, bool Available);
 
 /// <param name="Company">Okunan firma.</param>
 /// <param name="Available">Firma şu an okunamıyorsa <c>false</c>. Neden yalnız günlüktedir.</param>

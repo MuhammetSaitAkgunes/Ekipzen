@@ -53,7 +53,9 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
     {
         user.Property(u => u.DisplayName).HasMaxLength(128);
         user.Property(u => u.Email).IsRequired();
-        user.Property(u => u.NormalizedEmail).IsRequired();
+
+        // Hesap bu sütunla bulunur; adres karakter karakter aynı olmalı.
+        user.Property(u => u.NormalizedEmail).IsRequired().UseCollation("Latin1_General_100_BIN2");
 
         // Identity bu indeksi benzersiz kurmaz; bir kişinin tek hesabı olması buna dayanır.
         user.HasIndex(u => u.NormalizedEmail).HasDatabaseName("EmailIndex").IsUnique();
@@ -74,13 +76,32 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
     {
         access.Property(a => a.Role).HasConversion<string>().HasMaxLength(32);
         access.Property(a => a.ConsentGivenBy).HasMaxLength(200);
+        access.Property(a => a.GrantedByUserId).HasMaxLength(450);
+        access.Property(a => a.RevokedByUserId).HasMaxLength(450);
 
-        // Koşul rolü değil istisnayı adlandırır: ileride eklenecek bir rol de onaysız yazılamaz.
-        access.ToTable(table => table.HasCheckConstraint(
-            "CK_TenantAccesses_Consent",
-            "[Role] = N'CompanyAdmin' OR ([ConsentGivenBy] IS NOT NULL AND LEN([ConsentGivenBy]) > 0 AND [ConsentDate] IS NOT NULL)"));
+        access.ToTable(table =>
+        {
+            // Koşul rolü değil istisnaları adlandırır: ileride eklenecek bir rol de onaysız yazılamaz.
+            table.HasCheckConstraint(
+                "CK_TenantAccesses_Consent",
+                "[Role] IN (N'CompanyAdmin', N'Employee') OR ([ConsentGivenBy] IS NOT NULL AND LEN([ConsentGivenBy]) > 0 AND [ConsentDate] IS NOT NULL)");
 
-        access.HasIndex(a => new { a.UserId, a.TenantId }).IsUnique().HasFilter("[RevokedAtUtc] IS NULL");
+            // Personel numarası olmayan çalışan kimin kaydını göreceğini bilemez; öteki rollerde numaranın anlamı yoktur.
+            table.HasCheckConstraint(
+                "CK_TenantAccesses_Employee",
+                "([Role] = N'Employee' AND [EmployeeId] IS NOT NULL AND [GrantedByUserId] IS NOT NULL)"
+                + " OR ([Role] <> N'Employee' AND [EmployeeId] IS NULL)");
+        });
+
+        // Aynı kişi aynı firmanın hem yetkilisi (ya da müşaviri) hem çalışanı olabilir; her birinden en çok bir tane.
+        access.HasIndex(a => new { a.UserId, a.TenantId }, "IX_TenantAccesses_UserId_TenantId")
+            .IsUnique().HasFilter("[RevokedAtUtc] IS NULL AND [EmployeeId] IS NULL");
+        access.HasIndex(a => new { a.UserId, a.TenantId }, "IX_TenantAccesses_UserId_TenantId_Employee")
+            .IsUnique().HasFilter("[RevokedAtUtc] IS NULL AND [EmployeeId] IS NOT NULL");
+        // Süzgeçli indeksler kapalı erişimleri içermez; firmanın yabancı anahtarı için ayrı indeks durur.
+        access.HasIndex(a => a.TenantId);
+        access.HasIndex(a => new { a.TenantId, a.EmployeeId })
+            .IsUnique().HasFilter("[RevokedAtUtc] IS NULL AND [EmployeeId] IS NOT NULL");
 
         access.HasOne<PlatformUser>().WithMany().HasForeignKey(a => a.UserId).OnDelete(DeleteBehavior.Restrict);
         access.HasOne<Tenant>().WithMany().HasForeignKey(a => a.TenantId).OnDelete(DeleteBehavior.Restrict);

@@ -9,6 +9,7 @@ using Ekipzen.Application.Features.Leave;
 using Ekipzen.Application.Features.Pay;
 using Ekipzen.Application.Features.Personnel;
 using Ekipzen.Application.Features.Personnel.Import;
+using Ekipzen.Application.Features.Self;
 using Ekipzen.Application.Features.Tenancy;
 using Ekipzen.Application.Features.Timesheets;
 using Ekipzen.Infrastructure.Documents;
@@ -21,6 +22,7 @@ using Ekipzen.Infrastructure.Pay;
 using Ekipzen.Infrastructure.Personnel;
 using Ekipzen.Infrastructure.Personnel.Import;
 using Ekipzen.Infrastructure.Platform;
+using Ekipzen.Infrastructure.Self;
 using Ekipzen.Infrastructure.Tenancy;
 using Ekipzen.Infrastructure.Timesheets;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -71,10 +73,12 @@ public static class DependencyInjection
         services.AddScoped<CurrentTenant>();
         services.AddScoped<ICurrentTenant>(provider => provider.GetRequiredService<CurrentTenant>());
         services.AddScoped<TenantSelector>();
+        services.AddScoped<TwoFactorPolicy>();
         services.AddScoped<TenantAccessGate>();
         services.AddScoped<IAccessibleCompanies, AccessibleCompanies>();
         services.AddScoped<CurrentAccess>();
         services.AddScoped<ICurrentAccess>(provider => provider.GetRequiredService<CurrentAccess>());
+        services.AddScoped<ICurrentEmployee>(provider => provider.GetRequiredService<CurrentAccess>());
         services.AddScoped<ITenantProvisioner, TenantProvisioner>();
         services.AddScoped<ITenantUpgrader, TenantUpgrader>();
 
@@ -89,6 +93,8 @@ public static class DependencyInjection
         services.AddScoped<NationalIdHasher>();
         services.AddScoped<EmployeeCardMapper>();
         services.AddScoped<IEmployeeStore, EmployeeStore>();
+        services.AddScoped<IEmployeeLoginManager, EmployeeLoginManager>();
+        services.AddScoped<IMyProfileReader, MyProfileReader>();
         services.AddScoped<IGarnishmentStore, GarnishmentStore>();
         services.AddScoped<IEmployeeImportStore, EmployeeImportStore>();
         services.AddSingleton<ISpreadsheetReader, ExcelFileReader>();
@@ -123,6 +129,7 @@ public static class DependencyInjection
         services.AddScoped<DocumentFiles>();
         services.AddScoped<EmployeeDocumentMapper>();
         services.AddScoped<IEmployeeDocumentStore, EmployeeDocumentStore>();
+        services.AddScoped<IDocumentSubmissionStore, DocumentSubmissionStore>();
         services.AddScoped<IDocumentGapReader, DocumentGapReader>();
     }
 

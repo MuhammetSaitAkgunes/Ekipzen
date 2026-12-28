@@ -36,6 +36,28 @@ public sealed class BelgeKataloguTests
         DocumentCatalog.Categories.Select(k => k.Code).Should().OnlyHaveUniqueItems();
     }
 
+    /// <summary>
+    /// Çalışanın gördüğü ve gönderdiği türler sabit listedir: yeni tür kapalı doğar, açmak bilinçli bir karardır. Ücret
+    /// yazanlar, icra, tutanak ve ayrılış evrakı kapalıdır; karışık türler gönderilir ama firmanın eklediği görünmez.
+    /// </summary>
+    [Fact]
+    public void CalisanaAcikTurler_YalnizBunlardir()
+    {
+        string[] gonderir =
+        [
+            "identity_card", "residence_record", "family_register", "photo", "diploma", "vocational_certificate",
+            "criminal_record", "military_status", "driving_license", "work_permit", "family_status",
+            "health_report", "sick_leave_report", "disability_report",
+        ];
+
+        Turler.Where(t => t.EmployeeCanSend).Select(t => t.Code).Should().BeEquivalentTo([.. gonderir, "other_health", "other"]);
+        Turler.Where(t => t.EmployeeCanView).Select(t => t.Code).Should().BeEquivalentTo(
+        [
+            .. gonderir, "sgk_entry", "privacy_notice", "explicit_consent", "job_description", "overtime_consent",
+            "safety_training", "protective_equipment", "safety_instruction", "leave_form", "equipment_handover",
+        ]);
+    }
+
     [Fact]
     public void Tur_KoduylaBulunur()
     {

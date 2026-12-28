@@ -13,6 +13,7 @@ public sealed class EmployeeDocumentMapper(
     private const string Description = "Document.Description";
     private const string FileName = "Document.FileName";
     private const string Reason = "Document.WithdrawalReason";
+    private const string Message = "Document.MessageToEmployee";
 
     /// <param name="details">Doğrulanmış bilgi.</param>
     /// <param name="document">Yazılacak satır.</param>
@@ -20,8 +21,12 @@ public sealed class EmployeeDocumentMapper(
     {
         document.TypeCode = details.Type!;
         document.ExpiresOn = details.ExpiresOn;
-        document.DescriptionProtected = protector.Protect(details.Description, Description);
+        document.DescriptionProtected = ProtectDescription(details.Description);
     }
+
+    public string? ProtectDescription(string? description) => protector.Protect(description, Description);
+
+    public string ProtectMessage(string message) => protector.Protect(message, Message)!;
 
     public DocumentDetails ReadDetails(EmployeeDocument document) => new()
     {
@@ -32,7 +37,9 @@ public sealed class EmployeeDocumentMapper(
 
     public string ProtectFileName(string fileName) => protector.Protect(fileName, FileName)!;
 
-    public string ReadFileName(EmployeeDocument document) => protector.Unprotect(document.FileNameProtected, FileName)!;
+    public string ReadFileName(EmployeeDocument document) => ReadFileName(document.FileNameProtected);
+
+    public string ReadFileName(string fileNameProtected) => protector.Unprotect(fileNameProtected, FileName)!;
 
     public string ProtectReason(string reason) => protector.Protect(reason, Reason)!;
 
@@ -53,6 +60,29 @@ public sealed class EmployeeDocumentMapper(
             logger.LogError(ex, "{DocumentId} numaralı belgenin kaydı bu firmanın anahtarlarıyla açılamadı.", document.Id);
             var details = new DocumentDetails { Type = document.TypeCode, ExpiresOn = document.ExpiresOn };
             return Compose(document, details, fileName: string.Empty, reason: null) with { Unreadable = true };
+        }
+    }
+
+    /// <remarks>Şifresi çözülemeyen kayıt burada da işaretli gelir.</remarks>
+    public DocumentSubmissionDto ToDto(DocumentSubmission submission)
+    {
+        var details = new DocumentDetails { Type = submission.TypeCode, ExpiresOn = submission.ExpiresOn };
+        var dto = new DocumentSubmissionDto(
+            submission.Id, details, FileName: string.Empty, submission.SizeBytes, AsUtc(submission.CreatedAtUtc),
+            submission.Status, MessageToEmployee: null, submission.DocumentId);
+        try
+        {
+            return dto with
+            {
+                Document = details with { Description = protector.Unprotect(submission.DescriptionProtected, Description) },
+                FileName = ReadFileName(submission.FileNameProtected),
+                MessageToEmployee = protector.Unprotect(submission.MessageToEmployeeProtected, Message),
+            };
+        }
+        catch (CryptographicException ex)
+        {
+            logger.LogError(ex, "{SubmissionId} numaralı gönderinin kaydı bu firmanın anahtarlarıyla açılamadı.", submission.Id);
+            return dto with { Unreadable = true };
         }
     }
 

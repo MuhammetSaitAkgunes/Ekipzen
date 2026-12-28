@@ -1,4 +1,5 @@
-export type User = { id: string; name: string; email: string; twoFactorEnabled: boolean };
+/** @property twoFactorRequired İki adımlı giriş bu hesap için şart. Yalnız çalışan olan isterse kurar. */
+export type User = { id: string; name: string; email: string; twoFactorEnabled: boolean; twoFactorRequired: boolean };
 export type Session = { accessToken: string; refreshToken: string; user: User };
 
 /** Yeni oturum, silmek için `null`, dokunmamak için `undefined` döner. */

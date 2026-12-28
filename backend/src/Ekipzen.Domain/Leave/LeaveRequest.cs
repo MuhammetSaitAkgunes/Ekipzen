@@ -52,8 +52,14 @@ public sealed class LeaveRequest : ITenantScoped
 
     public string? CancelledByUserId { get; private set; }
 
-    /// <summary>Reddin ya da iptalin gerekçesi.</summary>
+    /// <summary>Reddin ya da iptalin gerekçesi. Firmanın kendi notudur, çalışana gösterilmez.</summary>
     public string? ReasonProtected { get; private set; }
+
+    /// <summary>Talebi çalışan kendi girişinden açtı. Yalnız böyle bir talebin notu ona geri gösterilir.</summary>
+    public bool RequestedByEmployee { get; init; }
+
+    /// <summary>Karar verenin çalışana yazdığı açıklama; çalışan okur.</summary>
+    public string? MessageToEmployeeProtected { get; private set; }
 
     /// <summary>Her yazmada veritabanı değiştirir; iki kişinin kararı birbirini sessizce ezmez.</summary>
     public byte[] Version { get; private set; } = [];
@@ -64,14 +70,14 @@ public sealed class LeaveRequest : ITenantScoped
         Days = days;
     }
 
-    public void Reject(string? reasonProtected, DateTime nowUtc, string userId)
+    public void Reject(LeaveClosingTexts texts, DateTime nowUtc, string userId)
     {
         Decide(LeaveRequestStatus.Rejected, nowUtc, userId);
-        ReasonProtected = reasonProtected;
+        Write(texts);
     }
 
     /// <summary>Bekleyen talepten vazgeçilir ya da onaylı izin iptal edilir.</summary>
-    public void Cancel(string? reasonProtected, DateTime nowUtc, string userId)
+    public void Cancel(LeaveClosingTexts texts, DateTime nowUtc, string userId)
     {
         if (Status is not (LeaveRequestStatus.Pending or LeaveRequestStatus.Approved))
         {
@@ -81,8 +87,11 @@ public sealed class LeaveRequest : ITenantScoped
         Status = LeaveRequestStatus.Cancelled;
         CancelledAtUtc = nowUtc;
         CancelledByUserId = userId;
-        ReasonProtected = reasonProtected;
+        Write(texts);
     }
+
+    private void Write(LeaveClosingTexts texts) =>
+        (ReasonProtected, MessageToEmployeeProtected) = (texts.ReasonProtected, texts.MessageToEmployeeProtected);
 
     private void Decide(LeaveRequestStatus decision, DateTime nowUtc, string userId)
     {
@@ -104,3 +113,8 @@ public enum LeaveRequestStatus
     Rejected,
     Cancelled,
 }
+
+/// <summary>Reddin ya da iptalin şifreli metinleri.</summary>
+/// <param name="ReasonProtected">Firmanın kendi notu.</param>
+/// <param name="MessageToEmployeeProtected">Çalışanın okuyacağı açıklama.</param>
+public sealed record LeaveClosingTexts(string? ReasonProtected, string? MessageToEmployeeProtected);

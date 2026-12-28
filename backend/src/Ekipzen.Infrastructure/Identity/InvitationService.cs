@@ -1,9 +1,11 @@
 using Ekipzen.Application.Common.Email;
+using Ekipzen.Application.Common.Exceptions;
 using Ekipzen.Application.Features.Auth;
 using Ekipzen.Infrastructure.Platform;
 using FluentValidation;
 using FluentValidation.Results;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 
 namespace Ekipzen.Infrastructure.Identity;
@@ -54,7 +56,15 @@ public sealed class InvitationService(
 
         // Giriş e-postayla yapılır. Kullanıcı adı ikinci bir kopya olmasın diye kimliktir.
         user.UserName = user.Id;
-        (await users.CreateAsync(user)).ThrowIfFailed("Email");
+        try
+        {
+            (await users.CreateAsync(user)).ThrowIfFailed("Email");
+        }
+        catch (DbUpdateException ex) when (SqlErrors.IsDuplicateKey(ex))
+        {
+            throw new ConflictException("Bu adrese aynı anda başka bir istekle hesap açıldı. Yeniden deneyin.");
+        }
+
         return user;
     }
 

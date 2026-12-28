@@ -34,7 +34,7 @@ const entry = (id: number, details: Partial<EntryDetails>): TimesheetEntry => ({
   entry: { kind: "Absence", startDate: "2026-11-03", endDate: "2026-11-03", minutes: null, mealDays: null, reason: "absent", note: null, ...details },
 });
 const sick: LeaveRequest = {
-  id: 8, version: "s8", leave: { type: "sick", startDate: "2026-11-05", endDate: "2026-11-09", note: null }, status: "Approved", days: 5, legalLimit: null, reason: null, unreadable: false,
+  id: 8, version: "s8", leave: { type: "sick", startDate: "2026-11-05", endDate: "2026-11-09", note: null }, status: "Approved", days: 5, legalLimit: null, reason: null, messageToEmployee: null, requestedByEmployee: false, unreadable: false,
 };
 
 const month = (items: EmployeeTimesheet[], unclear = 0) => ({ body: { year: 2026, month: 11, holidays: [], unclear, people: { items, total: items.length, page: 1, pageSize: 25 } } });
