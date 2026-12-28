@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { useCompanyTimesheet, type CompanyTimesheet, type EmployeeTimesheet, type Month } from "../api/timesheets";
+import { useCompanyTimesheet, type CompanyTimesheet, type Month, type TimesheetRow } from "../api/timesheets";
 import { useOpenCompany } from "../firma/CompanyFrame";
 import { paths } from "../paths";
 import { Badge } from "../ui/Badge";
@@ -77,7 +77,7 @@ function Grid({ companyId, month, people: { items, total, page, pageSize }, onPa
   );
 }
 
-const Row = ({ companyId, month, person: { employeeId, firstName, lastName, totals, issues, days } }: { companyId: number; month: Month; person: EmployeeTimesheet }) => (
+const Row = ({ companyId, month, person: { employeeId, firstName, lastName, totals, issues, days } }: { companyId: number; month: Month; person: TimesheetRow }) => (
   <tr>
     <th scope="row">
       <Link to={paths.employeeTimesheet(companyId, employeeId, month)}>{firstName} {lastName}</Link>
@@ -91,7 +91,7 @@ const Row = ({ companyId, month, person: { employeeId, firstName, lastName, tota
   </tr>
 );
 
-function IssueBadge({ issues }: { issues: EmployeeTimesheet["issues"] }) {
+function IssueBadge({ issues }: { issues: TimesheetRow["issues"] }) {
   if (issues.length === 0) return null;
   return issues.some((issue) => issue.isUnclear) ? <Badge tone="danger">Belirsiz</Badge> : <Badge tone="warning">Uyarı</Badge>;
 }

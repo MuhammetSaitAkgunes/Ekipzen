@@ -8,7 +8,7 @@ public sealed record TimesheetIssue(TimesheetIssueKind Kind, DateOnly? Date = nu
     public bool IsUnclear => Kind is not (
         TimesheetIssueKind.PartTimePremiumDays or TimesheetIssueKind.MealDaysExceedWorkedDays
         or TimesheetIssueKind.DailyLimitExceeded or TimesheetIssueKind.ExtraHoursAboveWeeklyLimit
-        or TimesheetIssueKind.YearlyOvertimeExceeded);
+        or TimesheetIssueKind.OvertimeOnRestDay or TimesheetIssueKind.YearlyOvertimeExceeded);
 }
 
 public enum TimesheetIssueKind
@@ -42,6 +42,12 @@ public enum TimesheetIssueKind
 
     /// <summary>Haftalık düzenle birlikte 45 saati aşan süre, fazla süreli çalışma yazılmış.</summary>
     ExtraHoursAboveWeeklyLimit,
+
+    /// <summary>
+    /// Hafta tatili ya da resmî tatil gününe fazla çalışma yazılmış, tatil çalışması yazılmamış. Tatil çalışmasını aşan
+    /// kısım gerçekten fazla çalışma olabildiği için engellenmez.
+    /// </summary>
+    OvertimeOnRestDay,
 
     /// <summary>Yıl başından ay sonuna fazla çalışma 270 saati aşıyor.</summary>
     YearlyOvertimeExceeded,

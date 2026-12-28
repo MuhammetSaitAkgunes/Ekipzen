@@ -21,6 +21,8 @@ public sealed record MonthSources(
 public sealed record MonthLeave(DateOnly StartDate, DateOnly EndDate, LeaveType? Type, bool IsPending)
 {
     public bool Covers(DateOnly date) => StartDate <= date && date <= EndDate;
+
+    public override string ToString() => nameof(MonthLeave);
 }
 
 /// <param name="Reason">Eksik günde neden; kayıt açılamadıysa boş.</param>
@@ -29,4 +31,6 @@ public sealed record MonthEntry(
     MissingReason? Reason = null)
 {
     public bool Covers(DateOnly date) => StartDate <= date && date <= EndDate;
+
+    public override string ToString() => nameof(MonthEntry);
 }

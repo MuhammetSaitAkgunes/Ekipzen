@@ -42,7 +42,12 @@ public sealed record TimesheetTotals
     public required int HolidayWorkDays { get; init; }
 
     public required int HolidayWorkMinutes { get; init; }
+
+    public override string ToString() => nameof(TimesheetTotals);
 }
 
 /// <param name="Reason">Kayıt açılamadıysa boş.</param>
-public sealed record MissingDaysByReason(MissingReason? Reason, int Days);
+public sealed record MissingDaysByReason(MissingReason? Reason, int Days)
+{
+    public override string ToString() => nameof(MissingDaysByReason);
+}

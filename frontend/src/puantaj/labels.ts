@@ -31,11 +31,12 @@ const issues: Record<IssueKind, string> = {
   EntryUnreadable: "Eksik günün nedeni okunamıyor. Kaydı geri alıp yeniden yazın.",
   EntryOverlapsLeave: "Aynı günde hem izin ya da rapor hem puantaj kaydı var. İzin sayıldı; kaydı düzeltin ya da geri alın.",
   EntryOutsideEmployment: "Kaydın günü çalışma döneminin dışında kaldı ve sayılmadı. Düzeltin ya da geri alın.",
-  WorkDoesNotFitDay: "Hafta tatilinde çalışma yazılmış ama çalışma düzeni değişmiş, bu gün artık hafta tatili değil.",
+  WorkDoesNotFitDay: "Yazılan tatil çalışması günün türüne uymuyor; çalışma düzeni sonradan değişmiş olabilir. Kaydı düzeltin.",
   PartTimePremiumDays: "Kısmi süreli çalışanın prim günü burada hesaplanmaz; müşavir çalışılan saatten bulur.",
   MealDaysExceedWorkedDays: "Yemek günü, çalışılan günden çok.",
   DailyLimitExceeded: "Günlük çalışma 11 saati aşıyor.",
   ExtraHoursAboveWeeklyLimit: "Haftalık düzenle birlikte 45 saat aşılıyor; aşan kısım fazla çalışma yazılmalı.",
+  OvertimeOnRestDay: "Tatil gününe fazla çalışma yazılmış, tatil çalışması yazılmamış. Çalışmanın türünü denetleyin.",
   YearlyOvertimeExceeded: "Yıl başından beri fazla çalışma 270 saati aştı.",
 };
 

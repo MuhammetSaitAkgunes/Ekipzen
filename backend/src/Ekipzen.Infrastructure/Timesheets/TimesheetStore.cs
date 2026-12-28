@@ -108,21 +108,24 @@ public sealed class TimesheetStore(TenantDbContext db, TimesheetMapper mapper, I
 
     private async Task EnsureFitsDayAsync(TimesheetEntry entry, CancellationToken cancellationToken)
     {
-        if (entry.Kind == TimesheetEntryKind.HolidayWork && HolidayCalendar.Find(entry.StartDate) is null)
-        {
-            throw Invalid("Bu gün resmî tatil değil.");
-        }
-
-        if (entry.Kind != TimesheetEntryKind.RestDayWork)
+        if (entry.Kind is not (TimesheetEntryKind.RestDayWork or TimesheetEntryKind.HolidayWork))
         {
             return;
         }
 
+        var isRestDayWork = entry.Kind == TimesheetEntryKind.RestDayWork;
+        if (!isRestDayWork && HolidayCalendar.Find(entry.StartDate) is null)
+        {
+            throw Invalid("Bu gün resmî tatil değil.");
+        }
+
         var patterns = await db.Set<WorkPattern>().AsNoTracking().Include(p => p.Days)
             .Where(p => p.EmployeeId == null || p.EmployeeId == entry.EmployeeId).ToListAsync(cancellationToken);
-        if (new WorkSchedule(patterns, entry.EmployeeId).DayOn(entry.StartDate)?.Kind != DayKind.WeeklyRest)
+        if (new WorkSchedule(patterns, entry.EmployeeId).DayOn(entry.StartDate)?.Kind == DayKind.WeeklyRest != isRestDayWork)
         {
-            throw Invalid("Bu gün, personelin çalışma düzeninde hafta tatili değil.");
+            throw Invalid(isRestDayWork
+                ? "Bu gün, personelin çalışma düzeninde hafta tatili değil."
+                : "Bu gün hafta tatili. Çalışmayı hafta tatilinde çalışma olarak yazın.");
         }
     }
 

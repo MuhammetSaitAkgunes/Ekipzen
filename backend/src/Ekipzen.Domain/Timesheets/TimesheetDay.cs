@@ -13,6 +13,8 @@ public sealed record TimesheetDay(
 {
     /// <summary>Kişi o gün fiilen çalıştı mı? Yarım gün de bir gündür.</summary>
     public bool IsWorked => Kind is TimesheetDayKind.Work or TimesheetDayKind.HalfHoliday || WorkedMinutes > 0;
+
+    public override string ToString() => nameof(TimesheetDay);
 }
 
 public enum TimesheetDayKind

@@ -25,8 +25,10 @@ public sealed class TimesheetReader(TenantDbContext db, TimesheetMapper mapper, 
             month.Year, month.Month,
             [.. HolidayCalendar.OfYear(month.Year).Where(h => h.Date.Month == month.Month)],
             unclear.Count,
-            new PagedResult<EmployeeTimesheetDto>(
-                [.. listed.Skip((query.Page - 1) * query.PageSize).Take(query.PageSize)], listed.Count, query.Page, query.PageSize));
+            new PagedResult<TimesheetRowDto>(
+                [.. listed.Skip((query.Page - 1) * query.PageSize).Take(query.PageSize).Select(p =>
+                    new TimesheetRowDto(p.EmployeeId, p.FirstName, p.LastName, p.Days, p.Totals, p.Issues))],
+                listed.Count, query.Page, query.PageSize));
     }
 
     public async Task<EmployeeTimesheetDto> OfEmployeeAsync(

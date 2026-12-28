@@ -10,7 +10,7 @@ export type EntryKind = "Absence" | "Overtime" | "ExtraHours" | "RestDayWork" | 
 export type IssueKind =
   | "WorkPatternMissing" | "LeavePending" | "LeaveUnreadable" | "EntryUnreadable" | "EntryOverlapsLeave" | "EntryOutsideEmployment"
   | "WorkDoesNotFitDay" | "PartTimePremiumDays" | "MealDaysExceedWorkedDays" | "DailyLimitExceeded" | "ExtraHoursAboveWeeklyLimit"
-  | "YearlyOvertimeExceeded";
+  | "OvertimeOnRestDay" | "YearlyOvertimeExceeded";
 
 /** @property reason Eksik günün nedeni, adıyla. @property workedMinutes Düzenin dışında yazılan çalışma. */
 export type TimesheetDay = { date: string; kind: DayKind; holiday: string | null; leave: string | null; reason: string | null; workedMinutes: number };
@@ -55,6 +55,9 @@ export type EntryDetails = {
 /** @property version Geri alırken ve düzeltirken geri gönderilir. */
 export type TimesheetEntry = { id: number; version: string; entry: EntryDetails; unreadable: boolean };
 
+/** Firmanın ayında bir satır; kayıtlar ve izinler yalnız kişinin kendi ayında gelir. */
+export type TimesheetRow = Pick<EmployeeTimesheet, "employeeId" | "firstName" | "lastName" | "days" | "totals" | "issues">;
+
 /** @property leaves Aya değen bekleyen ve onaylı izinler; istirahat raporu da buradadır. */
 export type EmployeeTimesheet = {
   employeeId: number;
@@ -72,7 +75,7 @@ export type CompanyTimesheet = {
   year: number;
   month: number;
   unclear: number;
-  people: { items: EmployeeTimesheet[]; total: number; page: number; pageSize: number };
+  people: { items: TimesheetRow[]; total: number; page: number; pageSize: number };
 };
 
 /** `2026-11` */

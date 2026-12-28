@@ -2,9 +2,13 @@ using Ekipzen.Domain.Leave;
 
 namespace Ekipzen.Domain.Timesheets;
 
+/// <summary>Bazı nedenler sağlık ya da ceza bilgisidir; bu yüzden nedeni taşıyan kayıtlar metne çevrilince değer yazmaz.</summary>
 /// <param name="Code">Yayınlanan kod değişmez; kayıtlarda bu durur.</param>
 /// <param name="Name">SGK bildirimindeki adı.</param>
-public sealed record MissingReason(string Code, string Name);
+public sealed record MissingReason(string Code, string Name)
+{
+    public override string ToString() => nameof(MissingReason);
+}
 
 /// <summary>Ücret ödenmeyen günlerin nedenleri. Bir neden eklemek yalnız buraya bir satırdır.</summary>
 /// <remarks>

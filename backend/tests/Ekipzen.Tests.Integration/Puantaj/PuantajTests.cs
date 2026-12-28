@@ -34,7 +34,7 @@ public sealed class PuantajTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFik
         ay.Unclear.Should().Be(0);
         ay.People.Items.Select(k => (k.FirstName, k.Totals.WorkedDays, k.Totals.WeeklyRestDays, k.Totals.PremiumDays)).Should().Equal(
             [("Ayşe", 21, 9, 30), ("Burak", 25, 5, 30), ("Can", 11, 4, 15)], "aralıkta giren kasımda görünmez");
-        ay.People.Items.Should().OnlyContain(k => k.Issues.Count == 0 && k.Entries.Count == 0 && k.Days.Count == 30);
+        ay.People.Items.Should().OnlyContain(k => k.Issues.Count == 0 && k.Days.Count == 30);
     }
 
     /// <summary>Kabul ölçütü: onaylı izin ve resmî tatil kendiliğinden görünür, izin iptal edilince ay düzelir.</summary>
@@ -88,7 +88,8 @@ public sealed class PuantajTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFik
         ay.Totals.MissingByReason.Select(n => (n.Reason!.Name, n.Days)).Should().Equal(("Devamsızlık", 1), ("İstirahat", 5));
         ay.Entries[0].Entry.Note.Should().Be("Haber vermedi");
         ay.Issues.Should().BeEmpty();
-        (await bakan.FirmaAsync(2026, 11)).People.Items.Should().ContainSingle().Which.Should().BeEquivalentTo(ay);
+        (await bakan.FirmaAsync(2026, 11)).People.Items.Should().ContainSingle().Which.Should().BeEquivalentTo(
+            new { ay.EmployeeId, ay.FirstName, ay.LastName, ay.Days, ay.Totals, ay.Issues });
         (await bakan.NedenlerAsync()).Select(n => n.Name).Should().Contain("Devamsızlık").And.NotContain("İstirahat");
     }
 
@@ -111,7 +112,7 @@ public sealed class PuantajTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFik
             (await baska.YazDeneAsync(Eksik("2026-11-04"), yerine: kayit)).StatusCode.Should().Be(HttpStatusCode.NotFound);
         }
 
-        (await b.FirmaAsync(2026, 11)).People.Items.Should().ContainSingle().Which.Entries.Should().BeEmpty();
+        (await b.FirmaAsync(2026, 11)).People.Items.Should().ContainSingle().Which.Totals.MissingDays.Should().Be(0);
         var olmayan = new Puantajlar(b.Izin with { Personel = komsu.Izin.Personel });
         (await olmayan.AyDeneAsync(2026, 11)).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await olmayan.YazDeneAsync(Eksik("2026-11-04"))).StatusCode.Should().Be(HttpStatusCode.NotFound);
@@ -206,6 +207,36 @@ public sealed class PuantajTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFik
         var ay = await ayse.AyAsync(2026, 11);
         (ay.Totals.MealDays, ay.Totals.WorkedDays).Should().Be((24, 20));
         ay.Issues.Select(i => i.Kind).Should().Contain(TimesheetIssueKind.MealDaysExceedWorkedDays);
+    }
+
+    /// <summary>30 Ağustos 2026 pazar: aynı saat hem hafta tatili hem resmî tatil çalışması olarak yazılamaz.</summary>
+    [Fact]
+    public async Task PazaraDusenBayramdaCalisma_TekKezYazilir()
+    {
+        var ayse = await HazirAsync();
+
+        (await TarihHatasiAsync(ayse, Calisma("2026-08-30", 300, TimesheetEntryKind.HolidayWork)))
+            .Should().Be("Bu gün hafta tatili. Çalışmayı hafta tatilinde çalışma olarak yazın.");
+        await ayse.YazAsync(Calisma("2026-08-30", 300, TimesheetEntryKind.RestDayWork));
+        await ayse.YazAsync(Calisma("2026-10-29", 300, TimesheetEntryKind.HolidayWork));
+
+        (await ayse.AyAsync(2026, 8)).Totals.Should().BeEquivalentTo(new { RestDayWorkDays = 1, HolidayWorkDays = 0 });
+        (await ayse.AyAsync(2026, 10)).Totals.HolidayWorkDays.Should().Be(1);
+    }
+
+    /// <summary>Firma ayı yalnız ekranın gösterdiğini taşır; notlar ve gerekçeler kişinin kendi ayında kalır.</summary>
+    [Fact]
+    public async Task FirmaninAyi_NotVeGerekceTasimaz()
+    {
+        var ayse = await HazirAsync();
+        await ayse.YazAsync(Eksik("2026-11-03") with { Note = "Haber vermedi" });
+        await ayse.Izin.GirAsync(IzinKarti("2026-11-10", "2026-11-11", "unpaid") with { Note = "Annesi hasta" });
+
+        var firma = await (await ayse.FirmaDeneAsync("year=2026&month=11")).Content.ReadAsStringAsync();
+        var kisi = await (await ayse.AyDeneAsync(2026, 11)).Content.ReadAsStringAsync();
+
+        firma.Should().Contain("LeavePending").And.NotContainAny("Haber vermedi", "Annesi hasta");
+        kisi.Should().ContainAll("Haber vermedi", "Annesi hasta");
     }
 
     /// <summary>Sonradan gelen rapor, devamsızlık yazılan günün önüne geçer; kayıt geri alınana kadar ay belirsizdir.</summary>

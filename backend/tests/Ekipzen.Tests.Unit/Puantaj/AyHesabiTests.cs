@@ -1,3 +1,4 @@
+using Ekipzen.Application.Features.Timesheets;
 using Ekipzen.Domain.Leave;
 using Ekipzen.Domain.Timesheets;
 using FluentAssertions;
@@ -231,6 +232,69 @@ public sealed class AyHesabiTests
         ay.Issues.Should().Contain(new TimesheetIssue(TimesheetIssueKind.WorkDoesNotFitDay, Tarih("2026-11-07"), 3));
     }
 
+    /// <summary>30 Ağustos 2026 pazar: hafta tatili sayılır, çalışması da öyle yazılmalı.</summary>
+    [Fact]
+    public void HaftaTatilineRastlayanBayramda_ResmiTatilCalismasiGuneUymaz()
+    {
+        var ay = Hesapla(new(2026, 8), kayitlar: [Calisma(TimesheetEntryKind.HolidayWork, "2026-08-30", 300, id: 6)]);
+
+        ay.Issues.Should().Equal(new TimesheetIssue(TimesheetIssueKind.WorkDoesNotFitDay, Tarih("2026-08-30"), 6));
+    }
+
+    /// <summary>Tatil gününe yazılan fazla çalışma tatil çalışması olabilir; aşan kısım gerçekten fazla çalışma da olabilir.</summary>
+    [Theory]
+    [InlineData(TimesheetEntryKind.Overtime, "2026-10-11", TimesheetEntryKind.RestDayWork)]
+    [InlineData(TimesheetEntryKind.ExtraHours, "2026-10-11", TimesheetEntryKind.RestDayWork)]
+    [InlineData(TimesheetEntryKind.Overtime, "2026-10-29", TimesheetEntryKind.HolidayWork)]
+    [InlineData(TimesheetEntryKind.Overtime, "2026-10-28", TimesheetEntryKind.HolidayWork)]
+    public void TatilGununeFazlaCalisma_YalnizUyarir_TatilCalismasiDaYaziliysaUyarmaz(
+        TimesheetEntryKind tur, string gun, TimesheetEntryKind tatilCalismasi)
+    {
+        WorkPattern[] duzen = [Duzen(DayKind.Off, dakika: 480)];
+        var tek = Hesapla(Ekim, duzen, kayitlar: [Calisma(tur, gun, 120, id: 7)]);
+        tek.Issues.Should().Equal(new TimesheetIssue(TimesheetIssueKind.OvertimeOnRestDay, Tarih(gun), 7));
+        tek.Issues.Should().OnlyContain(i => !i.IsUnclear);
+        (tek.Totals.OvertimeMinutes + tek.Totals.ExtraHoursMinutes).Should().Be(120);
+
+        Hesapla(Ekim, duzen, kayitlar: [Calisma(tur, gun, 120, id: 7), Calisma(tatilCalismasi, gun, 240, id: 8)])
+            .Issues.Should().BeEmpty();
+        Hesapla(Ekim, duzen, kayitlar: [Calisma(TimesheetEntryKind.Overtime, "2026-10-10", 120)])
+            .Issues.Should().BeEmpty("boş cumartesi hafta tatili değildir");
+    }
+
+    /// <summary>40 saatlik haftada 45 saate kadar beş saat fazla süreli çalışma olur; gerisi fazla çalışmadır.</summary>
+    [Fact]
+    public void FazlaSureliCalisma_HaftaninButunKayitlariylaOlculur()
+    {
+        WorkPattern[] kirkSaat = [Duzen(DayKind.Off, dakika: 480)];
+        MonthEntry[] Hafta(int ilkGun, int gunSayisi) =>
+            [.. Enumerable.Range(0, gunSayisi).Select(i => Calisma(TimesheetEntryKind.ExtraHours, $"2026-11-{ilkGun + i:00}", 60, id: ilkGun + i))];
+
+        Hesapla(Kasim, kirkSaat, kayitlar: Hafta(9, 5)).Issues.Should().BeEmpty("tam 45 saat");
+        Hesapla(Kasim, kirkSaat, kayitlar: [.. Hafta(9, 5), .. Hafta(16, 5)]).Issues.Should().BeEmpty("haftalar ayrı ölçülür");
+        Hesapla(Kasim, kirkSaat, kayitlar: [.. Hafta(9, 5), Calisma(TimesheetEntryKind.ExtraHours, "2026-11-14", 30, id: 14)])
+            .Issues.Should().Equal(new TimesheetIssue(TimesheetIssueKind.ExtraHoursAboveWeeklyLimit, Tarih("2026-11-14"), 14));
+    }
+
+    /// <summary>Neden ve izin türü sağlık ya da ceza bilgisi taşıyabilir; kayıt metne çevrilince görünmez.</summary>
+    [Fact]
+    public void NedenTasiyanKayitlar_MetneCevrilinceDegerYazmaz()
+    {
+        var neden = MissingReasonCatalog.Find("detention")!;
+        var ay = Hesapla(Kasim, izinler: [Izin("sick", "2026-11-04", "2026-11-04")],
+            kayitlar: [Eksik("2026-11-03", "2026-11-03") with { Reason = neden }]);
+        TimesheetDayDto gun = new(Tarih("2026-11-03"), TimesheetDayKind.Missing, null, "sick", neden.Name, 0);
+        object[] kayitlar =
+        [
+            neden, ay.Days[2], ay.Days[3], ay.Totals, ay.Totals.MissingByReason[0], Izin("sick", "2026-11-04", "2026-11-04"),
+            Eksik("2026-11-03", "2026-11-03") with { Reason = neden }, gun,
+            new TimesheetRowDto(1, "Ayşe", "Yılmaz", [gun], ay.Totals, []),
+            new EmployeeTimesheetDto(1, "Ayşe", "Yılmaz", [gun], ay.Totals, [], [], []),
+        ];
+
+        kayitlar.Select(k => k.ToString()).Should().OnlyContain(m => !m!.Contains(neden.Name) && !m.Contains(neden.Code) && !m.Contains("sick") && !m.Contains('{'));
+    }
+
     [Fact]
     public void KismiSureli_PrimGunuHesaplanmaz_UyariCikar()
     {
@@ -261,7 +325,7 @@ public sealed class AyHesabiTests
     [Fact]
     public void SinirUyarilari_KendiGununeVeHaftasinaBakar()
     {
-        Hesapla(Ekim, kayitlar: [Calisma(TimesheetEntryKind.Overtime, "2026-10-28", 390)]).Issues.Should().BeEmpty("4,5 + 6,5 saat");
+        Hesapla(Ekim, kayitlar: [Calisma(TimesheetEntryKind.HolidayWork, "2026-10-28", 390)]).Issues.Should().BeEmpty("4,5 + 6,5 saat");
         EmployeeMonth.Calculate(Kasim, new([SurenDonem], Takvim(Duzen(DayKind.Off)), [], [], EarlierOvertimeMinutes: 300 * 60))
             .Issues.Should().BeEmpty("bu ay fazla çalışma yok");
 

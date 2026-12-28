@@ -14,10 +14,21 @@ public sealed record TimesheetEntryDto(int Id, byte[] Version, TimesheetEntryDet
 /// <param name="Reason">Eksik günün nedeni, adıyla.</param>
 /// <param name="WorkedMinutes">Düzenin dışında yazılan çalışma.</param>
 public sealed record TimesheetDayDto(
-    DateOnly Date, TimesheetDayKind Kind, string? Holiday, string? Leave, string? Reason, int WorkedMinutes);
+    DateOnly Date, TimesheetDayKind Kind, string? Holiday, string? Leave, string? Reason, int WorkedMinutes)
+{
+    public override string ToString() => nameof(TimesheetDayDto);
+}
 
 /// <param name="IsUnclear">Düzelmeden ay kesinleşmiş sayılamaz. Değilse yalnız uyarıdır.</param>
 public sealed record TimesheetIssueDto(TimesheetIssueKind Kind, bool IsUnclear, DateOnly? Date, int? EntryId);
+
+/// <summary>Firmanın ayında bir satır; kayıtların notu ve izinlerin gerekçesi yalnız <see cref="EmployeeTimesheetDto"/> içindedir.</summary>
+public sealed record TimesheetRowDto(
+    int EmployeeId, string FirstName, string LastName, IReadOnlyList<TimesheetDayDto> Days, TimesheetTotals Totals,
+    IReadOnlyList<TimesheetIssueDto> Issues)
+{
+    public override string ToString() => $"{nameof(TimesheetRowDto)} {EmployeeId}";
+}
 
 /// <summary>Bir personelin bir ayı.</summary>
 /// <param name="Days">Ayın her günü.</param>
@@ -27,9 +38,12 @@ public sealed record TimesheetIssueDto(TimesheetIssueKind Kind, bool IsUnclear, 
 /// <param name="Leaves">Aya değen bekleyen ve onaylı izinler; istirahat raporu da buradadır.</param>
 public sealed record EmployeeTimesheetDto(
     int EmployeeId, string FirstName, string LastName, IReadOnlyList<TimesheetDayDto> Days, TimesheetTotals Totals,
-    IReadOnlyList<TimesheetIssueDto> Issues, IReadOnlyList<TimesheetEntryDto> Entries, IReadOnlyList<LeaveRequestDto> Leaves);
+    IReadOnlyList<TimesheetIssueDto> Issues, IReadOnlyList<TimesheetEntryDto> Entries, IReadOnlyList<LeaveRequestDto> Leaves)
+{
+    public override string ToString() => $"{nameof(EmployeeTimesheetDto)} {EmployeeId}";
+}
 
 /// <param name="Unclear">Bütün firmada ayı belirsiz kalan kişi sayısı, süzgeçten bağımsız.</param>
 /// <param name="People">O ay en az bir gün çalışan personel, ada göre.</param>
 public sealed record CompanyTimesheetDto(
-    int Year, int Month, IReadOnlyList<PublicHoliday> Holidays, int Unclear, PagedResult<EmployeeTimesheetDto> People);
+    int Year, int Month, IReadOnlyList<PublicHoliday> Holidays, int Unclear, PagedResult<TimesheetRowDto> People);
