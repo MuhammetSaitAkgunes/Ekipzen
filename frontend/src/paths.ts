@@ -14,6 +14,8 @@ export const paths = {
   allGaps: "/app/eksik-belgeler",
   company: (id: number) => `/app/f/${id}`,
   companyGaps: (companyId: number) => `/app/f/${companyId}/eksik-belgeler`,
+  leaves: (companyId: number) => `/app/f/${companyId}/izinler`,
+  workPatterns: (companyId: number) => `/app/f/${companyId}/calisma-duzeni`,
   employees: (companyId: number) => `/app/f/${companyId}/personel`,
   newEmployee: (companyId: number) => `/app/f/${companyId}/personel/yeni`,
   importEmployees: (companyId: number) => `/app/f/${companyId}/personel/aktar`,

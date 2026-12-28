@@ -26,4 +26,13 @@ public static class ErrorCodes
 
     /// <summary>Düzeltme biten çalışma dönemini değiştirir ya da siler; kişi bunun düzeltme olduğunu ayrıca onaylamalı.</summary>
     public const string ErasesFinishedEmployment = "erases_finished_employment";
+
+    /// <summary>Aynı günlerde başka bir izin var.</summary>
+    public const string LeaveOverlaps = "leave_overlaps";
+
+    /// <summary>Yıllık izin bakiyesi yetmiyor; kişi avans izin verdiğini ayrıca onaylamalı.</summary>
+    public const string LeaveBalanceShort = "leave_balance_short";
+
+    /// <summary>Tarih düzeltmesi, girilmiş bir izni ya da izin hareketini çalışma döneminin dışında bırakır.</summary>
+    public const string LeavesOutsideEmployment = "leaves_outside_employment";
 }

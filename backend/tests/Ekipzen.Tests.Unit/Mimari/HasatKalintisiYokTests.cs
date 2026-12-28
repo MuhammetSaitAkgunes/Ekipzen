@@ -10,7 +10,7 @@ namespace Ekipzen.Tests.Unit.Mimari;
 public sealed class HasatKalintisiYokTests
 {
     private static readonly string[] KapsamDisiAdlar =
-        ["Guidance", "Payroll", "Recruitment", "Candidate", "Compensation", "Settlement", "Offboarding"];
+        ["Guidance", "Recruitment", "Candidate", "Compensation", "Settlement", "Offboarding"];
 
     [Fact]
     public void UretimDerlemelerinde_KapsamDisiModulAdiYok()

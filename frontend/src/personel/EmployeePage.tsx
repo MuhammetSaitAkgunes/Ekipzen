@@ -2,6 +2,8 @@ import { useLocation } from "react-router";
 import type { Employee } from "../api/employees";
 import { DocumentsSection } from "../belgeler/DocumentsSection";
 import { GarnishmentsSection } from "../icra/GarnishmentsSection";
+import { LeavesSection } from "../izin/LeavesSection";
+import { WorkPatternSection } from "../izin/WorkPatternSection";
 import { paths } from "../paths";
 import { ButtonLink } from "../ui/Button";
 import { Section } from "../ui/Section";
@@ -14,7 +16,7 @@ export const EmployeePage = () => (
   <OpenEmployee>{(employee, companyId) => <Card employee={employee} companyId={companyId} />}</OpenEmployee>
 );
 
-/** Personelin sayfası. Personele bağlı her iş (belgeler, icra) kendi `Section` bileşenini en alta ekler. */
+/** Personelin sayfası. Personele bağlı her iş (belgeler, icra, izin) kendi `Section` bileşenini en alta ekler. */
 function Card({ employee: { id, employee, pastEmployments }, companyId }: { employee: Employee; companyId: number }) {
   const saved = (useLocation().state as { saved?: boolean } | null)?.saved;
 
@@ -45,6 +47,8 @@ function Card({ employee: { id, employee, pastEmployments }, companyId }: { empl
       {pastEmployments.length > 0 && <PastEmployments employments={pastEmployments} />}
       <DocumentsSection companyId={companyId} employeeId={id} />
       <GarnishmentsSection companyId={companyId} employeeId={id} />
+      <LeavesSection companyId={companyId} employeeId={id} />
+      <WorkPatternSection owner={{ companyId, employeeId: id }} title="Kişinin çalışma düzeni" empty="Firmanın çalışma düzeniyle çalışıyor. Günleri farklıysa kendi düzenini ekleyin." />
     </>
   );
 }

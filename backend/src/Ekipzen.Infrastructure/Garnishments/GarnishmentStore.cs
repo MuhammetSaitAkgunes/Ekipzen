@@ -3,12 +3,11 @@ using Ekipzen.Application.Common.Exceptions;
 using Ekipzen.Application.Features.Garnishments;
 using Ekipzen.Domain.Documents;
 using Ekipzen.Domain.Garnishments;
-using Ekipzen.Domain.Personnel;
+using Ekipzen.Infrastructure.Personnel;
 using Ekipzen.Infrastructure.Tenancy;
 using FluentValidation;
 using FluentValidation.Results;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Ekipzen.Infrastructure.Garnishments;
 
@@ -22,14 +21,14 @@ public sealed class GarnishmentStore(TenantDbContext db, ICurrentUser user, Time
 
     public async Task<IReadOnlyList<GarnishmentDto>> ListAsync(int employeeId, CancellationToken cancellationToken)
     {
-        await EnsureEmployeeAsync(employeeId, cancellationToken);
+        await db.EnsureEmployeeAsync(employeeId, cancellationToken);
         return await ReadListAsync(employeeId, cancellationToken);
     }
 
     public async Task<GarnishmentDto> CreateAsync(
         int employeeId, Guid requestId, GarnishmentCard card, CancellationToken cancellationToken)
     {
-        await using var transaction = await LockAsync(employeeId, cancellationToken);
+        await using var transaction = await db.LockEmployeeAsync(employeeId, cancellationToken);
         if (await FindSubmittedAsync(employeeId, requestId, card, cancellationToken) is { } submitted)
         {
             return submitted;
@@ -54,7 +53,7 @@ public sealed class GarnishmentStore(TenantDbContext db, ICurrentUser user, Time
     public async Task<GarnishmentDto> UpdateAsync(
         int employeeId, int id, byte[] version, GarnishmentCard card, CancellationToken cancellationToken)
     {
-        await using var transaction = await LockAsync(employeeId, cancellationToken);
+        await using var transaction = await db.LockEmployeeAsync(employeeId, cancellationToken);
         var garnishment = await Of(employeeId).FirstOrDefaultAsync(g => g.Id == id, cancellationToken)
             ?? throw new NotFoundException("İcra kaydı bulunamadı.");
 
@@ -83,7 +82,7 @@ public sealed class GarnishmentStore(TenantDbContext db, ICurrentUser user, Time
     public async Task<IReadOnlyList<GarnishmentDto>> ReorderAsync(
         int employeeId, IReadOnlyList<int> seen, IReadOnlyList<int> wanted, CancellationToken cancellationToken)
     {
-        await using var transaction = await LockAsync(employeeId, cancellationToken);
+        await using var transaction = await db.LockEmployeeAsync(employeeId, cancellationToken);
         var queue = await Of(employeeId)
             .Where(g => g.SortOrder != null)
             .OrderBy(g => g.SortOrder)
@@ -158,23 +157,6 @@ public sealed class GarnishmentStore(TenantDbContext db, ICurrentUser user, Time
     {
         garnishment.UpdatedAtUtc = Now;
         garnishment.UpdatedByUserId = user.RequiredUserId;
-    }
-
-    private async Task<IDbContextTransaction> LockAsync(int employeeId, CancellationToken cancellationToken)
-    {
-        var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        await db.Database.ExecuteSqlAsync(
-            $"SELECT 1 FROM Employees WITH (UPDLOCK) WHERE Id = {employeeId}", cancellationToken);
-        await EnsureEmployeeAsync(employeeId, cancellationToken);
-        return transaction;
-    }
-
-    private async Task EnsureEmployeeAsync(int employeeId, CancellationToken cancellationToken)
-    {
-        if (!await db.Set<Employee>().AnyAsync(e => e.Id == employeeId, cancellationToken))
-        {
-            throw new NotFoundException("Personel bulunamadı.");
-        }
     }
 
     /// <summary>Bu gönderim daha önce kaydedilmişse onun sonucu, kaydedilmemişse <c>null</c>.</summary>

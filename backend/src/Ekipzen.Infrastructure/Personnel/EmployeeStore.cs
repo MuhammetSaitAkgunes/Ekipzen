@@ -2,6 +2,7 @@ using Ekipzen.Application.Common;
 using Ekipzen.Application.Common.Exceptions;
 using Ekipzen.Application.Features.Personnel;
 using Ekipzen.Domain.Personnel;
+using Ekipzen.Infrastructure.Leave;
 using Ekipzen.Infrastructure.Tenancy;
 using FluentValidation;
 using FluentValidation.Results;
@@ -96,7 +97,17 @@ public sealed class EmployeeStore(
                 "Bu değişiklik biten çalışma dönemini değiştirir ya da siler. Kaydedilmedi.", ErrorCodes.ErasesFinishedEmployment);
         }
 
-        return await WriteAsync(employee, card, rehireRequestId: null, cancellationToken);
+        if ((employee.HireDate, employee.TerminationDate) == (card.HireDate!.Value, card.TerminationDate))
+        {
+            return await WriteAsync(employee, card, rehireRequestId: null, cancellationToken);
+        }
+
+        // Kilit, denetimden sonra yeni tarihlerin dışına izin girilmesini önler.
+        await using var transaction = await db.LockEmployeeAsync(id, cancellationToken);
+        await EnsureKeepsLeavesAsync(employee, card, cancellationToken);
+        var written = await WriteAsync(employee, card, rehireRequestId: null, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return written;
     }
 
     public async Task<EmployeeDto> RehireAsync(
@@ -185,6 +196,19 @@ public sealed class EmployeeStore(
             throw new ValidationException([new ValidationFailure(
                 $"{nameof(EmployeeDto.Employee)}.{nameof(EmployeeCard.HireDate)}",
                 $"İşe giriş, önceki dönemin son çalışma gününden ({last:dd.MM.yyyy}) sonra olmalı.")]);
+        }
+    }
+
+    private async Task EnsureKeepsLeavesAsync(Employee employee, EmployeeCard card, CancellationToken cancellationToken)
+    {
+        var before = employee.PastEmployments.Max(p => (DateOnly?)p.TerminationDate);
+        if (await db.AnyLeaveOutsideAsync(
+            employee.Id, before, card.HireDate!.Value, card.TerminationDate, cancellationToken))
+        {
+            throw new ConflictException(
+                "Yeni tarihlerin dışında izin kaydı kalıyor. Önce o izinleri iptal edin; açılış ya da düzeltme varsa tersini aynı güne yazın.",
+                ErrorCodes.LeavesOutsideEmployment,
+                employee.Id);
         }
     }
 

@@ -5,6 +5,7 @@ using Ekipzen.Application.Features.Auth;
 using Ekipzen.Application.Features.Documents;
 using Ekipzen.Application.Features.Expiry;
 using Ekipzen.Application.Features.Garnishments;
+using Ekipzen.Application.Features.Leave;
 using Ekipzen.Application.Features.Personnel;
 using Ekipzen.Application.Features.Personnel.Import;
 using Ekipzen.Application.Features.Tenancy;
@@ -12,6 +13,7 @@ using Ekipzen.Infrastructure.Documents;
 using Ekipzen.Infrastructure.Email;
 using Ekipzen.Infrastructure.Garnishments;
 using Ekipzen.Infrastructure.Identity;
+using Ekipzen.Infrastructure.Leave;
 using Ekipzen.Infrastructure.Notifications;
 using Ekipzen.Infrastructure.Personnel;
 using Ekipzen.Infrastructure.Personnel.Import;
@@ -35,6 +37,7 @@ public static class DependencyInjection
         AddPlatformDatabase(services, configuration);
         AddTenantDatabases(services);
         AddPersonnel(services);
+        AddLeave(services);
         AddDocuments(services);
         AddExpiryReminders(services);
         AddIdentity(services);
@@ -83,6 +86,14 @@ public static class DependencyInjection
         services.AddScoped<IGarnishmentStore, GarnishmentStore>();
         services.AddScoped<IEmployeeImportStore, EmployeeImportStore>();
         services.AddSingleton<ISpreadsheetReader, ExcelFileReader>();
+    }
+
+    private static void AddLeave(IServiceCollection services)
+    {
+        services.AddScoped<LeaveMapper>();
+        services.AddScoped<IWorkPatternStore, WorkPatternStore>();
+        services.AddScoped<ILeaveStore, LeaveStore>();
+        services.AddScoped<ILeaveReader, LeaveReader>();
     }
 
     /// <remarks>Dosyaların klasörünü (<see cref="DocumentStorageFolder"/>) barındırma ayarı verir.</remarks>

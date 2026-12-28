@@ -4,7 +4,7 @@ export type AuthResponse = { accessToken: string; refreshToken: string; user: Us
 
 type Problem = { title?: string; code?: string; recordId?: number; errors?: Record<string, string[]> };
 /** `body` bir `FormData` ise dosyasıyla birlikte olduğu gibi, değilse JSON olarak gider. */
-type RequestOptions = { method?: "GET" | "POST" | "PUT"; body?: unknown; signal?: AbortSignal };
+type RequestOptions = { method?: "GET" | "POST" | "PUT" | "DELETE"; body?: unknown; signal?: AbortSignal };
 
 const RENEWAL_LOCK = "ekipzen-renewal";
 const RENEWAL_TIMEOUT_MS = 30_000;
