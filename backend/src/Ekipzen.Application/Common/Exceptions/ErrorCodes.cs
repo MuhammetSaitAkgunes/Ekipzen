@@ -50,4 +50,22 @@ public static class ErrorCodes
 
     /// <summary>Kapanan ayın donmuş kaydı bu firmanın anahtarlarıyla açılamıyor.</summary>
     public const string ClosedMonthUnreadable = "closed_month_unreadable";
+
+    /// <summary>Bu işi yalnız müşavir yapabilir.</summary>
+    public const string AdvisorRequired = "advisor_required";
+
+    /// <summary>Ay kapalı değil; bordro yalnız kapanmış aydan hesaplanır.</summary>
+    public const string MonthNotClosed = "month_not_closed";
+
+    /// <summary>Ayın bordrosu onaylı; değişiklikten önce müşavir onayını geri almalı.</summary>
+    public const string PayrollApproved = "payroll_approved";
+
+    /// <summary>Bordroda onaylanacak bir hesap yok.</summary>
+    public const string PayrollNotCalculated = "payroll_not_calculated";
+
+    /// <summary>Hesaplanamayan, karşılaştırılmamış ya da farklı çıkan kişiler var; müşavir bunu bilerek onayladığını ayrıca söylemeli.</summary>
+    public const string PayrollHasOpenItems = "payroll_has_open_items";
+
+    /// <summary>Bordronun şifreli bir kaydı bu firmanın anahtarlarıyla açılamıyor.</summary>
+    public const string PayrollUnreadable = "payroll_unreadable";
 }

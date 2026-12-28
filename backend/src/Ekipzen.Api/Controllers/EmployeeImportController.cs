@@ -11,8 +11,9 @@ namespace Ekipzen.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route(TenantRoute.Prefix + "/personel/aktarim")]
-[RequestSizeLimit(MaxRequestBytes)]
-[RequestFormLimits(MultipartBodyLengthLimit = MaxRequestBytes, MemoryBufferThreshold = MaxRequestBytes)]
+[RequestSizeLimit(ImportUpload.MaxRequestBytes)]
+[RequestFormLimits(
+    MultipartBodyLengthLimit = ImportUpload.MaxRequestBytes, MemoryBufferThreshold = ImportUpload.MaxRequestBytes)]
 [ProducesResponseType(StatusCodes.Status400BadRequest)]
 [ProducesResponseType(StatusCodes.Status401Unauthorized)]
 [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -20,18 +21,12 @@ namespace Ekipzen.Api.Controllers;
 [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
 public sealed class EmployeeImportController(ISender sender) : ControllerBase
 {
-    /// <summary>
-    /// Sınırı az aşan dosya açıklamasıyla reddedilebilsin diye payı vardır. Bellek eşiği de aynıdır: çerçeve,
-    /// eşiği aşan dosyayı sunucunun diskine yazar.
-    /// </summary>
-    private const int MaxRequestBytes = ImportLimits.FileBytes + (1024 * 1024);
-
     /// <summary>Dosyanın sütunları ve tanınan karşılıkları.</summary>
     [HttpPost("sutunlar")]
     [ProducesResponseType<ImportColumnsDto>(StatusCodes.Status200OK)]
     public async Task<ImportColumnsDto> Columns([FromForm] ImportFileForm form, CancellationToken cancellationToken) =>
         await sender.Send(
-            new ReadImportColumnsQuery(await ReadAsync(form.File, cancellationToken), form.Sheet, form.HeaderRow),
+            new ReadImportColumnsQuery(await ImportUpload.ReadAsync(form.File, cancellationToken), form.Sheet, form.HeaderRow),
             cancellationToken);
 
     /// <summary>Hangi satır eklenecek, hangisi hatalı, hangisi zaten kayıtlı. Hiçbir şey yazmaz.</summary>
@@ -49,19 +44,7 @@ public sealed class EmployeeImportController(ISender sender) : ControllerBase
             new ImportEmployeesCommand(form.RequestId, await SelectionAsync(form, cancellationToken)), cancellationToken);
 
     private static async Task<ImportSelection> SelectionAsync(ImportForm form, CancellationToken cancellationToken) =>
-        new(await ReadAsync(form.File, cancellationToken), form.Sheet ?? string.Empty, form.HeaderRow ?? 0, form.Columns);
-
-    private static async Task<byte[]> ReadAsync(IFormFile? file, CancellationToken cancellationToken)
-    {
-        if (file is null)
-        {
-            return [];
-        }
-
-        using var content = new MemoryStream((int)file.Length);
-        await file.CopyToAsync(content, cancellationToken);
-        return content.ToArray();
-    }
+        new(await ImportUpload.ReadAsync(form.File, cancellationToken), form.Sheet ?? string.Empty, form.HeaderRow ?? 0, form.Columns);
 }
 
 public class ImportFileForm

@@ -1,0 +1,98 @@
+using Ekipzen.Application.Common.Exceptions;
+using Ekipzen.Domain.Payroll;
+using Ekipzen.Domain.Payroll.Payslips;
+using Ekipzen.Domain.Timesheets;
+
+namespace Ekipzen.Application.Features.Payroll;
+
+/// <summary>
+/// Ayın bordrosu. Onaylanana kadar kapanmış aydan, icra kayıtlarından ve yazılan girdilerden okunurken hesaplanır;
+/// onaylanınca yalnız donmuş kayıttan gelir.
+/// </summary>
+public interface IPayrollReader
+{
+    Task<PayrollMonthDto> OfMonthAsync(TimesheetMonth month, CancellationToken cancellationToken);
+
+    /// <exception cref="NotFoundException">Personel bu firmada yok.</exception>
+    Task<PayrollPersonDetailDto> OfEmployeeAsync(TimesheetMonth month, int employeeId, CancellationToken cancellationToken);
+}
+
+public interface IPayrollStore
+{
+    /// <summary>
+    /// Bordroyu yeniden hesaplar, ekranda görülenle aynıysa dondurur ve onaylar. İşlem sürerken ay açılamaz, girdiler ve icra
+    /// kayıtları değişemez.
+    /// </summary>
+    /// <param name="month">Ay.</param>
+    /// <param name="requestId">Aynı gönderim yinelenirse ikinci bir onay yazılmaz.</param>
+    /// <param name="fingerprint">Ekranda görülen bordronun <see cref="PayrollMonthDto.Fingerprint"/> değeri.</param>
+    /// <param name="acceptsOpenItems">Müşavir hesaplanamayan, karşılaştırılmamış ya da farklı çıkanları bilerek onaylıyor.</param>
+    /// <param name="cancellationToken">İptal.</param>
+    /// <exception cref="ConflictException">Ay kapalı değil, bordro değişmiş, zaten onaylı ya da onaylanamıyor.</exception>
+    Task ApproveAsync(
+        TimesheetMonth month, Guid requestId, string fingerprint, bool acceptsOpenItems, CancellationToken cancellationToken);
+
+    /// <summary>Onayı geri alır; çalışanlar bordrolarını artık görmez.</summary>
+    /// <exception cref="NotFoundException">Bu ayın böyle bir onayı yok.</exception>
+    /// <exception cref="ConflictException">Onay zaten geçersiz.</exception>
+    Task WithdrawAsync(TimesheetMonth month, int payrollId, string reason, CancellationToken cancellationToken);
+}
+
+/// <summary>Kişinin bir ayı için yazılan girdiler ve müşavirin programındaki tutarlar.</summary>
+/// <remarks>Ayın bordrosu onaylıyken yazılamaz: kaydedilmiş görünen değişiklik donmuş bordroya girmezdi.</remarks>
+public interface IMonthlyPayStore
+{
+    /// <param name="version">Hiç yazılmamış kayıtta boş.</param>
+    /// <exception cref="ConflictException">Kayıt bu arada değişmiş ya da ayın bordrosu onaylı.</exception>
+    Task SaveEntryAsync(
+        int employeeId, TimesheetMonth month, byte[]? version, MonthlyPayValues values, CancellationToken cancellationToken);
+
+    /// <param name="version">Hiç yazılmamış kayıtta boş.</param>
+    /// <param name="amounts">Yalnız bilinen kalemler; hepsi boşaltılabilir.</param>
+    /// <exception cref="ConflictException">Kayıt bu arada değişmiş ya da ayın bordrosu onaylı.</exception>
+    Task SaveExternalAsync(
+        int employeeId, TimesheetMonth month, byte[]? version, IReadOnlyDictionary<StatementLine, decimal> amounts,
+        CancellationToken cancellationToken);
+
+    /// <summary>Dosyadan okunan satırları kişilerine yazar, eskilerinin yerine geçer. Kişisi bulunamayan satır atlanır.</summary>
+    /// <returns>Satırların sonucu, verilen sırayla.</returns>
+    /// <exception cref="ConflictException">Ay kapalı değil ya da bordrosu onaylı.</exception>
+    Task<IReadOnlyList<ExternalRowOutcome>> ImportExternalAsync(
+        TimesheetMonth month, IReadOnlyList<ExternalRow> rows, CancellationToken cancellationToken);
+
+    /// <summary>Kapanmış ayın kişileri, ada göre.</summary>
+    /// <exception cref="ConflictException">Ay kapalı değil.</exception>
+    Task<IReadOnlyList<TemplatePerson>> ListPeopleAsync(TimesheetMonth month, CancellationToken cancellationToken);
+}
+
+public sealed record TemplatePerson(int EmployeeId, string FirstName, string LastName)
+{
+    public override string ToString() => $"{nameof(TemplatePerson)} {EmployeeId}";
+}
+
+/// <summary>Dosyadaki bir kişi: ya TC'si ya da personel numarası ile adı vardır.</summary>
+public sealed record ExternalRow(int? EmployeeId, string? FullName, string? NationalId)
+{
+    public IReadOnlyDictionary<StatementLine, decimal> Amounts { get; init; } = new Dictionary<StatementLine, decimal>();
+
+    public override string ToString() => nameof(ExternalRow);
+}
+
+/// <param name="EmployeeId">Yazıldıysa kişi.</param>
+/// <param name="Problem">Yazılmadıysa nedeni.</param>
+public sealed record ExternalRowOutcome(int? EmployeeId, string? Problem);
+
+public interface IPayrollSettingsStore
+{
+    /// <returns>En yenisi önce.</returns>
+    Task<IReadOnlyList<PayrollSettingsDto>> ListAsync(CancellationToken cancellationToken);
+
+    /// <param name="version">Yeni ayda boş.</param>
+    /// <exception cref="ConflictException">Kayıt bu arada değişmiş.</exception>
+    Task SaveAsync(
+        DateOnly effectiveFrom, byte[]? version, MealPayment mealPayment, EmployerDiscount employerDiscount,
+        CancellationToken cancellationToken);
+
+    /// <exception cref="ConflictException">Kayıt bu arada değişmiş.</exception>
+    Task DeleteAsync(DateOnly effectiveFrom, byte[] version, CancellationToken cancellationToken);
+}

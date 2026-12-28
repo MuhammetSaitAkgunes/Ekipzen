@@ -31,6 +31,9 @@ public sealed class Earnings
 
     public decimal Total => _amounts.Sum();
 
+    public static Earnings Of(IReadOnlyDictionary<EarningKind, decimal> amounts) =>
+        amounts.Aggregate(new Earnings(), (earnings, amount) => earnings.With(amount.Key, amount.Value));
+
     /// <summary>Prim tavanını aşarsa aşan kısmı sonraki iki aya devreden, ücret dışı ödemeler.</summary>
     internal decimal BeyondWage => Total - WageKinds.Sum(kind => this[kind]);
 

@@ -30,7 +30,7 @@ internal static class PayrollRules
         .. When(
             earnings.Total - levies.PremiumExemptMeal > Levies.Ceiling(input, period)
                 && earnings.BeyondWage > levies.PremiumExemptMeal,
-            RefusalReason.NotSupported,
+            RefusalReason.PremiumCeilingExceeded,
             "Ek ödemeler prim tavanını aşıyor. Aşan kısım sonraki iki ayın primine devrettiği için bu bordro hesaplanmıyor."),
     ];
 

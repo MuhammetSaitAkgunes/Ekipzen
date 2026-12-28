@@ -8,11 +8,15 @@ using Ekipzen.Application.Features.Expiry;
 using Ekipzen.Application.Features.Garnishments;
 using Ekipzen.Application.Features.Leave;
 using Ekipzen.Application.Features.Pay;
+using Ekipzen.Application.Features.Payroll;
 using Ekipzen.Application.Features.Personnel;
 using Ekipzen.Application.Features.Personnel.Import;
 using Ekipzen.Application.Features.Self;
 using Ekipzen.Application.Features.Tenancy;
 using Ekipzen.Application.Features.Timesheets;
+using Ekipzen.Domain.Payroll;
+using Ekipzen.Domain.Payroll.Payslips;
+using Ekipzen.Domain.Payroll.Statutory;
 using Ekipzen.Infrastructure.Closing;
 using Ekipzen.Infrastructure.Documents;
 using Ekipzen.Infrastructure.Email;
@@ -21,6 +25,7 @@ using Ekipzen.Infrastructure.Identity;
 using Ekipzen.Infrastructure.Leave;
 using Ekipzen.Infrastructure.Notifications;
 using Ekipzen.Infrastructure.Pay;
+using Ekipzen.Infrastructure.Payroll;
 using Ekipzen.Infrastructure.Personnel;
 using Ekipzen.Infrastructure.Personnel.Import;
 using Ekipzen.Infrastructure.Platform;
@@ -49,6 +54,7 @@ public static class DependencyInjection
         AddTimesheets(services);
         AddPay(services);
         AddClosing(services);
+        AddPayroll(services);
         AddDocuments(services);
         AddExpiryReminders(services);
         AddIdentity(services);
@@ -138,6 +144,20 @@ public static class DependencyInjection
         services.AddScoped<ClosingDrafts>();
         services.AddScoped<IMonthClosingReader, MonthClosingReader>();
         services.AddScoped<IMonthClosingStore, MonthClosingStore>();
+    }
+
+    private static void AddPayroll(IServiceCollection services)
+    {
+        services.AddSingleton(new PayrollCalculator(StatutoryCalendar.Official));
+        services.AddSingleton<PayslipCalculator>();
+        services.AddSingleton<IExternalTemplateWriter, ExternalTemplateWriter>();
+        services.AddScoped<PayrollRecordMapper>();
+        services.AddScoped<PayrollDrafts>();
+        services.AddScoped<IPayrollReader, PayrollReader>();
+        services.AddScoped<IPayrollStore, PayrollStore>();
+        services.AddScoped<IMonthlyPayStore, MonthlyPayStore>();
+        services.AddScoped<IPayrollSettingsStore, PayrollSettingsStore>();
+        services.AddScoped<IMyPayslipReader, MyPayslipReader>();
     }
 
     /// <remarks>Dosyaların klasörünü (<see cref="DocumentStorageFolder"/>) barındırma ayarı verir.</remarks>

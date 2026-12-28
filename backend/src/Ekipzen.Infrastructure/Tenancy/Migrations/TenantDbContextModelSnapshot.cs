@@ -698,6 +698,222 @@ namespace Ekipzen.Infrastructure.Tenancy.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Ekipzen.Domain.Payroll.Payslips.ApprovedPayroll", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("ApprovedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ApprovedByName")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("ApprovedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<Guid>("CreationRequestId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("Month")
+                        .HasColumnType("date");
+
+                    b.Property<int>("MonthClosingId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("WithdrawReasonProtected")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("WithdrawnAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("WithdrawnByName")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("WithdrawnByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Month");
+
+                    b.HasIndex("MonthClosingId")
+                        .IsUnique()
+                        .HasFilter("[WithdrawnAtUtc] IS NULL");
+
+                    b.HasIndex("TenantId", "CreationRequestId")
+                        .IsUnique();
+
+                    b.ToTable("ApprovedPayrolls", null, t =>
+                        {
+                            t.HasTrigger("TR_ApprovedPayrolls_Keep");
+
+                            t.HasCheckConstraint("CK_ApprovedPayrolls_Month", "DAY([Month]) = 1");
+
+                            t.HasCheckConstraint("CK_ApprovedPayrolls_Withdrawn", "([WithdrawnAtUtc] IS NULL AND [WithdrawnByUserId] IS NULL AND [WithdrawnByName] IS NULL AND [WithdrawReasonProtected] IS NULL) OR ([WithdrawnAtUtc] IS NOT NULL AND [WithdrawnByUserId] IS NOT NULL AND [WithdrawnByName] IS NOT NULL AND [WithdrawReasonProtected] IS NOT NULL)");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+                });
+
+            modelBuilder.Entity("Ekipzen.Domain.Payroll.Payslips.ApprovedPayslip", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ApprovedPayrollId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("EmployeeId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("HiredOn")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("IsCalculated")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("RecordProtected")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmployeeId");
+
+                    b.HasIndex("ApprovedPayrollId", "EmployeeId", "HiredOn")
+                        .IsUnique();
+
+                    b.ToTable("ApprovedPayslips", null, t =>
+                        {
+                            t.HasTrigger("TR_ApprovedPayslips_Immutable");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+                });
+
+            modelBuilder.Entity("Ekipzen.Domain.Payroll.Payslips.MonthlyPayRecord", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("EmployeeId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateOnly>("Month")
+                        .HasColumnType("date");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("ValuesProtected")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Month");
+
+                    b.HasIndex("EmployeeId", "Month", "Kind")
+                        .IsUnique();
+
+                    b.ToTable("MonthlyPayRecords", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_MonthlyPayRecords_Month", "DAY([Month]) = 1");
+                        });
+                });
+
+            modelBuilder.Entity("Ekipzen.Domain.Payroll.Payslips.PayrollSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date");
+
+                    b.Property<string>("EmployerDiscount")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("MealPayment")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "EffectiveFrom")
+                        .IsUnique();
+
+                    b.ToTable("PayrollSettings", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PayrollSettings_Meal", "[MealPayment] IN (N'Cash', N'Card')");
+
+                            t.HasCheckConstraint("CK_PayrollSettings_Month", "DAY([EffectiveFrom]) = 1");
+                        });
+                });
+
             modelBuilder.Entity("Ekipzen.Domain.Payroll.WorkPay.EmployeePayrollStatus", b =>
                 {
                     b.Property<int>("Id")
@@ -1302,6 +1518,43 @@ namespace Ekipzen.Infrastructure.Tenancy.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Ekipzen.Domain.Payroll.Payslips.ApprovedPayroll", b =>
+                {
+                    b.HasOne("Ekipzen.Domain.Closing.MonthClosing", "Closing")
+                        .WithMany()
+                        .HasForeignKey("MonthClosingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Closing");
+                });
+
+            modelBuilder.Entity("Ekipzen.Domain.Payroll.Payslips.ApprovedPayslip", b =>
+                {
+                    b.HasOne("Ekipzen.Domain.Payroll.Payslips.ApprovedPayroll", "Payroll")
+                        .WithMany("Payslips")
+                        .HasForeignKey("ApprovedPayrollId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Ekipzen.Domain.Personnel.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Payroll");
+                });
+
+            modelBuilder.Entity("Ekipzen.Domain.Payroll.Payslips.MonthlyPayRecord", b =>
+                {
+                    b.HasOne("Ekipzen.Domain.Personnel.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Ekipzen.Domain.Payroll.WorkPay.EmployeePayrollStatus", b =>
                 {
                     b.HasOne("Ekipzen.Domain.Personnel.Employee", "Employee")
@@ -1365,6 +1618,11 @@ namespace Ekipzen.Infrastructure.Tenancy.Migrations
             modelBuilder.Entity("Ekipzen.Domain.Leave.WorkPattern", b =>
                 {
                     b.Navigation("Days");
+                });
+
+            modelBuilder.Entity("Ekipzen.Domain.Payroll.Payslips.ApprovedPayroll", b =>
+                {
+                    b.Navigation("Payslips");
                 });
 
             modelBuilder.Entity("Ekipzen.Domain.Personnel.Employee", b =>
