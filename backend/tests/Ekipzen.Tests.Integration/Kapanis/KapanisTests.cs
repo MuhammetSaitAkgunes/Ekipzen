@@ -395,6 +395,7 @@ public sealed class KapanisTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFik
         await ayse.CikisYazAsync("2026-11-20", "25");
         var izlenen = ayse.Uygulamada(uygulama);
         const string Gerekce = "Ayşenin ameliyat raporu";
+        var ozet = (await ayse.AyAsync()).Fingerprint!;
 
         var kapanis = await izlenen.KapatAsync();
         await TamamAsync(izlenen.GeriAcDeneAsync(kapanis, Gerekce));
@@ -419,7 +420,7 @@ public sealed class KapanisTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFik
         }
 
         yanitlar.Skip(2).Should().OnlyContain(y => y.Contains("closed_month_unreadable"), "yerine canlı hesap gösterilmez");
-        string[] gizliler = ["9873123.", "9873123,", "14857", "Second", "sick", "PremiumDays", "ameliyat"];
+        string[] gizliler = ["9873123.", "9873123,", "14857", "Second", "sick", "PremiumDays", "ameliyat", ozet];
         yanitlar.AddRange(gunluk.Olaylar.Select(o => o.RenderMessage() + string.Join(' ', o.Properties.Values) + o.Exception));
         yanitlar.Should().Contain(y => y.Contains("INSERT INTO [MonthClosings]") || y.Contains("INTO [MonthClosings]"), "günlük gerçekten en ayrıntılı düzeyde");
         yanitlar.Where(y => gizliler.Any(y.Contains)).Should().BeEmpty();

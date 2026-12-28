@@ -63,6 +63,9 @@ public enum LaterChange
     /// <summary>Kartına göre o ay çalışıyor ama donmuş ayda yok.</summary>
     EmployeeAdded,
 
+    /// <summary>Giriş, o ayın günlerini değiştirmeden başka bir aya düzeltildi.</summary>
+    HireDateChanged,
+
     TerminationReasonChanged,
 
     WorkTypeChanged,

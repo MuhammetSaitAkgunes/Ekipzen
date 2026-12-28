@@ -27,7 +27,7 @@ export type ClosingItem = {
   date: string | null; count: number | null; isBlocker: boolean;
 };
 
-export type LaterChange = "EmployeeAdded" | "TerminationReasonChanged" | "WorkTypeChanged";
+export type LaterChange = "EmployeeAdded" | "HireDateChanged" | "TerminationReasonChanged" | "WorkTypeChanged";
 
 export type ClosingRecord = {
   id: number; closedAtUtc: string; closedBy: string; people: number;
