@@ -50,9 +50,9 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 | 3. Eksik belge listesi | Var (bütün firmalar tek listede, süresi dolanlar ayrı, süzgeçler) | Yarım, zayıf | Kayıt elle açılıyor, dosyayla bağı yok |
 | 4. Yetki | Sunucu tarafı ve ekranları var (giriş, davet, iki adımlı kurulum, Firmalarım); erişimi operatör istekle açar | Firma tarafı var, müşavir yok | En büyük iş; bir e-posta tek firmaya bağlı |
 | 5. Süre bildirimi | Var: bütün firmalar tek ekranda, operatörün isteğiyle e-posta | Yarım, zayıf | İsteği her gün gönderecek dış tetikleyici barındırmayla kurulacak |
-| 6. İcra kaydı | Var: dosyalar, sıra, durum, bağlı yazı; kesinti hesabı yok | Yok | Sıfırdan yazıldı |
+| 6. İcra kaydı | Var: dosyalar, sıra, durum, bağlı yazı; kesintiyi bordro çekirdeği hesaplar, ekranı yok | Yok | Sıfırdan yazıldı |
 | TenantId | Var; ilk ürün tablosu personel | Var | Pixmod ortak çekirdeğine taşınacak |
-| Bordro motoru | Yok | Var | Kontrol modunda, ikincil modül |
+| Bordro motoru | Hesap çekirdeği var (brütten nete, netten brüte, icra kesintisi); tablosu, ekranı ve karşılaştırması yok | Var | Kontrol modunda, ikincil modül. Hesabı bir mali müşavir henüz onaylamadı |
 
 ## 4. Mimari ve teknoloji
 - Dil / framework: .NET 10 (LTS)
@@ -75,7 +75,8 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 - Excel aktarımı: `.xlsx` ve `.xls`, en çok 5 MB ve 2000 kişi. Başlıklar bilinen adlara göre eşlenir, kalanını kişi seçer; kaydetmeden önce satır satır önizleme. Dosya sunucuda saklanmaz. Kayıtlı kişiye dokunulmaz, atlanır; TC yoksa aynı ad ve işe giriş tarihi aynı kişi sayılır
 - Barındırma: Turhost Windows hosting ile başlanır (10 veritabanı sınırı; biri platforma gider, en fazla 9 firma). Zorunluluk değil; öneri: 8. veritabanında VPS'e geçiş değerlendirilir.
 - Turhost'un cevabı (24 Aralık): .NET 11'e kadar destek; yetki verilen tek SQL kullanıcısı 10 veritabanının hepsine erişir; klasör açılır, yazma izni destekten istenebilir; uygulama en geç 60 dakika boşta kalınca durur.
-- Mevzuat (öneri, bordro modülü için): oranlar ve tutarlar kodda değil, yürürlük tarihli veri olarak durur; hesap kuralları da tarihli sürümlenir. Akış: resmî kaynak takibi, değişiklik taslağı, bizim onayımız, Luca sonuçlarıyla karşılaştırma testi, yayın.
+- Bordro hesabı (`Domain/Payroll`, ayrıntı `docs/bordro-hesabi.md`): yalnız yurt içi özel sektörde standart 4/a çalışanı. Oranlar ve tutarlar kaynağıyla birlikte, geçerli olduğu aylara bağlı veri olarak durur; kesinleşmemiş ay ve desteklenmeyen durum hesaplanmaz, nedeni söylenir. Her kalem ayrı döner
+- Mevzuat akışı (öneri): resmî kaynak takibi, değişiklik taslağı, bizim onayımız, Luca sonuçlarıyla karşılaştırma testi, yayın.
 - Kütüphaneler: MediatR, QuestPDF vb. mevcut ücretsiz sürümlerde kalacak, gerçekten gerekmedikçe ücretli sürüme geçilmeyecek
 - Arayüz: React 19 + TypeScript (`frontend/`), API ile aynı adresten sunulur. Açık firma yalnız adreste (`/app/f/12`). Sayfa dışarıdan dosya yüklemez. Yeni tasarım son pakette
 
@@ -100,6 +101,11 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 
 ## 7. Karar günlüğü
 > Kural: kayıt başına en fazla 3-4 satır. En yeni kayıt en üste.
+
+### 2026-12-28 — Bordro hesabının çekirdeği (18. adım)
+- **Ne yapıldı:** arşivdeki hesap yeniden yazıldı; netten brüte hesap ve icra kesintisi eklendi. 319 sayılı tebliğin ay ay tabloları ve gerçek bir Luca bordrosu kalem kalem tutuyor. Arşivin dört yanlışı düzeldi: istisna matrahının başlangıcı, damganın yuvarlanması, yemekte damga, yemeğin değişen prim sınırı.
+- **Neden:** kapanan puantaj gelince tablo ve ekran bunun üstüne kurulacak; hesap önce tek başına sınanabilsin diye veritabanı ve uç yok.
+- **Alternatif / ödün:** emekli, teşvikli gibi durumlar ve tavanı aşan ikramiye reddedilir. 2027, vergi tarifesi yayımlanana kadar kapalı. Hesabı bir mali müşavir henüz onaylamadı.
 
 ### 2026-12-28 — "Bitmiş Ekipzen" altı paket, bordro da içinde
 - **Karar:** pilotun altı maddesinin üstüne izin ve puantaj, çalışan girişi, ay sonu kapanışı, kontrol modunda bordro, müşavir paneli ve yeni tasarım gelir. Ürün müşavire bunlar bitince gösterilir.

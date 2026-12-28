@@ -86,6 +86,11 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
 - İcra kaydına (`Garnishments`) yazan her işlem `GarnishmentStore` üzerinden geçer ve önce personelin satırını kilitler;
   sıra ve aynı dosya denetimi buna dayanır. Dosya no, tutar ve alacaklı günlüğe, hata mesajına ve adrese yazılmaz;
   bu sütunlara benzersiz indeks konmaz, SQL Server hata metnine satırdaki değeri yazar.
+- Bordro hesabı (`Domain/Payroll`) hiçbir oranı ve tutarı kendisi yazmaz; hepsi kaynağı ve geçerli olduğu aylarla
+  `StatutoryCalendar` içindedir. Yayımlanmamış tutar tahmin edilmez: kesinleşmemiş ay hesaplanmaz. Tutar değişince eski
+  dönem düzeltilmez, yenisi açılır. Desteklenmeyen durum yaklaşık hesaplanmaz, nedeniyle reddedilir.
+- Bordronun kuralı değişecekse önce resmî örnek testi (`TebligOrnekleriTests`) ya da yeni bir kaynak gösterilir; tek bir
+  bordroyu tutturmak için kural bükülmez. Kapsamı ve kaynakları `docs/bordro-hesabi.md` anlatır.
 - Excel aktarımı (`Features/Personnel/Import`) kendi kuralını yazmaz: hücreyi karta çevirir, kararı kartın kuralları
   verir. Yeni bir sütun yazımı yalnız `ColumnMatcher` listesine eklenir. Emin olunamayan hücre tahmin edilmez, hata olur.
 - Dosya alan uç dosyayı diske yazdırmaz (`RequestFormLimits` ile `MemoryBufferThreshold`) ve okunan dosyada boyutu,
