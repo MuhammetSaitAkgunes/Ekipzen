@@ -83,6 +83,28 @@ public sealed class GecisTests : IAsyncLifetime
         await calisan.GonderAsync();
     }
 
+    [Fact]
+    public async Task ErisimKaydiGecisi_GeriAlinipYenidenUygulanir_BelgelerVeKorumaKalir()
+    {
+        var yetkili = await FirmaTarafi.YetkiliAsync(_fikstur);
+        var calisan = await yetkili.CalisanAsync();
+        var belge = await yetkili.ArsiveEkleAsync(calisan.Personel, "sgk_entry");
+        var dosya = $"personel/{calisan.Personel}/belgeler/{belge.Id}/dosya";
+        (await yetkili.GetirAsync(dosya)).EnsureSuccessStatusCode();
+        await using var baglam = new TenantDbContextFactory().CreateDbContext([]);
+        baglam.Database.SetConnectionString(TestSunucusu.BaglantiDizesi(yetkili.Firma.DatabaseName));
+
+        await OncesineDonAsync(baglam, "DocumentOpenings");
+        (await yetkili.GetirAsync(dosya)).StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable, "tabloları geride olan firma kapalıdır");
+        await baglam.Database.MigrateAsync();
+
+        (await yetkili.ArsivAsync(calisan.Personel)).Should().ContainSingle();
+        (await yetkili.GetirAsync(dosya)).EnsureSuccessStatusCode();
+        (await TestSunucusu.OkuAsync<int>(yetkili.Firma.DatabaseName, "SELECT COUNT(*) FROM DocumentOpenings")).Should().Be(1);
+        await FluentActions.Awaiting(() => TestSunucusu.CalistirAsync(yetkili.Firma.DatabaseName, "DELETE FROM DocumentOpenings"))
+            .Should().ThrowAsync<Microsoft.Data.SqlClient.SqlException>();
+    }
+
     /// <summary>Geçişten hemen öncekine döner; sonradan eklenen geçişler de geri alınır.</summary>
     private static Task OncesineDonAsync(DbContext baglam, string gecis)
     {

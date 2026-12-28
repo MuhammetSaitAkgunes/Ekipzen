@@ -13,6 +13,7 @@ namespace Ekipzen.Infrastructure.Documents;
 public sealed class DocumentSubmissionStore(
     TenantDbContext db,
     DocumentFiles files,
+    DocumentOpener opener,
     EmployeeDocumentMapper mapper,
     ICurrentUser user,
     TimeProvider clock,
@@ -163,15 +164,13 @@ public sealed class DocumentSubmissionStore(
     public async Task<DocumentFile> OpenAsync(int employeeId, int id, CancellationToken cancellationToken)
     {
         var submission = await FindAsync(Visible.AsNoTracking(), employeeId, id, cancellationToken);
-        var content = await files.ReadAsync(submission.FileId, cancellationToken);
-        if (content is null)
+        if (await opener.OpenAsync(submission, cancellationToken) is not { } opened)
         {
             logger.LogError("{SubmissionId} numaralı gönderinin {FileId} dosyası diskte yok.", id, submission.FileId);
             throw new NotFoundException("Belgenin dosyası sunucuda bulunamadı.");
         }
 
-        var fileName = mapper.ReadFileName(submission.FileNameProtected);
-        return new DocumentFile(content, fileName, DocumentFormat.Of(fileName)!.ContentType);
+        return opened;
     }
 
     /// <summary>Personel numarası da aranır: numara değiştirerek başkasının belgesine ulaşılamaz.</summary>
@@ -213,7 +212,7 @@ public sealed class DocumentSubmissionStore(
 
         var dto = mapper.ToDto(submission);
         var same = dto.Document == details && dto.FileName == file.FileName
-            && (await files.ReadAsync(submission.FileId, cancellationToken)).AsSpan().SequenceEqual(file.Content);
+            && await files.MatchesAsync(submission.FileId, file.Content, cancellationToken);
         return same ? dto : throw AlreadySubmitted();
     }
 

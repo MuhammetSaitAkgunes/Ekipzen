@@ -26,16 +26,25 @@ internal static class TipBasvurulari
     public static IEnumerable<string> Kullanan(Type hedef) =>
         Kullananlar[hedef].Where(tip => tip != hedef).Select(tip => tip.Name).Distinct();
 
+    /// <summary>Bir metodu çağıran üretim tipleri; metodun kendi sınıfı sayılmaz.</summary>
+    public static IEnumerable<string> Cagiran(MethodInfo hedef) => EkipzenDerlemeleri.Hepsi
+        .SelectMany(derleme => derleme.GetTypes())
+        .Where(tip => EnDis(tip) != hedef.DeclaringType && Metotlari(tip).SelectMany(GovdedekiUyeler).Contains(hedef))
+        .Select(tip => EnDis(tip).Name)
+        .Distinct();
+
     /// <summary>Derleyicinin lambda ve async için ürettiği iç tipler, yazıldıkları sınıfa sayılır.</summary>
     private static Type EnDis(Type tip) => tip.DeclaringType is { } dis ? EnDis(dis) : tip;
 
     private static IEnumerable<Type> KullandigiTipler(Type tip)
     {
         var alanlar = tip.GetFields(Hepsi).Select(alan => alan.FieldType);
-        var metotlar = tip.GetMethods(Hepsi).Cast<MethodBase>().Concat(tip.GetConstructors(Hepsi));
 
-        return alanlar.Concat(metotlar.SelectMany(MetottakiTipler)).SelectMany(Parcalari);
+        return alanlar.Concat(Metotlari(tip).SelectMany(MetottakiTipler)).SelectMany(Parcalari);
     }
+
+    private static IEnumerable<MethodBase> Metotlari(Type tip) =>
+        tip.GetMethods(Hepsi).Cast<MethodBase>().Concat(tip.GetConstructors(Hepsi));
 
     private static IEnumerable<Type> MetottakiTipler(MethodBase metot) =>
         metot.GetParameters().Select(parametre => parametre.ParameterType)

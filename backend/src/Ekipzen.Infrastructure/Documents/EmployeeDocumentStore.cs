@@ -12,6 +12,7 @@ namespace Ekipzen.Infrastructure.Documents;
 public sealed class EmployeeDocumentStore(
     TenantDbContext db,
     DocumentFiles files,
+    DocumentOpener opener,
     EmployeeDocumentMapper mapper,
     ICurrentUser user,
     TimeProvider clock,
@@ -132,15 +133,13 @@ public sealed class EmployeeDocumentStore(
     public async Task<DocumentFile> OpenAsync(int employeeId, int documentId, CancellationToken cancellationToken)
     {
         var document = await FindActiveAsync(employeeId, documentId, cancellationToken);
-        var content = await files.ReadAsync(document.FileId, cancellationToken);
-        if (content is null)
+        if (await opener.OpenAsync(document, cancellationToken) is not { } file)
         {
             logger.LogError("{DocumentId} numaralı belgenin {FileId} dosyası diskte yok.", documentId, document.FileId);
             throw new NotFoundException("Belgenin dosyası sunucuda bulunamadı. Bilgisi duruyor, dosyayı yeniden yükleyin.");
         }
 
-        var fileName = mapper.ReadFileName(document);
-        return new DocumentFile(content, fileName, DocumentFormat.Of(fileName)!.ContentType);
+        return file;
     }
 
     private static ConflictException Changed() => new(
@@ -193,5 +192,5 @@ public sealed class EmployeeDocumentStore(
         && mapper.ReadDetails(document) == upload.Document
         && mapper.ReadFileName(document) == upload.File.FileName
         && document.SizeBytes == upload.File.Content.Length
-        && (await files.ReadAsync(document.FileId, cancellationToken)).AsSpan().SequenceEqual(upload.File.Content);
+        && await files.MatchesAsync(document.FileId, upload.File.Content, cancellationToken);
 }
