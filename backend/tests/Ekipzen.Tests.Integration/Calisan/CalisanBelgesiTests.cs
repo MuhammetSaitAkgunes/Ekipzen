@@ -95,6 +95,39 @@ public sealed class CalisanBelgesiTests(FirmaFiksturu fikstur) : IClassFixture<F
         Disktekiler(yetkili).Should().ContainSingle("arşivdeki belgenin dosyası silinmez");
     }
 
+    /// <summary>Geri çekilen belge hangi adresten istenirse istensin aynı yanıtı alır; gönderinin kaydı listede kalır.</summary>
+    [Fact]
+    public async Task GeriCekilenBelge_HicbirAdrestenAcilmaz()
+    {
+        var (yetkili, calisan) = await KurAsync();
+        var gonderilen = await calisan.GonderAsync();
+        var kabul = await Kisi.OkuAsync<DocumentSubmissionDto>(await yetkili.KabulAsync(calisan.Personel, gonderilen.Id, Rapor));
+        var adresler = new (Kisi Kisi, string Yol)[]
+        {
+            (yetkili, $"personel/{calisan.Personel}/belgeler/{kabul.DocumentId}/dosya"),
+            (yetkili, $"personel/{calisan.Personel}/gelen-belgeler/{gonderilen.Id}/dosya"),
+            (calisan, $"ben/belgeler/{gonderilen.Id}/dosya"),
+        };
+        foreach (var (kisi, yol) in adresler)
+        {
+            (await kisi.GetirAsync(yol)).StatusCode.Should().Be(HttpStatusCode.OK, yol);
+        }
+
+        (await yetkili.PostaAsync($"personel/{calisan.Personel}/belgeler/{kabul.DocumentId}/geri-cek", new { reason = "yanlış kişi" }))
+            .EnsureSuccessStatusCode();
+
+        foreach (var (kisi, yol) in adresler)
+        {
+            var yanit = await kisi.GetirAsync(yol);
+            yanit.StatusCode.Should().Be(HttpStatusCode.NotFound, yol);
+            (await Kisi.SorunAsync(yanit)).Title.Should().Be("Bu belge geri çekilmiş.");
+        }
+
+        (await calisan.BelgelerAsync()).Submissions.Should().ContainSingle();
+        (await TestSunucusu.OkuAsync<int>(yetkili.Firma.DatabaseName, "SELECT COUNT(*) FROM DocumentOpenings"))
+            .Should().Be(adresler.Length, "geri çekildikten sonra kimseye verilmedi");
+    }
+
     /// <summary>
     /// Kabul ölçütü: icra yazısı, ücret yazan belge, tutanak ve karışık türler çalışana görünmez, varlığı da söylenmez.
     /// Geri çekilen belge de görünmez.

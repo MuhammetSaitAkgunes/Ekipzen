@@ -163,7 +163,13 @@ public sealed class DocumentSubmissionStore(
 
     public async Task<DocumentFile> OpenAsync(int employeeId, int id, CancellationToken cancellationToken)
     {
-        var submission = await FindAsync(Visible.AsNoTracking(), employeeId, id, cancellationToken);
+        var submission = await FindAsync(
+            Visible.AsNoTracking().Include(s => s.Document), employeeId, id, cancellationToken);
+        if (submission.Document?.WithdrawnAtUtc is not null)
+        {
+            throw new NotFoundException("Bu belge geri çekilmiş.");
+        }
+
         if (await opener.OpenAsync(submission, cancellationToken) is not { } opened)
         {
             logger.LogError("{SubmissionId} numaralı gönderinin {FileId} dosyası diskte yok.", id, submission.FileId);

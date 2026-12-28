@@ -226,6 +226,31 @@ public sealed partial class BelgeErisimKaydiTests(FirmaFiksturu fikstur) : IClas
             .Should().NotContain("ncekindeki");
     }
 
+    /// <summary>
+    /// Yetkilinin ve müşavirin kayıttaki adı operatörün bu firma için yazdığıdır; hesap önceden başka bir adla açılmış
+    /// olsa da. Fikstürün erişim isteği "Mehmet Kaya", kurulum isteği "Ayşe Yılmaz" yazar.
+    /// </summary>
+    [Fact]
+    public async Task YetkiliVeMusavirinAdi_OperatorunYazdigidir()
+    {
+        var onceki = await FirmaTarafi.YetkiliAsync(fikstur);
+        var musavirHesabi = await onceki.CalisanAsync(await onceki.PersonelEkleAsync("Öncekindeki"));
+        var yetkiliHesabi = await onceki.CalisanAsync(await onceki.PersonelEkleAsync("Öncekindeki"));
+        var firma = await fikstur.KuruluFirmaAsync(eposta: yetkiliHesabi.Eposta);
+        await fikstur.MusavirYapAsync(firma.Id, musavirHesabi.Eposta);
+        var yetkili = new FirmaTarafi(fikstur, firma, yetkiliHesabi.Eposta, yetkiliHesabi.Token);
+        var musavir = yetkili with { Eposta = musavirHesabi.Eposta, Token = musavirHesabi.Token };
+        var sonraki = await FirmaTarafi.YetkiliAsync(fikstur);
+        await sonraki.CalisanAsync(await sonraki.PersonelEkleAsync("Sonrakindeki"), musavir.Eposta, musavir.Token);
+        var personel = await yetkili.PersonelEkleAsync();
+        var belge = await yetkili.ArsiveEkleAsync(personel, "sgk_entry");
+
+        await AcAsync(yetkili, $"personel/{personel}/belgeler/{belge.Id}/dosya");
+        await AcAsync(musavir, $"personel/{personel}/belgeler/{belge.Id}/dosya");
+
+        (await KayitlarAsync(yetkili)).Items.Select(k => k.Name).Should().Equal("Mehmet Kaya", "Ayşe Yılmaz");
+    }
+
     [Fact]
     public async Task Liste_SayfalanirVePersoneleGoreSuzulur()
     {
