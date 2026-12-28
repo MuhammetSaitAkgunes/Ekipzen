@@ -75,14 +75,16 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
 - Personel yalnız `EmployeeCard` ve `EmployeeCardValidator` üzerinden yazılır (form da toplu aktarım da). Karta alan
   eklemek: `Employee`, `EmployeeCard`, `EmployeeCardMapper`, uzunluğu `EmployeeConfiguration`, migration, ekran.
 - `Employee` satırı süren ya da en son çalışma dönemidir; liste, arama, belge ve icra yalnız ona bakar. Önceki dönemler
-  `PastEmployments` tablosundadır, yalnız yeniden işe alırken yazılır ve değişmez. Biten dönemi silen ya da ayrılışını
-  30 günden çok ileri alan düzeltme onaysız kaydedilmez (`ErasesFinishedEmployment`). İş bilgisi olan yeni bir kart
-  alanı `PastEmployment` içine de eklenir.
+  `PastEmployments` tablosundadır, yalnız yeniden işe alırken yazılır; sonra yalnız ayrılış nedeni düzeltilir,
+  tarih ve iş bilgisi değişmez. Biten dönemi silen ya da ayrılışını 30 günden çok ileri alan düzeltme onaysız
+  kaydedilmez (`ErasesFinishedEmployment`). İş bilgisi olan yeni bir kart alanı `PastEmployment` içine de eklenir.
 - Ayrılış nedeni, prim teşvikinin kanun numarası ve engellilik derecesi sağlık bilgisi sayılır: şifreli yazılır, taşıyan
   kayıtların `ToString` metni boştur, çalışanın ucundan dönmez. Resmî kodlar kaynağı ve okunduğu günle tek listededir
   (`TerminationReasons`, `InsuranceIncentives`); arayüz onları sunucudan okur (`/personel/kodlar`), kopyası yazılmaz.
-- Bordroyu etkileyen ve aydan aya değişebilen bilgi karta değil, ay başından geçerli `EmployeePayrollStatuses` kaydına
-  yazılır: kartta yapılan değişiklik henüz kapanmamış geçmiş ayı da değiştirirdi. Adları kanundandır, bir programın kodu
+- Bordroyu etkileyen ve aydan aya değişebilen bilgi karta değil, tarihli `EmployeePayrollStatuses` kaydına yazılır:
+  kartta yapılan değişiklik henüz kapanmamış geçmiş ayı da değiştirirdi. Kayıt ay başından ya da yeniden işe giriş gününden
+  başlar. Bir ayda iki çalışma dönemi olabilir; durum dönemle birlikte okunur (`PayTerms.InForce(dönemler, dönem, ay)`).
+  Yazan ve silen işlem personel satırını kilitler (`LockEmployeeAsync`). Adları kanundandır, bir programın kodu
   yazılmaz; boş alan "bilinmiyor" demektir, bordro onu varsaymaz.
 - TC ya da IBAN şifresiz bir alana yazılamaz: karttaki her açık metin alanı `EmployeeCardValidator` içindeki
   `MisplacedNumberRules` listesindedir.

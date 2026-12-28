@@ -52,7 +52,8 @@ Bordro ile puantajdaki "Ek kazançlar" bölümü aynı değeri ve aynı formül�
 ## Kişinin sigorta ve vergi durumu
 
 Sigorta durumu, teşvikin kanun numarası, engellilik derecesi ve asgari ücret istisnasının bu işyerinde uygulanıp
-uygulanmadığı personelin sayfasında ay başından geçerli yazılır (`WorkPay/EmployeePayrollStatus`). Hepsi isteğe bağlıdır;
+uygulanmadığı personelin sayfasında ay başından geçerli yazılır (`WorkPay/EmployeePayrollStatus`). Ay içinde çıkıp
+yeniden giren kişinin yeni dönemi giriş gününden başlar; o ayın iki dönemi ayrı ayrı okunur. Hepsi isteğe bağlıdır;
 yazılmamış alan varsayılmaz. Bordro çekirdeği bunları ekranı yazılırken okuyacak.
 
 | Liste | Kaynak (okundu: 28 Aralık 2026) |
