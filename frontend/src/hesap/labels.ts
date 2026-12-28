@@ -1,4 +1,4 @@
-import type { AppliedRate, PayItem, PayItemInfo, PayLine, PayNotice, PayRateSource, WageBasis } from "../api/pay";
+import type { AppliedRate, DisabilityDegree, InsuranceStatus, PayItem, PayItemInfo, PayLine, PayNotice, PayRateSource, PayrollStatusValues, WageBasis } from "../api/pay";
 import { formatMoney } from "../ui/money";
 
 const number = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 2 });
@@ -14,7 +14,7 @@ export const payItems: Record<PayItem, { name: string; hint: string; rate: (valu
   RestDayWork: { ...perDay, name: "Hafta tatilinde çalışma", hint: "Aylık ücrete ek ödenen günlük ücret. 1,5 yazılınca kişi o gün için toplam 2,5 yevmiye alır." },
   HolidayWork: { ...perDay, name: "Resmî tatilde çalışma", hint: "Aylık ücrete ek ödenen günlük ücret. Firmanız bayramda çift yevmiye veriyorsa 1 yazılır." },
   MonthlyHours: { name: "Aylık çalışma saati", unit: "saat", rate: (value) => `${formatNumber(value)} saat`, hint: "Saat ücreti, aylık ücret bu sayıya bölünerek bulunur. Küçük sayı saat ücretini yükseltir." },
-  DailyMeal: { name: "Günlük yemek tutarı", unit: "gün", rate: formatMoney, hint: "Yemek günü başına, TL. Yazılmazsa yemek hesaba girmez." },
+  DailyMeal: { name: "Günlük yemek tutarı (KDV hariç)", unit: "gün", rate: formatMoney, hint: "Yemek günü başına, TL. Yemek kartında faturanın KDV'siz tutarı. Yazılmazsa yemek hesaba girmez." },
 };
 
 export const itemNames = Object.keys(payItems) as PayItem[];
@@ -43,3 +43,31 @@ export const notices: Record<PayNotice, { text: string; solvedOnCard?: true }> =
   MealDaysUnknown: { text: "Çalışılan gün belirsiz olduğu için yemek tutarı hesaplanamadı." },
   EmployeeRuleLapsed: { text: "Kişinin önceki çalışma döneminde yazılmış hesap kuralı bu dönemde sayılmıyor. Sürüyorsa bu dönem için yeniden yazın.", solvedOnCard: true },
 };
+
+/** Sigorta ve vergi durumunun alanları; Excel aktarımında da bu adlarla seçilir. */
+export const statusFields: Record<keyof PayrollStatusValues, string> = {
+  insurance: "Sigorta durumu",
+  incentive: "Teşvik kanun no",
+  disability: "Engellilik derecesi",
+  appliesMinimumWageExemption: "Asgari ücret istisnası",
+};
+
+export const insuranceStatuses: Record<InsuranceStatus, string> = {
+  FullCoverage: "Tüm sigorta kolları",
+  SupportPremium: "Emekli (sosyal güvenlik destek primi)",
+  ApprenticeOrIntern: "Çırak ya da stajyer",
+  Other: "Diğer",
+};
+
+export const disabilityDegrees: Record<DisabilityDegree, string> = { None: "Yok", First: "1. derece", Second: "2. derece", Third: "3. derece" };
+
+export const exemptionAnswers: Record<"true" | "false", string> = { true: "Uygulanıyor", false: "Uygulanmıyor" };
+
+/** `Sigorta durumu: Diğer. Teşvik kanun no: 05510 - …` Yalnız yazılanlar. @param nameIncentive Numaranın listedeki adı. */
+export const describeStatus = ({ insurance, incentive, disability, appliesMinimumWageExemption: applies }: PayrollStatusValues, nameIncentive: (code: string) => string) =>
+  Object.entries({
+    insurance: insurance && insuranceStatuses[insurance],
+    incentive: incentive && nameIncentive(incentive),
+    disability: disability && disabilityDegrees[disability],
+    appliesMinimumWageExemption: applies === null ? null : exemptionAnswers[`${applies}`],
+  }).flatMap(([name, text]) => (text ? [`${statusFields[name as keyof PayrollStatusValues]}: ${text}`] : [])).join(". ");

@@ -16,6 +16,8 @@ export type EmployeeCard = {
   emergencyContactPhone: string | null;
   hireDate: string | null;
   terminationDate: string | null;
+  /** SGK'nın iki haneli kodu. */
+  terminationReason: string | null;
   jobTitle: string | null;
   department: string | null;
   occupationCode: string | null;
@@ -25,7 +27,7 @@ export type EmployeeCard = {
 };
 
 /** Biten bir çalışma dönemi ve o dönemin iş bilgileri. */
-export type PastEmployment = Pick<EmployeeCard, "jobTitle" | "department" | "occupationCode" | "contractType" | "workType"> & {
+export type PastEmployment = Pick<EmployeeCard, "terminationReason" | "jobTitle" | "department" | "occupationCode" | "contractType" | "workType"> & {
   id: number;
   hireDate: string;
   terminationDate: string;
@@ -36,6 +38,11 @@ export type PastEmployment = Pick<EmployeeCard, "jobTitle" | "department" | "occ
  * @property pastEmployments Önceki dönemler, en yenisi önce; kartın kendisi en son dönemi anlatır.
  */
 export type Employee = { id: number; version: string; employee: EmployeeCard; pastEmployments: PastEmployment[] };
+
+/** Resmî bir listedeki kod, `03`, ve listedeki açıklaması. */
+export type NamedCode = { code: string; name: string };
+/** @property incentives Sigorta primi teşviklerinin kanun numaraları. */
+export type EmployeeCodes = { terminationReasons: NamedCode[]; incentives: NamedCode[] };
 
 /** @property terminationDate Boşsa personel çalışıyordur. */
 export type EmployeeListItem = {
@@ -69,6 +76,14 @@ export const useEmployee = (companyId: number, id: number) =>
   useQuery({
     queryKey: cardKey(companyId, id),
     queryFn: ({ signal }) => apiFetch<Employee>(`${root(companyId)}/${id}`, { signal }),
+  });
+
+/** Sürüm değişmeden değişmez; sayfa açık kaldıkça bir kez okunur. */
+export const useEmployeeCodes = (companyId: number) =>
+  useQuery({
+    queryKey: ["employee-codes", companyId],
+    queryFn: ({ signal }) => apiFetch<EmployeeCodes>(`${root(companyId)}/kodlar`, { signal }),
+    staleTime: Infinity,
   });
 
 /** @param requestId Form başına bir kez üretilir; yinelenen gönderim ikinci bir kart açmaz. */

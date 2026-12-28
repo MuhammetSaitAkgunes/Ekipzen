@@ -2,6 +2,7 @@ import { useLocation } from "react-router";
 import type { Employee } from "../api/employees";
 import { DocumentsSection } from "../belgeler/DocumentsSection";
 import { PayRulesSection } from "../hesap/PayRulesSection";
+import { PayrollStatusSection } from "../hesap/PayrollStatusSection";
 import { WagesSection } from "../hesap/WagesSection";
 import { GarnishmentsSection } from "../icra/GarnishmentsSection";
 import { LeavesSection } from "../izin/LeavesSection";
@@ -9,7 +10,8 @@ import { WorkPatternSection } from "../izin/WorkPatternSection";
 import { paths } from "../paths";
 import { ButtonLink } from "../ui/Button";
 import { Section } from "../ui/Section";
-import { cardSections, displayValue } from "./fields";
+import { CardFields } from "./CardFields";
+import { cardSections } from "./fields";
 import { LoginSection } from "./LoginSection";
 import { OpenEmployee } from "./OpenEmployee";
 import { PastEmployments } from "./PastEmployments";
@@ -37,22 +39,16 @@ function Card({ employee: { id, employee, pastEmployments }, companyId }: { empl
       {saved && <p className="ez-notice" role="status">Kaydedildi.</p>}
       {cardSections.map((section) => (
         <Section key={section.title} title={section.title}>
-          <dl className="ez-grid">
-            {section.fields.map((field) => (
-              <div key={field.name}>
-                <dt>{field.label}</dt>
-                <dd>{displayValue(field, employee) ?? <span className="ez-missing">Girilmedi</span>}</dd>
-              </div>
-            ))}
-          </dl>
+          <CardFields companyId={companyId} fields={section.fields} card={employee} />
         </Section>
       ))}
-      {pastEmployments.length > 0 && <PastEmployments employments={pastEmployments} />}
+      {pastEmployments.length > 0 && <PastEmployments companyId={companyId} employments={pastEmployments} />}
       <DocumentsSection companyId={companyId} employeeId={id} />
       <GarnishmentsSection companyId={companyId} employeeId={id} />
       <LeavesSection companyId={companyId} employeeId={id} />
       <LoginSection companyId={companyId} employeeId={id} knownEmail={employee.email} />
       <WorkPatternSection owner={{ companyId, employeeId: id }} title="Kişinin çalışma düzeni" empty="Firmanın çalışma düzeniyle çalışıyor. Günleri farklıysa kendi düzenini ekleyin." />
+      <PayrollStatusSection owner={{ companyId, employeeId: id }} />
       <WagesSection owner={{ companyId, employeeId: id }} />
       <PayRulesSection owner={{ companyId, employeeId: id }} title="Kişinin hesap kuralları" />
     </>
