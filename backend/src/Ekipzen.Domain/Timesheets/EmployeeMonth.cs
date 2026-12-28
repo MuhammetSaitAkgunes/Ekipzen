@@ -14,10 +14,14 @@ public sealed class EmployeeMonth
     private EmployeeMonth(TimesheetMonth month, MonthSources sources)
     {
         (_month, _sources) = (month, sources);
+        Periods = [.. sources.Periods.Where(p => p.Overlaps(month.First, month.Last))];
         Days = [.. month.Days.Select(DayOf)];
         Totals = Sum();
-        Issues = [.. new MonthIssues(month, sources, Days, Totals).Find()];
+        Issues = [.. new MonthIssues(this, month, sources).Find()];
     }
+
+    /// <summary>Ayda çalışılan dönemler, eskiden yeniye. Ay içinde çıkıp yeniden girende iki tanedir.</summary>
+    public IReadOnlyList<EmploymentPeriod> Periods { get; }
 
     public IReadOnlyList<TimesheetDay> Days { get; }
 
@@ -26,6 +30,12 @@ public sealed class EmployeeMonth
     public IReadOnlyList<TimesheetIssue> Issues { get; }
 
     public static EmployeeMonth Calculate(TimesheetMonth month, MonthSources sources) => new(month, sources);
+
+    /// <summary>
+    /// Ayın yalnız bir dönemi; ötekinin günleri çalışma döneminin dışındadır. SGK'ya, ücrete ve bordroya her dönem ayrı girer.
+    /// </summary>
+    /// <param name="period"><see cref="Periods"/> içinden biri.</param>
+    public EmployeeMonth In(EmploymentPeriod period) => Periods.Count == 1 ? this : new(_month, _sources.Within(period));
 
     private TimesheetDay DayOf(DateOnly date)
     {
@@ -124,9 +134,11 @@ public sealed class EmployeeMonth
             HolidayWorkMinutes = holidayWork.Sum(e => e.Minutes),
             RestWorkExcessMinutes = restWork.Concat(holidayWork).Sum(ExcessMinutes),
             WeeklyMinutes = _sources.Schedule.WeeklyMinutesOn(LastEmployedDay()),
-            IsPartTime = _sources.IsPartTime,
+            IsPartTime = IsPartTime,
         };
     }
+
+    private bool IsPartTime => Periods.Any(p => p.IsPartTime);
 
     private DateOnly LastEmployedDay() =>
         Days.LastOrDefault(d => d.Kind != TimesheetDayKind.OutsideEmployment)?.Date ?? _month.Last;
@@ -145,7 +157,7 @@ public sealed class EmployeeMonth
 
     /// <summary>Düzeni bilinmeyen gün ücretlidir, prim gününü değiştirmez; açılamayan izin ise ücretsiz olabilir.</summary>
     private bool HasCertainPremium() =>
-        !_sources.IsPartTime && !_sources.Leaves.Any(l => !l.IsPending && l.Type is null);
+        !IsPartTime && !_sources.Leaves.Any(l => !l.IsPending && l.Type is null);
 
     /// <summary>Günü izne dönen ya da çalışma döneminin dışında kalan çalışma toplama girmez.</summary>
     private List<MonthEntry> CountedWork(TimesheetEntryKind kind) =>

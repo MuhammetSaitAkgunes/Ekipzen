@@ -50,7 +50,7 @@ public sealed class EmployeeCardMapper(PersonalDataProtector protector)
         EmergencyContactPhone = employee.EmergencyContactPhone,
         HireDate = employee.HireDate,
         TerminationDate = employee.TerminationDate,
-        TerminationReason = protector.Unprotect(employee.TerminationReasonProtected, nameof(EmployeeCard.TerminationReason)),
+        TerminationReason = ReadReason(employee.TerminationReasonProtected),
         JobTitle = employee.JobTitle,
         Department = employee.Department,
         OccupationCode = employee.OccupationCode,
@@ -62,13 +62,17 @@ public sealed class EmployeeCardMapper(PersonalDataProtector protector)
     public void WriteReason(string? reason, PastEmployment employment) =>
         employment.TerminationReasonProtected = ProtectReason(reason);
 
+    /// <summary>Kartın ya da biten dönemin ayrılış nedeni; ötekiler açılmadan okunur.</summary>
+    public string? ReadReason(string? reasonProtected) =>
+        protector.Unprotect(reasonProtected, nameof(EmployeeCard.TerminationReason));
+
     private string? ProtectReason(string? reason) => protector.Protect(reason, nameof(EmployeeCard.TerminationReason));
 
     public PastEmploymentDto Read(PastEmployment employment) => new(
         employment.Id,
         employment.HireDate,
         employment.TerminationDate,
-        protector.Unprotect(employment.TerminationReasonProtected, nameof(EmployeeCard.TerminationReason)),
+        ReadReason(employment.TerminationReasonProtected),
         employment.JobTitle,
         employment.Department,
         employment.OccupationCode,

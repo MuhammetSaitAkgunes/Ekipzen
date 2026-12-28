@@ -3,21 +3,23 @@ using Ekipzen.Domain.Leave;
 namespace Ekipzen.Domain.Timesheets;
 
 /// <summary>Bir ayda belirsiz kalanları ve uyarıları bulur.</summary>
-internal sealed class MonthIssues(
-    TimesheetMonth month, MonthSources sources, IReadOnlyList<TimesheetDay> days, TimesheetTotals totals)
+internal sealed class MonthIssues(EmployeeMonth result, TimesheetMonth month, MonthSources sources)
 {
+    private readonly IReadOnlyList<TimesheetDay> _days = result.Days;
+    private readonly TimesheetTotals _totals = result.Totals;
+
     public IEnumerable<TimesheetIssue> Find() =>
         OfDays().Concat(OfLeaves()).Concat(sources.Entries.SelectMany(OfEntry)).Concat(OfTotals())
             .OrderByDescending(i => i.IsUnclear).ThenBy(i => i.Date);
 
     private IEnumerable<TimesheetIssue> OfDays()
     {
-        if (days.FirstOrDefault(LacksPattern) is { } first)
+        if (_days.FirstOrDefault(LacksPattern) is { } first)
         {
             yield return new(TimesheetIssueKind.WorkPatternMissing, first.Date);
         }
 
-        foreach (var day in days.Where(d => d.WorkedMinutes > 0 && ScheduledMinutes(d) + d.WorkedMinutes > WorkTimeRules.DailyMinutes))
+        foreach (var day in _days.Where(d => d.WorkedMinutes > 0 && ScheduledMinutes(d) + d.WorkedMinutes > WorkTimeRules.DailyMinutes))
         {
             yield return new(TimesheetIssueKind.DailyLimitExceeded, day.Date);
         }
@@ -43,7 +45,7 @@ internal sealed class MonthIssues(
 
     private IEnumerable<TimesheetIssue> OfDaysCovered(MonthEntry entry)
     {
-        var covered = days.Where(d => entry.Covers(d.Date)).ToList();
+        var covered = _days.Where(d => entry.Covers(d.Date)).ToList();
         if (covered.Find(d => d.Kind == TimesheetDayKind.OutsideEmployment) is { } outside)
         {
             yield return new(TimesheetIssueKind.EntryOutsideEmployment, outside.Date, entry.Id);
@@ -106,18 +108,23 @@ internal sealed class MonthIssues(
 
     private IEnumerable<TimesheetIssue> OfTotals()
     {
-        if (sources.IsPartTime)
+        if (_totals.IsPartTime)
         {
             yield return new(TimesheetIssueKind.PartTimePremiumDays);
         }
 
-        if (totals.MealDaysEntered && totals.MealDays > totals.WorkedDays)
+        if (_totals.MealDaysEntered && _totals.MealDays > _totals.WorkedDays)
         {
             yield return new(TimesheetIssueKind.MealDaysExceedWorkedDays);
         }
 
-        if (totals.OvertimeMinutes > 0
-            && sources.EarlierOvertimeMinutes + totals.OvertimeMinutes > TimesheetRules.YearlyOvertimeMinutes)
+        if (_totals.MealDaysEntered && result.Periods.Count > 1)
+        {
+            yield return new(TimesheetIssueKind.MealDaysInTwoPeriods);
+        }
+
+        if (_totals.OvertimeMinutes > 0
+            && sources.EarlierOvertimeMinutes + _totals.OvertimeMinutes > TimesheetRules.YearlyOvertimeMinutes)
         {
             yield return new(TimesheetIssueKind.YearlyOvertimeExceeded);
         }

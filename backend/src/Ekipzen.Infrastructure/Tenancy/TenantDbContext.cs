@@ -1,6 +1,8 @@
 using System.Reflection;
 using Ekipzen.Application.Common;
+using Ekipzen.Application.Common.Exceptions;
 using Ekipzen.Domain.Common;
+using Ekipzen.Infrastructure.Closing;
 using Microsoft.EntityFrameworkCore;
 
 namespace Ekipzen.Infrastructure.Tenancy;
@@ -17,17 +19,44 @@ public sealed class TenantDbContext(DbContextOptions<TenantDbContext> options, I
 
     private int TenantId => tenant.Id;
 
+    /// <summary>Ay kilidini tutan işlem; yalnız <see cref="MonthLock"/> yazar.</summary>
+    internal Guid? MonthsLockedIn { get; set; }
+
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
+        if (ChangeTracker.HasMonthChanges())
+        {
+            throw new NotSupportedException($"Ayı değiştiren kayıt yalnız {nameof(SaveChangesAsync)} ile yazılır; kapalı aya bakılması gerekir.");
+        }
+
         StampChanges();
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
 
-    public override Task<int> SaveChangesAsync(
+    /// <remarks>
+    /// Kapalı ayın denetimi tek tek yazan işlemlerde değil burada durur; yeni yazılan bir yol onu atlayamaz
+    /// (<see cref="ClosedMonthGuard"/>).
+    /// </remarks>
+    /// <exception cref="ConflictException">Kayıt kapatılmış bir ayı değiştirirdi.</exception>
+    public override async Task<int> SaveChangesAsync(
         bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         StampChanges();
-        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        if (!ChangeTracker.HasMonthChanges())
+        {
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+
+        await using var own = Database.CurrentTransaction is null ? await Database.BeginTransactionAsync(cancellationToken) : null;
+        await this.ShareMonthsAsync(cancellationToken);
+        await this.EnsureMonthsOpenAsync(cancellationToken);
+        var written = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        if (own is not null)
+        {
+            await own.CommitAsync(cancellationToken);
+        }
+
+        return written;
     }
 
     /// <remarks>Süzgeç tek tek tablolara değil hepsine buradan eklenir; yeni tabloda unutulamaz.</remarks>

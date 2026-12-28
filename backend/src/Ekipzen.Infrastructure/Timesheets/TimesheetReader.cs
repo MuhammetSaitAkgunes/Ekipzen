@@ -1,121 +1,100 @@
 using Ekipzen.Application.Common;
 using Ekipzen.Application.Common.Exceptions;
 using Ekipzen.Application.Features.Timesheets;
+using Ekipzen.Domain.Closing;
 using Ekipzen.Domain.Leave;
-using Ekipzen.Domain.Personnel;
 using Ekipzen.Domain.Timesheets;
+using Ekipzen.Infrastructure.Closing;
 using Ekipzen.Infrastructure.Leave;
-using Ekipzen.Infrastructure.Tenancy;
-using Microsoft.EntityFrameworkCore;
 
 namespace Ekipzen.Infrastructure.Timesheets;
 
-/// <summary>Ayı her okumada yeniden hesaplar; bütün firma için de tek kişi için de aynı beş sorgudur.</summary>
-public sealed class TimesheetReader(TenantDbContext db, TimesheetMapper mapper, LeaveMapper leaveMapper) : ITimesheetReader
+/// <summary>Açık ayı her okumada yeniden hesaplar, kapalı ayı donmuş kayıttan okur.</summary>
+public sealed class TimesheetReader(LiveMonths live, ClosedMonths closed, LeaveMapper leaveMapper) : ITimesheetReader
 {
-    /// <remarks>Belirsiz kalanlar ancak hesaplanınca bilindiği için sayfa, bütün firma hesaplandıktan sonra kesilir.</remarks>
     public async Task<CompanyTimesheetDto> OfCompanyAsync(GetCompanyTimesheetQuery query, CancellationToken cancellationToken)
     {
         var month = new TimesheetMonth(query.Year, query.Month);
-        var people = await ReadAsync(month, WorkingIn(month), cancellationToken);
-        var unclear = people.FindAll(p => p.Issues.Any(i => i.IsUnclear));
-        var listed = query.OnlyUnclear ? unclear : people;
-
+        var closing = await closed.FindClosingAsync(month, cancellationToken);
+        var (unclear, people) = closing is null
+            ? await ReadLiveAsync(query, month, cancellationToken)
+            : (0, await ReadClosedAsync(query, closing, cancellationToken));
         return new CompanyTimesheetDto(
             month.Year, month.Month,
             [.. HolidayCalendar.OfYear(month.Year).Where(h => h.Date.Month == month.Month)],
-            unclear.Count,
-            new PagedResult<TimesheetRowDto>(
-                [.. listed.Skip((query.Page - 1) * query.PageSize).Take(query.PageSize).Select(p =>
-                    new TimesheetRowDto(p.EmployeeId, p.FirstName, p.LastName, p.Days, p.Totals, p.Issues))],
-                listed.Count, query.Page, query.PageSize));
+            unclear, people, ToDto(closing));
     }
 
     public async Task<EmployeeTimesheetDto> OfEmployeeAsync(
-        int employeeId, TimesheetMonth month, CancellationToken cancellationToken) =>
-        (await ReadAsync(month, db.Set<Employee>().Where(e => e.Id == employeeId), cancellationToken)).SingleOrDefault()
-        ?? throw new NotFoundException("Personel bulunamadı.");
-
-    private IQueryable<Employee> WorkingIn(TimesheetMonth month)
+        int employeeId, TimesheetMonth month, CancellationToken cancellationToken)
     {
-        var (first, last) = (month.First, month.Last);
-        return db.Set<Employee>().Where(e =>
-            (e.HireDate <= last && (e.TerminationDate == null || e.TerminationDate >= first))
-            || e.PastEmployments.Any(p => p.HireDate <= last && p.TerminationDate >= first));
+        var person = await live.OfEmployeeAsync(employeeId, month, cancellationToken)
+            ?? throw new NotFoundException("Personel bulunamadı.");
+        var leaveDays = new LeaveDays(person.Schedule);
+        var shown = new EmployeeTimesheetDto(
+            employeeId, person.Employee.FirstName, person.Employee.LastName,
+            ToDtos(person.Result.Days), person.Result.Totals, ToDtos(person.Result.Issues), person.Entries,
+            person.Leaves.ConvertAll(l => leaveMapper.ToDto(l, leaveDays)));
+        if (await closed.FindClosingAsync(month, cancellationToken) is not { } closing)
+        {
+            return shown;
+        }
+
+        // Kapalı ayın kayıtları ve izinleri değişemez, canlı listeleri gösterilebilir; sayılar yalnız donmuş kayıttan gelir.
+        return await closed.FindPersonAsync(closing, employeeId, cancellationToken) is { } frozen
+            ? shown with
+            {
+                Closing = ToDto(closing), Days = ToDtos(frozen.Days), Totals = frozen.Totals, Issues = ToDtos(frozen.Issues),
+            }
+            : LeftOut(shown, person, month) with { Closing = ToDto(closing) };
     }
 
-    private async Task<List<EmployeeTimesheetDto>> ReadAsync(
-        TimesheetMonth month, IQueryable<Employee> people, CancellationToken cancellationToken)
+    /// <summary>Kişi donmuş ayda yok: günleri boştur. Kartına göre o ay çalışıyorsa bu ayrıca söylenir.</summary>
+    private static EmployeeTimesheetDto LeftOut(EmployeeTimesheetDto shown, LiveMonth person, TimesheetMonth month)
     {
-        var ids = people.Select(e => e.Id);
-        var employees = await people.AsNoTracking().Include(e => e.PastEmployments)
-            .OrderBy(e => e.FirstName).ThenBy(e => e.LastName).ThenBy(e => e.Id)
-            .ToListAsync(cancellationToken);
-        var patterns = (await db.Set<WorkPattern>().AsNoTracking().Include(p => p.Days)
-            .Where(p => p.EmployeeId == null || ids.Contains(p.EmployeeId.Value))
-            .ToListAsync(cancellationToken)).ToLookup(p => p.EmployeeId);
-        var leaves = (await LeavesIn(month, ids).ToListAsync(cancellationToken)).ToLookup(r => r.EmployeeId);
-        var entries = (await EntriesIn(month, ids).ToListAsync(cancellationToken)).ToLookup(e => e.EmployeeId);
-        var overtime = await ReadEarlierOvertimeAsync(month, ids, cancellationToken);
-
-        return employees.ConvertAll(e => ToDto(
-            month, e, new WorkSchedule(patterns[null].Concat(patterns[e.Id]), e.Id), [.. leaves[e.Id]], [.. entries[e.Id]],
-            overtime.GetValueOrDefault(e.Id)));
+        var empty = EmployeeMonth.Calculate(month, new MonthSources([], person.Schedule, [], []));
+        return shown with
+        {
+            Days = ToDtos(empty.Days), Totals = empty.Totals, Issues = [], IsLeftOut = person.Result.Periods.Count > 0,
+        };
     }
 
-    private IQueryable<LeaveRequest> LeavesIn(TimesheetMonth month, IQueryable<int> employeeIds)
+    /// <remarks>Belirsiz kalanlar ancak hesaplanınca bilindiği için sayfa, bütün firma hesaplandıktan sonra kesilir.</remarks>
+    private async Task<(int Unclear, PagedResult<TimesheetRowDto> People)> ReadLiveAsync(
+        GetCompanyTimesheetQuery query, TimesheetMonth month, CancellationToken cancellationToken)
     {
-        var (first, last) = (month.First, month.Last);
-        return db.Set<LeaveRequest>().AsNoTracking()
-            .Where(r => employeeIds.Contains(r.EmployeeId) && r.StartDate <= last && r.EndDate >= first
-                && (r.Status == LeaveRequestStatus.Pending || r.Status == LeaveRequestStatus.Approved))
-            .OrderBy(r => r.StartDate);
+        var people = await live.OfCompanyAsync(month, cancellationToken);
+        var unclear = people.FindAll(p => p.Result.Issues.Any(i => i.IsUnclear));
+        var listed = query.OnlyUnclear ? unclear : people;
+        return (unclear.Count, new PagedResult<TimesheetRowDto>(
+            [.. listed.Skip((query.Page - 1) * query.PageSize).Take(query.PageSize).Select(p => new TimesheetRowDto(
+                p.Employee.Id, p.Employee.FirstName, p.Employee.LastName,
+                ToDtos(p.Result.Days), p.Result.Totals, ToDtos(p.Result.Issues)))],
+            listed.Count, query.Page, query.PageSize));
     }
 
-    private IQueryable<TimesheetEntry> EntriesIn(TimesheetMonth month, IQueryable<int> employeeIds)
+    /// <summary>Belirsiz kalanı olan ay kapatılamaz; süzgeç açıksa liste boştur.</summary>
+    private async Task<PagedResult<TimesheetRowDto>> ReadClosedAsync(
+        GetCompanyTimesheetQuery query, MonthClosing closing, CancellationToken cancellationToken)
     {
-        var (first, last) = (month.First, month.Last);
-        return db.Set<TimesheetEntry>().AsNoTracking()
-            .Where(e => employeeIds.Contains(e.EmployeeId) && e.WithdrawnAtUtc == null && e.StartDate <= last && e.EndDate >= first)
-            .OrderBy(e => e.StartDate).ThenBy(e => e.Id);
+        if (query.OnlyUnclear)
+        {
+            return new PagedResult<TimesheetRowDto>([], 0, query.Page, query.PageSize);
+        }
+
+        var people = await closed.ReadPeopleAsync(closing, (query.Page - 1) * query.PageSize, query.PageSize, cancellationToken);
+        return new PagedResult<TimesheetRowDto>(
+            people.ConvertAll(p => new TimesheetRowDto(
+                p.EmployeeId, p.FirstName, p.LastName, ToDtos(p.Person.Days), p.Person.Totals, ToDtos(p.Person.Issues))),
+            await closed.CountPeopleAsync(closing.Id, cancellationToken), query.Page, query.PageSize);
     }
 
-    /// <summary>Yılın bu aydan önceki fazla çalışması; yıllık sınırın uyarısı için.</summary>
-    private Task<Dictionary<int, int>> ReadEarlierOvertimeAsync(
-        TimesheetMonth month, IQueryable<int> employeeIds, CancellationToken cancellationToken)
-    {
-        var (yearStart, first) = (new DateOnly(month.Year, 1, 1), month.First);
-        return db.Set<TimesheetEntry>()
-            .Where(e => employeeIds.Contains(e.EmployeeId) && e.WithdrawnAtUtc == null
-                && e.Kind == TimesheetEntryKind.Overtime && e.StartDate >= yearStart && e.StartDate < first)
-            .GroupBy(e => e.EmployeeId)
-            .Select(g => new { EmployeeId = g.Key, Minutes = g.Sum(e => e.Minutes ?? 0) })
-            .ToDictionaryAsync(g => g.EmployeeId, g => g.Minutes, cancellationToken);
-    }
+    private static List<TimesheetDayDto> ToDtos(IEnumerable<TimesheetDay> days) =>
+        [.. days.Select(d => new TimesheetDayDto(d.Date, d.Kind, d.Holiday?.Name, d.Leave?.Code, d.Reason?.Name, d.WorkedMinutes))];
 
-    private EmployeeTimesheetDto ToDto(
-        TimesheetMonth month, Employee employee, WorkSchedule schedule, List<LeaveRequest> leaves, List<TimesheetEntry> entries,
-        int earlierOvertime)
-    {
-        var shown = entries.ConvertAll(mapper.ToDto);
-        var result = EmployeeMonth.Calculate(month, new MonthSources(
-            EmploymentPeriod.Of(employee), schedule, leaves.ConvertAll(mapper.ToSource), shown.ConvertAll(TimesheetMapper.ToSource),
-            IsPartTime(employee, month), earlierOvertime));
-        var leaveDays = new LeaveDays(schedule);
+    private static List<TimesheetIssueDto> ToDtos(IEnumerable<TimesheetIssue> issues) =>
+        [.. issues.Select(i => new TimesheetIssueDto(i.Kind, i.IsUnclear, i.Date, i.EntryId))];
 
-        return new EmployeeTimesheetDto(
-            employee.Id, employee.FirstName, employee.LastName,
-            [.. result.Days.Select(d => new TimesheetDayDto(
-                d.Date, d.Kind, d.Holiday?.Name, d.Leave?.Code, d.Reason?.Name, d.WorkedMinutes))],
-            result.Totals,
-            [.. result.Issues.Select(i => new TimesheetIssueDto(i.Kind, i.IsUnclear, i.Date, i.EntryId))],
-            shown,
-            leaves.ConvertAll(l => leaveMapper.ToDto(l, leaveDays)));
-    }
-
-    private static bool IsPartTime(Employee employee, TimesheetMonth month) =>
-        (employee.WorkType == WorkType.PartTime && employee.HireDate <= month.Last
-            && (employee.TerminationDate is null || employee.TerminationDate >= month.First))
-        || employee.PastEmployments.Any(p =>
-            p.WorkType == WorkType.PartTime && p.HireDate <= month.Last && p.TerminationDate >= month.First);
+    private static TimesheetClosingDto? ToDto(MonthClosing? closing) =>
+        closing is null ? null : new TimesheetClosingDto(closing.ClosedAtUtc, closing.ClosedByName);
 }
