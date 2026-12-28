@@ -39,6 +39,7 @@ public sealed class WorkPatternsController(ISender sender) : ControllerBase
     [HttpDelete(Company + "/{tarih}")]
     [HttpDelete(OfEmployee + "/{tarih}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Delete([FromRoute] int? personelId, DateOnly tarih, CancellationToken cancellationToken)
     {
         await sender.Send(new DeleteWorkPatternCommand(personelId, tarih), cancellationToken);

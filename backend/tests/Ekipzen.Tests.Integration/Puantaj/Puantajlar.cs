@@ -14,9 +14,9 @@ namespace Ekipzen.Tests.Integration.Puantaj;
 /// <summary>Bir kişinin, bir personelin puantajına istekleri. Personel, düzen ve izin istekleri <see cref="Izinler"/> içindedir.</summary>
 internal sealed record Puantajlar(Izinler Izin)
 {
-    private string FirmaAdresi => $"/api/firmalar/{Izin.Firma.Id}";
+    public string FirmaAdresi => $"/api/firmalar/{Izin.Firma.Id}";
 
-    private string PersonelAdresi => $"{FirmaAdresi}/personel/{Izin.Personel}";
+    public string PersonelAdresi => $"{FirmaAdresi}/personel/{Izin.Personel}";
 
     public static TimesheetEntryDetails Eksik(string ilk, string? son = null, string neden = "absent") => new()
     {
@@ -67,7 +67,7 @@ internal sealed record Puantajlar(Izinler Izin)
     public async Task<List<MissingReason>> NedenlerAsync() =>
         await OkuAsync<List<MissingReason>>(await GonderAsync(HttpMethod.Get, $"{FirmaAdresi}/eksik-gun-nedenleri"));
 
-    private async Task<HttpResponseMessage> GonderAsync(HttpMethod yontem, string adres, object? govde = null)
+    public async Task<HttpResponseMessage> GonderAsync(HttpMethod yontem, string adres, object? govde = null)
     {
         using var istemci = (Izin.Uygulama ?? Izin.Fikstur.Kimlik.Uygulama).CreateClient();
         using var istek = new HttpRequestMessage(yontem, adres);

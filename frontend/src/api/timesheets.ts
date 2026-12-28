@@ -81,10 +81,12 @@ export type CompanyTimesheet = {
 /** `2026-11` */
 export type Month = string;
 
-const monthQuery = (month: Month) => `year=${Number(month.slice(0, 4))}&month=${Number(month.slice(5))}`;
+export const monthQuery = (month: Month) => `year=${Number(month.slice(0, 4))}&month=${Number(month.slice(5))}`;
 const companyRoot = (companyId: number) => `/firmalar/${companyId}`;
 const employeeRoot = ({ companyId, employeeId }: LeaveOwner) => `${companyRoot(companyId)}/personel/${employeeId}`;
 const monthsKey = (companyId: number) => ["timesheets", companyId];
+/** Kişinin ayına bağlı bütün sorgular bununla başlar. */
+export const employeeMonthKey = ({ companyId, employeeId }: LeaveOwner, month: Month) => [...monthsKey(companyId), month, "employee", employeeId];
 
 export const useCompanyTimesheet = (companyId: number, month: Month, onlyUnclear: boolean, page: number) =>
   useQuery({
@@ -97,7 +99,7 @@ export const useCompanyTimesheet = (companyId: number, month: Month, onlyUnclear
 
 export const useEmployeeTimesheet = (owner: LeaveOwner, month: Month) =>
   useQuery({
-    queryKey: [...monthsKey(owner.companyId), month, "employee", owner.employeeId],
+    queryKey: employeeMonthKey(owner, month),
     queryFn: ({ signal }) => apiFetch<EmployeeTimesheet>(`${employeeRoot(owner)}/puantaj?${monthQuery(month)}`, { signal }),
     staleTime: 0,
   });

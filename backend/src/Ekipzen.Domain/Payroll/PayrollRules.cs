@@ -135,11 +135,15 @@ internal static class PayrollRules
             input.TaxBaseBefore, input.MinimumWageTaxBaseBefore, input.OtherDeductions,
             .. input.Garnishments.Select(claim => claim.PaidTowardDebt),
         ];
-        return input.OvertimeHours >= 0m && amounts.All(amount => amount >= 0m && Kurus.Round(amount) == amount);
+        return ExtraWork(input).All(quantity => quantity >= 0m) && amounts.All(amount => amount >= 0m && Kurus.Round(amount) == amount);
     }
 
     private static bool HasPaymentBesidesWage(PayrollInput input) =>
-        input.OvertimeHours + input.Bonus + input.TransportAllowance + input.OtherEarnings + input.MealAllowance > 0m;
+        ExtraWork(input).Sum() + input.Bonus + input.TransportAllowance + input.OtherEarnings + input.MealAllowance > 0m;
+
+    /// <summary>Aylık ücretin dışındaki çalışmanın saat ve günleri.</summary>
+    private static decimal[] ExtraWork(PayrollInput input) =>
+        [input.OvertimeHours, input.ExtraHours, input.RestDayWorkDays, input.HolidayWorkDays];
 
     private static IEnumerable<PayrollRefusal> When(bool refused, RefusalReason reason, string message) =>
         refused ? [new PayrollRefusal(reason, message)] : [];

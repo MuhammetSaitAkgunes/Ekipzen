@@ -45,7 +45,7 @@ public sealed class GarnishmentStore(TenantDbContext db, ICurrentUser user, Time
         };
         await WriteAsync(card, garnishment, cancellationToken);
         db.Add(garnishment);
-        await db.SaveChangesAsync(cancellationToken);
+        await db.SaveNewAsync(() => FindSubmittedAsync(employeeId, requestId, card, cancellationToken), cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return ToDto(garnishment);
     }

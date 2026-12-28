@@ -1,4 +1,5 @@
 using Ekipzen.Application.Common.Exceptions;
+using Ekipzen.Infrastructure;
 using Ekipzen.Infrastructure.Tenancy;
 using FluentValidation;
 using Microsoft.AspNetCore.Diagnostics;
@@ -48,6 +49,11 @@ public sealed class GlobalExceptionHandler(
                 Status = StatusCodes.Status409Conflict,
                 Title = exception.Message,
             }, conflict.Code), conflict.RecordId),
+            _ when SqlErrors.IsDeadlock(exception) => new ProblemDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Title = "Aynı anda başka bir işlem yapıldığı için tamamlanamadı. Yeniden deneyin.",
+            },
             _ => null,
         };
 

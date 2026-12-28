@@ -45,6 +45,7 @@ const serverWith = (handlers: Parameters<typeof fakeServer>[0]) =>
     "GET /firmalar/12": { body: { id: 12, name: "Defne A.Ş.", role: "CompanyAdmin" } },
     "GET /firmalar/12/eksik-gun-nedenleri": { body: [{ code: "absent", name: "Devamsızlık" }, { code: "strike", name: "Grev" }] },
     "GET /firmalar/12/izin-turleri": { body: [{ code: "sick", name: "İstirahat raporu" }, { code: "annual", name: "Yıllık ücretli izin" }] },
+    "GET /firmalar/12/personel/5/puantaj/hesap?year=2026&month=11": { body: { wage: null, monthlyHours: null, lines: [], total: 0, notices: [] } },
     ...handlers,
   });
 

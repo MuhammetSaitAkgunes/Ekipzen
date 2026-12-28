@@ -1,4 +1,5 @@
 using Ekipzen.Domain.Payroll.Statutory;
+using Ekipzen.Domain.Payroll.WorkPay;
 
 namespace Ekipzen.Domain.Payroll;
 
@@ -27,7 +28,7 @@ public sealed class PayrollCalculator(StatutoryCalendar calendar)
 
         Levies LeviesOn(Earnings candidate) => Levies.On(candidate, input, period, period.Tax);
 
-        var agreed = AgreedEarnings(input, period);
+        var agreed = AgreedEarnings(input, input.Rates ?? PayRates.Statutory(input.Month));
         var earnings = input.Basis == WageBasis.Net
             ? GrossUp.Solve(agreed, candidate => LeviesOn(candidate).NetPay)
             : agreed;
@@ -45,11 +46,13 @@ public sealed class PayrollCalculator(StatutoryCalendar calendar)
     }
 
     /// <summary>Kararlaştırılan tutarlar; ücret net kararlaştırılmışsa hepsi nettir.</summary>
-    private static Earnings AgreedEarnings(PayrollInput input, StatutoryPeriod period) => new()
+    private static Earnings AgreedEarnings(PayrollInput input, PayRates rates) => new()
     {
         [EarningKind.Wage] = input.MonthlyWage * input.PremiumDays / FullMonthDays,
-        [EarningKind.Overtime] =
-            input.MonthlyWage * input.OvertimeHours * period.OvertimeMultiplier / period.MonthlyWorkingHours,
+        [EarningKind.Overtime] = rates.AmountOf(PayItem.Overtime, input.OvertimeHours, input.MonthlyWage),
+        [EarningKind.ExtraHours] = rates.AmountOf(PayItem.ExtraHours, input.ExtraHours, input.MonthlyWage),
+        [EarningKind.RestDayWork] = rates.AmountOf(PayItem.RestDayWork, input.RestDayWorkDays, input.MonthlyWage),
+        [EarningKind.HolidayWork] = rates.AmountOf(PayItem.HolidayWork, input.HolidayWorkDays, input.MonthlyWage),
         [EarningKind.Bonus] = input.Bonus,
         [EarningKind.Transport] = input.TransportAllowance,
         [EarningKind.Other] = input.OtherEarnings,

@@ -2,6 +2,7 @@ import { Link, useParams } from "react-router";
 import { ApiError } from "../api/client";
 import { useEmployeeTimesheet, type EmployeeTimesheet, type TimesheetTotals } from "../api/timesheets";
 import { useOpenCompany } from "../firma/CompanyFrame";
+import { ExtraPaySection } from "../hesap/ExtraPaySection";
 import { parseId, paths } from "../paths";
 import { ButtonLink } from "../ui/Button";
 import { Message } from "../ui/Message";
@@ -47,6 +48,7 @@ export function EmployeeTimesheetPage() {
               <Legend />
             </Section>
             <Section title="Ay toplamı"><Totals totals={person.totals} /></Section>
+            <ExtraPaySection owner={{ companyId, employeeId }} month={month} />
           </>
         )}
       </MonthLoaded>

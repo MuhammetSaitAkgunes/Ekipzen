@@ -24,8 +24,6 @@ public sealed partial class StatutoryCalendar
         LastMonth = new DateOnly(2026, 3, 1),
         VerifiedOn = CheckedOn,
         MonthlyMinimumWage = 33_030m,
-        OvertimeMultiplier = 1.5m,
-        MonthlyWorkingHours = 225m,
         StampTaxRate = 0.00759m,
         Premium = new PremiumFigures
         {
@@ -98,8 +96,6 @@ public sealed partial class StatutoryCalendar
         From = new DateOnly(2027, 1, 1),
         LastMonth = new DateOnly(2027, 12, 1),
         MonthlyMinimumWage = 42_966m,
-        OvertimeMultiplier = 1.5m,
-        MonthlyWorkingHours = 225m,
         StampTaxRate = 0.00759m,
         Premium = January2026.Premium with { MonthlyCeiling = 386_694m },
         Awaiting =
