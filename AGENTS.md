@@ -12,11 +12,14 @@ Arşiv **yalnız parça alınacak bir kaynaktır**: korunmaz, bu depoya bağıml
 
 ## Kapsam kuralları
 
-- Pilot kapsamı (24 Aralık 2026, kilitli): firma ve personel kaydı ile Excel'den toplu aktarım,
-  kategorili özlük arşivi, eksik belge listesi, yetki, süresi dolan belge bildirimi, icra kaydı.
-- Roller: firma yetkilisi ve mali müşavir. Çalışanın kendi girişi pilotta yoktur.
-- Pilottan sonraya kalanlar (şimdi eklenmez): izin, puantaj, ay sonu kapanışı, Luca dosyası,
-  bordro motoru ve icranın bordroya akması, yeni arayüz tasarımı.
+- Pilotun altı maddesi (firma ve personel kaydı ile Excel'den toplu aktarım, kategorili özlük arşivi,
+  eksik belge listesi, yetki, süresi dolan belge bildirimi, icra kaydı) ana daldadır.
+- Şimdiki kapsam (28 Aralık 2026), sırasıyla: izin ve istisnayla puantaj; çalışanın kendi girişi; ay sonu
+  kapanışı ve Luca dosyaları; kontrol modunda bordro; müşavir paneli; yeni arayüz tasarımı ve son tur.
+  Her biri kendi adımında eklenir, sırası gelmeyen modüle hazırlık kodu yazılmaz.
+- Bordro ikincil modüldür: Ekipzen hesaplar ve müşavirin programının sonucuyla karşılaştırır, resmî bordro
+  o programda kalır.
+- Roller: firma yetkilisi ve mali müşavir. Çalışan rolü kendi adımında gelir.
 - Kapsam dışı (eklenmez): işe alım, risk/analitik, aksiyon merkezi, İK rehberi, ayrılış finansal
   hesabı, uyum modülü, abonelik tahsilatı, ekip yöneticisi rolü, SMS/WhatsApp, PDKS.
 - `HasatKalintisiYokTests` kapsam dışı modül adlarının kodda kalmasını engeller; testi

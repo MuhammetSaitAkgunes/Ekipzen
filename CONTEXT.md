@@ -5,7 +5,7 @@
 > Alt bölüm (7) karar günlüğüdür: sadece eklenir, hiç silinmez.
 > Bu, herkese açık depo kopyasıdır; ticari satırlar bilerek çıkarılmıştır.
 
-Son güncelleme: 2026-12-25
+Son güncelleme: 2026-12-28
 
 ---
 
@@ -16,13 +16,15 @@ Mali müşavirler ve müşteri firmaları arasında personel verisinin WhatsApp,
 **Kapsamda:**
 - Kategorili, web arşivi tarzında özlük (personel dosyası) takibi
 - Firma bazlı kurulum ve müşavire yetki verme
+- İzin ve istisnayla puantaj, ay sonu kapanışı ve Luca dosyaları
+- Çalışanın kendi girişi: telefondan izin ister, belge yükler
 - Bordro hesaplama motoru: ikincil modül, kontrollü geçişle
 
 **Kapsam dışı (bilinçli olarak yapmıyoruz):**
 - Büyük İK paketleriyle her alanda rekabet etmek
 - Bordroyu ürünün merkezine koymak
 
-**Pilot asgari seti (KİLİTLİ, 2026-12-24):**
+**Pilotun altı maddesi (24 Aralık listesi, ana dalda):**
 1. Firma ve personel kaydı, müşavirin Excel'inden toplu aktarım
 2. Personel başına kategorili özlük arşivi
 3. Eksik belge listesi: hangi firmada kimin neyi eksik, tek ekranda
@@ -30,7 +32,13 @@ Mali müşavirler ve müşteri firmaları arasında personel verisinin WhatsApp,
 5. Son tarihi olan belgeler için süre dolmadan bildirim
 6. İcra kaydı: yazının kendisi + bordronun sonra okuyacağı alanlar (dosya no, tebliğ tarihi, borç tutarı, kesinti türü ve oranı, sıra, durum)
 
-**Pilotta yapılmayacaklar (sonraya kaldı):** bordro motoru ve icra kesintisinin bordroya otomatik akması, personelin kendi girişi, yeni arayüz tasarımı, izin, puantaj ve Luca dosyası. Yeni fikirler de bu listeye eklenir, pilota değil.
+**Bitmiş Ekipzen (28 Aralık, sırasıyla):**
+1. İzin (talep, onay, bakiye, resmî tatiller) ve istisnayla puantaj (eksik gün, rapor, mesai)
+2. Çalışanın kendi girişi
+3. Ay sonu kapanışı: kontrol listesi, firma onayı, ay kilidi, Luca dosyaları
+4. Kontrol modunda bordro: Ekipzen hesaplar, Luca'nın sonucuyla karşılaştırır; resmî bordro Luca'da kalır
+5. Müşavir paneli: firma başına kapanış durumu, toplu hatırlatma
+6. Yeni arayüz tasarımı ve son tur (ayrılış nedeni, belge erişim kaydı)
 
 ## 3. Özellikler
 Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://claude.ai/artifact/ABL2WKxJBqU5vj5L9ptCzo
@@ -44,7 +52,7 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 | 5. Süre bildirimi | Var: bütün firmalar tek ekranda, operatörün isteğiyle e-posta | Yarım, zayıf | İsteği her gün gönderecek dış tetikleyici barındırmayla kurulacak |
 | 6. İcra kaydı | Var: dosyalar, sıra, durum, bağlı yazı; kesinti hesabı yok | Yok | Sıfırdan yazıldı |
 | TenantId | Var; ilk ürün tablosu personel | Var | Pixmod ortak çekirdeğine taşınacak |
-| Bordro motoru | Yok | Var | Pilottan sonra, ikincil modül |
+| Bordro motoru | Yok | Var | Kontrol modunda, ikincil modül |
 
 ## 4. Mimari ve teknoloji
 - Dil / framework: .NET 10 (LTS)
@@ -69,7 +77,7 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 - Turhost'un cevabı (24 Aralık): .NET 11'e kadar destek; yetki verilen tek SQL kullanıcısı 10 veritabanının hepsine erişir; klasör açılır, yazma izni destekten istenebilir; uygulama en geç 60 dakika boşta kalınca durur.
 - Mevzuat (öneri, bordro modülü için): oranlar ve tutarlar kodda değil, yürürlük tarihli veri olarak durur; hesap kuralları da tarihli sürümlenir. Akış: resmî kaynak takibi, değişiklik taslağı, bizim onayımız, Luca sonuçlarıyla karşılaştırma testi, yayın.
 - Kütüphaneler: MediatR, QuestPDF vb. mevcut ücretsiz sürümlerde kalacak, gerçekten gerekmedikçe ücretli sürüme geçilmeyecek
-- Arayüz: React 19 + TypeScript (`frontend/`), API ile aynı adresten sunulur. Açık firma yalnız adreste (`/app/f/12`). Sayfa dışarıdan dosya yüklemez. Yeni tasarım pilottan sonra
+- Arayüz: React 19 + TypeScript (`frontend/`), API ile aynı adresten sunulur. Açık firma yalnız adreste (`/app/f/12`). Sayfa dışarıdan dosya yüklemez. Yeni tasarım son pakette
 
 ## 5. Prensipler ve kalite standartları
 - "Bitti" tanımı: kabul testi SQL 2019'da yeşil, derleme uyarısız, karar bu dosyada
@@ -79,8 +87,9 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 ## 6. Şu anki durum
 - **Konum:** şimdilik Pixmod'un bir modülü olarak sunulur. Firmaları biz kurarız. Müşavir erişimini biz açarız; firmanın onayı zorunludur, onay veren kişi ve tarih kayda geçer.
 - **Pilot:** bir mali müşavir ofisinde ve birkaç firmayla açılacak.
-- **Şu an üzerinde çalışılan:** pilotun altı maddesi (9–14. adımlar) `faz2/pilot-birlesik` dalında birlikte, çalışma dönemleri (15. adım) onun üstünde `faz2/calisma-donemleri` dalında; ana dala alınmadı. İlk sekiz adım (platform veritabanı, kimlik ve oturum, firma veritabanı ve kurulum, erişim kapısı, iki adımlı giriş, firmalar arası okuma, ilk ekranlar, kurulu firmaların tablolarını taşıma) ana dalda.
-- **Sıradaki adım:** yerel kopyada uydurma verilerle baştan sona deneme. Turhost'ta deneme kurulumu sona bırakıldı.
+- **Ana dalda:** pilotun altı maddesi ve çalışma dönemleri (1–15. adımlar).
+- **Şu an üzerinde çalışılan:** izin (16. adım, `faz3/izin`) ve bordro hesabının çekirdeği (`faz3/bordro-cekirdek`), birbirinden bağımsız.
+- **Sıradaki adım:** istisnayla puantaj. Ürün, altı paket bitince müşavire gösterilecek. Turhost'ta deneme kurulumu sona bırakıldı.
 - **Gerçek veriden önce şart (öneri):** firma silme, yedekten dönüş denemesi.
 - **Açık sorular:**
   - TenantId (kod incelemesinin cevabı): girişi doğru veritabanına ve klasöre yönlendirir, yanlış bağlantıda ikinci savunma katmanıdır, ileride birkaç firmayı tek veritabanında tutma yolunu açık bırakır. Müşavir yetkisini tek başına çözmez.
@@ -91,6 +100,11 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 
 ## 7. Karar günlüğü
 > Kural: kayıt başına en fazla 3-4 satır. En yeni kayıt en üste.
+
+### 2026-12-28 — "Bitmiş Ekipzen" altı paket, bordro da içinde
+- **Karar:** pilotun altı maddesinin üstüne izin ve puantaj, çalışan girişi, ay sonu kapanışı, kontrol modunda bordro, müşavir paneli ve yeni tasarım gelir. Ürün müşavire bunlar bitince gösterilir.
+- **Neden:** müşavirin programına elle girişi bitiren kısım bunlardır; tamamı kullanılırsa düzeltme listesi gerçek kullanımdan çıkar.
+- **Alternatif / ödün:** erken gösterim alınmadı, geri bildirim daha geç gelecek. Bordro kontrol modunda kalır, resmî hesap müşavirin programındadır.
 
 ### 2026-12-25 — Çalışma dönemleri (15. adım)
 - **Ne yapıldı:** ayrılan personel kartından yeniden işe alınır, biten dönem tarihleri ve iş bilgileriyle kartta kalır. Düzeltme formu biten dönemi sormadan silemez.
