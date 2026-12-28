@@ -66,6 +66,21 @@ public sealed class GenelExcelTests
         sayfalar[2].Satirlar.Select(s => s[0]).Should().Contain(["Ç", "YT", "RT", "HT", "BG", "Yİ", "Üİ", "EG", "-"]);
     }
 
+    /// <summary>Satırlar günlüğe düşse de kişinin bilgisi düşmez.</summary>
+    [Fact]
+    public void Satirlar_MetneCevrilinceBilgiYazmaz()
+    {
+        var (kisi, ay) = (PersonelSatiri(), PuantajSatiri(Kasim));
+        object[] hepsi =
+        [
+            kisi, ay, new EmployeeFileData(FirmaAdi, Kasim, [kisi]), new TimesheetFileData(FirmaAdi, Kasim, [ay]),
+            new PayrollFile([1], "ornek.xls", "application/vnd.ms-excel"),
+        ];
+
+        hepsi.Select(nesne => nesne.ToString()).Should().Equal(
+            "EmployeeFileRow 1", "TimesheetFileRow 1", "EmployeeFileData", "TimesheetFileData", "PayrollFile");
+    }
+
     private static Dictionary<string, object?> Satir(OkunanSayfa sayfa, int satir) =>
         sayfa.Satirlar[1].Zip(sayfa.Satirlar[satir]).ToDictionary(hucre => (string)hucre.First!, hucre => hucre.Second);
 }

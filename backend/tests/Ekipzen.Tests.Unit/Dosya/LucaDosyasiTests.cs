@@ -101,6 +101,7 @@ public sealed class LucaDosyasiTests
             ogrenimler.Should().Contain((string)Hucre(PersonelSatiri(Ayse with { EducationLevel = duzey }), Kasim, 12)!);
         }
 
+        Hucre(PersonelSatiri(Ayse with { EducationLevel = EducationLevel.HigherEducation }), Kasim, 12).Should().BeNull("hangisi olduğu bilinmiyor");
         Enumerable.Range(1, 12).Select(ay => Hucre(PersonelSatiri(), new TimesheetMonth(2026, ay), 5)).Should().Equal(aylar);
 
         static object? Hucre(EmployeeFileRow satir, TimesheetMonth ay, int sutun) =>
