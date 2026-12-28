@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery, type QueryClient } from "@tanstack/react-query";
 import { apiFetch } from "./client";
 import { reloadLeaves } from "./leaves";
+import { reloadPay } from "./pay";
 
 /** Karttaki alanlar; tarihler `2026-01-05` biçimindedir. Boş alan `null` gelir. */
 export type EmployeeCard = {
@@ -98,13 +99,24 @@ export const updateEmployee = (companyId: number, { id, version }: Employee, emp
 export const rehireEmployee = (companyId: number, { id, version }: Employee, requestId: string, employee: EmployeeCard) =>
   apiFetch<Employee>(`${root(companyId)}/${id}/yeniden-ise-al`, { method: "POST", body: { requestId, version, employee } });
 
-/** Kaydedilen kart hemen görünür; listeler ve tarihlere bağlı izin hesabı yeniden okunur. */
+/** Biten dönemin yalnız ayrılış nedeni. @param reason Boşsa neden silinir. */
+export const correctPastReason = (companyId: number, { id, version }: Employee, pastEmploymentId: number, reason: string | null) =>
+  apiFetch<Employee>(`${root(companyId)}/${id}/onceki-donemler/${pastEmploymentId}/ayrilis-nedeni`, {
+    method: "PUT", body: { version, terminationReason: reason },
+  });
+
+/** Kaydedilen kart hemen görünür; listeler, izin hesabı ve ücret kayıtları yeniden okunur: ikisi de çalışma dönemlerine bağlıdır. */
 export const rememberEmployee = (client: QueryClient, companyId: number, saved: Employee) => {
   client.setQueryData(cardKey(companyId, saved.id), saved);
   void client.invalidateQueries({ queryKey: listKey(companyId) });
   void reloadLeaves(client, companyId);
+  void reloadPay(client, companyId);
 };
 
 /** Eldeki kart eskimiş; sıradaki açılışta sunucudan okunur. */
 export const forgetEmployee = (client: QueryClient, companyId: number, id: number) =>
   client.removeQueries({ queryKey: cardKey(companyId, id) });
+
+/** Açık duran kart başka biri düzeltince eskir; yerinde yeniden okunur. */
+export const reloadEmployee = (client: QueryClient, companyId: number, id: number) =>
+  client.invalidateQueries({ queryKey: cardKey(companyId, id) });

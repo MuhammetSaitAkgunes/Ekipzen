@@ -7,13 +7,16 @@ import { Field, SelectField } from "../ui/Field";
 import { FormError, fieldError, useSubmit } from "../ui/form";
 import { parseMoney, toMoneyInput } from "../ui/money";
 import { bases } from "./labels";
-import { MonthField, suggestMonth } from "./MonthField";
+import { MonthField } from "./MonthField";
+import { suggestStart } from "./starts";
 
 type Props = {
   /** Düzeltilen ücret; yoksa yeni ücret açılır. */
   initial?: Wage;
   /** En yeni ücret; net ya da brüt seçimi ondan gelir. */
   previous?: Wage;
+  /** Süren çalışma döneminin ilk ayı; kişi yeniden işe alınmadıysa boş. */
+  periodStart: string;
   save: (effectiveFrom: string, amount: string, basis: WageBasis) => Promise<void>;
   onLeave: () => void;
 };
@@ -21,10 +24,14 @@ type Props = {
 type Written = { effectiveFrom: string; amount: string; basis: WageBasis | "" };
 
 // Net ile brüt karışırsa bütün tutarlar yanlış çıkar; ilk ücrette kişi kendisi seçer.
-const startWith = (initial?: Wage, previous?: Wage): Written =>
+const startWith = ({ initial, previous, periodStart }: Props): Written =>
   initial
     ? { effectiveFrom: initial.effectiveFrom, amount: toMoneyInput(initial.amount), basis: initial.basis }
-    : { effectiveFrom: suggestMonth(previous !== undefined), amount: "", basis: previous?.basis ?? "" };
+    : {
+        effectiveFrom: suggestStart(previous !== undefined && previous.effectiveFrom >= periodStart, periodStart),
+        amount: "",
+        basis: previous?.basis ?? "",
+      };
 
 /** @throws {ApiError} Eksik ya da okunamayan kutu varsa; altında görünür. */
 const read = ({ amount, basis }: Written) => {
@@ -38,8 +45,9 @@ const read = ({ amount, basis }: Written) => {
   });
 };
 
-export function WageForm({ initial, previous, save, onLeave }: Props) {
-  const [written, setWritten] = useState(() => startWith(initial, previous));
+export function WageForm(props: Props) {
+  const { initial, save, onLeave } = props;
+  const [written, setWritten] = useState(() => startWith(props));
   const change = (next: Partial<Written>) => setWritten((current) => ({ ...current, ...next }));
   const { busy, error, submit } = useSubmit(async () => {
     const { amount, basis } = read(written);

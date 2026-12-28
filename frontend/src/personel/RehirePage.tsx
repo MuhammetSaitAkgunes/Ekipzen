@@ -36,8 +36,8 @@ function RehireForm({ employee, companyId }: { employee: Employee; companyId: nu
       </p>
       {!terminationReason && (
         <p className="ez-notice">
-          Bu dönemin SGK ayrılış nedeni yazılmamış. Biten dönem sonradan değiştirilemez; gerekiyorsa önce{" "}
-          <Link to={paths.editEmployee(companyId, opened.id)}>kartta yazın</Link>.
+          Bu dönemin SGK ayrılış nedeni yazılmamış. Şimdi <Link to={paths.editEmployee(companyId, opened.id)}>kartta</Link> ya da
+          sonra kişinin sayfasındaki önceki çalışma dönemlerinde yazabilirsiniz.
         </p>
       )}
       <EmployeeForm

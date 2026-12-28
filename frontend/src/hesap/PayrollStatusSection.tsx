@@ -24,7 +24,7 @@ export function PayrollStatusSection({ owner }: { owner: LeaveOwner }) {
       <Section title={initial ? "Durumu düzelt" : "Durum ekle"}>
         <PayrollStatusForm
           initial={initial}
-          previous={statuses.data?.find(({ isCurrent }) => isCurrent)}
+          written={statuses.data ?? { rehires: [], statuses: [] }}
           codes={codes}
           save={async (effectiveFrom, values) => {
             await savePayrollStatus(owner, effectiveFrom, initial?.version ?? null, values);
@@ -45,7 +45,7 @@ export function PayrollStatusSection({ owner }: { owner: LeaveOwner }) {
     <Section title={TITLE} actions={statuses.data && <Button variant="secondary" onClick={() => editor.open("new")}>Durum ekle</Button>}>
       {editor.message && <p className="ez-notice" role="status">{editor.message}</p>}
       <Loaded query={statuses}>
-        {(list) => (list.length === 0
+        {({ statuses: list }) => (list.length === 0
           ? <p className="ez-hint">Henüz girilmedi. Emeklilik, prim teşviki ve engellilik indirimi bordroyu değiştirir; bilinenleri yazın.</p>
           : (
             <TermList

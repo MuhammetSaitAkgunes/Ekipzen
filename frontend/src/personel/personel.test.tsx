@@ -415,5 +415,41 @@ test("nedeni yazılmamış dönem için yeniden işe almadan önce uyarılır", 
   renderApp("/app/f/12/personel/5/yeniden-ise-al");
 
   expect(await screen.findByText(/SGK ayrılış nedeni yazılmamış/)).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "kartta yazın" })).toHaveAttribute("href", "/app/f/12/personel/5/duzelt");
+  expect(screen.getByRole("link", { name: "kartta" })).toHaveAttribute("href", "/app/f/12/personel/5/duzelt");
+});
+
+test("biten dönemin yalnız ayrılış nedeni düzeltilir; kart arada değiştiyse güncel karta dönülür", async () => {
+  const FIX = "PUT /firmalar/12/personel/5/onceki-donemler/1/ayrilis-nedeni";
+  const period = { hireDate: "2025-01-05", terminationDate: "2025-03-31", terminationReason: null, jobTitle: "Uzman", department: null, occupationCode: null, contractType: null, workType: null };
+  const saved = (version: string, terminationReason: string | null): Employee => ({ ...ayse, version, pastEmployments: [{ id: 1, ...period, terminationReason }] });
+  let current = saved("AAE=", null);
+  const server = serverWith({
+    "GET /firmalar/12/personel/5": () => ({ body: current }),
+    [FIX]: ({ body }) => {
+      const { version, terminationReason } = body as { version: string; terminationReason: string };
+      if (version !== current.version) return problem(409, "Kart siz düzeltirken değiştirildi.", { code: "record_changed" });
+      current = saved("AAM=", terminationReason);
+      return { body: current };
+    },
+  });
+  const { user } = renderApp("/app/f/12/personel/5");
+  const open = async () => user.click(await screen.findByRole("button", { name: "Ayrılış nedenini düzelt: 5 Ocak 2025 - 31 Mart 2025" }));
+  const choose = () => user.selectOptions(screen.getByLabelText("Yeni SGK ayrılış nedeni"), "03 - İstifa");
+  const past = within(await screen.findByRole("region", { name: "Önceki çalışma dönemleri" }));
+
+  await open();
+  current = saved("AAI=", null);
+  await choose();
+  await user.click(past.getByRole("button", { name: "Kaydet" }));
+  expect(await past.findByRole("alert")).toHaveTextContent("Kart siz düzeltirken değiştirildi.");
+  await user.click(past.getByRole("button", { name: "Güncel karta dön" }));
+
+  await open();
+  await choose();
+  await user.click(past.getByRole("button", { name: "Kaydet" }));
+  await open();
+  expect(past.getAllByText("03 - İstifa")).toHaveLength(2);
+  expect(server.sent(FIX).map(({ body }) => body)).toEqual([
+    { version: "AAE=", terminationReason: "03" }, { version: "AAI=", terminationReason: "03" },
+  ]);
 });

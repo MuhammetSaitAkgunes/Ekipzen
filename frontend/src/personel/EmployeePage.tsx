@@ -22,7 +22,8 @@ export const EmployeePage = () => (
 );
 
 /** Personelin sayfası. Personele bağlı her iş (belgeler, icra, izin) kendi `Section` bileşenini en alta ekler. */
-function Card({ employee: { id, employee, pastEmployments }, companyId }: { employee: Employee; companyId: number }) {
+function Card({ employee: card, companyId }: { employee: Employee; companyId: number }) {
+  const { id, employee, pastEmployments } = card;
   const saved = (useLocation().state as { saved?: boolean } | null)?.saved;
 
   return (
@@ -42,14 +43,14 @@ function Card({ employee: { id, employee, pastEmployments }, companyId }: { empl
           <CardFields companyId={companyId} fields={section.fields} card={employee} />
         </Section>
       ))}
-      {pastEmployments.length > 0 && <PastEmployments companyId={companyId} employments={pastEmployments} />}
+      {pastEmployments.length > 0 && <PastEmployments companyId={companyId} employee={card} />}
       <DocumentsSection companyId={companyId} employeeId={id} />
       <GarnishmentsSection companyId={companyId} employeeId={id} />
       <LeavesSection companyId={companyId} employeeId={id} />
       <LoginSection companyId={companyId} employeeId={id} knownEmail={employee.email} />
       <WorkPatternSection owner={{ companyId, employeeId: id }} title="Kişinin çalışma düzeni" empty="Firmanın çalışma düzeniyle çalışıyor. Günleri farklıysa kendi düzenini ekleyin." />
       <PayrollStatusSection owner={{ companyId, employeeId: id }} />
-      <WagesSection owner={{ companyId, employeeId: id }} />
+      <WagesSection owner={{ companyId, employeeId: id }} periodStart={pastEmployments.length > 0 ? `${employee.hireDate!.slice(0, 7)}-01` : ""} />
       <PayRulesSection owner={{ companyId, employeeId: id }} title="Kişinin hesap kuralları" />
     </>
   );

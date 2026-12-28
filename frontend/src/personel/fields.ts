@@ -44,7 +44,7 @@ export const cardSections: { title: string; fields: CardField[] }[] = [
     fields: [
       { name: "hireDate", label: "İşe giriş tarihi", type: "date", required: true, show: formatDate },
       { name: "terminationDate", label: "İşten ayrılış tarihi", type: "date", hint: "Yalnız ayrılan personelde, son çalışma günü.", show: formatDate },
-      { name: "terminationReason", label: "SGK ayrılış nedeni", codes: "terminationReasons", hint: "İşten ayrılış bildirgesindeki neden. Kişi yeniden işe alınana kadar yazılabilir." },
+      { name: "terminationReason", label: "SGK ayrılış nedeni", codes: "terminationReasons", hint: "İşten ayrılış bildirgesindeki neden. Sonra da yazılabilir." },
       { name: "jobTitle", label: "Görev" },
       { name: "department", label: "Bölüm" },
       { name: "occupationCode", label: "SGK meslek kodu", hint: "2411.05 biçiminde." },

@@ -13,7 +13,7 @@ export type PayItemInfo = {
   item: PayItem; limit: "None" | "AtLeast" | "AtMost"; law: number | null; sources: { title: string; url: string }[];
 };
 
-/** Bir ayın başından, sonraki kayda kadar geçerli şart. @property effectiveFrom Ayın ilk günü. @property isCurrent Bu ay geçerli olan. */
+/** Bir günden sonraki kayda kadar geçerli şart. @property effectiveFrom Ayın ilk günü; durumda yeniden işe giriş günü de olur. @property isCurrent Bu ay geçerli olan. */
 export type PayTerm = { effectiveFrom: string; version: string; isCurrent: boolean };
 /** @property values Yalnız yazılan kalemler; ötekiler bir üstten (firma, kanun) gelir. */
 export type PayRule = PayTerm & { values: { item: PayItem; value: number }[] };
@@ -35,6 +35,10 @@ export type PayrollStatusValues = {
 };
 /** @property values Kayıt okunamıyorsa `null`. */
 export type PayrollStatus = PayTerm & { values: PayrollStatusValues | null };
+/** Yeniden işe alınış. @property termsFrom Daha önce başlayan kayıt eski dönemindir. Ay ortasıysa kişi o ay çıkıp girmiştir. */
+export type Rehire = { hiredOn: string; termsFrom: string };
+/** İkisi de en yenisi önce. */
+export type PayrollStatuses = { rehires: Rehire[]; statuses: PayrollStatus[] };
 
 export type PayNotice =
   | "WageMissing" | "WageUnreadable" | "PartTimeHoursMissing" | "MonthlyHoursAboveSchedule" | "MonthlyHoursBelowSchedule"
@@ -81,7 +85,7 @@ export const useWages = (owner: LeaveOwner) =>
 export const usePayrollStatuses = (owner: LeaveOwner) =>
   useQuery({
     queryKey: [...allKey(owner.companyId), "statuses", owner.employeeId],
-    queryFn: ({ signal }) => apiFetch<PayrollStatus[]>(statusesPath(owner), { signal }),
+    queryFn: ({ signal }) => apiFetch<PayrollStatuses>(statusesPath(owner), { signal }),
   });
 
 /** Ay değişince ya da puantaja kayıt yazılınca puantajla birlikte yeniden okunur. */
