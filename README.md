@@ -231,10 +231,15 @@ başka bir kayıt olduğunu söyler.
 | `PUT /personel/{personelId}/belgeler/{belgeId}` | Türü, son tarihi ve açıklamayı düzeltir; `version` okunan belgedekidir |
 | `POST /personel/{personelId}/belgeler/{belgeId}/geri-cek` | `reason` ile geri çeker. Belge açılamaz, kaydı ve dosyası kalır; silme yoktur |
 | `GET /personel/{personelId}/belgeler/{belgeId}/dosya` | Dosyayı ek olarak indirir |
+| `GET /belge-erisimleri` | Belgeleri kimin ne zaman açtığı, en yenisi önce; sayfalı, `employeeId` süzgeciyle. Yalnız firma yetkilisi okur, müşavir 403 alır |
 
 PDF, JPG, PNG ve Word (`.docx`) alınır, en çok 10 MB. Türler `DocumentCatalog` içindedir; tür eklemek bir satırdır,
 migration istemez. Dosyalar `Documents:Path` altında firma numarasıyla ayrılmış klasörlerde, hepsi şifreli durur.
 Dosya kayıttan önce yazılır: arada bağlantı koparsa geriye kaydı olmayan şifreli bir dosya kalabilir, belge eksik kalmaz.
+
+Bir belgenin dosyası verilmeden önce `DocumentOpenings` tablosuna kimin aldığı yazılır; yazılamazsa dosya verilmez. Çalışanın
+kendi belgesini açması da yazılır. Satır "dosya bu kişiye verildi" demektir: yarıda kalan indirme de bir satırdır. Tabloyu
+değiştiren ve silen SQL'i veritabanındaki tetikleyici reddeder.
 
 TC, IBAN, belgeler ve belge adları şifrelidir ve aşağıdaki Data Protection anahtarlarıyla açılır.
 TC özetinin anahtarı `NationalIdKeys` tablosundaki tek satırdır. Silinirse TC'li işler 500 döner ve yenisi

@@ -83,6 +83,10 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
 - Özlük belgesi yalnız `IEmployeeDocumentStore` üzerinden yazılır ve okunur. Belge türü, zorunluluğu ve süresi
   `DocumentCatalog` içindedir; yayımlanan kod değişmez ve silinmez. Dosya `DocumentFiles` ile şifreli yazılır, yolu
   yalnız numaralardan kurulur. Belge silinmez, geri çekilir; belge sayan ya da süresine bakan sorgu geri çekilenleri dışlar.
+- Belgenin dosyası dışarı yalnız `DocumentOpener` ile çıkar; o, içerik dönmeden önce kimin aldığını `DocumentOpenings`
+  tablosuna yazar. `DocumentFiles.ReadAsync` başka yerden çağrılmaz (`BelgeYalnizKayitlaAcilirTests`), dosya veren her uç da
+  `DosyaVerenHerUc_BirSatirYazar_OtekilerYazmaz` ile denenir. Satır değişmez ve silinmez, veritabanındaki tetikleyici bunu
+  tutar; satırda belgenin adı durmaz. Kaydı kimin okuduğu `ListDocumentOpeningsQueryHandler` içindedir.
 - Çalışanın gördüğü ve gönderdiği belge türleri katalogdadır (`ForEmployee`); yeni tür kapalı doğar. Gönderdiği belge
   `DocumentSubmissions` içinde bekler, firma kabul edince arşive geçer; arşivi okuyan sorgu gönderileri bilmez.
 - Eksik belge elle kaydedilmez, tablosu da yoktur: `RequiredDocuments.Check` katalog ile arşivdeki belgelerden hesaplar.
