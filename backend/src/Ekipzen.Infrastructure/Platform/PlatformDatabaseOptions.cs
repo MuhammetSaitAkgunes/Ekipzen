@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace Ekipzen.Infrastructure.Platform;
 
@@ -9,5 +10,9 @@ public static class PlatformDatabaseOptions
 
     public static DbContextOptionsBuilder UsePlatformDatabase(
         this DbContextOptionsBuilder builder, string connectionString) =>
-        builder.UseSqlServer(connectionString, sql => sql.UseCompatibilityLevel(SqlServer2019));
+        builder
+            .UseSqlServer(connectionString, sql => sql.UseCompatibilityLevel(SqlServer2019))
+
+            // Hatanın metninde satırın değeri bulunabilir, günlüğe yazılmaz. Hata çağırana yine ulaşır.
+            .ConfigureWarnings(warnings => warnings.Ignore(CoreEventId.SaveChangesFailed));
 }

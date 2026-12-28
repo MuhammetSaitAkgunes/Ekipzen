@@ -38,6 +38,17 @@ namespace Ekipzen.Infrastructure.Platform.Migrations
                 maxLength: 450,
                 nullable: true);
 
+            migrationBuilder.AlterColumn<string>(
+                name: "NormalizedEmail",
+                table: "AspNetUsers",
+                type: "nvarchar(256)",
+                maxLength: 256,
+                nullable: false,
+                collation: "Latin1_General_100_BIN2",
+                oldClrType: typeof(string),
+                oldType: "nvarchar(256)",
+                oldMaxLength: 256);
+
             migrationBuilder.CreateIndex(
                 name: "IX_TenantAccesses_TenantId_EmployeeId",
                 table: "TenantAccesses",
@@ -108,6 +119,17 @@ namespace Ekipzen.Infrastructure.Platform.Migrations
             migrationBuilder.DropColumn(
                 name: "RevokedByUserId",
                 table: "TenantAccesses");
+
+            migrationBuilder.AlterColumn<string>(
+                name: "NormalizedEmail",
+                table: "AspNetUsers",
+                type: "nvarchar(256)",
+                maxLength: 256,
+                nullable: false,
+                oldClrType: typeof(string),
+                oldType: "nvarchar(256)",
+                oldMaxLength: 256,
+                oldCollation: "Latin1_General_100_BIN2");
 
             migrationBuilder.CreateIndex(
                 name: "IX_TenantAccesses_UserId_TenantId",

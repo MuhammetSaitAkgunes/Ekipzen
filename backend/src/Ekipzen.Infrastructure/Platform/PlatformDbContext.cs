@@ -53,7 +53,9 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
     {
         user.Property(u => u.DisplayName).HasMaxLength(128);
         user.Property(u => u.Email).IsRequired();
-        user.Property(u => u.NormalizedEmail).IsRequired();
+
+        // Hesap bu sütunla bulunur; adres karakter karakter aynı olmalı.
+        user.Property(u => u.NormalizedEmail).IsRequired().UseCollation("Latin1_General_100_BIN2");
 
         // Identity bu indeksi benzersiz kurmaz; bir kişinin tek hesabı olması buna dayanır.
         user.HasIndex(u => u.NormalizedEmail).HasDatabaseName("EmailIndex").IsUnique();

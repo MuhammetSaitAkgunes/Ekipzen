@@ -1,3 +1,4 @@
+using Ekipzen.Application.Features.Auth;
 using FluentValidation;
 using MediatR;
 
@@ -18,7 +19,7 @@ public sealed class ProvisionTenantCommandValidator : AbstractValidator<Provisio
     {
         RuleFor(x => x.CompanyName).NotEmpty().MaximumLength(200);
         RuleFor(x => x.AdminName).NotEmpty().MaximumLength(128);
-        RuleFor(x => x.AdminEmail).NotEmpty().EmailAddress().MaximumLength(256);
+        RuleFor(x => x.AdminEmail).IsAccountAddress();
 
         RuleFor(x => x.DatabaseName)
             .NotEmpty()

@@ -1,5 +1,6 @@
 using Ekipzen.Application.Common;
 using Ekipzen.Application.Common.Exceptions;
+using Ekipzen.Application.Features.Auth;
 using Ekipzen.Domain.Platform;
 using FluentValidation;
 using MediatR;
@@ -40,7 +41,7 @@ public enum EmployeeLoginState
     Ended,
 }
 
-/// <param name="Email">Girişin açıldığı adres; hiç açılmamışsa ya da kapatılmışsa boş.</param>
+/// <param name="Email">Girişin açıldığı adres, küçük harfle; hiç açılmamışsa ya da kapatılmışsa boş.</param>
 /// <param name="OpenedAtUtc">Girişin açıldığı an.</param>
 public sealed record EmployeeLoginDto(EmployeeLoginState State, string? Email = null, DateTime? OpenedAtUtc = null)
 {
@@ -61,7 +62,7 @@ public sealed record CloseEmployeeLoginCommand(int EmployeeId) : IRequest<Employ
 public sealed class InviteEmployeeCommandValidator : AbstractValidator<InviteEmployeeCommand>
 {
     public InviteEmployeeCommandValidator() =>
-        RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(256).MustBeReadable().WithName("E-posta");
+        RuleFor(x => x.Email).IsAccountAddress().WithName("E-posta");
 }
 
 /// <remarks>

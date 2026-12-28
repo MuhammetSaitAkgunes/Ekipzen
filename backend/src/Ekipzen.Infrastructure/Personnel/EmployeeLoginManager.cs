@@ -64,7 +64,7 @@ public sealed class EmployeeLoginManager(
         var granted = continues
             ? open!.Access
             : await OpenAsync(TenantAccess.ForEmployee(userId, tenant.Id, employeeId, Now, user.RequiredUserId), open?.Access, cancellationToken);
-        return ToDto(employee, granted, address);
+        return ToDto(employee, granted, address.ToLowerInvariant());
     }
 
     public async Task<EmployeeLoginDto> CloseAsync(int employeeId, CancellationToken cancellationToken)
@@ -161,5 +161,11 @@ public sealed class EmployeeLoginManager(
     private static ConflictException InUse() =>
         new("Bu adres firmada başka bir personelin girişinde kullanılıyor ya da aynı anda başka bir istekle açıldı.");
 
-    private sealed record OpenLogin(TenantAccess Access, string Email);
+    /// <param name="Access">Açık giriş.</param>
+    /// <param name="AccountEmail">Hesapta yazılı biçim.</param>
+    private sealed record OpenLogin(TenantAccess Access, string AccountEmail)
+    {
+        /// <summary>Firmaya gösterilen biçim. Kişinin adresini hesabında nasıl yazdığı firmanın bilgisi değildir.</summary>
+        public string Email => AccountEmail.ToLowerInvariant();
+    }
 }

@@ -1,9 +1,11 @@
 using System.Net;
 using Ekipzen.Application.Features.Access;
+using Ekipzen.Infrastructure.Platform;
 using Ekipzen.Tests.Integration.Firma;
 using Ekipzen.Tests.Integration.Hosting;
 using Ekipzen.Tests.Integration.Kimlik;
 using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Serilog.Core;
 
@@ -174,6 +176,55 @@ public sealed class CalisanGirisiTests(FirmaFiksturu fikstur) : IClassFixture<Fi
 
         yanitlar.Select(y => y.StatusCode).Should().BeEquivalentTo([HttpStatusCode.OK, HttpStatusCode.Conflict]);
         (await fikstur.ErisimlerAsync(yetkili.Firma.Id)).Should().ContainSingle(e => e.EmployeeId == personel);
+    }
+
+    /// <summary>Hesabı olmayan adrese iki istek birlikte gelirse ikincisi çakışma alır; adres günlüğe düşmez.</summary>
+    [Fact]
+    public async Task HesabiOlmayanAdreseAyniAndaIkiDavet_IkincisiCakismaAlir()
+    {
+        var gunluk = new Gunluk();
+        var durak = new Durak();
+        await using var yavas = fikstur.Kimlik.YeniUygulama(servisler: s =>
+        {
+            s.AddSingleton<ILogEventSink>(gunluk);
+            s.ConfigureDbContext<PlatformDbContext>(o => o.AddInterceptors(new KomutuBekleten(durak, "INSERT INTO [AspNetUsers]")));
+        });
+        var yetkili = await FirmaTarafi.YetkiliAsync(fikstur);
+        var personel = await yetkili.PersonelEkleAsync();
+        var eposta = KimlikFiksturu.YeniEposta();
+
+        var geciken = Task.Run(() => (yetkili with { Uygulama = yavas }).DavetAsync(personel, eposta));
+        await durak.VarildiAsync();
+        (await yetkili.DavetAsync(personel, eposta)).StatusCode.Should().Be(HttpStatusCode.OK);
+        durak.Birak();
+
+        (await geciken).StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await fikstur.ErisimlerAsync(yetkili.Firma.Id)).Should().ContainSingle(e => e.EmployeeId == personel);
+        gunluk.Olaylar.Select(o => o.RenderMessage() + string.Join(' ', o.Properties.Values) + o.Exception)
+            .Where(y => y.Contains(eposta, StringComparison.OrdinalIgnoreCase)).Should().BeEmpty();
+    }
+
+    /// <summary>Firma, girdiği adresin hesapta nasıl yazıldığını görmez; hep aynı biçimi okur.</summary>
+    [Fact]
+    public async Task DonenAdres_HesaptakiYazilisiSoylemez()
+    {
+        var yetkili = await FirmaTarafi.YetkiliAsync(fikstur);
+        var kisi = Guid.NewGuid().ToString("N");
+        await fikstur.Kimlik.DavetEtAsync($"Selin.{kisi}@Ornek.test");
+        var (kayitli, yeni) = (await yetkili.PersonelEkleAsync("Selin"), await yetkili.PersonelEkleAsync("Can"));
+
+        var yanitlar = new[]
+        {
+            await Kisi.OkuAsync<EmployeeLoginDto>(await yetkili.DavetAsync(kayitli, $"SELIN.{kisi}@ornek.TEST")),
+            await yetkili.GirisAsync(kayitli),
+            await Kisi.OkuAsync<EmployeeLoginDto>(await yetkili.DavetAsync(yeni, $"CIN.{kisi}@ornek.TEST")),
+            await yetkili.GirisAsync(yeni),
+        };
+
+        yanitlar.Select(y => y.Email).Should().Equal(
+            $"selin.{kisi}@ornek.test", $"selin.{kisi}@ornek.test", $"cin.{kisi}@ornek.test", $"cin.{kisi}@ornek.test");
+        var baska = await yetkili.DavetAsync(kayitli, KimlikFiksturu.YeniEposta());
+        (await Kisi.SorunAsync(baska)).Title.Should().Contain($"selin.{kisi}@ornek.test");
     }
 
     [Fact]

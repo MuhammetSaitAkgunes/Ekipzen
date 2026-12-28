@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Ekipzen.Infrastructure.Platform.Migrations
 {
     [DbContext(typeof(PlatformDbContext))]
-    [Migration("20261228113334_EmployeeLogins")]
+    [Migration("20261228123508_EmployeeLogins")]
     partial class EmployeeLogins
     {
         /// <inheritdoc />
@@ -263,7 +263,8 @@ namespace Ekipzen.Infrastructure.Platform.Migrations
                     b.Property<string>("NormalizedEmail")
                         .IsRequired()
                         .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
+                        .HasColumnType("nvarchar(256)")
+                        .UseCollation("Latin1_General_100_BIN2");
 
                     b.Property<string>("NormalizedUserName")
                         .HasMaxLength(256)

@@ -1,3 +1,4 @@
+using System.Net;
 using Ekipzen.Application.Features.Access;
 using Ekipzen.Application.Features.Documents;
 using Ekipzen.Infrastructure.Tenancy;
@@ -28,16 +29,29 @@ public sealed class GecisTests : IAsyncLifetime
         await using var baglam = _fikstur.Kimlik.Veritabani.YeniBaglam();
 
         await OncesineDonAsync(baglam, "EmployeeLogins");
+        (await _fikstur.Kimlik.GirisDeneAsync(calisan.Eposta.ToUpperInvariant(), "yanlis")).StatusCode
+            .Should().Be(HttpStatusCode.Unauthorized, "hesap aranabiliyor");
+        (await AdresDiziniAsync()).Should().Be("Turkish_CI_AS 1");
 
         (await RollerAsync()).Should().BeEquivalentTo(["CompanyAdmin", "Advisor"], "önceki sürüm çalışan rolünü tanımaz");
 
         await baglam.Database.MigrateAsync();
+        (await AdresDiziniAsync()).Should().Be("Latin1_General_100_BIN2 1");
+        (await _fikstur.Kimlik.BenKimimAsync(yetkili.Token)).IsSuccessStatusCode.Should().BeTrue();
+        await _fikstur.Kimlik.SifirlamaTokeniAsync(yetkili.Eposta);
 
         (await _fikstur.ErisimlerAsync(yetkili.Firma.Id)).Should().HaveCount(2)
             .And.OnlyContain(e => e.EmployeeId == null && e.RevokedAtUtc == null);
         (await yetkili.GirisAsync(calisan.Personel)).State.Should().Be(EmployeeLoginState.None);
         await yetkili.CalisanAsync(calisan.Personel, calisan.Eposta, calisan.Token);
         (await calisan.KapiAsync()).IsSuccessStatusCode.Should().BeTrue();
+
+        Task<string> AdresDiziniAsync() => TestSunucusu.OkuAsync<string>(_fikstur.Kimlik.Veritabani.Ad, """
+            SELECT CONCAT(c.collation_name, ' ', i.is_unique) FROM sys.columns c
+            JOIN sys.index_columns k ON k.object_id = c.object_id AND k.column_id = c.column_id
+            JOIN sys.indexes i ON i.object_id = k.object_id AND i.index_id = k.index_id
+            WHERE i.name = N'EmailIndex' AND c.name = N'NormalizedEmail'
+            """);
 
         async Task<string[]> RollerAsync() => (await TestSunucusu.OkuAsync<string>(
             _fikstur.Kimlik.Veritabani.Ad, "SELECT STRING_AGG(Role, ',') FROM TenantAccesses")).Split(',');

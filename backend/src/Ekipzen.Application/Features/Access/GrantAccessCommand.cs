@@ -1,4 +1,5 @@
 using Ekipzen.Application.Common;
+using Ekipzen.Application.Features.Auth;
 using Ekipzen.Domain.Platform;
 using FluentValidation;
 using MediatR;
@@ -20,7 +21,7 @@ public sealed class GrantAccessCommandValidator : AbstractValidator<GrantAccessC
     public GrantAccessCommandValidator(TimeProvider clock)
     {
         RuleFor(x => x.Name).NotEmpty().MaximumLength(128);
-        RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(256);
+        RuleFor(x => x.Email).IsAccountAddress();
         RuleFor(x => x.Role).NotNull()
             .NotEqual(AccessRole.Employee).WithMessage("Çalışanın girişini firmanın yetkilisi, personelin sayfasından açar.");
 
