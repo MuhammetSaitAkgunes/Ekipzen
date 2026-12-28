@@ -9,11 +9,8 @@ import { TermList } from "./TermList";
 import { useTermEditor } from "./useTermEditor";
 import { WageForm } from "./WageForm";
 
-/**
- * Personelin aylık ücretleri. Zam yeni bir aydır; eskisi geçmiş aylar için kalır.
- * @param periodStart Süren çalışma döneminin ilk ayı; kişi yeniden işe alınmadıysa boş.
- */
-export function WagesSection({ owner, periodStart }: { owner: LeaveOwner; periodStart: string }) {
+/** Personelin aylık ücretleri. Zam yeni bir aydır; eskisi geçmiş aylar için kalır. */
+export function WagesSection({ owner }: { owner: LeaveOwner }) {
   const wages = useWages(owner);
   const editor = useTermEditor<Wage>(owner.companyId);
 
@@ -23,8 +20,7 @@ export function WagesSection({ owner, periodStart }: { owner: LeaveOwner; period
       <Section title={initial ? "Ücreti düzelt" : "Ücret ekle"}>
         <WageForm
           initial={initial}
-          previous={wages.data?.[0]}
-          periodStart={periodStart}
+          written={wages.data ?? { rehires: [], wages: [] }}
           save={async (effectiveFrom, amount, basis) => {
             await saveWage(owner, effectiveFrom, initial?.version ?? null, amount, basis);
             await editor.close("Ücret kaydedildi.");
@@ -39,7 +35,7 @@ export function WagesSection({ owner, periodStart }: { owner: LeaveOwner; period
     <Section title="Ücret" actions={wages.data && <Button variant="secondary" onClick={() => editor.open("new")}>Ücret ekle</Button>}>
       {editor.message && <p className="ez-notice" role="status">{editor.message}</p>}
       <Loaded query={wages}>
-        {(list) => (list.length === 0
+        {({ wages: list }) => (list.length === 0
           ? <p className="ez-hint">Henüz ücret girilmedi. Puantajdaki ek kazançların tutarı ücret girilince hesaplanır.</p>
           : (
             <TermList

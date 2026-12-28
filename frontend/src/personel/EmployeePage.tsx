@@ -7,6 +7,7 @@ import { WagesSection } from "../hesap/WagesSection";
 import { GarnishmentsSection } from "../icra/GarnishmentsSection";
 import { LeavesSection } from "../izin/LeavesSection";
 import { WorkPatternSection } from "../izin/WorkPatternSection";
+import { LeftOutNotice } from "../kapanis/LeftOutNotice";
 import { paths } from "../paths";
 import { ButtonLink } from "../ui/Button";
 import { Section } from "../ui/Section";
@@ -38,6 +39,7 @@ function Card({ employee: card, companyId }: { employee: Employee; companyId: nu
         </div>
       </div>
       {saved && <p className="ez-notice" role="status">Kaydedildi.</p>}
+      <LeftOutNotice companyId={companyId} employeeId={id} />
       {cardSections.map((section) => (
         <Section key={section.title} title={section.title}>
           <CardFields companyId={companyId} fields={section.fields} card={employee} />
@@ -50,7 +52,7 @@ function Card({ employee: card, companyId }: { employee: Employee; companyId: nu
       <LoginSection companyId={companyId} employeeId={id} knownEmail={employee.email} />
       <WorkPatternSection owner={{ companyId, employeeId: id }} title="Kişinin çalışma düzeni" empty="Firmanın çalışma düzeniyle çalışıyor. Günleri farklıysa kendi düzenini ekleyin." />
       <PayrollStatusSection owner={{ companyId, employeeId: id }} />
-      <WagesSection owner={{ companyId, employeeId: id }} periodStart={pastEmployments.length > 0 ? `${employee.hireDate!.slice(0, 7)}-01` : ""} />
+      <WagesSection owner={{ companyId, employeeId: id }} />
       <PayRulesSection owner={{ companyId, employeeId: id }} title="Kişinin hesap kuralları" />
     </>
   );

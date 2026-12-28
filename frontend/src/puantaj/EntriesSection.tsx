@@ -15,8 +15,9 @@ type Opened = { requestId: string; replaced?: TimesheetEntry };
 
 const SICK = "sick";
 
-/** Ayın istisnaları: puantaj kayıtları ve izinler. */
+/** Ayın istisnaları: puantaj kayıtları ve izinler. Kapalı ayda yalnız okunur. */
 export function EntriesSection({ owner, month, person }: { owner: LeaveOwner; month: Month; person: EmployeeTimesheet }) {
+  const isClosed = person.closing !== null;
   const queryClient = useQueryClient();
   const [opened, setOpened] = useState<Opened>();
   const [notice, setNotice] = useState<string>();
@@ -37,18 +38,18 @@ export function EntriesSection({ owner, month, person }: { owner: LeaveOwner; mo
   }
 
   return (
-    <Section title="İstisnalar" actions={<Button onClick={() => setOpened({ requestId: crypto.randomUUID() })}>İstisna yaz</Button>}>
+    <Section title="İstisnalar" actions={!isClosed && <Button onClick={() => setOpened({ requestId: crypto.randomUUID() })}>İstisna yaz</Button>}>
       {notice && <p className="ez-notice" role="status">{notice}</p>}
       {person.entries.length + person.leaves.length === 0 && <p className="ez-hint">Yazılmış istisna yok; ay, çalışma düzeniyle tam sayılıyor.</p>}
       <ul className="ez-docs">
         {person.entries.map((entry) => (
-          <EntryRow key={entry.id} entry={entry} onEdit={() => setOpened({ requestId: crypto.randomUUID(), replaced: entry })} onWithdraw={async () => {
+          <EntryRow key={entry.id} entry={entry} isClosed={isClosed} onEdit={() => setOpened({ requestId: crypto.randomUUID(), replaced: entry })} onWithdraw={async () => {
             await withdrawEntry(owner, entry);
             await finish("Kayıt geri alındı.");
           }} />
         ))}
         {person.leaves.map((leave) => (
-          <LeaveRow key={`izin-${leave.id}`} companyId={owner.companyId} leave={leave} onCancel={async () => {
+          <LeaveRow key={`izin-${leave.id}`} companyId={owner.companyId} leave={leave} isClosed={isClosed} onCancel={async () => {
             await closeLeave(owner, leave, "iptal", "");
             await finish("Rapor iptal edildi.");
           }} />
@@ -63,7 +64,9 @@ const formatRange = (start: string, end: string) => (start === end ? formatDate(
 const amountOf = ({ kind, startDate, endDate, minutes, mealDays }: TimesheetEntry["entry"]) =>
   kind === "MealDays" ? `${mealDays} gün` : [formatRange(startDate!, endDate!), minutes && `${formatHours(minutes)} saat`].filter(Boolean).join(", ");
 
-function EntryRow({ entry: { entry, unreadable }, onEdit, onWithdraw }: { entry: TimesheetEntry; onEdit: () => void; onWithdraw: () => Promise<void> }) {
+type EntryRowProps = { entry: TimesheetEntry; isClosed: boolean; onEdit: () => void; onWithdraw: () => Promise<void> };
+
+function EntryRow({ entry: { entry, unreadable }, isClosed, onEdit, onWithdraw }: EntryRowProps) {
   const name = `${entryKinds[entry.kind]}, ${amountOf(entry)}`;
   return (
     <li className="ez-doc">
@@ -72,15 +75,19 @@ function EntryRow({ entry: { entry, unreadable }, onEdit, onWithdraw }: { entry:
         <p>{amountOf(entry)}</p>
         {entry.note && <p className="ez-hint">{entry.note}</p>}
       </div>
-      <Undo label="Geri al" name={name} question="Bu kayıt puantajda sayılmayacak." action={onWithdraw}>
-        {!unreadable && <button type="button" className="ez-link" aria-label={`Düzelt: ${name}`} onClick={onEdit}>Düzelt</button>}
-      </Undo>
+      {!isClosed && (
+        <Undo label="Geri al" name={name} question="Bu kayıt puantajda sayılmayacak." action={onWithdraw}>
+          {!unreadable && <button type="button" className="ez-link" aria-label={`Düzelt: ${name}`} onClick={onEdit}>Düzelt</button>}
+        </Undo>
+      )}
     </li>
   );
 }
 
+type LeaveRowProps = { companyId: number; leave: LeaveRequest; isClosed: boolean; onCancel: () => Promise<void> };
+
 /** Buradan yalnız rapor iptal edilir; öteki izinlerin kararı ve bakiyesi izin ekranındadır. */
-function LeaveRow({ companyId, leave: { leave, status, unreadable }, onCancel }: { companyId: number; leave: LeaveRequest; onCancel: () => Promise<void> }) {
+function LeaveRow({ companyId, leave: { leave, status, unreadable }, isClosed, onCancel }: LeaveRowProps) {
   const typeName = useLeaveTypes(companyId).data?.find(({ code }) => code === leave.type)?.name ?? "İzin";
   const range = formatRange(leave.startDate, leave.endDate);
   return (
@@ -93,7 +100,7 @@ function LeaveRow({ companyId, leave: { leave, status, unreadable }, onCancel }:
         </p>
         <p>{range}</p>
       </div>
-      {leave.type === SICK && <Undo label="İptal et" name={`${typeName}, ${range}`} question="Rapor iptal edilecek, günler yeniden çalışılmış sayılacak." action={onCancel} />}
+      {leave.type === SICK && !isClosed && <Undo label="İptal et" name={`${typeName}, ${range}`} question="Rapor iptal edilecek, günler yeniden çalışılmış sayılacak." action={onCancel} />}
     </li>
   );
 }

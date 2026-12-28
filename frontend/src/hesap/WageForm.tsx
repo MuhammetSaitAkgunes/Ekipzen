@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ApiError } from "../api/client";
-import type { Wage, WageBasis } from "../api/pay";
+import type { Wage, WageBasis, Wages } from "../api/pay";
 import { useFocusedForm } from "../izin/useFocusedForm";
 import { Button } from "../ui/Button";
 import { Field, SelectField } from "../ui/Field";
@@ -13,10 +13,8 @@ import { suggestStart } from "./starts";
 type Props = {
   /** Düzeltilen ücret; yoksa yeni ücret açılır. */
   initial?: Wage;
-  /** En yeni ücret; net ya da brüt seçimi ondan gelir. */
-  previous?: Wage;
-  /** Süren çalışma döneminin ilk ayı; kişi yeniden işe alınmadıysa boş. */
-  periodStart: string;
+  /** Kayıtlı ücretler. Net ya da brüt seçimi en yenisinden gelir. */
+  written: Wages;
   save: (effectiveFrom: string, amount: string, basis: WageBasis) => Promise<void>;
   onLeave: () => void;
 };
@@ -24,14 +22,10 @@ type Props = {
 type Written = { effectiveFrom: string; amount: string; basis: WageBasis | "" };
 
 // Net ile brüt karışırsa bütün tutarlar yanlış çıkar; ilk ücrette kişi kendisi seçer.
-const startWith = ({ initial, previous, periodStart }: Props): Written =>
+const startWith = ({ initial, written: { rehires, wages } }: Props): Written =>
   initial
     ? { effectiveFrom: initial.effectiveFrom, amount: toMoneyInput(initial.amount), basis: initial.basis }
-    : {
-        effectiveFrom: suggestStart(previous !== undefined && previous.effectiveFrom >= periodStart, periodStart),
-        amount: "",
-        basis: previous?.basis ?? "",
-      };
+    : { effectiveFrom: suggestStart(wages, rehires), amount: "", basis: wages[0]?.basis ?? "" };
 
 /** @throws {ApiError} Eksik ya da okunamayan kutu varsa; altında görünür. */
 const read = ({ amount, basis }: Written) => {
@@ -58,7 +52,7 @@ export function WageForm(props: Props) {
   return (
     <form ref={form} className="ez-form" onSubmit={submit}>
       <p className="ez-hint">Kişinin tam ayda aldığı ücret; yol, yemek ve prim hariç. Zam gelince yeni bir ay ekleyin, eskisi geçmiş aylar için kalır.</p>
-      <MonthField value={written.effectiveFrom} fixed={initial !== undefined} error={fieldError(error, "EffectiveFrom")} onChange={(effectiveFrom) => change({ effectiveFrom })} />
+      <MonthField value={written.effectiveFrom} fixed={initial !== undefined} error={fieldError(error, "EffectiveFrom")} rehires={props.written.rehires} onChange={(effectiveFrom) => change({ effectiveFrom })} />
       <div className="ez-grid">
         <Field label="Aylık ücret (TL)" inputMode="decimal" autoComplete="off" value={written.amount} error={fieldError(error, "Amount")} onChange={(event) => change({ amount: event.target.value })} />
         <SelectField label="Net mi, brüt mü" value={written.basis} error={fieldError(error, "Basis")} onChange={(event) => change({ basis: event.target.value as WageBasis })}>

@@ -1,7 +1,7 @@
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 import type { EmployeeCodes } from "../api/employees";
-import type { DisabilityDegree, InsuranceStatus, PayrollStatus, PayrollStatuses, PayrollStatusValues, Rehire } from "../api/pay";
+import type { DisabilityDegree, InsuranceStatus, PayrollStatus, PayrollStatuses, PayrollStatusValues } from "../api/pay";
 import { useFocusedForm } from "../izin/useFocusedForm";
 import { CodeSelect } from "../personel/CodeSelect";
 import { Button } from "../ui/Button";
@@ -9,7 +9,7 @@ import { SelectField } from "../ui/Field";
 import { FormError, fieldError, useSubmit } from "../ui/form";
 import { disabilityDegrees, exemptionAnswers, insuranceStatuses, statusFields } from "./labels";
 import { MonthField } from "./MonthField";
-import { firstStart, formatStart, inForceOn, rehiresWithin, suggestStart } from "./starts";
+import { inForceOn, suggestStart } from "./starts";
 
 type Props = {
   /** Düzeltilen durum; yoksa yeni durum açılır. */
@@ -37,14 +37,11 @@ const toValues = ({ insurance, incentive, disability, appliesMinimumWageExemptio
   appliesMinimumWageExemption: appliesMinimumWageExemption === "" ? null : appliesMinimumWageExemption === "true",
 });
 
-const suggest = ({ rehires, statuses }: PayrollStatuses) =>
-  suggestStart(statuses.some(({ isCurrent }) => isCurrent), rehires[0] && firstStart(rehires[0]));
-
 export function PayrollStatusForm({ initial, written, codes, save, onLeave }: Props) {
-  const [effectiveFrom, setEffectiveFrom] = useState(() => initial?.effectiveFrom ?? suggest(written));
+  const [effectiveFrom, setEffectiveFrom] = useState(() => initial?.effectiveFrom ?? suggestStart(written.statuses, written.rehires));
   // Yalnız kişinin seçtikleri tutulur; dokunulmayan alan seçilen günü izler.
   const [chosen, setChosen] = useState<Partial<Texts>>({});
-  const texts = { ...toTexts((initial ?? inForceOn(written, effectiveFrom))?.values), ...chosen };
+  const texts = { ...toTexts((initial ?? inForceOn(written.statuses, written.rehires, effectiveFrom))?.values), ...chosen };
   const { busy, error, submit } = useSubmit(() => save(effectiveFrom, toValues(texts)));
   const form = useFocusedForm(error);
 
@@ -72,9 +69,9 @@ export function PayrollStatusForm({ initial, written, codes, save, onLeave }: Pr
         value={effectiveFrom}
         fixed={initial !== undefined}
         error={fieldError(error, "EffectiveFrom")}
-        onChange={(month) => setEffectiveFrom(rehiresWithin(written.rehires, month)[0]?.hiredOn ?? month)}
+        rehires={written.rehires}
+        onChange={setEffectiveFrom}
       />
-      {!initial && <PeriodSelect rehires={rehiresWithin(written.rehires, effectiveFrom)} value={effectiveFrom} onChange={setEffectiveFrom} />}
       <div className="ez-grid">
         {choice("insurance", insuranceStatuses)}
         <CodeSelect {...incentive} query={codes} list="incentives" hint="Prim beyannamesindeki kanun numarası." onChange={setIncentive} />
@@ -87,19 +84,5 @@ export function PayrollStatusForm({ initial, written, codes, save, onLeave }: Pr
         <Button variant="secondary" onClick={onLeave}>{error?.status === 409 ? "Güncel duruma dön" : "Vazgeç"}</Button>
       </div>
     </form>
-  );
-}
-
-type PeriodProps = { rehires: Rehire[]; value: string; onChange: (day: string) => void };
-
-/** Yalnız kişinin çıkıp yeniden girdiği ayda görünür: o ay iki dönemin ayrı durumu vardır. */
-function PeriodSelect({ rehires, value, onChange }: PeriodProps) {
-  if (rehires.length === 0) return null;
-  const month = `${value.slice(0, 7)}-01`;
-  return (
-    <SelectField label="Çalışma dönemi" hint="Kişi bu ay işten çıkıp yeniden girmiş." value={value} onChange={(event) => onChange(event.target.value)}>
-      {rehires.map(({ hiredOn }) => <option key={hiredOn} value={hiredOn}>{formatStart(hiredOn)} girişli dönem</option>)}
-      <option value={month}>Ay başında süren dönem</option>
-    </SelectField>
   );
 }

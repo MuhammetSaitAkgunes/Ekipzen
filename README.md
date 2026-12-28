@@ -219,9 +219,26 @@ başka bir kayıt olduğunu söyler.
 | `POST /hesap-kurallari/{ay}/sil` | Yanlış ayla girilen kuralı siler; `version` okunan kuraldakidir |
 | `.../personel/{personelId}/hesap-kurallari` | Aynı istekler, kişinin kendi kuralı için; yazılmayan kalem firmadan, o da yoksa kanundan gelir |
 | `GET`, `PUT` ve `POST .../personel/{personelId}/ucretler` | Tarihli aylık ücret (`amount`, `basis`: `Net` ya da `Gross`); adresler kuraldaki gibidir |
-| `GET /personel/{personelId}/puantaj/hesap?year=2026&month=11` | Ayın ek kazançları: miktar, uygulanan değer, kaynağı, tutar. Bordro değildir; vergi, prim ve kesinti içermez |
+| `GET /personel/{personelId}/puantaj/hesap?year=2026&month=11` | Ayın ek kazançları: miktar, uygulanan değer, kaynağı, tutar. Ayda iki çalışma dönemi varsa `periods` içinde ayrı ayrı. Bordro değildir; vergi, prim ve kesinti içermez |
 
-Ücret yoksa `amount` ve `total` boş gelir, nedeni `notices` içindedir. Yeni kural ya da zam geçmiş ayları değiştirmez.
+Kişinin ücreti ve kuralı ay başından ya da yeniden işe giriş gününden başlar. Ücret yoksa `amount` ve `total` boş gelir, nedeni `notices` içindedir. Yeni kural ya da zam geçmiş ayları değiştirmez.
+
+### Ay kapanışı
+
+| İstek (`/api/firmalar/{firmaId}` altında) | Yaptığı |
+|---|---|
+| `GET /ay-kapanislari?year=2026` | Yılın ayları ve durumları |
+| `GET /ay-kapanislari/{ay}` | Ayın (`2026-11-01`) kontrol listesi: engeller, uyarılar, özet (`fingerprint`), geçmiş ve sonradan değişenler |
+| `POST /ay-kapanislari/{ay}/kapat` | Ayı onaylar ve kilitler (`requestId`, okunan `fingerprint`). Yalnız firma yetkilisi |
+| `POST /ay-kapanislari/{ay}/geri-ac` | Kapalı ayı açar (`closingId`, zorunlu `reason`). Firma yetkilisi ya da müşavir; firmanın onayı düşer |
+| `GET /personel/{personelId}/disinda-kaldigi-aylar` | Kapandıktan sonra eklendiği için kişinin içinde olmadığı kapalı aylar |
+
+Karara bağlanmamış izin ve hesaplanamayan kişi kapanışı engeller; eksik belge, girilmemiş ücret ve sigorta durumu yalnız uyarır.
+Bitmemiş ay kapanmaz. Kapalı ayın puantajı ve ek kazancı donmuş kayıttan okunur. 409 kodları: `month_closed` (değişiklik kapalı
+bir aya dokunuyor), `closing_blocked` (engel var), `record_changed` (liste okunduktan sonra değişti), `closed_month_unreadable`
+(donmuş kayıt açılamadı; canlı hesaba dönülmez).
+
+`20261228221602_MonthClosings` geri alınırken kapanışlar silinir; ay ortasından başlayan bir ücret varsa geri alma reddedilir.
 
 ### Özlük belgeleri
 

@@ -29,7 +29,7 @@ public sealed class MonthClosingReader(
             {
                 var inForce = closings[month].FirstOrDefault(c => c.IsInForce);
                 return new MonthStateDto(
-                    month, StateOf(new TimesheetMonth(year, month), [.. closings[month]]), Utc(inForce?.ClosedAtUtc), inForce?.ClosedByName);
+                    month, StateOf(new TimesheetMonth(year, month), [.. closings[month]]), inForce?.ClosedAtUtc, inForce?.ClosedByName);
             }),
         ];
     }
@@ -148,11 +148,9 @@ public sealed class MonthClosingReader(
     };
 
     private ClosingRecordDto ToDto(MonthClosing closing, int people) => new(
-        closing.Id, Utc(closing.ClosedAtUtc)!.Value, closing.ClosedByName, people,
+        closing.Id, closing.ClosedAtUtc, closing.ClosedByName, people,
         closing.IsInForce
             ? null
             : new ReopeningDto(
-                Utc(closing.ReopenedAtUtc)!.Value, closing.ReopenedByName!, closing.ReopenedByRole!.Value, records.ReadReason(closing)!));
-
-    private static DateTime? Utc(DateTime? time) => time is { } value ? DateTime.SpecifyKind(value, DateTimeKind.Utc) : null;
+                closing.ReopenedAtUtc!.Value, closing.ReopenedByName!, closing.ReopenedByRole!.Value, records.ReadReason(closing)!));
 }
