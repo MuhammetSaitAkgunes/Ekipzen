@@ -10,6 +10,8 @@ import { CompanyGapsPage } from "./eksikler/CompanyGapsPage";
 import { CompaniesPage } from "./firma/CompaniesPage";
 import { CompanyFrame } from "./firma/CompanyFrame";
 import { CompanyHome } from "./firma/CompanyHome";
+import { LeavesPage } from "./izin/LeavesPage";
+import { WorkPatternsPage } from "./izin/WorkPatternsPage";
 import { paths } from "./paths";
 import { ImportPage } from "./personel/aktar/ImportPage";
 import { EditEmployeePage } from "./personel/EditEmployeePage";
@@ -17,6 +19,8 @@ import { EmployeePage } from "./personel/EmployeePage";
 import { EmployeesPage } from "./personel/EmployeesPage";
 import { NewEmployeePage } from "./personel/NewEmployeePage";
 import { RehirePage } from "./personel/RehirePage";
+import { EmployeeTimesheetPage } from "./puantaj/EmployeeTimesheetPage";
+import { TimesheetPage } from "./puantaj/TimesheetPage";
 import { ExpiringDocumentsPage } from "./sureler/ExpiringDocumentsPage";
 import { Button, ButtonLink } from "./ui/Button";
 import { Message } from "./ui/Message";
@@ -54,6 +58,10 @@ export const routes: RouteObject[] = [
                 children: [
                   { index: true, element: <CompanyHome /> },
                   { path: "eksik-belgeler", element: <CompanyGapsPage /> },
+                  { path: "izinler", element: <LeavesPage /> },
+                  { path: "calisma-duzeni", element: <WorkPatternsPage /> },
+                  { path: "puantaj", element: <TimesheetPage /> },
+                  { path: "puantaj/:employeeId", element: <EmployeeTimesheetPage /> },
                   { path: "personel", element: <EmployeesPage /> },
                   { path: "personel/yeni", element: <NewEmployeePage /> },
                   { path: "personel/aktar", element: <ImportPage /> },

@@ -1,0 +1,107 @@
+import { useState } from "react";
+import { Link } from "react-router";
+import { useCompanyLeaves, useLeaveBalances, useLeaveTypes, useWorkPatterns, type LeaveStatus } from "../api/leaves";
+import { useOpenCompany } from "../firma/CompanyFrame";
+import { paths } from "../paths";
+import { Badge } from "../ui/Badge";
+import { SelectField } from "../ui/Field";
+import { formatDate } from "../ui/dates";
+import { Loaded } from "../ui/Loaded";
+import { Pager } from "../ui/Pager";
+import { Section } from "../ui/Section";
+import { formatDays, statuses } from "./fields";
+import { LeaveRow } from "./LeaveRow";
+
+/** Firmanın bütün izinleri ve bakiyeleri. İzin, personelin kendi sayfasından girilir; karar burada da verilir. */
+export function LeavesPage() {
+  const { id: companyId } = useOpenCompany();
+  const patterns = useWorkPatterns({ companyId });
+  return (
+    <>
+      <h1>İzinler</h1>
+      {patterns.data?.length === 0 && (
+        <p className="ez-form-warning">Yıllık izinlerin sayılabilmesi için önce <Link to={paths.workPatterns(companyId)}>çalışma düzenini girin</Link>.</p>
+      )}
+      <Requests companyId={companyId} />
+      <Balances companyId={companyId} />
+    </>
+  );
+}
+
+function Requests({ companyId }: { companyId: number }) {
+  const [status, setStatus] = useState<LeaveStatus | null>("Pending");
+  const [page, setPage] = useState(1);
+  const leaves = useCompanyLeaves(companyId, status, page);
+  const types = useLeaveTypes(companyId);
+  const choose = (next: string) => {
+    setStatus((next || null) as LeaveStatus | null);
+    setPage(1);
+  };
+  return (
+    <Section title="Talepler">
+      <SelectField label="Durum" value={status ?? ""} onChange={(event) => choose(event.target.value)}>
+        <option value="">Hepsi</option>
+        {Object.entries(statuses).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
+      </SelectField>
+      <Loaded query={leaves}>
+        {({ items, total, pageSize }) => (total === 0
+          ? <p className="ez-hint" role="status">{status === "Pending" ? "Onay bekleyen izin yok." : "Bu durumda izin yok."}</p>
+          : (
+            <>
+              <ul className="ez-files">
+                {items.map(({ employeeId, firstName, lastName, request }) => (
+                  <LeaveRow key={request.id} owner={{ companyId, employeeId }} request={request} types={types.data ?? []}>
+                    <Link to={paths.employee(companyId, employeeId)}>{firstName} {lastName}</Link>{": "}
+                  </LeaveRow>
+                ))}
+              </ul>
+              <Pager page={page} pages={Math.ceil(total / pageSize)} onPage={setPage}>{total} izin</Pager>
+            </>
+          ))}
+      </Loaded>
+    </Section>
+  );
+}
+
+function Balances({ companyId }: { companyId: number }) {
+  const [page, setPage] = useState(1);
+  const balances = useLeaveBalances(companyId, page);
+  return (
+    <Section title="Yıllık izin bakiyeleri">
+      <Loaded query={balances}>
+        {({ items, total, pageSize }) => (total === 0
+          ? <p className="ez-hint">Çalışan personel yok.</p>
+          : (
+            <>
+              <div className="ez-table-wrap">
+                <table className="ez-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Ad soyad</th>
+                      <th scope="col" className="ez-wide">İşe giriş</th>
+                      <th scope="col">Kalan</th>
+                      <th scope="col">Onay bekleyen</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {items.map(({ employeeId, firstName, lastName, hireDate, available, pendingDays, lacksOpening }) => (
+                      <tr key={employeeId}>
+                        <td>
+                          <Link to={paths.employee(companyId, employeeId)}>{firstName} {lastName}</Link>{" "}
+                          {lacksOpening && <Badge tone="warning">Açılış girilmedi</Badge>}
+                        </td>
+                        <td className="ez-wide">{formatDate(hireDate)}</td>
+                        <td>{formatDays(available)}</td>
+                        <td>{pendingDays > 0 ? formatDays(pendingDays) : ""}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <Pager page={page} pages={Math.ceil(total / pageSize)} onPage={setPage}>{total} personel</Pager>
+            </>
+          ))}
+      </Loaded>
+    </Section>
+  );
+}

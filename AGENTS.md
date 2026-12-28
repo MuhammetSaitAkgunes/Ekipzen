@@ -15,10 +15,12 @@ Arşiv **yalnız parça alınacak bir kaynaktır**: korunmaz, bu depoya bağıml
 - Pilotun altı maddesi (firma ve personel kaydı ile Excel'den toplu aktarım, kategorili özlük arşivi,
   eksik belge listesi, yetki, süresi dolan belge bildirimi, icra kaydı) ana daldadır.
 - Şimdiki kapsam (28 Aralık 2026), sırasıyla: izin ve istisnayla puantaj; çalışanın kendi girişi; ay sonu
-  kapanışı ve Luca dosyaları; kontrol modunda bordro; müşavir paneli; yeni arayüz tasarımı ve son tur.
+  kapanışı ve müşavirin programına giden dosyalar; kontrol modunda bordro; müşavir paneli; yeni arayüz tasarımı ve son tur.
   Her biri kendi adımında eklenir, sırası gelmeyen modüle hazırlık kodu yazılmaz.
 - Bordro ikincil modüldür: Ekipzen hesaplar ve müşavirin programının sonucuyla karşılaştırır, resmî bordro
   o programda kalır.
+- Ekipzen hiçbir müşavir programına bağlı değildir (Luca yalnız ilk örnektir): tablo, kod ve ekran kanundaki adları
+  kullanır, bir programın kodunu ya da adını taşımaz. Çeviri, dosyayı üreten adımda program başına yazılır.
 - Roller: firma yetkilisi ve mali müşavir. Çalışan rolü kendi adımında gelir.
 - Kapsam dışı (eklenmez): işe alım, risk/analitik, aksiyon merkezi, İK rehberi, ayrılış finansal
   hesabı, uyum modülü, abonelik tahsilatı, ekip yöneticisi rolü, SMS/WhatsApp, PDKS.
@@ -86,6 +88,23 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
 - İcra kaydına (`Garnishments`) yazan her işlem `GarnishmentStore` üzerinden geçer ve önce personelin satırını kilitler;
   sıra ve aynı dosya denetimi buna dayanır. Dosya no, tutar ve alacaklı günlüğe, hata mesajına ve adrese yazılmaz;
   bu sütunlara benzersiz indeks konmaz, SQL Server hata metnine satırdaki değeri yazar.
+- İzin, bakiye ve çalışma düzeni `Domain/Leave` içindedir. Bakiye saklanmaz: `LeaveAccount`, yazılı hareketler ile
+  hizmet yıllarının kazandırdığı izinden hesaplar. Defter satırı değişmez ve silinmez; onaylanan gün `LeaveRequest.Days`
+  içinde kalır, iptalde aynısı döner.
+- İzin ve defter satırı bir çalışma dönemine tarihiyle bağlıdır (dönemler kesişmez, ayrı anahtar yoktur). Personelin
+  tarihini değiştiren her yol `AnyLeaveOutsideAsync` denetiminden geçer; dönemin dışında kalan defter satırları gün gün
+  sıfır olmalıdır.
+- İzne yazan her işlem `LeaveStore` üzerinden geçer ve önce personelin satırını kilitler (`LockEmployeeAsync`). İznin
+  türü, notu ve gerekçesi sağlık bilgisi sayılır: şifreli yazılır, bunları taşıyan kayıtların `ToString` metni boştur.
+- Bir günün çalışma günü, hafta tatili ya da çalışılmayan gün olduğu yalnız `WorkSchedule` ile sorulur; kişinin kendi
+  düzeni firmanınkinin yerine geçer. Resmî tatil `HolidayCalendar`, izin türü `LeaveCatalog` içindedir.
+- Puantajın ayı saklanmaz: `EmployeeMonth`, düzen, resmî tatil, izin ve istisnadan (`TimesheetEntries`) okunurken
+  hesaplar. Kapanış, dosya ve bordro toplamı yalnız `ITimesheetReader` üzerinden okur, tabloları kendisi toplamaz.
+  Prim günü ile çalışılan gün ayrı alanlardır; güvenle bulunamayan sayı boş döner, tahmin edilmez.
+- Puantaja yazan her işlem `TimesheetStore` üzerinden geçer ve önce personelin satırını kilitler. Satır değişmez ve
+  silinmez, geri alınır. Rapor ve ücretsiz izin buraya değil izne yazılır. Eksik günün nedeni ve notu şifrelidir,
+  bunları taşıyan kayıtların `ToString` metni boştur; neden `MissingReasonCatalog` içindedir.
+- Mevzuattan gelen gün ve süre kodun içine gömülmez: kaynağı ve okunduğu günle, geçerlilik tarihli satır olarak durur.
 - Bordro hesabı (`Domain/Payroll`) hiçbir oranı ve tutarı kendisi yazmaz; hepsi kaynağı ve geçerli olduğu aylarla
   `StatutoryCalendar` içindedir. Yayımlanmamış tutar tahmin edilmez: kesinleşmemiş ay hesaplanmaz. Tutar değişince eski
   dönem düzeltilmez, yenisi açılır. Desteklenmeyen durum yaklaşık hesaplanmaz, nedeniyle reddedilir.

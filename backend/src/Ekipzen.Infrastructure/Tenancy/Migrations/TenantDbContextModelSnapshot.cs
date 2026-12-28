@@ -214,6 +214,233 @@ namespace Ekipzen.Infrastructure.Tenancy.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Ekipzen.Domain.Leave.LeaveMovement", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<Guid?>("CreationRequestId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("Days")
+                        .HasPrecision(6, 1)
+                        .HasColumnType("decimal(6,1)");
+
+                    b.Property<int>("EmployeeId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<int?>("LeaveRequestId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("NoteProtected")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmployeeId", "Date");
+
+                    b.HasIndex("LeaveRequestId", "Kind")
+                        .IsUnique()
+                        .HasFilter("[LeaveRequestId] IS NOT NULL");
+
+                    b.HasIndex("TenantId", "CreationRequestId")
+                        .IsUnique()
+                        .HasFilter("[CreationRequestId] IS NOT NULL");
+
+                    b.ToTable("LeaveMovements", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_LeaveMovements_Kind", "([Kind] = N'Opening' AND [LeaveRequestId] IS NULL AND [CreationRequestId] IS NOT NULL) OR ([Kind] = N'Adjustment' AND [LeaveRequestId] IS NULL AND [CreationRequestId] IS NOT NULL AND [Days] <> 0) OR ([Kind] = N'Usage' AND [LeaveRequestId] IS NOT NULL AND [CreationRequestId] IS NULL AND [Days] < 0) OR ([Kind] = N'UsageReversal' AND [LeaveRequestId] IS NOT NULL AND [CreationRequestId] IS NULL AND [Days] > 0)");
+                        });
+                });
+
+            modelBuilder.Entity("Ekipzen.Domain.Leave.LeaveRequest", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("CancelledAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CancelledByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<Guid>("CreationRequestId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal?>("Days")
+                        .HasPrecision(6, 1)
+                        .HasColumnType("decimal(6,1)");
+
+                    b.Property<DateTime?>("DecidedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DecidedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int>("EmployeeId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("IsAnnual")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("NoteProtected")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ReasonProtected")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TypeProtected")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmployeeId", "StartDate");
+
+                    b.HasIndex("Status", "StartDate");
+
+                    b.HasIndex("TenantId", "CreationRequestId")
+                        .IsUnique();
+
+                    b.ToTable("LeaveRequests", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_LeaveRequests_Dates", "[EndDate] >= [StartDate]");
+
+                            t.HasCheckConstraint("CK_LeaveRequests_Status", "([Status] = N'Pending' AND [DecidedAtUtc] IS NULL AND [CancelledAtUtc] IS NULL AND [Days] IS NULL) OR ([Status] = N'Approved' AND [DecidedAtUtc] IS NOT NULL AND [CancelledAtUtc] IS NULL AND [Days] > 0) OR ([Status] = N'Rejected' AND [DecidedAtUtc] IS NOT NULL AND [CancelledAtUtc] IS NULL AND [Days] IS NULL) OR ([Status] = N'Cancelled' AND [CancelledAtUtc] IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Ekipzen.Domain.Leave.WorkPattern", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("EmployeeId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmployeeId");
+
+                    b.HasIndex("TenantId", "EmployeeId", "EffectiveFrom")
+                        .IsUnique();
+
+                    b.ToTable("WorkPatterns", (string)null);
+                });
+
+            modelBuilder.Entity("Ekipzen.Domain.Leave.WorkPatternDay", b =>
+                {
+                    b.Property<int>("WorkPatternId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Day")
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<int>("Minutes")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("WorkPatternId", "Day");
+
+                    b.ToTable("WorkPatternDays", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_WorkPatternDays_Minutes", "([Kind] = N'Work' AND [Minutes] > 0) OR ([Kind] <> N'Work' AND [Minutes] = 0)");
+                        });
+                });
+
             modelBuilder.Entity("Ekipzen.Domain.Personnel.Employee", b =>
                 {
                     b.Property<int>("Id")
@@ -426,6 +653,89 @@ namespace Ekipzen.Infrastructure.Tenancy.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Ekipzen.Domain.Timesheets.TimesheetEntry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<Guid>("CreationRequestId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("EmployeeId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<int?>("MealDays")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Minutes")
+                        .HasColumnType("int");
+
+                    b.Property<string>("NoteProtected")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ReasonProtected")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("ReplacesId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTime?>("WithdrawnAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("WithdrawnByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReplacesId");
+
+                    b.HasIndex("StartDate");
+
+                    b.HasIndex("EmployeeId", "StartDate");
+
+                    b.HasIndex("TenantId", "CreationRequestId")
+                        .IsUnique();
+
+                    b.ToTable("TimesheetEntries", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_TimesheetEntries_Dates", "[EndDate] >= [StartDate]");
+
+                            t.HasCheckConstraint("CK_TimesheetEntries_Kind", "([Kind] = N'Absence' AND [ReasonProtected] IS NOT NULL AND [Minutes] IS NULL AND [MealDays] IS NULL) OR ([Kind] IN (N'Overtime', N'ExtraHours', N'RestDayWork', N'HolidayWork') AND [StartDate] = [EndDate] AND [Minutes] IS NOT NULL AND [Minutes] > 0 AND [ReasonProtected] IS NULL AND [MealDays] IS NULL) OR ([Kind] = N'MealDays' AND [MealDays] IS NOT NULL AND [MealDays] >= 0 AND [ReasonProtected] IS NULL AND [Minutes] IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Ekipzen.Domain.Documents.EmployeeDocument", b =>
                 {
                     b.HasOne("Ekipzen.Domain.Personnel.Employee", null)
@@ -451,6 +761,50 @@ namespace Ekipzen.Infrastructure.Tenancy.Migrations
                     b.Navigation("Employee");
                 });
 
+            modelBuilder.Entity("Ekipzen.Domain.Leave.LeaveMovement", b =>
+                {
+                    b.HasOne("Ekipzen.Domain.Personnel.Employee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Ekipzen.Domain.Leave.LeaveRequest", null)
+                        .WithMany()
+                        .HasForeignKey("LeaveRequestId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Employee");
+                });
+
+            modelBuilder.Entity("Ekipzen.Domain.Leave.LeaveRequest", b =>
+                {
+                    b.HasOne("Ekipzen.Domain.Personnel.Employee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Employee");
+                });
+
+            modelBuilder.Entity("Ekipzen.Domain.Leave.WorkPattern", b =>
+                {
+                    b.HasOne("Ekipzen.Domain.Personnel.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Ekipzen.Domain.Leave.WorkPatternDay", b =>
+                {
+                    b.HasOne("Ekipzen.Domain.Leave.WorkPattern", null)
+                        .WithMany("Days")
+                        .HasForeignKey("WorkPatternId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Ekipzen.Domain.Personnel.PastEmployment", b =>
                 {
                     b.HasOne("Ekipzen.Domain.Personnel.Employee", null)
@@ -458,6 +812,27 @@ namespace Ekipzen.Infrastructure.Tenancy.Migrations
                         .HasForeignKey("EmployeeId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Ekipzen.Domain.Timesheets.TimesheetEntry", b =>
+                {
+                    b.HasOne("Ekipzen.Domain.Personnel.Employee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Ekipzen.Domain.Timesheets.TimesheetEntry", null)
+                        .WithMany()
+                        .HasForeignKey("ReplacesId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Employee");
+                });
+
+            modelBuilder.Entity("Ekipzen.Domain.Leave.WorkPattern", b =>
+                {
+                    b.Navigation("Days");
                 });
 
             modelBuilder.Entity("Ekipzen.Domain.Personnel.Employee", b =>

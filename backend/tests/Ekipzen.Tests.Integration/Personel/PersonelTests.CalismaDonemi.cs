@@ -263,7 +263,10 @@ public sealed partial class PersonelTests
         var gonderim = Guid.NewGuid();
         await KartAsync(await ofis.YenidenIseAlAsync(guncel, IkinciDonem, gonderim));
 
-        foreach (var (kim, kart) in new[] { (guncel, IkinciDonem with { JobTitle = "Müdür" }), (digeri, IkinciDonem with { NationalId = BaskaTc }) })
+        foreach (var (kim, kart) in new[]
+        {
+            (guncel, IkinciDonem with { JobTitle = "Müdür" }), (digeri, IkinciDonem with { NationalId = BaskaTc }), (digeri, IkinciDonem),
+        })
         {
             var sorun = await SorunAsync(await ofis.YenidenIseAlAsync(kim, kart, gonderim));
             (sorun.Status, sorun.Code, sorun.RecordId).Should().Be((409, "already_submitted", acilan.Id));

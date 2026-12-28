@@ -18,10 +18,13 @@ public sealed class FileOutboxEmailSender(IConfiguration configuration) : IEmail
         configuration["Email:OutboxPath"]
         ?? throw new InvalidOperationException("Email:OutboxPath tanımlı değil."));
 
-    public Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
+    /// <remarks>Dosya ancak bütünüyle yazılınca <c>.json</c> adını alır; klasörü okuyan yarım ileti görmez.</remarks>
+    public async Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(_folder);
         var file = Path.Combine(_folder, $"{DateTime.UtcNow:yyyyMMddHHmmssfff}-{Guid.NewGuid():N}.json");
-        return File.WriteAllTextAsync(file, JsonSerializer.Serialize(message, Json), cancellationToken);
+        var unfinished = file + ".yaziliyor";
+        await File.WriteAllTextAsync(unfinished, JsonSerializer.Serialize(message, Json), cancellationToken);
+        File.Move(unfinished, file);
     }
 }

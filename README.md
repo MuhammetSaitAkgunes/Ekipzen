@@ -161,6 +161,38 @@ yanıt vermeyen firma `available: false` ile listede kalır, nedeni günlüktedi
 409 yanıtındaki `code`: `national_id_in_use` (bu TC kayıtlı), `already_submitted` (aynı `requestId` başka içerikle),
 `record_changed` (kart değişmiş), `erases_finished_employment` (onaysız düzeltme biten dönemi değiştiriyor ya da siliyor). `recordId` ilgili karttır. Silme yoktur; ayrılana `terminationDate` yazılır.
 
+### İzin ve çalışma düzeni
+
+| İstek (`/api/firmalar/{firmaId}` altında) | Yaptığı |
+|---|---|
+| `GET /calisma-duzeni`, `PUT` ve `DELETE /calisma-duzeni/{tarih}` | Firmanın haftalık düzeni, geçerli olduğu ilk günle. Gün türleri `Work`, `WeeklyRest` (hafta tatili), `Off` (çalışılmayan gün, yıllık izinden sayılır) |
+| `.../personel/{personelId}/calisma-duzeni` | Aynı istekler, kişinin kendi düzeni için; boşsa firmanınki geçerlidir |
+| `GET /resmi-tatiller?yil=2026`, `GET /izin-turleri` | Takvim ve izin türleri |
+| `GET /izinler`, `GET /izin-bakiyeleri` | Bütün personelin izinleri (`status` süzgeci) ve çalışanların bakiyeleri, sayfalı |
+| `GET /personel/{personelId}/izinler` | Talepler ve çalışma dönemi başına izin defteri |
+| `POST /personel/{personelId}/izinler` | Bekleyen talep açar (`requestId`, `leave`) |
+| `POST .../izinler/{izinId}/onay` | Onaylar; bakiye yetmiyorsa `allowOverdraft` doğru değilse 409 |
+| `POST .../izinler/{izinId}/ret`, `/iptal` | `reason` ile reddeder ya da iptal eder; onaylı izinde düşülen gün döner |
+| `POST /personel/{personelId}/izin-hareketleri` | Açılış bakiyesi (`Opening`) ya da düzeltme (`Adjustment`) |
+
+Karar istekleri okunan talebin `version` değerini taşır. Kod `leaves_outside_employment`, personelin tarih
+düzeltmesinin girilmiş bir izni çalışma döneminin dışında bırakacağını söyler.
+
+### Puantaj
+
+| İstek (`/api/firmalar/{firmaId}` altında) | Yaptığı |
+|---|---|
+| `GET /puantaj?year=2026&month=11` | Firmanın ayı: o ay çalışan herkesin günleri, toplamları ve belirsiz kalanları; sayfalı, `onlyUnclear` süzgeciyle |
+| `GET /personel/{personelId}/puantaj?year=2026&month=11` | Tek kişinin aynı ayı |
+| `POST /personel/{personelId}/puantaj-kayitlari` | İstisna yazar (`requestId`, `entry`): eksik gün (`Absence`), fazla çalışma (`Overtime`), fazla süreli çalışma (`ExtraHours`), hafta tatilinde (`RestDayWork`) ve resmî tatilde (`HolidayWork`) çalışma, yemek günü (`MealDays`). `replaced` doluysa o kaydın yerine geçer |
+| `POST .../puantaj-kayitlari/{kayitId}/geri-al` | Yanlış kaydı geri alır; satır silinmez |
+| `POST /personel/{personelId}/raporlar` | İstirahat raporunu onaylı izin olarak yazar; geri almak izni iptal etmektir |
+| `GET /eksik-gun-nedenleri` | Eksik günde seçilebilen nedenler |
+
+Ay saklanmaz, her okumada hesaplanır. `totals` içinde prim günü (`premiumDays`) ile çalışılan gün (`workedDays`) ayrıdır;
+güvenle bulunamayan sayı boş gelir ve nedeni `issues` içindedir. Kod `timesheet_entry_overlaps`, aynı günde bağdaşmayan
+başka bir kayıt olduğunu söyler.
+
 ### Özlük belgeleri
 
 | İstek (`/api/firmalar/{firmaId}` altında) | Yaptığı |

@@ -52,6 +52,8 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 | 5. Süre bildirimi | Var: bütün firmalar tek ekranda, operatörün isteğiyle e-posta | Yarım, zayıf | İsteği her gün gönderecek dış tetikleyici barındırmayla kurulacak |
 | 6. İcra kaydı | Var: dosyalar, sıra, durum, bağlı yazı; kesintiyi bordro çekirdeği hesaplar, ekranı yok | Yok | Sıfırdan yazıldı |
 | TenantId | Var; ilk ürün tablosu personel | Var | Pixmod ortak çekirdeğine taşınacak |
+| İzin | Var: çalışma düzeni, resmî tatil, talep, onay, iptal, bakiye defteri | Var | Arşivdeki sabit 24 gün yerine kanundaki süreler |
+| Puantaj | Var: istisnayla giriş, firma ve kişi ayı, toplamlar, belirsiz kalanlar; ay kilidi ve dosya yok | Giriş-çıkış saatiyle | Yalnız istisna yazılır, ay hesaplanır |
 | Bordro motoru | Hesap çekirdeği var (brütten nete, netten brüte, icra kesintisi); tablosu, ekranı ve karşılaştırması yok | Var | Kontrol modunda, ikincil modül. Hesabı bir mali müşavir henüz onaylamadı |
 
 ## 4. Mimari ve teknoloji
@@ -72,6 +74,9 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 - Çalışma dönemleri: kart süren ya da en son dönemi anlatır. Ayrılan kişi kartından yeniden işe alınır; biten dönem tarihleri ve iş bilgileriyle `PastEmployments` tablosunda saklanır, kartta okunur. Dönemler kesişemez. Biten dönemi silen ya da ayrılışını 30 günden çok ileri alan düzeltme ancak kişi "tarih yanlış yazılmıştı" derse kaydedilir; onay yalnız sorulan tarihler için geçerlidir. Excel aktarımı dönem açmaz, geri dönmüş görünen kişiyi atlayıp karta yönlendirir
 - Belge süreleri: son tarihine 30 gün kalan ve geçen belgeler kişinin bütün firmaları için tek ekranda (`/app/belge-sureleri`). E-postayı operatörün isteği gönderir (`operator.http`), içeride zamanlayıcı yok. 30 gün kala, 7 gün kala ve son tarih geçince birer kez; kişi başına tek ileti, yalnız sayı ve bağlantı. Kime haber verildiği platform veritabanında durur
 - İcra: personelin birden çok dosyası olur, sıra bütün olarak tek istekle verilir. Oran yazıdan gelir ve kesir olarak durur (1/3 yuvarlanmaz); kodda mevzuat oranı yoktur. Kapanan dosya silinmez, sıradan çıkar. Yazının dosyası özlük arşivindedir, icra kaydı yalnız belge numarasını tutar
+- İzin: talep ile karar ayrı adımdır, onayla gün bakiyeden düşer, iptalle aynen döner. Bakiye saklanmaz, defterdeki satırlar ile hizmet yıllarının kazandırdığı izinden (İş Kanunu md. 53) okunurken hesaplanır; Ekipzen'den öncesi açılış bakiyesiyle girilir. Yıllık izinde hafta tatili ve resmî tatil sayılmaz, yarım gün tatil yarım gün sayılır; çalışılmayan ama hafta tatili olmayan cumartesi sayılır. İznin türü ve notu şifreli durur
+- Puantaj: herkes çalışma düzenindeki kadar çalışmış sayılır; yalnız eksik gün, düzen dışı çalışma ve yemek günü yazılır. Onaylı izin ve resmî tatil kendiliğinden gelir, rapor izin olarak yazılır. Ay saklanmaz, okunurken hesaplanır. Prim günü ile çalışılan gün ayrıdır: ay tamsa prim günü 30, eksik varsa ayın kendi gününden düşülür. Aynı güne izin ve kayıt düşerse izin sayılır, kişi uyarılır
+- Çalışma düzeni firmanındır ve geçerlilik tarihlidir; farklı çalışan kişinin kendi düzeni olur. Resmî tatiller 2025-2031 için kodda, tarihli listede (Diyanet)
 - Excel aktarımı: `.xlsx` ve `.xls`, en çok 5 MB ve 2000 kişi. Başlıklar bilinen adlara göre eşlenir, kalanını kişi seçer; kaydetmeden önce satır satır önizleme. Dosya sunucuda saklanmaz. Kayıtlı kişiye dokunulmaz, atlanır; TC yoksa aynı ad ve işe giriş tarihi aynı kişi sayılır
 - Barındırma: Turhost Windows hosting ile başlanır (10 veritabanı sınırı; biri platforma gider, en fazla 9 firma). Zorunluluk değil; öneri: 8. veritabanında VPS'e geçiş değerlendirilir.
 - Turhost'un cevabı (24 Aralık): .NET 11'e kadar destek; yetki verilen tek SQL kullanıcısı 10 veritabanının hepsine erişir; klasör açılır, yazma izni destekten istenebilir; uygulama en geç 60 dakika boşta kalınca durur.
@@ -89,8 +94,8 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 - **Konum:** şimdilik Pixmod'un bir modülü olarak sunulur. Firmaları biz kurarız. Müşavir erişimini biz açarız; firmanın onayı zorunludur, onay veren kişi ve tarih kayda geçer.
 - **Pilot:** bir mali müşavir ofisinde ve birkaç firmayla açılacak.
 - **Ana dalda:** pilotun altı maddesi ve çalışma dönemleri (1–15. adımlar).
-- **Şu an üzerinde çalışılan:** izin (16. adım, `faz3/izin`) ve bordro hesabının çekirdeği (`faz3/bordro-cekirdek`), birbirinden bağımsız.
-- **Sıradaki adım:** istisnayla puantaj. Ürün, altı paket bitince müşavire gösterilecek. Turhost'ta deneme kurulumu sona bırakıldı.
+- **Şu an üzerinde çalışılan:** izin (16. adım, `faz3/izin`), onun üstüne istisnayla puantaj (17. adım, `faz3/puantaj`) ve onlardan bağımsız bordro hesabının çekirdeği (`faz3/bordro-cekirdek`).
+- **Sıradaki adım:** ay sonu kapanışı. Ürün, altı paket bitince müşavire gösterilecek. Turhost'ta deneme kurulumu sona bırakıldı.
 - **Gerçek veriden önce şart (öneri):** firma silme, yedekten dönüş denemesi.
 - **Açık sorular:**
   - TenantId (kod incelemesinin cevabı): girişi doğru veritabanına ve klasöre yönlendirir, yanlış bağlantıda ikinci savunma katmanıdır, ileride birkaç firmayı tek veritabanında tutma yolunu açık bırakır. Müşavir yetkisini tek başına çözmez.
@@ -101,6 +106,20 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 
 ## 7. Karar günlüğü
 > Kural: kayıt başına en fazla 3-4 satır. En yeni kayıt en üste.
+
+### 2026-12-28 — Ekipzen tek bir müşavir programına bağlı değil
+- **Karar:** tablolar, kod ve ekranlar kanundaki adları kullanır; Luca yalnız ilk örnektir. Çeviri, dosyayı üreten adımda program başına yazılır.
+- **Neden:** başka program ya da yöntem kullanan müşavir de Ekipzen'i kullanabilmeli.
+
+### 2026-12-28 — İstisnayla puantaj (17. adım)
+- **Ne yapıldı:** firma ve kişi ayı; eksik gün nedeniyle, düzen dışı çalışma ve yemek günü yazılır, gerisi düzen, tatil ve izinden hesaplanır.
+- **Neden:** küçük firma her gün yoklama girmez. Ay saklanmadığı için iptal edilen izin ya da düzelen işe giriş tarihi ayı kendiliğinden düzeltir.
+- **Alternatif / ödün:** kapanan ayın sayıları ancak kapanış adımında dondurulacak. Saatlik eksik çalışma yazılmaz, kısmi süreli çalışanın prim günü hesaplanmaz.
+
+### 2026-12-28 — İzin hesabı (16. adım)
+- **Ne yapıldı:** çalışma düzeni, resmî tatil, izin talebi, karar ve bakiye. Kazanılan izin yazılmaz, okunurken hesaplanır; yalnız açılış, düzeltme, kullanım ve iade yazılır.
+- **Neden:** işe giriş ya da doğum tarihi düzeltilince bakiye kendiliğinden düzelir, her yıl dönümünde çalışacak zamanlayıcı gerekmez (barındırma boşta uygulamayı durduruyor).
+- **Alternatif / ödün:** kanun süreleri engellemez, uyarır. Bakiye yetmezse onay ancak "avans izin" diye ayrıca kabul edilince geçer. Yılı kaydıran ücretsiz izin hesaba katılmaz, elle düzeltilir.
 
 ### 2026-12-28 — Bordro hesabının çekirdeği (18. adım)
 - **Ne yapıldı:** arşivdeki hesap yeniden yazıldı; netten brüte hesap ve icra kesintisi eklendi. 319 sayılı tebliğin ay ay tabloları ve başka bir programda (Luca) hazırlanmış bir bordro kalem kalem tutuyor. Arşivin dört yanlışı düzeldi: istisna matrahının başlangıcı, damganın yuvarlanması, yemekte damga, yemeğin değişen prim sınırı.
