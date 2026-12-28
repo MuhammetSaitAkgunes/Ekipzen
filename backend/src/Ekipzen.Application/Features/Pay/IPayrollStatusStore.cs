@@ -32,7 +32,7 @@ public interface IPayrollStatusStore
 public sealed record PayrollStatusValues(
     InsuranceStatus? Insurance, string? Incentive, DisabilityDegree? Disability, bool? AppliesMinimumWageExemption)
 {
-    public bool IsEmpty => this is { Insurance: null, Incentive: null, Disability: null, AppliesMinimumWageExemption: null };
+    public bool IsEmpty() => this is { Insurance: null, Incentive: null, Disability: null, AppliesMinimumWageExemption: null };
 
     /// <summary>Record'un kendi metni bütün alanları yazar; engellilik günlüğe düşmemeli.</summary>
     public override string ToString() => nameof(PayrollStatusValues);

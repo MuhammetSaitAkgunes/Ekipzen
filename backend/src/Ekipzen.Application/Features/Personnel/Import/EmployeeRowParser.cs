@@ -111,7 +111,7 @@ public sealed class EmployeeRowParser(IReadOnlyDictionary<ImportField, int> colu
         issues.AddRange(rules.Validate(card).Errors
             .Select(error => new ImportIssue(FieldOf(error.PropertyName), error.ErrorMessage))
             .Where(issue => !unread.Contains(issue.Field)));
-        return new ParsedRow(row.Number, card, issues, row.IsHidden, status.IsEmpty ? null : status);
+        return new ParsedRow(row.Number, card, issues, row.IsHidden, status.IsEmpty() ? null : status);
 
         T? Take<T>(ImportField field, Func<SheetCell, CellReading<T>> read) => this.Take(row, field, read, issues);
     }

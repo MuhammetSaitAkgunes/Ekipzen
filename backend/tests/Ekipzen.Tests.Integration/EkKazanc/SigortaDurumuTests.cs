@@ -51,6 +51,26 @@ public sealed class SigortaDurumuTests(FirmaFiksturu fikstur) : IClassFixture<Fi
         (await OkuAsync(bakan)).Single(d => d.IsCurrent).Values.Should().Be(Olagan, "silinince bir öncekine dönülür");
     }
 
+    /// <summary>Ekran bu biçimi okur; alan adı değişirse ekranın testleri bunu göremez.</summary>
+    [Fact]
+    public async Task DurumVeKodListeleri_EkraninOkuduguBicimdedir()
+    {
+        var ayse = await PersonelAsync();
+        await TamamAsync(YazAsync(ayse, "2026-12", Engelli));
+
+        var durum = await (await ayse.GonderAsync(HttpMethod.Get, Adres(ayse))).Content.ReadAsStringAsync();
+        var kodlar = await (await ayse.GonderAsync(HttpMethod.Get, $"{ayse.FirmaAdresi}/personel/kodlar")).Content.ReadAsStringAsync();
+
+        durum.Should().StartWith("""[{"effectiveFrom":"2026-12-01","version":""").And.EndWith(
+            """
+            "isCurrent":true,"values":{"insurance":"FullCoverage","incentive":"14857","disability":"Second","appliesMinimumWageExemption":true}}]
+            """.Trim());
+        kodlar.Should().StartWith("""{"terminationReasons":[{"code":"01","name":""")
+            .And.Contain("""
+                "incentives":[{"code":"00000","name":"Teşvik yok"}
+                """.Trim());
+    }
+
     [Fact]
     public async Task GecersizDurum_NedeniyleReddedilir_HicbirSeyYazilmaz()
     {

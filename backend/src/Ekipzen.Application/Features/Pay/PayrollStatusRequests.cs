@@ -27,7 +27,7 @@ public sealed class SavePayrollStatusCommandValidator : AbstractValidator<SavePa
         RuleFor(x => x.EffectiveFrom).MustBePayMonth(clock);
         RuleFor(x => x.Values)
             .NotNull()
-            .Must(values => values is not { IsEmpty: true }).WithMessage("En az bir alan seçilmeli.")
+            .Must(values => values?.IsEmpty() != true).WithMessage("En az bir alan seçilmeli.")
             .ChildRules(values =>
             {
                 values.RuleFor(v => v.Insurance).IsInEnum().WithMessage("Sigortalılık durumu geçersiz.");

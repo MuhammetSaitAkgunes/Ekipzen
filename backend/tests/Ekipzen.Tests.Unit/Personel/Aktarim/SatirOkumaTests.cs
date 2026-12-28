@@ -196,7 +196,7 @@ public sealed class SatirOkumaTests
     [Fact]
     public void ButunKartAlanlari_DosyadanGelebilir() =>
         typeof(EmployeeCard).GetProperties().Select(alan => alan.Name)
-            .Concat(typeof(PayrollStatusValues).GetProperties().Select(alan => alan.Name).Except([nameof(PayrollStatusValues.IsEmpty)]))
+            .Concat(typeof(PayrollStatusValues).GetProperties().Select(alan => alan.Name))
             .Should().BeEquivalentTo(Enum.GetNames<ImportField>().Except([nameof(ImportField.FullName)]));
 
     [Fact]
