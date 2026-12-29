@@ -57,7 +57,7 @@ export type ComparisonLine = { line: StatementLine; calculated: number; external
 
 export type Payslip = {
   hiredOn: string; leftOn: string | null; refusals: string[]; notices: PayslipNotice[]; warnings: PayrollWarning[]; basis: WageBasis | null;
-  taxBasesFrom: TaxBaseSource | null; amounts: PayslipAmounts | null; garnishments: PayslipGarnishment[]; comparison: ComparisonLine[];
+  taxBasesFrom: TaxBaseSource | null; appliesMinimumWageExemption: boolean | null; amounts: PayslipAmounts | null; garnishments: PayslipGarnishment[]; comparison: ComparisonLine[];
 };
 
 type EntryAmount = "bonus" | "transportAllowance" | "otherEarnings" | "otherDeductions";

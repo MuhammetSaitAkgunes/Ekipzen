@@ -1,5 +1,6 @@
 using System.Net;
 using Ekipzen.Application.Features.Payroll;
+using Ekipzen.Application.Features.Self;
 using Ekipzen.Domain.Payroll;
 using Ekipzen.Domain.Payroll.Payslips;
 using Ekipzen.Tests.Integration.EkKazanc;
@@ -97,9 +98,27 @@ public sealed class OnayTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFikstu
         using var kayit = System.Text.Json.JsonDocument.Parse(govde);
         kayit.RootElement.EnumerateObject().Select(o => o.Name).Should().BeEquivalentTo(
             "month", "approvedAtUtc", "premiumDays", "earnings", "grossPay", "premiumBase", "employeePremium", "employeeUnemployment",
-            "taxBase", "cumulativeTaxBase", "incomeTaxExemption", "incomeTax", "stampTax", "netPay", "garnishmentTotal", "otherDeductions",
+            "taxBase", "cumulativeTaxBase", "appliesMinimumWageExemption", "incomeTaxExemption", "incomeTax", "stampTax", "netPay", "garnishmentTotal", "otherDeductions",
             "amountPayable");
         govde.Should().NotContain("Deneme İcra").And.NotContain("2026/1");
+    }
+
+    /// <summary>İstisna uygulanmayınca satırları sıfırdır; nedeni müşavire de çalışana da söylenir, yoksa hesap hatası sanılır.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AsgariUcretIstisnasininUygulanipUygulanmadigi_IkiSayfadaDaGelir(bool uygulanir)
+    {
+        var yetkili = await Bordrolar.HazirAsync(fikstur);
+        await Hesaplar.TamamAsync(yetkili.Kapanis.DurumYazAsync("2026-11", Durum with { AppliesMinimumWageExemption = uygulanir }));
+        await yetkili.Kapanis.KapatAsync();
+        await (await yetkili.MusavirAsync()).OnaylaAsync();
+
+        var bordro = (await yetkili.KisiAsync()).Payslips.Single();
+        var benim = await OkuAsync<MyPayslipDto>(await (await yetkili.CalisanAsync()).BordromDeneAsync());
+
+        (bordro.AppliesMinimumWageExemption, bordro.Amounts!.IncomeTaxExemption > 0m).Should().Be((uygulanir, uygulanir));
+        (benim.AppliesMinimumWageExemption, benim.IncomeTaxExemption > 0m).Should().Be((uygulanir, uygulanir));
     }
 
     [Fact]

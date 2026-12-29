@@ -27,7 +27,7 @@ const approval = { id: 9, approvedAtUtc: "2026-12-03T07:30:00Z", approvedBy: "Me
 const approved: PayrollMonth = { ...draft, state: "Approved", fingerprint: null, history: [approval] };
 
 const payslip: Payslip = {
-  hiredOn: "2025-01-06", leftOn: null, refusals: [], notices: [], warnings: [], basis: "Gross", taxBasesFrom: "EarlierPayroll",
+  hiredOn: "2025-01-06", leftOn: null, refusals: [], notices: [], warnings: [], basis: "Gross", taxBasesFrom: "EarlierPayroll", appliesMinimumWageExemption: true,
   amounts: {
     premiumDays: 30, workedDays: 21, earnings: [{ kind: "Wage", amount: 45_000 }, { kind: "Bonus", amount: 1_000 }], grossPay: 46_000, premiumExemptMeal: 0,
     premiumBase: 46_000, employeePremium: 6_440, employeeUnemployment: 460, taxExemptMeal: 0, disabilityDeduction: 0, taxBase: 39_100, cumulativeTaxBase: 421_600,
@@ -178,6 +178,21 @@ test("kişinin hesabı satır satır, karşılaştırması farkıyla görünür"
   expect(comparison.getByRole("row", { name: "Brüt kazanç 46.000,00 TL 46.000,00 TL Tutuyor" })).toBeInTheDocument();
   expect(comparison.getByRole("row", { name: "Net ücret 34.059,66 TL 34.060,00 TL 0,34 TL" })).toBeInTheDocument();
   expect(comparison.queryByText("Kesilen damga vergisi")).toBeNull();
+});
+
+test("asgari ücret istisnası uygulanmayan kişide bu açıkça yazar, uygulananda ve hesaplanamayanda yazmaz", async () => {
+  const open = async (shown: Partial<Payslip>) => {
+    serverWith({ [`GET ${PERSON}`]: { body: { ...detail, payslips: [{ ...payslip, ...shown }] } } });
+    const view = renderApp(PERSON_PAGE);
+    const text = (await region("Hesap")).queryByText(/Asgari ücret istisnası uygulanmadı.*"Uygulanmıyor" seçili/);
+    const isShown = text !== null;
+    view.unmount();
+    return isShown;
+  };
+
+  expect(await open({ appliesMinimumWageExemption: false, amounts: { ...payslip.amounts!, incomeTaxExemption: 0, stampTaxExemption: 0 } })).toBe(true);
+  expect(await open({})).toBe(false);
+  expect(await open({ appliesMinimumWageExemption: null, amounts: null, comparison: [], refusals: ["Ücret girilmemiş."] })).toBe(false);
 });
 
 test("girdiler yazılır; okunamayan tutar gönderilmez, boş matrah sıfır sayılmaz", async () => {

@@ -237,7 +237,7 @@ test("hesap sonradan yetkili olduysa sunucu kurulum ister, kişi kuruluma gelir"
 const november = { month: "2026-11-01", approvedAtUtc: "2026-12-03T07:30:00Z" };
 const myPayslip = {
   ...november, premiumDays: 30, earnings: [{ kind: "Wage", amount: 45_000 }], grossPay: 45_000, premiumBase: 45_000, employeePremium: 6_300, employeeUnemployment: 450,
-  taxBase: 38_250, cumulativeTaxBase: 420_750, incomeTaxExemption: 5_615.1, incomeTax: 4_712.4, stampTax: 90.85, netPay: 33_446.75, garnishmentTotal: 0,
+  taxBase: 38_250, cumulativeTaxBase: 420_750, appliesMinimumWageExemption: true, incomeTaxExemption: 5_615.1, incomeTax: 4_712.4, stampTax: 90.85, netPay: 33_446.75, garnishmentTotal: 0,
   otherDeductions: 0, amountPayable: 33_446.75,
 };
 
@@ -245,7 +245,7 @@ test("çalışan yalnız onaylanan aylarını görür, en yenisi açık gelir", 
   serverWith({
     [`GET ${ME}/bordrolar`]: { body: [november, { ...november, month: "2026-10-01" }] },
     [`GET ${ME}/bordrolar/2026-11-01`]: { body: myPayslip },
-    [`GET ${ME}/bordrolar/2026-10-01`]: { body: { ...myPayslip, month: "2026-10-01", amountPayable: 30_000 } },
+    [`GET ${ME}/bordrolar/2026-10-01`]: { body: { ...myPayslip, month: "2026-10-01", amountPayable: 30_000, appliesMinimumWageExemption: false, incomeTaxExemption: 0 } },
   });
   const { user } = renderApp("/app/f/12/ben");
   await user.click(await screen.findByRole("link", { name: "Bordrolarım" }));
@@ -253,8 +253,11 @@ test("çalışan yalnız onaylanan aylarını görür, en yenisi açık gelir", 
   const open = within(await screen.findByRole("region", { name: "Kasım 2026" }));
   expect(open.getByRole("row", { name: "Net ödenen 33.446,75 TL" })).toBeInTheDocument();
   expect(open.queryByText("İcra ve nafaka kesintisi")).toBeNull();
+  expect(open.queryByText(/istisnası bu işyerinde uygulanmadı/)).toBeNull();
   await user.click(screen.getByRole("button", { name: "Ekim 2026" }));
-  expect(within(await screen.findByRole("region", { name: "Ekim 2026" })).getByRole("row", { name: "Net ödenen 30.000,00 TL" })).toBeInTheDocument();
+  const october = within(await screen.findByRole("region", { name: "Ekim 2026" }));
+  expect(october.getByRole("row", { name: "Net ödenen 30.000,00 TL" })).toBeInTheDocument();
+  expect(october.getByText(/istisnası bu işyerinde uygulanmadı/)).toBeInTheDocument();
 });
 
 test("onaylanmış ay yoksa söylenir; onayı bu sırada düşen ayın tutarı gösterilmez", async () => {

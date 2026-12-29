@@ -7,7 +7,8 @@ public static class PayslipMapping
 {
     public static PayslipDto ToDto(this Payslip payslip) => new(
         payslip.HiredOn, payslip.LeftOn, [.. payslip.Refusals.Select(r => r.Message)], payslip.Notices, payslip.Statement?.Warnings ?? [],
-        payslip.Input?.Basis, payslip.TaxBasesFrom, ToAmounts(payslip), ToGarnishments(payslip),
+        payslip.Input?.Basis, payslip.TaxBasesFrom, payslip.Input?.AppliesMinimumWageExemption, ToAmounts(payslip),
+        ToGarnishments(payslip),
         [.. payslip.Compare().Select(c => new ComparisonLineDto(c.Line, c.Calculated, c.External, c.Differs))]);
 
     public static PayrollPersonDto ToListItem(this Payslip payslip, string firstName, string lastName) => new(

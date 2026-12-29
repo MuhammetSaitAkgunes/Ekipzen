@@ -60,6 +60,9 @@ export const notices: Record<PayslipNotice, string> = {
   BasesOutdated: "Vergi matrahı ya da icraya önce kesilen toplam, önceki ayların bugünkü haline uymuyor: önceki bir ay sonradan değişmiş ya da onayı düşmüş. Kesilen vergi ya da icra yanlış olabilir.",
 };
 
+/** İstisna satırları sıfır olunca yazılmaz; nedeni söylenmezse sonuç hesap hatası sanılır. */
+export const exemptionNotApplied = "Asgari ücret istisnası uygulanmadı, vergi bu yüzden daha yüksek: kişinin sigorta ve vergi durumunda \"Uygulanmıyor\" seçili. Kişi yalnız burada çalışıyorsa ay geri açılıp durum düzeltilmeli.";
+
 export const warnings: Record<PayrollWarning, string> = {
   MealDaysExceedWorkedDays: "Yemek günü çalışılan günden çok. Yemek istisnası fazla uygulanmış olabilir.",
   WorkedDaysMissing: "Çalışılan gün bilinmediği için yemek günüyle karşılaştırılamadı.",

@@ -16,7 +16,7 @@ import { AmountsTable } from "./AmountsTable";
 import { ComparisonTable } from "./ComparisonTable";
 import { EntryForm, EntrySummary } from "./EntryForm";
 import { ExternalForm } from "./ExternalForm";
-import { garnishmentStates, notices, states, taxBaseSources, warnings } from "./labels";
+import { exemptionNotApplied, garnishmentStates, notices, states, taxBaseSources, warnings } from "./labels";
 import { ControlMode } from "./PayrollPage";
 import { listDeductions, listEarnings, listEmployerCost } from "./rows";
 
@@ -130,7 +130,10 @@ function Written({ title, button, state, editor, children }: WrittenProps) {
 
 function PayslipSections({ payslip, isRepeated }: { payslip: Payslip; isRepeated: boolean }) {
   const { amounts, refusals, basis, garnishments } = payslip;
-  const texts = [...payslip.notices.map((notice) => notices[notice]), ...payslip.warnings.map((warning) => warnings[warning])];
+  const texts = [
+    ...(payslip.appliesMinimumWageExemption === false ? [exemptionNotApplied] : []),
+    ...payslip.notices.map((notice) => notices[notice]), ...payslip.warnings.map((warning) => warnings[warning]),
+  ];
   return (
     <Section title={isRepeated ? `Hesap, ${formatDate(payslip.hiredOn)} girişli dönem` : "Hesap"}>
       {refusals.length > 0 && (

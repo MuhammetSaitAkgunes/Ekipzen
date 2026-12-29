@@ -76,6 +76,7 @@ const Payslip = ({ payslip }: { payslip: MyPayslip }) => (
         { name: lines.CumulativeTaxBase, amount: payslip.cumulativeTaxBase }, { name: lines.IncomeTaxExemption, amount: payslip.incomeTaxExemption },
       ]}
     />
+    {!payslip.appliesMinimumWageExemption && <p className="ez-hint">Asgari ücretin vergi istisnası bu işyerinde uygulanmadı. İstisna yalnız bir işyerinde kullanılır; başka bir işyerinde çalışmıyorsanız firmanıza sorun.</p>}
     <p className="ez-hint">Bu sayfa bilgi içindir. Resmî bordronuzu firmanızdan isteyebilirsiniz; tutarlar farklıysa firmanıza ya da müşavire sorun.</p>
   </Section>
 );

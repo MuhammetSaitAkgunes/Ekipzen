@@ -94,12 +94,14 @@ public sealed record GarnishmentDebtDto(int GarnishmentId, string Office, string
 }
 
 /// <param name="Basis">Ücretin net mi brüt mü kararlaştırıldığı; hesaplanamadıysa boş.</param>
+/// <param name="AppliesMinimumWageExemption">Asgari ücretin vergi istisnası bu işyerinde uygulandı mı; hesaplanamadıysa boş.</param>
 /// <param name="Amounts">Hesaplanamadıysa boş.</param>
 /// <param name="Garnishments">İcra dosyası başına kesinti.</param>
 /// <param name="Comparison">Müşavirin programıyla kalem kalem; hesaplanamadıysa boş.</param>
 public sealed record PayslipDto(
     DateOnly HiredOn, DateOnly? LeftOn, IReadOnlyList<string> Refusals, IReadOnlyList<PayslipNotice> Notices,
-    IReadOnlyList<PayrollWarning> Warnings, WageBasis? Basis, TaxBaseSource? TaxBasesFrom, PayslipAmountsDto? Amounts,
+    IReadOnlyList<PayrollWarning> Warnings, WageBasis? Basis, TaxBaseSource? TaxBasesFrom, bool? AppliesMinimumWageExemption,
+    PayslipAmountsDto? Amounts,
     IReadOnlyList<PayslipGarnishmentDto> Garnishments, IReadOnlyList<ComparisonLineDto> Comparison)
 {
     public override string ToString() => nameof(PayslipDto);

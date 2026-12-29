@@ -29,7 +29,7 @@ export type MyDocuments = { submissions: MySubmission[]; onFile: MyFiledDocument
 
 export type MyPayslipMonth = { month: string; approvedAtUtc: string };
 /** @property garnishmentTotal İcra ve nafaka toplamı. @property amountPayable Ele geçen. */
-export type MyPayslip = MyPayslipMonth & { premiumDays: number; earnings: Earning[] } & Record<
+export type MyPayslip = MyPayslipMonth & { premiumDays: number; earnings: Earning[]; appliesMinimumWageExemption: boolean } & Record<
   | "grossPay" | "premiumBase" | "employeePremium" | "employeeUnemployment" | "taxBase" | "cumulativeTaxBase" | "incomeTaxExemption"
   | "incomeTax" | "stampTax" | "netPay" | "garnishmentTotal" | "otherDeductions" | "amountPayable", number>;
 

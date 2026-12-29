@@ -15,22 +15,23 @@ public sealed record MyPayslipMonthDto(DateOnly Month, DateTime ApprovedAtUtc);
 /// Çalışanın kendi bordrosu. İcra dosyasının ayrıntısı, müşavirin programıyla karşılaştırma, işverenin maliyeti, engellilik ve
 /// firmaya yazılan uyarılar burada yoktur; yeni bir alan ancak buraya yazılırsa çalışana görünür.
 /// </summary>
+/// <param name="AppliesMinimumWageExemption">Asgari ücretin vergi istisnası bu işyerinde uygulandı mı.</param>
 /// <param name="GarnishmentTotal">İcra ve nafaka toplamı; hangi dosyaya kesildiği yazmaz.</param>
 /// <param name="AmountPayable">Eline geçen.</param>
 public sealed record MyPayslipDto(
     DateOnly Month, DateTime ApprovedAtUtc, int PremiumDays, IReadOnlyList<EarningDto> Earnings, decimal GrossPay, decimal PremiumBase,
-    decimal EmployeePremium, decimal EmployeeUnemployment, decimal TaxBase, decimal CumulativeTaxBase, decimal IncomeTaxExemption,
-    decimal IncomeTax, decimal StampTax, decimal NetPay, decimal GarnishmentTotal, decimal OtherDeductions, decimal AmountPayable)
+    decimal EmployeePremium, decimal EmployeeUnemployment, decimal TaxBase, decimal CumulativeTaxBase, bool AppliesMinimumWageExemption,
+    decimal IncomeTaxExemption, decimal IncomeTax, decimal StampTax, decimal NetPay, decimal GarnishmentTotal, decimal OtherDeductions, decimal AmountPayable)
 {
     public override string ToString() => nameof(MyPayslipDto);
 
     public static MyPayslipDto From(Payslip payslip, DateTime approvedAtUtc)
     {
-        var statement = payslip.Statement!;
+        var (input, statement) = (payslip.Input!, payslip.Statement!);
         return new MyPayslipDto(
-            payslip.Month, approvedAtUtc, payslip.Input!.PremiumDays, statement.ListEarnings(), statement.GrossPay, statement.PremiumBase,
+            payslip.Month, approvedAtUtc, input.PremiumDays, statement.ListEarnings(), statement.GrossPay, statement.PremiumBase,
             statement.EmployeePremium, statement.EmployeeUnemployment, statement.TaxBase, statement.CumulativeTaxBase,
-            statement.IncomeTaxExemption, statement.IncomeTax, statement.StampTax, statement.NetPay, statement.GarnishmentTotal,
+            input.AppliesMinimumWageExemption, statement.IncomeTaxExemption, statement.IncomeTax, statement.StampTax, statement.NetPay, statement.GarnishmentTotal,
             statement.OtherDeductions, statement.AmountPayable);
     }
 }

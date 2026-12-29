@@ -341,6 +341,7 @@ test("sigorta ve vergi durumu yazılır, sonraki ay öncekinin değerleriyle aç
   expect(form.queryByRole("option", { name: "Uygulanıyor", selected: true })).toBeNull();
   await user.selectOptions(form.getByLabelText("Sigorta durumu"), "Tüm sigorta kolları");
   await user.selectOptions(form.getByLabelText("Teşvik kanun no"), "05510 - Puan indirimi");
+  expect(form.getByLabelText("Asgari ücret istisnası")).toHaveAccessibleDescription(/yalnız burada çalışıyorsa "Uygulanıyor" seçin.*başka işyerinde kullanan kişi içindir/);
   await user.selectOptions(form.getByLabelText("Asgari ücret istisnası"), "Uygulanmıyor");
   await user.click(form.getByRole("button", { name: "Kaydet" }));
 
