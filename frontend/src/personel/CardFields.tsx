@@ -1,5 +1,5 @@
-import { useEmployeeCodes, type EmployeeCard } from "../api/employees";
-import { displayValue, type CardField } from "./fields";
+import { useEmployeeCodes, useOccupationName, type EmployeeCard } from "../api/employees";
+import { displayValue, nameCode, type CardField } from "./fields";
 
 /** Kartın alanları okunurken; süren dönem de biten dönemler de böyle görünür. */
 export function CardFields({ companyId, fields, card }: { companyId: number; fields: CardField[]; card: Partial<EmployeeCard> }) {
@@ -9,9 +9,15 @@ export function CardFields({ companyId, fields, card }: { companyId: number; fie
       {fields.map((field) => (
         <div key={field.name}>
           <dt>{field.label}</dt>
-          <dd>{displayValue(field, card, codes) ?? <span className="ez-missing">Girilmedi</span>}</dd>
+          <dd>
+            {field.occupation && card[field.name]
+              ? <Occupation companyId={companyId} code={card[field.name]!} />
+              : (displayValue(field, card, codes) ?? <span className="ez-missing">Girilmedi</span>)}
+          </dd>
         </div>
       ))}
     </dl>
   );
 }
+
+const Occupation = ({ companyId, code }: { companyId: number; code: string }) => nameCode({ code, name: useOccupationName(companyId, code) });

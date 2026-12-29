@@ -82,6 +82,8 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
 - Ayrılış nedeni, prim teşvikinin kanun numarası ve engellilik derecesi sağlık bilgisi sayılır: şifreli yazılır, taşıyan
   kayıtların `ToString` metni boştur, çalışanın ucundan dönmez. Resmî kodlar kaynağı ve okunduğu günle tek listededir
   (`TerminationReasons`, `InsuranceIncentives`); arayüz onları sunucudan okur (`/personel/kodlar`), kopyası yazılmaz.
+- SGK meslek kodları `Occupations/meslekler.tsv` dosyasındadır, kaynağı ve okunduğu gün başında yazar; yeni liste yalnız o dosyayı
+  değiştirir. Arama sunucudadır (`/personel/meslekler`). Kartın kodu listeyle denetlenmez, yalnız biçimi denetlenir: listede olmayan kod da kaydedilir.
 - Bordroyu etkileyen ve aydan aya değişebilen bilgi karta değil, tarihli `EmployeePayrollStatuses` kaydına yazılır:
   kartta yapılan değişiklik henüz kapanmamış geçmiş ayı da değiştirirdi. Kayıt ay başından ya da yeniden işe giriş gününden
   başlar. Bir ayda iki çalışma dönemi olabilir; durum dönemle birlikte okunur (`PayTerms.InForce(dönemler, dönem, ay)`).

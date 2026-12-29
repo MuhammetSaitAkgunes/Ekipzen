@@ -16,6 +16,14 @@ vi.stubGlobal("navigator", Object.assign(navigator, {
   },
 }));
 
+/** jsdom'da olmayan pencere ve kaydırma işleri. Odağı ve Esc'i tarayıcı yönetir; onlar gerçek tarayıcıda denenir. */
+HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+HTMLDialogElement.prototype.close = function () {
+  this.open = false;
+  this.dispatchEvent(new Event("close"));
+};
+Element.prototype.scrollIntoView = () => undefined;
+
 afterEach(async () => {
   cleanup();
   await clearSession();

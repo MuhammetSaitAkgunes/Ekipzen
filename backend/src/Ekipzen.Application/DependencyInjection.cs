@@ -1,5 +1,6 @@
 using System.Globalization;
 using Ekipzen.Application.Common.Behaviors;
+using Ekipzen.Application.Features.Personnel.Occupations;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -20,6 +21,8 @@ public static class DependencyInjection
             configuration.RegisterServicesFromAssembly(assembly);
             configuration.AddOpenBehavior(typeof(ValidationBehavior<,>));
         });
+
+        services.AddSingleton(_ => OccupationList.ReadOfficial());
 
         return services;
     }
