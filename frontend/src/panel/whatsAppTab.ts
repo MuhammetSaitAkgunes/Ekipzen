@@ -6,7 +6,9 @@ export function openTab() {
   const tab = window.open("", "_blank");
   if (!tab) return null;
   tab.document.title = "WhatsApp";
-  tab.document.body.textContent = "E-posta gönderiliyor. WhatsApp birazdan burada açılacak.";
+  tab.document.body.textContent = "WhatsApp birazdan burada açılacak.";
+  // Açılacak site bu sekmeden Ekipzen'in sekmesine uzanamasın.
+  tab.opener = null;
   return {
     /** @returns Kişi sekmeyi bu arada kapattıysa `false`. */
     go: (address: string) => {
