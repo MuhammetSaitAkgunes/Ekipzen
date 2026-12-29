@@ -87,5 +87,18 @@ public static class DocumentCatalog
     private static readonly Dictionary<string, DocumentType> ByCode =
         Categories.SelectMany(c => c.Types).ToDictionary(t => t.Code, StringComparer.Ordinal);
 
+    /// <summary>
+    /// Kişinin sağlığını yalnız varlığıyla bile anlatan türler. Herkesten istenen sağlık raporu böyle değildir. Sağlık
+    /// kategorisine eklenen yeni tür, zorunlu değilse kendiliğinden buraya girer.
+    /// </summary>
+    private static readonly HashSet<string> HealthRevealing =
+    [
+        .. Categories.Single(c => c.Code == "health").Types.Where(t => t.Requirement == Optional).Select(t => t.Code),
+        "work_accident",
+    ];
+
     public static DocumentType? Find(string? code) => code is null ? null : ByCode.GetValueOrDefault(code);
+
+    /// <summary>Türün adı, Ekipzen'in dışına çıkan bir metinde kişinin adının yanına yazılamaz.</summary>
+    public static bool RevealsHealth(string code) => HealthRevealing.Contains(code);
 }

@@ -12,6 +12,7 @@ using Ekipzen.Application.Features.Payroll;
 using Ekipzen.Application.Features.PayrollFiles;
 using Ekipzen.Application.Features.Personnel;
 using Ekipzen.Application.Features.Personnel.Import;
+using Ekipzen.Application.Features.Reminders;
 using Ekipzen.Application.Features.Self;
 using Ekipzen.Application.Features.Tenancy;
 using Ekipzen.Application.Features.Timesheets;
@@ -31,6 +32,7 @@ using Ekipzen.Infrastructure.PayrollFiles;
 using Ekipzen.Infrastructure.Personnel;
 using Ekipzen.Infrastructure.Personnel.Import;
 using Ekipzen.Infrastructure.Platform;
+using Ekipzen.Infrastructure.Reminders;
 using Ekipzen.Infrastructure.Self;
 using Ekipzen.Infrastructure.Tenancy;
 using Ekipzen.Infrastructure.Timesheets;
@@ -60,6 +62,7 @@ public static class DependencyInjection
         AddPayrollFiles(services);
         AddDocuments(services);
         AddExpiryReminders(services);
+        AddCompanyReminders(services);
         AddIdentity(services);
         AddSessions(services, configuration);
         AddEmail(services, configuration);
@@ -194,6 +197,13 @@ public static class DependencyInjection
     {
         services.AddScoped<IExpiringDocuments, ExpiringDocuments>();
         services.AddScoped<IExpiryReminderSender, ExpiryReminderSender>();
+    }
+
+    private static void AddCompanyReminders(IServiceCollection services)
+    {
+        services.AddScoped<ICompanyStatusReader, CompanyStatusReader>();
+        services.AddScoped<ReminderDrafts>();
+        services.AddScoped<ICompanyReminders, CompanyReminders>();
     }
 
     private static void AddIdentity(IServiceCollection services)
