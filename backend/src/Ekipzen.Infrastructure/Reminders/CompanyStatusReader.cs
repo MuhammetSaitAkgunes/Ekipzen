@@ -17,22 +17,29 @@ namespace Ekipzen.Infrastructure.Reminders;
 
 /// <remarks>Personel ve ay sayısından bağımsız sayıda sorgu; panel bunu her firma için bir kez çalıştırır.</remarks>
 public sealed class CompanyStatusReader(
-    TenantDbContext db, IDocumentGapReader gaps, IExpiringDocuments expiring, PayrollCalculator calculator, TimeProvider clock)
-    : ICompanyStatusReader
+    TenantDbContext db, IDocumentGapReader gaps, IExpiringDocuments expiring, PayrollCalculator calculator, LastReminders reminders,
+    TimeProvider clock) : ICompanyStatusReader
 {
-    public async Task<CompanyStatus> ReadAsync(CancellationToken cancellationToken)
+    public async Task<CompanyStatus> ReadAsync(CancellationToken cancellationToken) => new(
+        await ReadPendingAsync(clock.TodayInTurkey(), cancellationToken),
+        (await reminders.ReadAsync(cancellationToken)).Latest);
+
+    public async Task<PendingWork> ReadPendingAsync(DateOnly today, CancellationToken cancellationToken)
     {
-        var today = clock.TodayInTurkey();
         var lastFinished = TimesheetMonth.Of(TimesheetMonth.Of(today).First.AddDays(-1));
         var closings = await db.Set<MonthClosing>().AsNoTracking()
-            .Select(c => new { c.Month, IsInForce = c.ReopenedAtUtc == null }).ToListAsync(cancellationToken);
+            .Select(c => new { c.Month, c.ClosedAtUtc, IsInForce = c.ReopenedAtUtc == null }).ToListAsync(cancellationToken);
         var closed = closings.Where(c => c.IsInForce).Select(c => c.Month).ToHashSet();
-        var work = new PendingWork(
+        var payrolls = await FindPayrollsAsync(lastFinished, closed, cancellationToken);
+        var approvable = payrolls.Where(p => p.CanBeCalculated).Select(p => p.Month).ToHashSet();
+        return new PendingWork(
             await FindOpenMonthsAsync(lastFinished, closings.ConvertAll(c => c.Month), closed, cancellationToken),
             await FindExpiredAsync(today, cancellationToken),
             await FindMissingAsync(cancellationToken),
-            await FindPayrollsAsync(lastFinished, closed, cancellationToken));
-        return new CompanyStatus(work, (await db.FindLastReminderAsync(cancellationToken))?.ToDto());
+            payrolls)
+        {
+            LastClosingUtc = closings.Where(c => c.IsInForce && approvable.Contains(c.Month)).Max(c => (DateTime?)c.ClosedAtUtc),
+        };
     }
 
     /// <summary>Kimsenin çalışmadığı ay kapatılamaz, bu yüzden beklenmez.</summary>
@@ -77,14 +84,4 @@ public sealed class CompanyStatusReader(
     ];
 
     private static DateOnly? EarliestOf(IReadOnlyCollection<DateOnly> months) => months.Count == 0 ? null : months.Min();
-}
-
-internal static class ReminderRecords
-{
-    public static Task<CompanyReminder?> FindLastReminderAsync(this TenantDbContext db, CancellationToken cancellationToken) =>
-        db.Set<CompanyReminder>().AsNoTracking().OrderByDescending(r => r.Number).FirstOrDefaultAsync(cancellationToken);
-
-    public static ReminderDto ToDto(this CompanyReminder reminder) => new(
-        reminder.RemindedAtUtc, reminder.RemindedByName, reminder.Recipients, reminder.EmailsSent, reminder.EmailsFailed,
-        reminder.HasWhatsApp);
 }

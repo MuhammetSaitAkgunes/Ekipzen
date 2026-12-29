@@ -61,7 +61,7 @@ public static class DependencyInjection
         AddPayroll(services);
         AddPayrollFiles(services);
         AddDocuments(services);
-        AddExpiryReminders(services);
+        AddAutomaticReminders(services);
         AddCompanyReminders(services);
         AddIdentity(services);
         AddSessions(services, configuration);
@@ -193,15 +193,19 @@ public static class DependencyInjection
         services.AddScoped<IDocumentGapReader, DocumentGapReader>();
     }
 
-    private static void AddExpiryReminders(IServiceCollection services)
+    /// <remarks>Kendiliğinden giden hatırlatmalar; gönderimi operatörün isteği başlatır.</remarks>
+    private static void AddAutomaticReminders(IServiceCollection services)
     {
         services.AddScoped<IExpiringDocuments, ExpiringDocuments>();
-        services.AddScoped<IExpiryReminderSender, ExpiryReminderSender>();
+        services.AddScoped<ReminderPlanner>();
+        services.AddScoped<IAutomaticReminderSender, AutomaticReminderSender>();
+        services.AddScoped<IAutomaticReminders, AutomaticReminders>();
     }
 
     private static void AddCompanyReminders(IServiceCollection services)
     {
         services.AddScoped<ICompanyStatusReader, CompanyStatusReader>();
+        services.AddScoped<LastReminders>();
         services.AddScoped<ReminderDrafts>();
         services.AddScoped<ICompanyReminders, CompanyReminders>();
     }
@@ -263,6 +267,7 @@ public static class DependencyInjection
 
     private static void AddEmail(IServiceCollection services, IConfiguration configuration)
     {
+        services.AddSingleton<ReminderMailer>();
         if (!string.Equals(configuration["Email:Mode"], "smtp", StringComparison.OrdinalIgnoreCase))
         {
             services.AddSingleton<IEmailSender, FileOutboxEmailSender>();

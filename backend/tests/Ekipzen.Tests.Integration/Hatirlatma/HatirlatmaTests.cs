@@ -30,9 +30,9 @@ public sealed class HatirlatmaTests(FirmaFiksturu fikstur) : IClassFixture<Firma
 
     public async Task DisposeAsync() => await _uygulama.DisposeAsync();
 
-    /// <summary>Kabul ölçütü: tek istek e-postayı yollar ve aynı metni yazılı WhatsApp bağlantısını verir; panelde izi kalır.</summary>
+    /// <summary>Kabul ölçütü: her düğme yalnız kendi yolundan hatırlatır, ikisinin metni aynıdır, panelde izi kalır.</summary>
     [Fact]
-    public async Task Hatirlatma_EpostayiYollar_AyniMetniWhatsAppaHazirlar_PaneldeGorunur()
+    public async Task Hatirlatma_YalnizIstenenYoldanGider_PaneldeGorunur()
     {
         var (musavir, firma, yetkili) = await HazirAsync();
         var personel = await musavir.PersonelAsync(firma, "Zeynep");
@@ -40,23 +40,32 @@ public sealed class HatirlatmaTests(FirmaFiksturu fikstur) : IClassFixture<Firma
         await musavir.NumaraYazAsync(firma);
 
         var bakilan = await musavir.BakAsync(firma);
-        bakilan.Recipients.Should().Equal(new ReminderRecipientDto("Ayşe Yılmaz", yetkili));
-        bakilan.Should().BeEquivalentTo(new { HasInvitedAdmin = false, WhatsAppNumber = "905320000001", OmittedFromWhatsApp = 0 });
+        bakilan.ConcernsCompany.Should().BeTrue();
+        bakilan.Email.Recipients.Should().Equal(new ReminderRecipientDto("Ayşe Yılmaz", yetkili));
+        bakilan.Email.HasInvitedAdmin.Should().BeFalse();
+        bakilan.WhatsApp.Should().BeEquivalentTo(new { bakilan.Email.Text, Omitted = 0, Number = "905320000001" });
         bakilan.LastReminder.Should().BeNull();
-        var sonuc = await musavir.HatirlatAsync(firma);
+
+        var eposta = await musavir.HatirlatAsync(firma);
 
         var ileti = musavir.Iletiler(yetkili).Should().ContainSingle().Which;
         ileti.Subject.Should().StartWith("Çınar Ltd.");
-        ileti.Body.Should().Be(bakilan.Text).And.Contain("Kapatılacak ay: Kasım 2026\n")
+        ileti.Body.Should().Be(bakilan.Email.Text).And.Contain("Kapatılacak ay: Kasım 2026\n")
             .And.Contain("- Zeynep Kişi: Sürücü belgesi (son tarihi 3.12.2026)\n")
             .And.Contain("- Zeynep Kişi: Kimlik fotokopisi, İş sözleşmesi")
-            .And.Contain($"\nhttps://ekipzen.test/app/f/{firma.Id}\n");
-        sonuc.WhatsAppLink.Should().StartWith("https://wa.me/905320000001?text=");
-        Ac(sonuc.WhatsAppLink!).Should().Be(ileti.Body);
-        sonuc.Reminder.Should().BeEquivalentTo(new { Recipients = 1, EmailsSent = 1, EmailsFailed = 0, HasWhatsApp = true });
-        sonuc.Reminder.RemindedAtUtc.Should().Be(new DateTime(2026, 12, 29, 9, 0, 0)).And.BeIn(DateTimeKind.Utc);
-        (await musavir.PanelAsync()).Single().Status!.LastReminder.Should().Be(sonuc.Reminder);
-        (await musavir.BakAsync(firma)).LastReminder.Should().Be(sonuc.Reminder);
+            .And.Contain($"\nhttps://ekipzen.test/app/f/{firma.Id}\n").And.EndWith("\nMehmet Kaya\nMali müşaviriniz\n", "gönderen kişinin adı yazar");
+        eposta.WhatsAppLink.Should().BeNull();
+        eposta.Reminder.Should().BeEquivalentTo(new { Recipients = 1, EmailsSent = 1, EmailsFailed = 0, HasWhatsApp = false });
+        eposta.Reminder.RemindedAtUtc.Should().Be(new DateTime(2026, 12, 29, 9, 0, 0)).And.BeIn(DateTimeKind.Utc);
+        (await musavir.PanelAsync()).Single().Status!.LastReminder.Should().Be(eposta.Reminder);
+
+        var whatsApp = await musavir.HatirlatAsync(firma, ReminderChannel.WhatsApp);
+
+        whatsApp.WhatsAppLink.Should().StartWith("https://wa.me/905320000001?text=");
+        Ac(whatsApp.WhatsAppLink!).Should().Be(ileti.Body);
+        whatsApp.Reminder.Should().BeEquivalentTo(new { Recipients = 0, EmailsSent = 0, EmailsFailed = 0, HasWhatsApp = true });
+        (await musavir.BakAsync(firma)).LastReminder.Should().Be(whatsApp.Reminder);
+        musavir.Iletiler(yetkili).Should().ContainSingle("WhatsApp düğmesi e-posta göndermez");
         musavir.Iletiler(musavir.Eposta).Should().BeEmpty();
     }
 
@@ -69,19 +78,18 @@ public sealed class HatirlatmaTests(FirmaFiksturu fikstur) : IClassFixture<Firma
         await musavir.BelgeAsync(firma, personel, "disability_report", new DateOnly(2026, 12, 1));
         await musavir.NumaraYazAsync(firma);
 
-        var sonuc = await musavir.HatirlatAsync(firma);
+        var sonuc = await musavir.HatirlatAsync(firma, ReminderChannel.WhatsApp);
 
         Ac(sonuc.WhatsAppLink!).Should().Contain("adı burada yazılmayan bir belge").And.NotContainAny("Engelli", "disability", "TC", "ücret");
     }
 
-    /// <summary>Yanıtı ulaşmayan istek yinelenir: ikinci e-posta gitmez, WhatsApp yine açılabilir.</summary>
+    /// <summary>Yanıtı ulaşmayan istek yinelenir: ikinci e-posta gitmez.</summary>
     [Fact]
     public async Task AyniGonderimYinelenirse_EpostaBirKezGider()
     {
         var (musavir, firma, yetkili) = await HazirAsync();
         await musavir.PersonelAsync(firma);
-        await musavir.NumaraYazAsync(firma);
-        var (ozet, gonderim) = ((await musavir.BakAsync(firma)).Fingerprint, Guid.NewGuid());
+        var (ozet, gonderim) = ((await musavir.BakAsync(firma)).Email.Fingerprint, Guid.NewGuid());
 
         var ilk = await musavir.HatirlatDeneAsync(firma, ozet, gonderim);
         var ikinci = await musavir.HatirlatDeneAsync(firma, ozet, gonderim);
@@ -100,12 +108,13 @@ public sealed class HatirlatmaTests(FirmaFiksturu fikstur) : IClassFixture<Firma
         await musavir.NumaraYazAsync(firma);
         var bakilan = await musavir.BakAsync(firma);
         var gonderim = Guid.NewGuid();
-        Task<ReminderResultDto> GonderAsync() => musavir.GonderAsync(firma, bakilan.Fingerprint, gonderim);
+        Task<ReminderResultDto> GonderAsync() =>
+            musavir.GonderAsync(firma, bakilan.WhatsApp.Fingerprint, gonderim, ReminderChannel.WhatsApp);
         var ilk = await GonderAsync();
 
-        (await musavir.NumaraYazDeneAsync(firma, "0532 000 00 02", bakilan.WhatsAppVersion)).EnsureSuccessStatusCode();
+        (await musavir.NumaraYazDeneAsync(firma, "0532 000 00 02", bakilan.WhatsApp.Version)).EnsureSuccessStatusCode();
         (await GonderAsync()).Should().Be(ilk with { WhatsAppLink = null }, "numara değişti");
-        (await musavir.NumaraYazDeneAsync(firma, Numara, (await musavir.BakAsync(firma)).WhatsAppVersion)).EnsureSuccessStatusCode();
+        (await musavir.NumaraYazDeneAsync(firma, Numara, (await musavir.BakAsync(firma)).WhatsApp.Version)).EnsureSuccessStatusCode();
         (await GonderAsync()).Should().Be(ilk);
 
         await musavir.HatirlatAsync(firma);
@@ -116,7 +125,7 @@ public sealed class HatirlatmaTests(FirmaFiksturu fikstur) : IClassFixture<Firma
         ilk = await GonderAsync();
         await musavir.PersonelAsync(firma, "Sonradan");
         (await GonderAsync()).Should().Be(ilk with { WhatsAppLink = null }, "metin değişti");
-        musavir.Iletiler(yetkili).Should().HaveCount(3);
+        musavir.Iletiler(yetkili).Should().ContainSingle();
     }
 
     /// <summary>Tarayıcı kapansa da giden iletinin sonucu yazılır; yazılmasa firma ikinci kez hatırlatılırdı.</summary>
@@ -127,7 +136,7 @@ public sealed class HatirlatmaTests(FirmaFiksturu fikstur) : IClassFixture<Firma
         await musavir.PersonelAsync(firma);
         var durak = new Durak();
         await using var yavas = Epostali(fikstur, _ => durak.BekleAsync());
-        var ozet = (await musavir.BakAsync(firma)).Fingerprint;
+        var ozet = (await musavir.BakAsync(firma)).Email.Fingerprint;
         using var iptal = new CancellationTokenSource();
 
         var istek = (musavir with { Uygulama = yavas }).HatirlatDeneAsync(firma, ozet, iptal: iptal.Token);
@@ -148,7 +157,7 @@ public sealed class HatirlatmaTests(FirmaFiksturu fikstur) : IClassFixture<Firma
         await musavir.PersonelAsync(firma);
         var oteki = await KisiAsync(fikstur, _uygulama);
         await fikstur.MusavirYapAsync(firma.Id, oteki.Eposta);
-        var eski = (await oteki.BakAsync(firma)).Fingerprint;
+        var eski = (await oteki.BakAsync(firma)).Email.Fingerprint;
         await musavir.HatirlatAsync(firma);
 
         await CakisirAsync(oteki.HatirlatDeneAsync(firma, eski));
@@ -167,7 +176,7 @@ public sealed class HatirlatmaTests(FirmaFiksturu fikstur) : IClassFixture<Firma
         var durak = new Durak();
         await using var yavas = SabitSaatli(fikstur, s => s.ConfigureDbContext<Infrastructure.Tenancy.TenantDbContext>(o =>
             o.AddInterceptors(new KomutuBekleten(durak, "INTO [CompanyReminders]"))));
-        var ozet = (await musavir.BakAsync(firma)).Fingerprint;
+        var ozet = (await musavir.BakAsync(firma)).Email.Fingerprint;
 
         var bekleyen = Task.Run(() => (musavir with { Uygulama = yavas }).HatirlatDeneAsync(firma, ozet));
         await durak.VarildiAsync();
@@ -184,22 +193,23 @@ public sealed class HatirlatmaTests(FirmaFiksturu fikstur) : IClassFixture<Firma
     {
         var (musavir, firma, yetkili) = await HazirAsync();
         await musavir.PersonelAsync(firma);
-        var ozet = (await musavir.BakAsync(firma)).Fingerprint;
+        var ozet = (await musavir.BakAsync(firma)).Email.Fingerprint;
 
         await musavir.PersonelAsync(firma, "Sonradan");
         await CakisirAsync(musavir.HatirlatDeneAsync(firma, ozet));
 
-        ozet = (await musavir.BakAsync(firma)).Fingerprint;
+        ozet = (await musavir.BakAsync(firma)).Email.Fingerprint;
+        await CakisirAsync(musavir.HatirlatDeneAsync(firma, ozet, yol: ReminderChannel.WhatsApp));
         await musavir.NumaraYazAsync(firma);
-        await CakisirAsync(musavir.HatirlatDeneAsync(firma, ozet));
+        await CakisirAsync(musavir.HatirlatDeneAsync(firma, ozet, yol: ReminderChannel.WhatsApp));
         musavir.Iletiler(yetkili).Should().BeEmpty();
     }
 
     /// <summary>
-    /// Gitmeyen e-posta "gönderildi" sayılmaz ve WhatsApp'ı engellemez. Günlük en ayrıntılı düzeyde bile ne metni ne adresi taşır.
+    /// Gitmeyen e-posta "gönderildi" sayılmaz. Günlük en ayrıntılı düzeyde bile ne metni ne adresi taşır.
     /// </summary>
     [Fact]
-    public async Task EpostaGitmezse_SonucSoyler_WhatsAppAcilir_GunlukMetniTasimaz()
+    public async Task EpostaGitmezse_SonucSoyler_GunlukMetniTasimaz()
     {
         var (musavir, firma, yetkili) = await HazirAsync();
         await musavir.PersonelAsync(firma, "Uydurmaad");
@@ -210,11 +220,11 @@ public sealed class HatirlatmaTests(FirmaFiksturu fikstur) : IClassFixture<Firma
 
         var sonuc = await (musavir with { Uygulama = bozuk }).HatirlatAsync(firma);
 
-        sonuc.Reminder.Should().BeEquivalentTo(new { Recipients = 1, EmailsSent = 0, EmailsFailed = 1, HasWhatsApp = true });
-        sonuc.WhatsAppLink.Should().NotBeNull();
+        sonuc.Reminder.Should().BeEquivalentTo(new { Recipients = 1, EmailsSent = 0, EmailsFailed = 1, HasWhatsApp = false });
+        (await (musavir with { Uygulama = bozuk }).HatirlatAsync(firma, ReminderChannel.WhatsApp)).WhatsAppLink.Should().NotBeNull();
         musavir.Iletiler(yetkili).Should().BeEmpty();
         var yazilanlar = gunluk.Olaylar.Select(o => o.RenderMessage() + string.Join(' ', o.Properties.Values) + o.Exception).ToList();
-        yazilanlar.Should().ContainSingle(y => y.StartsWith("Firma hatırlatması gönderilemedi"));
+        yazilanlar.Should().ContainSingle(y => y.StartsWith("Hatırlatma gönderilemedi"));
         yazilanlar.Where(y => new[] { "Uydurmaad", "Kimlik fotokopisi", "wa.me", "0532", yetkili }.Any(y.Contains)).Should().BeEmpty();
     }
 
@@ -247,12 +257,14 @@ public sealed class HatirlatmaTests(FirmaFiksturu fikstur) : IClassFixture<Firma
         await musavir.PersonelAsync(firma);
 
         var yolsuz = await musavir.BakAsync(firma);
-        yolsuz.Should().BeEquivalentTo(new { HasInvitedAdmin = true, WhatsAppNumber = (string?)null, Fingerprint = (string?)null });
-        yolsuz.Recipients.Should().BeEmpty();
+        yolsuz.Email.Should().BeEquivalentTo(new { HasInvitedAdmin = true, Fingerprint = (string?)null });
+        yolsuz.Email.Recipients.Should().BeEmpty();
+        yolsuz.WhatsApp.Should().Be(new ReminderWhatsAppDto(null, 0, null, null, null));
         await CakisirAsync(musavir.HatirlatDeneAsync(firma, "x"));
 
         await musavir.NumaraYazAsync(firma);
-        var sonuc = await musavir.HatirlatAsync(firma);
+        await CakisirAsync(musavir.HatirlatDeneAsync(firma, "x"));
+        var sonuc = await musavir.HatirlatAsync(firma, ReminderChannel.WhatsApp);
 
         sonuc.Reminder.Should().BeEquivalentTo(new { Recipients = 0, EmailsSent = 0, EmailsFailed = 0, HasWhatsApp = true });
         sonuc.WhatsAppLink.Should().NotBeNull();
@@ -260,18 +272,26 @@ public sealed class HatirlatmaTests(FirmaFiksturu fikstur) : IClassFixture<Firma
     }
 
     [Fact]
-    public async Task NumaraYoksa_YalnizEpostaGider_BekleyenYoksaHicbirSeyGitmez()
+    public async Task BekleyenYoksa_IkiYoldanDaHatirlatilamaz()
     {
         var (musavir, firma, yetkili) = await HazirAsync();
-        (await musavir.BakAsync(firma)).Fingerprint.Should().BeNull("firmadan beklenen bir şey yok");
+        await musavir.NumaraYazAsync(firma);
+
+        var bakilan = await musavir.BakAsync(firma);
+
+        (bakilan.ConcernsCompany, bakilan.Email.Fingerprint, bakilan.WhatsApp.Fingerprint).Should().Be((false, null, null));
         await CakisirAsync(musavir.HatirlatDeneAsync(firma, "x"));
+        await CakisirAsync(musavir.HatirlatDeneAsync(firma, "x", yol: ReminderChannel.WhatsApp));
+        musavir.Iletiler(yetkili).Should().BeEmpty();
+    }
 
-        await musavir.PersonelAsync(firma);
-        var sonuc = await musavir.HatirlatAsync(firma);
+    /// <summary>Tanınmayan yol e-posta sayılmaz.</summary>
+    [Fact]
+    public async Task TaninmayanYol_Reddedilir()
+    {
+        var (musavir, firma, _) = await HazirAsync();
 
-        sonuc.WhatsAppLink.Should().BeNull();
-        sonuc.Reminder.Should().BeEquivalentTo(new { EmailsSent = 1, HasWhatsApp = false });
-        musavir.Iletiler(yetkili).Should().ContainSingle();
+        (await musavir.HatirlatDeneAsync(firma, "x", yol: (ReminderChannel)7)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
     /// <summary>Erişim gönderim anında yeniden sorulur: ekran açıkken kapatılan müşavir gönderemez, kapatılan yetkili almaz.</summary>
@@ -281,11 +301,11 @@ public sealed class HatirlatmaTests(FirmaFiksturu fikstur) : IClassFixture<Firma
         var (musavir, firma, yetkili) = await HazirAsync();
         await musavir.PersonelAsync(firma);
         await musavir.NumaraYazAsync(firma);
-        var ozet = (await musavir.BakAsync(firma)).Fingerprint;
+        var ozet = (await musavir.BakAsync(firma)).Email.Fingerprint;
 
         await fikstur.KapatAsync(firma.Id, yetkili);
         await CakisirAsync(musavir.HatirlatDeneAsync(firma, ozet));
-        ozet = (await musavir.BakAsync(firma)).Fingerprint;
+        ozet = (await musavir.BakAsync(firma)).Email.Fingerprint;
         await fikstur.KapatAsync(firma.Id, musavir.Eposta);
 
         (await musavir.HatirlatDeneAsync(firma, ozet)).StatusCode.Should().Be(HttpStatusCode.NotFound);
@@ -322,13 +342,13 @@ public sealed class HatirlatmaTests(FirmaFiksturu fikstur) : IClassFixture<Firma
         var ilk = await musavir.BakAsync(firma);
 
         await CakisirAsync(musavir.NumaraYazDeneAsync(firma, "0532 000 00 02"));
-        (await musavir.NumaraYazDeneAsync(firma, "0532 000 00 02", ilk.WhatsAppVersion)).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        await CakisirAsync(musavir.NumaraYazDeneAsync(firma, "0532 000 00 03", ilk.WhatsAppVersion));
+        (await musavir.NumaraYazDeneAsync(firma, "0532 000 00 02", ilk.WhatsApp.Version)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        await CakisirAsync(musavir.NumaraYazDeneAsync(firma, "0532 000 00 03", ilk.WhatsApp.Version));
 
         var ikinci = await musavir.BakAsync(firma);
-        ikinci.WhatsAppNumber.Should().Be("905320000002");
-        (await musavir.NumaraYazDeneAsync(firma, " ", ikinci.WhatsAppVersion)).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        (await musavir.BakAsync(firma)).Should().BeEquivalentTo(new { WhatsAppNumber = (string?)null, WhatsAppVersion = (byte[]?)null });
+        ikinci.WhatsApp.Number.Should().Be("905320000002");
+        (await musavir.NumaraYazDeneAsync(firma, " ", ikinci.WhatsApp.Version)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await musavir.BakAsync(firma)).WhatsApp.Should().Be(new ReminderWhatsAppDto(null, 0, null, null, null));
     }
 
     /// <summary>Gerçekten uzun listede bağlantı sınırda kalır, taşanı sayar; e-posta herkesi yazar.</summary>
@@ -343,11 +363,13 @@ public sealed class HatirlatmaTests(FirmaFiksturu fikstur) : IClassFixture<Firma
 
         await musavir.NumaraYazAsync(firma);
         var bakilan = await musavir.BakAsync(firma);
-        var sonuc = await musavir.HatirlatAsync(firma);
+        await musavir.HatirlatAsync(firma);
+        var sonuc = await musavir.HatirlatAsync(firma, ReminderChannel.WhatsApp);
 
         sonuc.WhatsAppLink!.Length.Should().BeLessThanOrEqualTo(ReminderText.MaximumLinkLength);
-        bakilan.OmittedFromWhatsApp.Should().BeInRange(60, 300);
-        Ac(sonuc.WhatsAppLink).Should().Contain($"ve {bakilan.OmittedFromWhatsApp} belge daha. Tam liste e-postada");
+        bakilan.WhatsApp.Omitted.Should().BeInRange(60, 300);
+        Ac(sonuc.WhatsAppLink).Should().Be(bakilan.WhatsApp.Text, "ekranda görülen kısa metin gider")
+            .And.Contain($"ve {bakilan.WhatsApp.Omitted} belge daha. Tam liste Ekipzen'de");
         var metin = musavir.Iletiler(yetkili).Should().ContainSingle().Which.Body;
         Enumerable.Range(1, 60).Should().OnlyContain(no => metin.Contains($"Şükrü Uydurma{no} Kişi"));
     }
@@ -361,13 +383,14 @@ public sealed class HatirlatmaTests(FirmaFiksturu fikstur) : IClassFixture<Firma
 
         var panel = await JsonAsync(await musavir.PanelDeneAsync());
         var bakilan = await JsonAsync(await musavir.BakDeneAsync(firma));
-        var sonuc = await JsonAsync(await musavir.HatirlatDeneAsync(firma, bakilan.GetProperty("fingerprint").GetString()));
+        var sonuc = await JsonAsync(await musavir.HatirlatDeneAsync(firma, bakilan.GetProperty("email").GetProperty("fingerprint").GetString()));
 
         Adlar(panel[0]).Should().Equal("id", "name", "status");
         Adlar(panel[0].GetProperty("status")).Should().Equal("months", "expired", "missing", "payrolls", "concernsCompany", "lastReminder");
         panel[0].GetProperty("status").GetProperty("months").GetRawText().Should().Be("""[{"month":"2026-11-01","isReopened":false}]""");
-        Adlar(bakilan).Should().Equal(
-            "text", "omittedFromWhatsApp", "recipients", "hasInvitedAdmin", "whatsAppNumber", "whatsAppVersion", "fingerprint", "lastReminder");
+        Adlar(bakilan).Should().Equal("concernsCompany", "email", "whatsApp", "lastReminder");
+        Adlar(bakilan.GetProperty("email")).Should().Equal("text", "recipients", "hasInvitedAdmin", "fingerprint");
+        Adlar(bakilan.GetProperty("whatsApp")).Should().Equal("text", "omitted", "number", "version", "fingerprint");
         Adlar(sonuc).Should().Equal("reminder", "whatsAppLink");
         Adlar(sonuc.GetProperty("reminder")).Should().Equal(
             "remindedAtUtc", "remindedBy", "recipients", "emailsSent", "emailsFailed", "hasWhatsApp");

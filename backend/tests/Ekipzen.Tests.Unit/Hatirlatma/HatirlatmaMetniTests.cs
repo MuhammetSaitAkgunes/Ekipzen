@@ -47,8 +47,8 @@ public sealed partial class HatirlatmaMetniTests
             Mali müşaviriniz
 
             """.ReplaceLineEndings("\n"));
-        metin.ToWhatsApp(Numara, hasEmail: true).Should().Be(
-            ($"https://wa.me/{Numara}?text={Uri.EscapeDataString(metin.Full)}", 0), "kısa metin iki yoldan da aynı gider");
+        metin.ToWhatsApp(Numara).Should().Be(new WhatsAppMessage(Numara, metin.Full, Omitted: 0), "kısa metin iki yoldan da aynı gider");
+        metin.ToWhatsApp(Numara).Link.Should().Be($"https://wa.me/{Numara}?text={Uri.EscapeDataString(metin.Full)}");
         metin.ToString().Should().NotContain("Uydurma");
     }
 
@@ -132,7 +132,7 @@ public sealed partial class HatirlatmaMetniTests
         var eksik = Enumerable.Range(1, kisi).SelectMany(no => Zorunlular.Select(tur => Belge(no, tur))).ToList();
         var metin = Metin(aylar: [new(Kasim, false)], eksik: eksik);
 
-        var (baglanti, tasan) = metin.ToWhatsApp(Numara, hasEmail: true);
+        var (baglanti, tasan) = Kisalt(metin);
 
         baglanti.Length.Should().BeLessThanOrEqualTo(ReminderText.MaximumLinkLength);
         var acilan = Ac(baglanti);
@@ -145,7 +145,7 @@ public sealed partial class HatirlatmaMetniTests
         }
         else
         {
-            acilan.Should().Contain($"\nve {tasan} belge daha. Tam liste e-postada ve Ekipzen'de.\n");
+            acilan.Should().Contain($"\nve {tasan} belge daha. Tam liste Ekipzen'de.\n");
             KisiAdi().Count(acilan).Should().BeGreaterThan(30, "satır bölünür, sığan herkes yazılır");
         }
     }
@@ -156,7 +156,7 @@ public sealed partial class HatirlatmaMetniTests
     {
         var metin = Metin(eksik: [.. Enumerable.Repeat(Belge(1, "residence_record"), 60), Belge(2, "identity_card"), Belge(3, "photo")]);
 
-        var (baglanti, tasan) = metin.ToWhatsApp(Numara, hasEmail: true);
+        var (baglanti, tasan) = Kisalt(metin);
 
         tasan.Should().Be(60);
         Ac(baglanti).Should().Contain("- Uydurma Kişi2: Kimlik fotokopisi\n- Uydurma Kişi3: ").And.NotContain("Kişi1");
@@ -168,19 +168,33 @@ public sealed partial class HatirlatmaMetniTests
     {
         var metin = Metin(eksik: [.. Enumerable.Repeat(Belge(1, "residence_record"), 60)]);
 
-        var (baglanti, tasan) = metin.ToWhatsApp(Numara, hasEmail: true);
+        var (baglanti, tasan) = Kisalt(metin);
 
         baglanti.Length.Should().BeLessThanOrEqualTo(ReminderText.MaximumLinkLength);
         tasan.Should().BeInRange(30, 59);
         Regex.Count(Ac(baglanti), "Yerleşim yeri belgesi").Should().Be(60 - tasan);
     }
 
-    [Fact]
-    public void EpostaGitmiyorsa_KisaMetinOnuGostermez()
+    /// <summary>
+    /// Kendiliğinden giden ileti müşavirin ağzından yazılmaz; hangilerinin gideceğini kimin seçtiğini söyler. Süresi yaklaşan belge
+    /// kendi bölümündedir ve sağlığı anlatanın adı orada da yazılmaz.
+    /// </summary>
+    [Theory]
+    [InlineData("Hangi hatırlatmaların gideceğini mali müşaviriniz seçer: Mehmet Kaya\n", "Mehmet Kaya")]
+    [InlineData("Hangi hatırlatmaların gideceğini mali müşaviriniz seçer: Mehmet Kaya, Zeynep Ak\n", "Mehmet Kaya", "Zeynep Ak")]
+    [InlineData("")]
+    public void KendiligindenGiden_KendiniVeSeceniSoyler(string secen, params string[] musavirler)
     {
-        var metin = Metin(eksik: [.. Enumerable.Range(1, 200).Select(no => Belge(no, "identity_card"))]);
+        var isler = new PendingWork([], [], [], [])
+        {
+            Approaching = [Belge(1, "work_permit", Kasim), Belge(1, "disability_report", Kasim)],
+        };
 
-        Ac(metin.ToWhatsApp(Numara, hasEmail: false).Link).Should().Contain("Tam liste Ekipzen'de.").And.NotContain("e-posta");
+        var metin = new ReminderText(isler, "Çınar Ltd.", new ReminderSignature(musavirler, IsAutomatic: true), Adres).Full;
+
+        metin.Should().Contain(
+                "\nSüresi yaklaşan belgeler:\n- Uydurma Kişi1: Çalışma izni (yabancı personel) (son tarihi 1.11.2026), adı burada yazılmayan bir belge")
+            .And.EndWith($"{Adres}\n\nBu hatırlatmayı Ekipzen kendiliğinden gönderdi.\n{secen}");
     }
 
     /// <summary>Adların en uzunu ve kapanmamış yedi yıl da bağlantıyı taşırmaz.</summary>
@@ -189,9 +203,9 @@ public sealed partial class HatirlatmaMetniTests
     {
         var aylar = Enumerable.Range(0, 84).Select(no => new AwaitedMonth(new DateOnly(2025, 1, 1).AddMonths(no), IsReopened: true)).ToList();
         var metin = new ReminderText(
-            new PendingWork(aylar, [], [new(1, new string('ş', 200), "identity_card")], []), new string('ş', 200), new string('ğ', 128), Adres);
+            new PendingWork(aylar, [], [new(1, new string('ş', 200), "identity_card")], []), new string('ş', 200), Imza(new string('ğ', 128)), Adres);
 
-        var (baglanti, tasan) = metin.ToWhatsApp(Numara, hasEmail: true);
+        var (baglanti, tasan) = Kisalt(metin);
 
         baglanti.Length.Should().BeLessThanOrEqualTo(ReminderText.MaximumLinkLength);
         tasan.Should().Be(0);
@@ -205,9 +219,9 @@ public sealed partial class HatirlatmaMetniTests
     {
         var metin = new ReminderText(
             new PendingWork([], [], [.. Enumerable.Range(1, 200).Select(no => Belge(no, "identity_card"))], []),
-            new string('a', 59) + "🏭 Ltd.", "Mehmet Kaya", Adres);
+            new string('a', 59) + "🏭 Ltd.", Imza("Mehmet Kaya"), Adres);
 
-        Ac(metin.ToWhatsApp(Numara, hasEmail: true).Link).Should().Contain(new string('a', 59) + "… için").And.NotContain("\uFFFD");
+        Ac(metin.ToWhatsApp(Numara).Link).Should().Contain(new string('a', 59) + "… için").And.NotContain("\uFFFD");
     }
 
     /// <summary>Adın içindeki satır sonu, metne müşavirin yazmadığı bir satır ekleyemez.</summary>
@@ -215,14 +229,20 @@ public sealed partial class HatirlatmaMetniTests
     public void AddakiSatirSonu_YeniSatirAcmaz()
     {
         var metin = new ReminderText(
-            new PendingWork([new(Kasim, false)], [], [new(1, "Uydurma\nKişi", "identity_card")], []), "Çınar\r\nLtd.", "Mehmet\nKaya", Adres);
+            new PendingWork([new(Kasim, false)], [], [new(1, "Uydurma\nKişi", "identity_card")], []), "Çınar\r\nLtd.", Imza("Mehmet\nKaya"), Adres);
 
         metin.Full.Should().Contain("Çınar Ltd. için").And.Contain("- Uydurma Kişi: ").And.Contain("\nMehmet Kaya\n");
     }
 
     private static ReminderText Metin(
         IReadOnlyList<AwaitedMonth>? aylar = null, IReadOnlyList<PendingDocument>? dolan = null, IReadOnlyList<PendingDocument>? eksik = null) =>
-        new(new PendingWork(aylar ?? [], dolan ?? [], eksik ?? [], []), "Çınar Ltd.", "Mehmet Kaya", Adres);
+        new(new PendingWork(aylar ?? [], dolan ?? [], eksik ?? [], []), "Çınar Ltd.", Imza("Mehmet Kaya"), Adres);
+
+    /// <summary>Elle gönderen müşavirin imzası.</summary>
+    private static ReminderSignature Imza(string musavir) => new([musavir], IsAutomatic: false);
+
+    private static (string Baglanti, int Tasan) Kisalt(ReminderText metin) =>
+        metin.ToWhatsApp(Numara) is var mesaj ? (mesaj.Link, mesaj.Omitted) : default;
 
     private static PendingDocument Belge(int kisi, string tur, DateOnly? sonTarih = null) => new(kisi, $"Uydurma Kişi{kisi}", tur, sonTarih);
 

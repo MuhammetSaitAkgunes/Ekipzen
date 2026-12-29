@@ -9,7 +9,7 @@ namespace Ekipzen.Application.Features.Reminders;
 
 public sealed record GetReminderPreviewQuery : IRequest<ReminderPreviewDto>;
 
-public sealed record SendReminderCommand(Guid RequestId, string Fingerprint) : IRequest<ReminderResultDto>
+public sealed record SendReminderCommand(Guid RequestId, ReminderChannel Channel, string Fingerprint) : IRequest<ReminderResultDto>
 {
     public override string ToString() => nameof(SendReminderCommand);
 }
@@ -26,6 +26,7 @@ public sealed class SendReminderCommandValidator : AbstractValidator<SendReminde
     public SendReminderCommandValidator()
     {
         RuleFor(x => x.RequestId).NotEmpty();
+        RuleFor(x => x.Channel).IsInEnum();
         RuleFor(x => x.Fingerprint).NotEmpty().MaximumLength(64);
     }
 }
@@ -52,7 +53,7 @@ public sealed class ReminderHandler(ICompanyReminders reminders, ICurrentAccess 
     public Task<ReminderResultDto> Handle(SendReminderCommand request, CancellationToken cancellationToken)
     {
         EnsureAdvisor();
-        return reminders.SendAsync(request.RequestId, request.Fingerprint, cancellationToken);
+        return reminders.SendAsync(request.RequestId, request.Channel, request.Fingerprint, cancellationToken);
     }
 
     public Task Handle(SaveWhatsAppNumberCommand request, CancellationToken cancellationToken)

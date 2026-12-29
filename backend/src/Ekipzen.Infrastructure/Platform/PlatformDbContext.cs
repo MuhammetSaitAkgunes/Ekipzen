@@ -21,6 +21,10 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
 
     public DbSet<SentExpiryReminder> SentExpiryReminders => Set<SentExpiryReminder>();
 
+    public DbSet<SentReminder> SentReminders => Set<SentReminder>();
+
+    public DbSet<MutedReminder> MutedReminders => Set<MutedReminder>();
+
     /// <summary>
     /// Kişi satırını işlem bitene kadar kilitler. Girişe, oturuma ya da doğrulama anahtarına dokunan
     /// her işlem buradan başlar; sıra aynı olduğu için aynı kişinin istekleri birbirini bekler ama
@@ -47,6 +51,8 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
         ConfigureRefreshToken(builder);
         ConfigureUsedTwoFactorCode(builder);
         ConfigureSentExpiryReminder(builder);
+        ConfigureSentReminder(builder);
+        ConfigureMutedReminder(builder);
     }
 
     private static void ConfigureUser(ModelBuilder builder) => builder.Entity<PlatformUser>(user =>
@@ -131,5 +137,31 @@ public sealed class PlatformDbContext(DbContextOptions<PlatformDbContext> option
 
         reminder.HasOne<PlatformUser>().WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Cascade);
         reminder.HasOne<Tenant>().WithMany().HasForeignKey(r => r.TenantId).OnDelete(DeleteBehavior.Cascade);
+    });
+
+    private static void ConfigureSentReminder(ModelBuilder builder) => builder.Entity<SentReminder>(reminder =>
+    {
+        reminder.Property(r => r.Role).HasConversion<string>().HasMaxLength(32);
+        reminder.Property(r => r.Outcome).HasConversion<string>().HasMaxLength(16);
+
+        // Veritabanı saatin UTC olduğunu tutmaz; işaretsiz dönen saat ekranda üç saat geri görünürdü.
+        reminder.Property(r => r.SentAtUtc).HasConversion(time => time, time => DateTime.SpecifyKind(time, DateTimeKind.Utc));
+
+        // Firmanın bir kişisi aynı gün iki hatırlatma alamaz; kod unutsa bile veritabanı durdurur.
+        reminder.HasIndex(r => new { r.TenantId, r.UserId, r.SentOn }).IsUnique();
+
+        reminder.HasOne<PlatformUser>().WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Cascade);
+        reminder.HasOne<Tenant>().WithMany().HasForeignKey(r => r.TenantId).OnDelete(DeleteBehavior.Cascade);
+    });
+
+    private static void ConfigureMutedReminder(ModelBuilder builder) => builder.Entity<MutedReminder>(muted =>
+    {
+        muted.ToTable(table => table.HasCheckConstraint("CK_MutedReminders_Category", "[Category] IN (1, 2, 4, 8)"));
+
+        // Süzgeç kaldırılır: boş firma da ("bütün firmalar") tür başına bir kez yazılır.
+        muted.HasIndex(m => new { m.UserId, m.TenantId, m.Category }).IsUnique().HasFilter(null);
+
+        muted.HasOne<PlatformUser>().WithMany().HasForeignKey(m => m.UserId).OnDelete(DeleteBehavior.Cascade);
+        muted.HasOne<Tenant>().WithMany().HasForeignKey(m => m.TenantId).OnDelete(DeleteBehavior.Cascade);
     });
 }

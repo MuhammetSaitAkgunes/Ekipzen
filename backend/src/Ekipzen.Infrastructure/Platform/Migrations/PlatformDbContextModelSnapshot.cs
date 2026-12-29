@@ -22,6 +22,37 @@ namespace Ekipzen.Infrastructure.Platform.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("Ekipzen.Domain.Platform.MutedReminder", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Category")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("UserId", "TenantId", "Category")
+                        .IsUnique();
+
+                    b.ToTable("MutedReminders", t =>
+                        {
+                            t.HasCheckConstraint("CK_MutedReminders_Category", "[Category] IN (1, 2, 4, 8)");
+                        });
+                });
+
             modelBuilder.Entity("Ekipzen.Domain.Platform.RefreshToken", b =>
                 {
                     b.Property<int>("Id")
@@ -101,6 +132,50 @@ namespace Ekipzen.Infrastructure.Platform.Migrations
                         .IsUnique();
 
                     b.ToTable("SentExpiryReminders");
+                });
+
+            modelBuilder.Entity("Ekipzen.Domain.Platform.SentReminder", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Categories")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateTime>("SentAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateOnly>("SentOn")
+                        .HasColumnType("date");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("TenantId", "UserId", "SentOn")
+                        .IsUnique();
+
+                    b.ToTable("SentReminders");
                 });
 
             modelBuilder.Entity("Ekipzen.Domain.Platform.Tenant", b =>
@@ -372,6 +447,20 @@ namespace Ekipzen.Infrastructure.Platform.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("Ekipzen.Domain.Platform.MutedReminder", b =>
+                {
+                    b.HasOne("Ekipzen.Domain.Platform.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("Ekipzen.Infrastructure.Platform.PlatformUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Ekipzen.Domain.Platform.RefreshToken", b =>
                 {
                     b.HasOne("Ekipzen.Infrastructure.Platform.PlatformUser", null)
@@ -382,6 +471,21 @@ namespace Ekipzen.Infrastructure.Platform.Migrations
                 });
 
             modelBuilder.Entity("Ekipzen.Domain.Platform.SentExpiryReminder", b =>
+                {
+                    b.HasOne("Ekipzen.Domain.Platform.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Ekipzen.Infrastructure.Platform.PlatformUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Ekipzen.Domain.Platform.SentReminder", b =>
                 {
                     b.HasOne("Ekipzen.Domain.Platform.Tenant", null)
                         .WithMany()
