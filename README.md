@@ -311,18 +311,39 @@ Kabul edilene kadar belge arşivde, eksik belge ve süre listelerinde yoktur. Bi
 `GET /api/firmalar/belge-sureleri` kişinin girebildiği bütün firmalarda süresi yaklaşan (son 30 gün) ve geçen belgeleri tek
 listede verir. Geri çekilen, yenisi yüklenmiş olan (`DocumentRenewal`) ve ayrılan personele ait belge listeye girmez.
 
-E-postayı `POST /api/operator/bildirimler/belge-sureleri` gönderir ([operator.http](backend/src/Ekipzen.Api/operator.http)).
-Uygulama kendisi başlatmaz; istek her gün dışarıdan gönderilmelidir. Firmaya açık erişimi olan ve davetini kabul etmiş
-herkes, bütün firmaları için tek ileti alır. Bir belge için 30 gün kala, 7 gün kala ve son tarih geçince birer kez haber
-verilir; günler `ExpirySchedule` içindedir. İleti yalnız sayı ve bağlantı taşır.
+### Kendiliğinden giden hatırlatmalar
 
-| Yanıt | Anlamı |
+`POST /api/operator/hatirlatmalar` ([operator.http](backend/src/Ekipzen.Api/operator.http)) o gün hatırlatılacakları gönderir.
+Uygulama kendisi başlatmaz; istek her gün bir kez dışarıdan gönderilmelidir. Kimsenin onayı beklenmez.
+
+| Tür | Kime | Ne zaman |
+|---|---|---|
+| Ay kapanışı | Firma yetkilileri | Ay bitince, sonra kapanana kadar haftada bir |
+| Belge süresi | Firma yetkilileri; müşavire yalnız sayısı | 30 gün kala, 7 gün kala ve son tarih geçince birer kez (`ExpirySchedule`) |
+| Eksik belge | Firma yetkilileri | Tamamlanana kadar haftada bir |
+| Bordro onayı | Müşavir | Firma ayı kapatınca, sonra onaylanana kadar haftada bir |
+
+Bir kişiye bir firma için günde en çok bir ileti gider, aynı güne düşenler birleşir. Müşavir bütün firmaları için tek ileti alır.
+Hafta, o kişiye son gidişten sayılan 7 gündür (`ReminderSchedule`); istek birkaç gün gönderilmezse birikenler tek iletiye sığar.
+Yalnız davetini kabul etmiş kişiye gider. Müşaviri olmayan firmaya yalnız belge süresi hatırlatılır.
+
+| İstek | Yaptığı |
+|---|---|
+| `GET /api/hatirlatmalar` | Müşavirin seçimleri ve son 30 günün geçmişi |
+| `PUT /api/hatirlatmalar/secim` | Türü müşavirin bütün firmalarında açar ya da kapatır |
+| `PUT /api/firmalar/{firmaId}/hatirlatma/secim` | Türü yalnız o firmada açar ya da kapatır |
+
+Firmanın müşavirlerinden birinin kapattığı tür firmaya gitmez; öteki müşavir kimin kapattığını görür.
+
+| Gönderimin yanıtı | Anlamı |
 |---|---|
 | `completed` | `false` ise okunamayan firma ya da gitmeyen ileti var; istek yinelenince yalnız eksik kalanlar gider. Yineleme sayısı sınırlı olmalı: kalıcı hata veren tek bir adres onu hep `false` tutar |
-| `emailsSent`, `emailsFailed` | Bu istekte giden ve gitmeyen ileti sayısı |
+| `emailsSent`, `emailsFailed` | Bu istekte giden ve gitmediği kesin olan ileti sayısı |
+| `emailsUnknown` | Sunucuya verilip yanıtı alınamayanlar. İki kez gitmesin diye yinelenmez |
 | `companies` | Firma başına `outcome`: `Checked`, `Skipped` (kurulumu yarım ya da bakımda), `Failed` (nedeni `reason`) |
 
-Uygulama tam e-posta giderken kapanırsa o kişiye sıradaki istekte aynı ileti bir kez daha gidebilir.
+Geliştirme ortamında `?gun=2027-01-05` eklenince istek o günmüş gibi işlenir; başka ortamda 400 döner. Denemeyi baştan almak
+için yerel platform veritabanında `SentReminders` ve `SentExpiryReminders` tabloları boşaltılır.
 
 ## Üretim ayarları
 

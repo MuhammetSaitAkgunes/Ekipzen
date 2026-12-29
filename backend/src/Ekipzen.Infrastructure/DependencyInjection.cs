@@ -267,7 +267,7 @@ public static class DependencyInjection
 
     private static void AddEmail(IServiceCollection services, IConfiguration configuration)
     {
-        services.AddSingleton<ReminderMailer>();
+        services.AddScoped<ReminderMailer>();
         if (!string.Equals(configuration["Email:Mode"], "smtp", StringComparison.OrdinalIgnoreCase))
         {
             services.AddSingleton<IEmailSender, FileOutboxEmailSender>();
