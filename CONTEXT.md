@@ -104,8 +104,9 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 ## 6. Şu anki durum
 - **Konum:** şimdilik Pixmod'un bir modülü olarak sunulur. Firmaları biz kurarız. Müşavir erişimini biz açarız; firmanın onayı zorunludur, onay veren kişi ve tarih kayda geçer.
 - **Pilot:** bir mali müşavir ofisinde ve birkaç firmayla açılacak.
-- **Ana dalda:** pilotun altı maddesi, çalışma dönemleri, izin, istisnayla puantaj, bordro hesabının çekirdeği, firma ve kişi oranlarıyla puantaj hesabı, çalışanın kendi girişi, kartın bordro alanları, belge açılış kaydı, ay kapanışı ve ay kilidi (1–22. adımlar).
-- **Şu an üzerinde çalışılan:** bordro programına giden dosyalar (23. adım, `faz3/disa-aktarim`); gerçek programda denenmeden birleştirilmez.
+- **Ana dalda:** pilotun altı maddesi, çalışma dönemleri, izin, istisnayla puantaj, bordro hesabının çekirdeği, firma ve kişi oranlarıyla puantaj hesabı, çalışanın kendi girişi, kartın bordro alanları, belge açılış kaydı, ay kapanışı ve ay kilidi, bordro programına giden dosyalar, bordro ekranı ve müşavir onayı (1–24. adımlar).
+- **Şu an üzerinde çalışılan:** SGK meslek kodunu arayarak seçme penceresi (`faz3/meslek-kodu`).
+- **Denenmeyi bekleyen:** üretilen dosyaların gerçek bordro programına yüklenmesi. Cinsiyet ve ayrılış nedeninin yazımı tahmindir, program kabul etmezse yalnız çevirici düzeltilir.
 - **Sıradaki adım:** müşavir paneli. Ürün, altı paket bitince müşavire gösterilecek. Turhost'ta deneme kurulumu sona bırakıldı.
 - **Gerçek veriden önce şart (öneri):** firma silme, yedekten dönüş denemesi.
 - **Açık sorular:**
@@ -117,6 +118,16 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 
 ## 7. Karar günlüğü
 > Kural: kayıt başına en fazla 3-4 satır. En yeni kayıt en üste.
+
+### 2026-12-29 — Bordro ekranı birleşti (24. adım)
+- **Ne yapıldı:** kullanıcı denemesinden geçti ve ana dala girdi. Denemede çıkan iki anlatım eksiği düzeltildi: asgari ücret istisnası uygulanmayan bordro bunu söylüyor, form hangisinin seçileceğini yazıyor.
+- **Neden:** sıfır satır gizlenince doğru hesap hata gibi görünüyordu.
+- **Alternatif / ödün:** gerçek bir bordro dökümü okutulmadı, hesabı bir mali müşavir henüz onaylamadı; ikisi de ürün bitince müşavirle denenecek.
+
+### 2026-12-29 — Bordro dosyaları gerçek programda denenmeden birleşti (23. adım)
+- **Ne yapıldı:** önceki "denenmeden birleştirilmez" kararı değişti; deneme ürün sahibinin isteğiyle ertelendi, dosyalar ana dala girdi.
+- **Neden:** sonraki işler bu dalın üstüne kuruluyor; yanlış çıkabilecek yer yalnız çeviricideki iki sütunun yazımı.
+- **Alternatif / ödün:** deneme yapılana kadar dosyanın gerçek programa yüklendiği varsayılmaz.
 
 ### 2026-12-29 — Bordro ekranı ve müşavir onayı (24. adım)
 - **Ne yapıldı:** kapalı aydan kişi kişi bordro, aylık girdiler (ikramiye, yol, avans, önceki matrah), müşavirin programıyla kalem kalem karşılaştırma ve müşavir onayı. Onaydan sonra çalışan kendi bordrosunu görür.
