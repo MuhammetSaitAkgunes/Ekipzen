@@ -84,6 +84,50 @@ public sealed class MusavirPaneliTests(FirmaFiksturu fikstur) : IClassFixture<Fi
         acik.Payrolls.Should().BeEmpty("önce ay kapanmalı");
     }
 
+    /// <summary>Onaysız kalan eski ay, sonraki ay onaylansa da listeden düşmez.</summary>
+    [Fact]
+    public async Task OnaysizEskiAy_SonrakiOnaylansaDaGorunur()
+    {
+        var musavir = await Hatirlatmalar.KisiAsync(fikstur, _uygulama);
+        var yetkili = await Bordrolar.HazirAsync(fikstur, "2026-10");
+        (await yetkili.GirdiYazAsync(Bordrolar.MatrahOf("2026-11"), "2026-11")).EnsureSuccessStatusCode();
+        await fikstur.MusavirYapAsync(yetkili.Kapanis.Izin.Firma.Id, musavir.Eposta);
+        await yetkili.Kapanis.KapatAsync("2026-10");
+        await yetkili.Kapanis.KapatAsync("2026-11");
+        async Task<IEnumerable<DateOnly>> BekleyenAsync() => (await musavir.PanelAsync()).Single().Status!.Payrolls.Select(p => p.Month);
+
+        (await BekleyenAsync()).Should().Equal(Ekim, Kasim);
+
+        await new Bordrolar(new Kapanislar(new(new(yetkili.Kapanis.Izin with { Token = musavir.Token })))).OnaylaAsync("2026-11");
+
+        (await BekleyenAsync()).Should().Equal(Ekim);
+    }
+
+    /// <summary>İlk kapanışı geri açılan firmadan sonraki aylar yine beklenir.</summary>
+    [Fact]
+    public async Task IlkKapanisGeriAcilinca_AradakiAylarListedenDusmez()
+    {
+        var musavir = await Hatirlatmalar.KisiAsync(fikstur, _uygulama);
+        var yetkili = await Kapanislar.HazirAsync(fikstur);
+        await fikstur.MusavirYapAsync(yetkili.Izin.Firma.Id, musavir.Eposta);
+        await yetkili.GeriAcAsync(await yetkili.KapatAsync("2026-09"), "2026-09");
+
+        (await musavir.PanelAsync()).Single().Status!.Months.Should().Equal(
+            new AwaitedMonth(new DateOnly(2026, 9, 1), IsReopened: true), new AwaitedMonth(Ekim, false), new AwaitedMonth(Kasim, false));
+    }
+
+    /// <summary>Kasımda çalışıp ayrılan, aralıkta dönen kişinin kasımı da kapatılmayı bekler.</summary>
+    [Fact]
+    public async Task OncekiCalismaDonemi_AyiBekletir()
+    {
+        var musavir = await Hatirlatmalar.KisiAsync(fikstur, _uygulama);
+        var yetkili = await Kapanislar.HazirAsync(fikstur);
+        await fikstur.MusavirYapAsync(yetkili.Izin.Firma.Id, musavir.Eposta);
+        await yetkili.CikipDonsunAsync("2026-11-20", "2026-12-07");
+
+        (await musavir.PanelAsync()).Single().Status!.Months.Should().Equal(new AwaitedMonth(Kasim, false));
+    }
+
     /// <summary>İlk kapanıştan sonra atlanan ay beklenir; kimsenin çalışmadığı ay kapatılamadığı için beklenmez.</summary>
     [Fact]
     public async Task AtlananAyBeklenir_KimseninCalismadigiAyBeklenmez()

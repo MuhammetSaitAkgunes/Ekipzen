@@ -5,7 +5,7 @@ using Ekipzen.Domain.Documents;
 namespace Ekipzen.Application.Features.Reminders;
 
 /// <summary>
-/// Firmaya giden hatırlatmanın metni. E-posta ve WhatsApp buradan çıkar; WhatsApp'ınki sığmazsa sondan kısalır.
+/// Firmaya giden hatırlatmanın metni. E-posta ve WhatsApp buradan çıkar; WhatsApp'ınki sığmazsa sığdığı kadar kişiyle kısalır.
 /// </summary>
 /// <remarks>
 /// Ekipzen'den şifresiz çıkan tek kişisel bilgi budur: çalışanın adı ve belgenin adı. TC, ücret, izin ve sağlığı anlatan
@@ -55,23 +55,42 @@ public sealed class ReminderText
 
         var heading = _heading with { Company = Shorten(_heading.Company), Sender = Shorten(_heading.Sender) };
         var months = MonthsOf(MonthsInShortText);
-        var documents = _lines.Sum(line => line.Documents);
-
-        // Satır eklendikçe adres hep uzar; sığan en uzun baş kısım ikiye bölerek bulunur.
-        var (fits, tooMany) = (0, _lines.Count + 1);
-        while (tooMany - fits > 1)
+        var documents = _lines.Sum(line => line.Count);
+        var kept = new List<Line>();
+        foreach (var line in _lines.Select(line => line with { People = [.. line.People.Select(Shorten)] }))
         {
-            var middle = (fits + tooMany) / 2;
-            (fits, tooMany) = Attempt(middle).Link.Length <= MaximumLinkLength ? (middle, tooMany) : (fits, middle);
+            Keep(line.People.Count, count => line with { People = line.People.Take(count).ToList() });
         }
 
-        return Attempt(fits);
-
-        (string Link, int Omitted) Attempt(int count)
+        // Hiçbir kişi bütün belgeleriyle sığmadıysa ilk kişinin sığan belgeleri yazılır.
+        if (kept.Count == 0 && _lines.Count > 0)
         {
-            var kept = _lines.GetRange(0, count);
-            var omitted = documents - kept.Sum(line => line.Documents);
-            return (LinkOf(number, Compose(heading, months, kept, OmissionOf(omitted, hasEmail))), omitted);
+            var first = _lines[0] with { People = [Shorten(_lines[0].People[0])] };
+            Keep(first.Documents.Count, count => first with { Documents = first.Documents.Take(count).ToList() });
+        }
+
+        return Attempt(kept);
+
+        // Parça büyüdükçe adres uzar; sığan en büyüğü ikiye bölerek bulunur. Hiçbiri sığmazsa satır atlanır.
+        void Keep(int most, Func<int, Line> part)
+        {
+            var (fits, tooMany) = (0, most + 1);
+            while (tooMany - fits > 1)
+            {
+                var middle = (fits + tooMany) / 2;
+                (fits, tooMany) = Attempt([.. kept, part(middle)]).Link.Length <= MaximumLinkLength ? (middle, tooMany) : (fits, middle);
+            }
+
+            if (fits > 0)
+            {
+                kept.Add(part(fits));
+            }
+        }
+
+        (string Link, int Omitted) Attempt(List<Line> lines)
+        {
+            var omitted = documents - lines.Sum(line => line.Count);
+            return (LinkOf(number, Compose(heading, months, lines, OmissionOf(omitted, hasEmail))), omitted);
         }
     }
 
@@ -117,9 +136,12 @@ public sealed class ReminderText
         return string.Join(", ", names) + (rest > 0 ? $" ve {rest} ay daha" : string.Empty);
     }
 
-    private static IEnumerable<Line> LinesOf(string section, IEnumerable<PendingDocument> documents) =>
-        documents.GroupBy(d => (d.EmployeeId, d.EmployeeName)).Select(person => new Line(
-            section, $"- {OneLine(person.Key.EmployeeName)}: {string.Join(", ", person.Select(NameOf))}", person.Count()));
+    /// <summary>Aynı belgeleri beklenen kişiler tek satırdadır; her satırdaki belge herkes için yazılır.</summary>
+    private static IEnumerable<Line> LinesOf(string section, IEnumerable<PendingDocument> documents) => documents
+        .GroupBy(d => (d.EmployeeId, d.EmployeeName))
+        .Select(person => (Name: OneLine(person.Key.EmployeeName), Documents: person.Select(NameOf).ToList()))
+        .GroupBy(person => string.Join('\n', person.Documents))
+        .Select(people => new Line(section, [.. people.Select(p => p.Name)], people.First().Documents));
 
     private static string NameOf(PendingDocument document)
     {
@@ -131,9 +153,25 @@ public sealed class ReminderText
 
     private static string OneLine(string name) => InputText.Clean(name) ?? string.Empty;
 
-    private static string Shorten(string name) => name.Length <= NameInShortText ? name : name[..NameInShortText].TrimEnd() + "…";
+    private static string Shorten(string name)
+    {
+        if (name.Length <= NameInShortText)
+        {
+            return name;
+        }
+
+        // Emoji iki karakter tutar, ortasından kesilmez.
+        var end = char.IsHighSurrogate(name[NameInShortText - 1]) ? NameInShortText - 1 : NameInShortText;
+        return name[..end].TrimEnd() + "…";
+    }
 
     private sealed record Heading(string Company, string Sender, string Address);
 
-    private sealed record Line(string Section, string Text, int Documents);
+    /// <summary>Bir satır: kişilerin her birinden belgelerin hepsi beklenir.</summary>
+    private sealed record Line(string Section, IReadOnlyList<string> People, IReadOnlyList<string> Documents)
+    {
+        public string Text => $"- {string.Join(", ", People)}: {string.Join(", ", Documents)}";
+
+        public int Count => People.Count * Documents.Count;
+    }
 }

@@ -61,8 +61,11 @@ internal sealed record Hatirlatmalar(FirmaFiksturu Fikstur, WebApplicationFactor
 
     public async Task<ReminderPreviewDto> BakAsync(Tenant firma) => await OkuAsync<ReminderPreviewDto>(await BakDeneAsync(firma));
 
-    public Task<HttpResponseMessage> HatirlatDeneAsync(Tenant firma, string? ozet, Guid? gonderim = null) =>
-        GonderAsync(HttpMethod.Post, Adres(firma), new { requestId = gonderim ?? Guid.NewGuid(), fingerprint = ozet });
+    public Task<HttpResponseMessage> HatirlatDeneAsync(Tenant firma, string? ozet, Guid? gonderim = null, CancellationToken iptal = default) =>
+        GonderAsync(HttpMethod.Post, Adres(firma), new { requestId = gonderim ?? Guid.NewGuid(), fingerprint = ozet }, iptal);
+
+    public async Task<ReminderResultDto> GonderAsync(Tenant firma, string? ozet, Guid gonderim) =>
+        await OkuAsync<ReminderResultDto>(await HatirlatDeneAsync(firma, ozet, gonderim));
 
     /// <summary>Ön izlemeye bakar, gördüğünü gönderir.</summary>
     public async Task<ReminderResultDto> HatirlatAsync(Tenant firma) =>
@@ -121,12 +124,12 @@ internal sealed record Hatirlatmalar(FirmaFiksturu Fikstur, WebApplicationFactor
         await baglam.SaveChangesAsync();
     }
 
-    private async Task<HttpResponseMessage> GonderAsync(HttpMethod yontem, string adres, object? govde = null)
+    private async Task<HttpResponseMessage> GonderAsync(HttpMethod yontem, string adres, object? govde = null, CancellationToken iptal = default)
     {
         using var istemci = Uygulama.CreateClient();
         using var istek = new HttpRequestMessage(yontem, adres) { Content = govde is null ? null : JsonContent.Create(govde) };
         istek.Headers.Authorization = new("Bearer", Token);
-        return await istemci.SendAsync(istek);
+        return await istemci.SendAsync(istek, iptal);
     }
 
     private static async Task<T> OkuAsync<T>(HttpResponseMessage yanit)

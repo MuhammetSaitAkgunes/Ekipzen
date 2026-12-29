@@ -9,7 +9,10 @@ namespace Ekipzen.Application.Features.Reminders;
 
 public sealed record GetReminderPreviewQuery : IRequest<ReminderPreviewDto>;
 
-public sealed record SendReminderCommand(Guid RequestId, string Fingerprint) : IRequest<ReminderResultDto>;
+public sealed record SendReminderCommand(Guid RequestId, string Fingerprint) : IRequest<ReminderResultDto>
+{
+    public override string ToString() => nameof(SendReminderCommand);
+}
 
 /// <param name="Number">Herhangi bir yazılışla; boşsa kayıtlı numara silinir.</param>
 /// <param name="Version">Düzeltilen numaranın okunduğu andaki sürümü; ilk numarada boş.</param>

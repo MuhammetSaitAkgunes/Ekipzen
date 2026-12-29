@@ -4,6 +4,7 @@ using Ekipzen.Application.Common.Email;
 using Ekipzen.Application.Common.Exceptions;
 using Ekipzen.Application.Features.Reminders;
 using Ekipzen.Domain.Reminders;
+using Ekipzen.Infrastructure.Email;
 using Ekipzen.Infrastructure.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -30,7 +31,7 @@ public sealed class CompanyReminders(
     {
         if (await FindAsync(requestId, cancellationToken) is { } earlier)
         {
-            return await RepeatAsync(earlier, cancellationToken);
+            return await RepeatAsync(earlier, fingerprint, cancellationToken);
         }
 
         var draft = await drafts.ReadAsync(cancellationToken);
@@ -41,7 +42,7 @@ public sealed class CompanyReminders(
 
         var reminder = new CompanyReminder
         {
-            Number = (draft.Last?.Number ?? 0) + 1,
+            Number = draft.LastNumber + 1,
             CreationRequestId = requestId,
             RemindedAtUtc = clock.GetUtcNow().UtcDateTime,
             RemindedByUserId = user.RequiredUserId,
@@ -58,7 +59,7 @@ public sealed class CompanyReminders(
         {
             db.ChangeTracker.Clear();
             return await FindAsync(requestId, cancellationToken) is { } same
-                ? await RepeatAsync(same, cancellationToken)
+                ? await RepeatAsync(same, fingerprint, cancellationToken)
                 : throw Changed();
         }
 
@@ -118,16 +119,16 @@ public sealed class CompanyReminders(
 
     /// <summary>
     /// Yanıtı ulaşmayan isteğin yinelenmesi: e-posta yeniden gitmez. WhatsApp metni saklanmadığı için o anki haliyle kurulur;
-    /// bağlantı ancak hatırlatma hâlâ firmanın sonuncusuysa döner.
+    /// bağlantı ancak kişinin gönderirken gördüğüyle aynıysa ve hatırlatma hâlâ firmanın sonuncusuysa döner.
     /// </summary>
-    private async Task<ReminderResultDto> RepeatAsync(CompanyReminder reminder, CancellationToken cancellationToken)
+    private async Task<ReminderResultDto> RepeatAsync(CompanyReminder reminder, string fingerprint, CancellationToken cancellationToken)
     {
         var draft = await drafts.ReadAsync(cancellationToken);
-        var link = reminder.HasWhatsApp && draft.HasWork && draft.Last?.Id == reminder.Id ? draft.WhatsAppLink : null;
-        return new ReminderResultDto(reminder.ToDto(), link);
+        var isUnchanged = draft.CanBeSent && draft.Last?.Id == reminder.Id && draft.Fingerprint(reminder.Number - 1) == fingerprint;
+        return new ReminderResultDto(reminder.ToDto(), isUnchanged ? draft.WhatsAppLink : null);
     }
 
-    /// <returns>Gönderilen ve gönderilemeyen. Süre dolduğunda yolda olan ileti ikisine de girmez, gidip gitmediği bilinmez.</returns>
+    /// <returns>Gönderilen ve gönderilemeyen. Yolda kesilen ileti ikisine de girmez, gidip gitmediği bilinmez.</returns>
     private async Task<(int Sent, int Failed)> SendEmailsAsync(ReminderDraft draft)
     {
         using var limit = new CancellationTokenSource(EmailLimit);
@@ -165,7 +166,7 @@ public sealed class CompanyReminders(
             logger.LogError(
                 "Firma hatırlatması gönderilemedi. Firma={TenantId} Kişi={UserId} Hata={ErrorType}",
                 tenant.Id, recipient.UserId, ex.GetType().Name);
-            return ex is OperationCanceledException ? Outcome.Unknown : Outcome.Failed;
+            return SmtpFailures.IsRefusal(ex) ? Outcome.Failed : Outcome.Unknown;
         }
     }
 

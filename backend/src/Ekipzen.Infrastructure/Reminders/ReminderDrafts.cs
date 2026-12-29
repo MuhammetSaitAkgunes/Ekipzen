@@ -77,6 +77,9 @@ public sealed class ReminderDraft
 
     public required CompanyReminder? Last { get; init; }
 
+    /// <summary>Hiç hatırlatılmadıysa sıfır.</summary>
+    public int LastNumber => Last?.Number ?? 0;
+
     public bool CanBeSent => HasWork && (Recipients.Count > 0 || Contact is not null);
 
     public string? WhatsAppLink => Contact is null ? null : WhatsApp.Link;
@@ -89,6 +92,9 @@ public sealed class ReminderDraft
     /// Kişinin gördüğü her şeyin özeti: metin, alıcılar, numara ve son hatırlatma. Sonuncusu, iki müşavirin ya da iki sekmenin
     /// aynı firmaya art arda hatırlatmasını durdurur.
     /// </summary>
-    public string Fingerprint() => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join(
-        '\n', [Text.Full, .. Recipients.Select(r => r.Email), Contact?.WhatsAppNumber, $"{Last?.Number}"]))));
+    public string Fingerprint() => Fingerprint(LastNumber);
+
+    /// <param name="lastNumber">Kişi bakarken firmanın son hatırlatmasının numarası.</param>
+    public string Fingerprint(int lastNumber) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join(
+        '\n', [Text.Full, .. Recipients.Select(r => r.Email), Contact?.WhatsAppNumber, $"{lastNumber}"]))));
 }

@@ -52,13 +52,13 @@ public sealed class CompanyStatusReader(
         return [.. months.Select(month => new AwaitedMonth(month, IsReopened: everClosed.Contains(month)))];
     }
 
+    /// <summary>Kapanmış her ay onay bekler; hiç bordro onaylanmamış olsa da.</summary>
     private async Task<IReadOnlyList<AwaitedPayroll>> FindPayrollsAsync(
         TimesheetMonth lastFinished, HashSet<DateOnly> closed, CancellationToken cancellationToken)
     {
-        var earliest = await db.Set<ApprovedPayroll>().MinAsync(p => (DateOnly?)p.Month, cancellationToken);
         var approved = await db.Set<ApprovedPayroll>().InForce().Select(p => p.Month).ToListAsync(cancellationToken);
         var months = AwaitedMonths.Find(
-            lastFinished, earliest, month => closed.Contains(month.First) && !approved.Contains(month.First));
+            lastFinished, EarliestOf(closed), month => closed.Contains(month.First) && !approved.Contains(month.First));
         return [.. months.Select(month => new AwaitedPayroll(month, CanBeCalculated: calculator.RefuseMonth(month) is null))];
     }
 
@@ -76,7 +76,7 @@ public sealed class CompanyStatusReader(
            select new PendingDocument(person.Id, $"{person.FirstName} {person.LastName}", type),
     ];
 
-    private static DateOnly? EarliestOf(List<DateOnly> months) => months.Count == 0 ? null : months.Min();
+    private static DateOnly? EarliestOf(IReadOnlyCollection<DateOnly> months) => months.Count == 0 ? null : months.Min();
 }
 
 internal static class ReminderRecords

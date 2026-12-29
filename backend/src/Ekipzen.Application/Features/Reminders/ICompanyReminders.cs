@@ -43,7 +43,7 @@ public sealed record ReminderRecipientDto(string Name, string Email)
     public override string ToString() => nameof(ReminderRecipientDto);
 }
 
-/// <param name="WhatsAppLink">Metni yazılı bağlantı; numara yoksa ya da gönderim yinelendiğinde metin artık değişmişse boş.</param>
+/// <param name="WhatsAppLink">Metni yazılı bağlantı; numara yoksa ya da yinelenen gönderimde görülenden başka bir metin çıkacaksa boş.</param>
 public sealed record ReminderResultDto(ReminderDto Reminder, string? WhatsAppLink)
 {
     public override string ToString() => nameof(ReminderResultDto);

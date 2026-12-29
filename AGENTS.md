@@ -115,7 +115,8 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
   için kısalır. TC, ücret, izin ve sağlığı anlatan belgenin adı (`DocumentCatalog.RevealsHealth`) yazılmaz; metin saklanmaz,
   günlüğe düşmez. Yalnız müşavirin isteğiyle ve girişini yapmış firma yetkilisine gider, kendiliğinden gönderilmez.
 - Hatırlatma isteği ekranda görülenin özetini taşır; metin, alıcı, numara ya da son hatırlatma değiştiyse gönderilmez. E-posta ancak
-  sunucu kabul edince "gönderildi" sayılır; WhatsApp için yalnız "hazırlandı" ya da "açıldı" denir.
+  sunucu kabul edince "gönderildi", açıkça reddedince ya da bağlantı hiç kurulamayınca "gönderilemedi" sayılır; ötesi bilinmez.
+  WhatsApp için yalnız "hazırlandı" ya da "açıldı" denir.
 - Müşavir paneli (`GET /api/musavir-paneli`) şifreli hiçbir kaydı açmaz ve oradan onay verilmez.
 - İcra kaydına (`Garnishments`) yazan her işlem `GarnishmentStore` üzerinden geçer ve önce personelin satırını kilitler;
   sıra ve aynı dosya denetimi buna dayanır. Dosya no, tutar ve alacaklı günlüğe, hata mesajına ve adrese yazılmaz;

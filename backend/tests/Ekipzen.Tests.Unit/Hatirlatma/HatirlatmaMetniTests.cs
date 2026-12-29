@@ -11,6 +11,10 @@ public sealed partial class HatirlatmaMetniTests
     private const string Numara = "905320000001";
     private const string Adres = "https://ekipzen.test/app/f/12";
 
+    /// <summary>Çalışan herkesten beklenen belgeler.</summary>
+    private static readonly string[] Zorunlular =
+        [.. DocumentCatalog.Categories.SelectMany(k => k.Types).Where(t => t.Requirement == DocumentRequirement.Always).Select(t => t.Code)];
+
     private static readonly DateOnly Kasim = new(2026, 11, 1);
 
     [Fact]
@@ -55,13 +59,24 @@ public sealed partial class HatirlatmaMetniTests
         Metin(aylar: [new(Kasim, false)]).Full.Should().Contain("Kapatılacak ay: Kasım 2026").And.NotContain("belgeler");
     }
 
-    /// <summary>Engelli raporunun varlığı bile sağlık bilgisidir; herkesten istenen sağlık raporu ve öteki belgeler adıyla yazılır.</summary>
+    /// <summary>
+    /// Engelli raporunun varlığı bile sağlık bilgisidir; herkesten istenen sağlık raporu ve öteki belgeler adıyla yazılır. Yeni bir
+    /// tür bu testi kırar: adı, firmanın dışına çıkan metinde kişinin yanına yazılabiliyorsa buradaki listeye eklenir, sağlığını
+    /// anlatıyorsa <see cref="DocumentCatalog.RevealsHealth"/> onu da gizlemeli.
+    /// </summary>
     [Fact]
     public void SagligiAnlatanBelgeninAdi_Yazilmaz()
     {
         var turler = DocumentCatalog.Categories.SelectMany(k => k.Types).ToList();
         turler.Where(t => DocumentCatalog.RevealsHealth(t.Code)).Select(t => t.Code)
             .Should().BeEquivalentTo("sick_leave_report", "disability_report", "other_health", "work_accident");
+        turler.Where(t => !DocumentCatalog.RevealsHealth(t.Code)).Select(t => t.Code).Should().BeEquivalentTo(
+            "identity_card", "residence_record", "family_register", "photo", "diploma", "vocational_certificate",
+            "criminal_record", "military_status", "driving_license", "work_permit", "job_application", "employment_contract",
+            "sgk_entry", "privacy_notice", "explicit_consent", "contract_amendment", "job_description", "overtime_consent",
+            "family_status", "health_report", "safety_training", "protective_equipment", "safety_instruction", "pay_slip",
+            "leave_form", "wage_attachment", "wage_deduction", "equipment_handover", "incident_report", "warning_letter",
+            "sgk_exit", "termination_notice", "release", "severance_statement", "service_certificate", "other");
 
         foreach (var tur in turler)
         {
@@ -82,40 +97,88 @@ public sealed partial class HatirlatmaMetniTests
     public void TaninmayanTur_KoduylaYazilmaz() =>
         Metin(eksik: [Belge(1, "eski_kod")]).Full.Should().NotContain("eski_kod").And.Contain("adı burada yazılmayan");
 
-    /// <summary>Üç yüz kişilik listenin bağlantısı da sınırda kalır, taşan belge sayısıyla söylenir, e-posta tamdır.</summary>
-    [Theory]
-    [InlineData(1)]
-    [InlineData(12)]
-    [InlineData(20)]
-    [InlineData(300)]
-    public void UzunListe_WhatsAppSondanKisalir_KacBelgeKaldigiSoylenir(int kisi)
+    /// <summary>Eksiği aynı olanlar tek satırdadır. Son tarihi farklı olan ayrı yazılır, tarih kaybolmaz.</summary>
+    [Fact]
+    public void BeklenenleriAyniOlanlar_TekSatirdaToplanir()
     {
-        var eksik = Enumerable.Range(1, kisi).SelectMany(no => new[] { Belge(no, "identity_card"), Belge(no, "sgk_entry") }).ToList();
+        var metin = Metin(
+            dolan: [Belge(1, "work_permit", Kasim), Belge(2, "work_permit", Kasim.AddDays(1)), Belge(3, "work_permit", Kasim)],
+            eksik: [Belge(1, "identity_card"), Belge(1, "sgk_entry"), Belge(2, "identity_card"), Belge(3, "identity_card"), Belge(3, "sgk_entry")]);
+
+        metin.Full.Should().Contain(
+            """
+            Süresi dolan belgeler:
+            - Uydurma Kişi1, Uydurma Kişi3: Çalışma izni (yabancı personel) (son tarihi 1.11.2026)
+            - Uydurma Kişi2: Çalışma izni (yabancı personel) (son tarihi 2.11.2026)
+
+            Eksik belgeler:
+            - Uydurma Kişi1, Uydurma Kişi3: Kimlik fotokopisi, SGK işe giriş bildirgesi
+            - Uydurma Kişi2: Kimlik fotokopisi
+
+            """.ReplaceLineEndings("\n"));
+    }
+
+    /// <summary>
+    /// Bağlantı sınırda kalır, taşan belge sayısıyla söylenir, e-posta tamdır. Yeni aktarılmış firmada herkesin eksiği aynıdır:
+    /// otuz kişi altışar belgesiyle sığar.
+    /// </summary>
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(30, true)]
+    [InlineData(60, false)]
+    [InlineData(300, false)]
+    public void UzunListe_WhatsAppKisalir_KacBelgeKaldigiSoylenir(int kisi, bool sigar)
+    {
+        var eksik = Enumerable.Range(1, kisi).SelectMany(no => Zorunlular.Select(tur => Belge(no, tur))).ToList();
         var metin = Metin(aylar: [new(Kasim, false)], eksik: eksik);
 
         var (baglanti, tasan) = metin.ToWhatsApp(Numara, hasEmail: true);
 
         baglanti.Length.Should().BeLessThanOrEqualTo(ReminderText.MaximumLinkLength);
         var acilan = Ac(baglanti);
-        var yazilan = KisiSatiri().Count(acilan);
-        (yazilan * 2 + tasan).Should().Be(eksik.Count, "her belge ya yazılıdır ya sayılır");
-        KisiSatiri().Count(metin.Full).Should().Be(kisi);
+        KisiAdi().Count(metin.Full).Should().Be(kisi);
+        (KisiAdi().Count(acilan) * Zorunlular.Length + tasan).Should().Be(eksik.Count, "her belge ya yazılıdır ya sayılır");
         acilan.Should().StartWith("Merhaba,\n\nÇınar Ltd.").And.Contain("Kapatılacak ay: Kasım 2026").And.Contain(Adres).And.EndWith("Mali müşaviriniz\n");
-        if (tasan == 0)
+        if (sigar)
         {
             acilan.Should().Be(metin.Full);
         }
         else
         {
             acilan.Should().Contain($"\nve {tasan} belge daha. Tam liste e-postada ve Ekipzen'de.\n");
-            yazilan.Should().BeGreaterThan(5, "sığdığı kadarı yazılmalı");
+            KisiAdi().Count(acilan).Should().BeGreaterThan(30, "satır bölünür, sığan herkes yazılır");
         }
+    }
+
+    /// <summary>İlk satır sığmayınca sonrakiler yine yazılır.</summary>
+    [Fact]
+    public void SigmayanSatir_Atlanir()
+    {
+        var metin = Metin(eksik: [.. Enumerable.Repeat(Belge(1, "residence_record"), 60), Belge(2, "identity_card"), Belge(3, "photo")]);
+
+        var (baglanti, tasan) = metin.ToWhatsApp(Numara, hasEmail: true);
+
+        tasan.Should().Be(60);
+        Ac(baglanti).Should().Contain("- Uydurma Kişi2: Kimlik fotokopisi\n- Uydurma Kişi3: ").And.NotContain("Kişi1");
+    }
+
+    /// <summary>Tek bir kişinin belgeleri bile sığmıyorsa sığanları yazılır; metin yalnız sayıdan ibaret kalmaz.</summary>
+    [Fact]
+    public void TekKisininBelgeleriSigmazsa_SatiriBolunur()
+    {
+        var metin = Metin(eksik: [.. Enumerable.Repeat(Belge(1, "residence_record"), 60)]);
+
+        var (baglanti, tasan) = metin.ToWhatsApp(Numara, hasEmail: true);
+
+        baglanti.Length.Should().BeLessThanOrEqualTo(ReminderText.MaximumLinkLength);
+        tasan.Should().BeInRange(30, 59);
+        Regex.Count(Ac(baglanti), "Yerleşim yeri belgesi").Should().Be(60 - tasan);
     }
 
     [Fact]
     public void EpostaGitmiyorsa_KisaMetinOnuGostermez()
     {
-        var metin = Metin(eksik: [.. Enumerable.Range(1, 100).Select(no => Belge(no, "identity_card"))]);
+        var metin = Metin(eksik: [.. Enumerable.Range(1, 200).Select(no => Belge(no, "identity_card"))]);
 
         Ac(metin.ToWhatsApp(Numara, hasEmail: false).Link).Should().Contain("Tam liste Ekipzen'de.").And.NotContain("e-posta");
     }
@@ -131,9 +194,20 @@ public sealed partial class HatirlatmaMetniTests
         var (baglanti, tasan) = metin.ToWhatsApp(Numara, hasEmail: true);
 
         baglanti.Length.Should().BeLessThanOrEqualTo(ReminderText.MaximumLinkLength);
-        tasan.Should().Be(1);
-        Ac(baglanti).Should().Contain(" ve 78 ay daha").And.Contain("ve 1 belge daha");
+        tasan.Should().Be(0);
+        Ac(baglanti).Should().Contain(" ve 78 ay daha").And.Contain($"- {new string('ş', 60)}…: Kimlik fotokopisi");
         metin.Full.Should().Contain("Aralık 2031 (yeniden açıldı)\n");
+    }
+
+    /// <summary>Kısalan adın sonundaki emoji ortasından bölünmez.</summary>
+    [Fact]
+    public void KisalanAdda_EmojiBolunmez()
+    {
+        var metin = new ReminderText(
+            new PendingWork([], [], [.. Enumerable.Range(1, 200).Select(no => Belge(no, "identity_card"))], []),
+            new string('a', 59) + "🏭 Ltd.", "Mehmet Kaya", Adres);
+
+        Ac(metin.ToWhatsApp(Numara, hasEmail: true).Link).Should().Contain(new string('a', 59) + "… için").And.NotContain("\uFFFD");
     }
 
     /// <summary>Adın içindeki satır sonu, metne müşavirin yazmadığı bir satır ekleyemez.</summary>
@@ -154,6 +228,6 @@ public sealed partial class HatirlatmaMetniTests
 
     private static string Ac(string baglanti) => Uri.UnescapeDataString(baglanti.Split("?text=")[1]);
 
-    [GeneratedRegex("^- Uydurma Kişi", RegexOptions.Multiline)]
-    private static partial Regex KisiSatiri();
+    [GeneratedRegex("Uydurma Kişi")]
+    private static partial Regex KisiAdi();
 }
