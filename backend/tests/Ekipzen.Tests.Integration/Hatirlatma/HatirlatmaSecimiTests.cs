@@ -113,6 +113,8 @@ public sealed class HatirlatmaSecimiTests(FirmaFiksturu fikstur) : IClassFixture
                 (true, (string?)null, false, "MonthClosing+DocumentExpiry+MissingDocuments"),
                 (false, null, false, "DocumentExpiry"),
             });
+        gecmis.Where(h => h.Reminder.RemindedBy is null).Select(h => (h.Reminder.Recipients, h.Reminder.RemindedAtUtc)).Should().Equal(
+            Enumerable.Repeat((1, new DateTime(2026, 12, 26, 9, 0, 0, DateTimeKind.Utc)), 2), "kayıt isteğin günündedir, öteki müşavir sayılmaz");
         gecmis[0].Reminder.HasWhatsApp.Should().BeTrue("en yenisi üstte");
         gecmis.Should().OnlyContain(h => h.CompanyId == firma.Id && h.CompanyName == "Çınar Ltd.");
     }

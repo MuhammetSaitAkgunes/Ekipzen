@@ -122,7 +122,7 @@ public sealed class KendiligindenHatirlatmaTests(FirmaFiksturu fikstur) : IClass
         musavir.KendiIletileri().Should().HaveCount(2);
     }
 
-    /// <summary>Haftası dolmadan kapanan yeni ay beklemez.</summary>
+    /// <summary>Haftası dolmadan kapanan yeni ay beklemez. Müşavir kendi hatırlatmasını kapatınca haftası dolsa da gitmez.</summary>
     [Fact]
     public async Task YeniKapananAy_HaftayiBeklemez()
     {
@@ -135,8 +135,28 @@ public sealed class KendiligindenHatirlatmaTests(FirmaFiksturu fikstur) : IClass
         await yetkili.KapatAsync("2026-11");
         await musavir.TetikleAsync("2026-12-29");
 
+        await musavir.SecAsync(ReminderCategories.PayrollApproval, acik: false, yetkili.Izin.Firma);
+        await musavir.TetikleAsync("2027-01-05");
+
         musavir.KendiIletileri().Select(i => i.Body.Split('\n').Single(s => s.StartsWith("- ")))
             .Should().Equal($"- {FirmaFiksturu.FirmaAdi}: Ekim 2026", $"- {FirmaFiksturu.FirmaAdi}: Ekim 2026, Kasım 2026");
+    }
+
+    /// <summary>Kanuni tutarları olmayan ayı müşavir onaylayamaz; yapamayacağı iş ona hatırlatılmaz.</summary>
+    [Fact]
+    public async Task HesaplanamayanAy_MusavireHatirlatilmaz()
+    {
+        var musavir = await KisiAsync(fikstur, _uygulama);
+        var yetkili = (await Bordrolar.HazirAsync(fikstur)).Kapanis.Uygulamada(_uygulama);
+        await fikstur.MusavirYapAsync(yetkili.Izin.Firma.Id, musavir.Eposta);
+
+        await yetkili.KapatAsync("2025-11");
+        await musavir.TetikleAsync("2026-12-28");
+        musavir.KendiIletileri().Should().BeEmpty();
+
+        await yetkili.KapatAsync();
+        await musavir.TetikleAsync("2026-12-29");
+        musavir.KendiIletileri().Single().Body.Should().Contain("Kasım 2026").And.NotContain("2025");
     }
 
     /// <summary>
@@ -171,20 +191,23 @@ public sealed class KendiligindenHatirlatmaTests(FirmaFiksturu fikstur) : IClass
     }
 
     /// <summary>İki müşavirli firmada birinin kapattığı firmaya gitmez; firma iki kez de hatırlatılmaz. Erişimi biten müşavirin sözü geçmez.</summary>
-    [Fact]
-    public async Task IkiMusavir_BiriKapattiysaGitmez_FirmaTekIletiAlir()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task IkiMusavir_BiriKapattiysaGitmez_FirmaTekIletiAlir(bool ilkiKapatir)
     {
         var (musavir, firma, yetkili) = await HazirAsync();
         var oteki = await KisiAsync(fikstur, _uygulama);
         (await fikstur.ErisimAcAsync(firma.Id, oteki.Eposta, "Advisor", FirmaFiksturu.OnayVeren, "2026-12-24")).EnsureSuccessStatusCode();
         await musavir.PersonelAsync(firma);
 
-        await oteki.SecAsync(ReminderCategories.MonthClosing, acik: false);
+        var kapatan = ilkiKapatir ? musavir : oteki;
+        await kapatan.SecAsync(ReminderCategories.MonthClosing, acik: false);
         await musavir.TetikleAsync("2026-12-29");
         musavir.Iletiler(yetkili).Should().ContainSingle();
         Son(musavir, yetkili).Should().Equal("Eksik");
 
-        await fikstur.KapatAsync(firma.Id, oteki.Eposta);
+        await fikstur.KapatAsync(firma.Id, kapatan.Eposta);
         await musavir.TetikleAsync("2026-12-30");
         Son(musavir, yetkili).Should().Equal("Kasım 2026");
     }
@@ -202,6 +225,38 @@ public sealed class KendiligindenHatirlatmaTests(FirmaFiksturu fikstur) : IClass
         Son(musavir, yetkili).Should().Equal("Yaklaşan");
         musavir.Iletiler(yetkili)[^1].Body.Should().EndWith("\nBu hatırlatmayı Ekipzen kendiliğinden gönderdi.\n");
         musavir.KendiIletileri().Should().BeEmpty();
+    }
+
+    /// <summary>Davetini kabul etmemiş müşavirin adresi doğrulanmamıştır: kendi iletisi gitmez, seçimi olmadığı için firmayı da durdurmaz.</summary>
+    [Fact]
+    public async Task DavetiniKabulEtmeyenMusavir_IletiAlmaz()
+    {
+        var (musavir, firma, yetkili) = await HazirAsync();
+        await musavir.BelgeAsync(firma, await musavir.PersonelAsync(firma), "work_permit", new DateOnly(2027, 1, 10));
+        var davetli = KimlikFiksturu.YeniEposta();
+        (await fikstur.ErisimAcAsync(firma.Id, davetli, "Advisor", FirmaFiksturu.OnayVeren, "2026-12-24")).EnsureSuccessStatusCode();
+        await musavir.TetikleAsync("2026-12-29");
+
+        fikstur.Kimlik.Epostalar(davetli).Should().ContainSingle("yalnız davetin kendisi gitti");
+        musavir.KendiIletileri().Should().ContainSingle();
+        musavir.Iletiler(yetkili).Should().ContainSingle();
+    }
+
+    /// <summary>
+    /// Yerelde ileri bir gün denendikten sonra gerçek güne dönülünce haftalık hatırlatmalar gider; son tarihe daha yakınken haber
+    /// verilmiş belge ise daha erken basamağıyla yeniden gitmez.
+    /// </summary>
+    [Fact]
+    public async Task IleriGunDenendiktenSonra_GercekGunCalisir()
+    {
+        var (musavir, firma, yetkili) = await HazirAsync();
+        await musavir.BelgeAsync(firma, await musavir.PersonelAsync(firma), "work_permit", new DateOnly(2027, 1, 10));
+
+        await musavir.TetikleAsync("2027-01-04");
+        Son(musavir, yetkili).Should().Equal("Aralık 2026", "Yaklaşan", "Eksik");
+
+        await musavir.TetikleAsync("2026-12-29");
+        Son(musavir, yetkili).Should().Equal("Kasım 2026", "Eksik");
     }
 
     /// <summary>Elle giden e-posta haftayı yeniden başlatır. WhatsApp başlatmaz: gidip gitmediği bilinmez.</summary>

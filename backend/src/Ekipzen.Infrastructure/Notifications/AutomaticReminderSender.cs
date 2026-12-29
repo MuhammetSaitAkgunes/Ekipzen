@@ -138,7 +138,6 @@ public sealed class AutomaticReminderSender(
 
             var documents = ToRecords(reminder, day);
             var records = await RecordAsync(reminder, documents, day);
-            outcome = EmailOutcome.Unknown;
 
             using var limit = new CancellationTokenSource(LimitPerEmail);
             outcome = await mailer.SendAsync(reminder.UserId, reminder.Message, limit.Token);
