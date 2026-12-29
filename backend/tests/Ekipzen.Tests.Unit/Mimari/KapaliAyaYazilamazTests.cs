@@ -26,6 +26,7 @@ public sealed class KapaliAyaYazilamazTests
     private static readonly string[] AyiDegistirmeyen =
     [
         "ClosedEmployee", "DocumentOpening", "DocumentSubmission", "EmployeeDocument", "Garnishment", "LeaveMovement", "MonthClosing", "NationalIdKey",
+        "PayrollFileDownload",
     ];
 
     /// <summary>

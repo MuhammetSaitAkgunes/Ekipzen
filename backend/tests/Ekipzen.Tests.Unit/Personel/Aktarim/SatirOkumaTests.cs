@@ -159,8 +159,12 @@ public sealed class SatirOkumaTests
     public void Secenekler_YazimFarkiylaTaninir_TaninmayanSoylenir()
     {
         Kart(ImportField.EducationLevel, SheetCell.Of("LİSE MEZUNU")).EducationLevel.Should().Be(EducationLevel.HighSchool);
-        Kart(ImportField.EducationLevel, SheetCell.Of("Önlisans")).EducationLevel.Should().Be(EducationLevel.University);
-        Kart(ImportField.EducationLevel, SheetCell.Of("MYO")).EducationLevel.Should().Be(EducationLevel.University);
+        Kart(ImportField.EducationLevel, SheetCell.Of("Önlisans")).EducationLevel.Should().Be(EducationLevel.College);
+        Kart(ImportField.EducationLevel, SheetCell.Of("MYO")).EducationLevel.Should().Be(EducationLevel.College);
+        Kart(ImportField.EducationLevel, SheetCell.Of("Üniversite mezunu")).EducationLevel.Should().Be(EducationLevel.University);
+        Kart(ImportField.EducationLevel, SheetCell.Of("Yüksekokul ya da üniversite")).EducationLevel.Should().Be(EducationLevel.HigherEducation);
+        Kart(ImportField.Gender, SheetCell.Of("BAYAN")).Gender.Should().Be(Gender.Female);
+        Kart(ImportField.Gender, SheetCell.Of("e")).Gender.Should().Be(Gender.Male);
         Kart(ImportField.EducationLevel, SheetCell.Of("Açıköğretim Lisesi")).EducationLevel.Should().Be(EducationLevel.HighSchool);
         Kart(ImportField.ContractType, SheetCell.Of("belirsiz süreli")).ContractType.Should().Be(ContractType.Indefinite);
         Kart(ImportField.WorkType, SheetCell.Of("Part-time")).WorkType.Should().Be(WorkType.PartTime);

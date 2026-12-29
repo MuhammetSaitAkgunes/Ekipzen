@@ -33,7 +33,7 @@ public sealed class SutunEslemeTests
     {
         string[] adlar =
         [
-            "Ad", "Soyad", "Ad soyad", "TC kimlik no", "Doğum tarihi", "Öğrenim durumu", "Telefon", "E-posta", "Adres",
+            "Ad", "Soyad", "Ad soyad", "TC kimlik no", "Doğum tarihi", "Cinsiyet", "Öğrenim durumu", "Telefon", "E-posta", "Adres",
             "Acil durumda aranacak kişi", "Acil durum telefonu", "İşe giriş tarihi", "İşten ayrılış tarihi",
             "SGK ayrılış nedeni", "Görev", "Bölüm", "SGK meslek kodu", "Sözleşme türü", "Çalışma şekli", "IBAN", "Sigorta durumu",
             "Teşvik kanun no", "Engellilik derecesi", "Asgari ücret istisnası",

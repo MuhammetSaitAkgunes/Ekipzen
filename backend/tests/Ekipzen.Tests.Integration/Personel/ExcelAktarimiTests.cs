@@ -93,13 +93,13 @@ public sealed class ExcelAktarimiTests(FirmaFiksturu fikstur) : IClassFixture<Fi
         var masa = await MasaAsync();
         string[] basliklar =
         [
-            "Ad", "Soyad", "TC", "Doğum Tarihi", "Eğitim Durumu", "Cep Telefonu", "E-mail", "Adres", "Acil Durum Kişisi",
+            "Ad", "Soyad", "TC", "Doğum Tarihi", "Cinsiyet", "Eğitim Durumu", "Cep Telefonu", "E-mail", "Adres", "Acil Durum Kişisi",
             "Acil Durum Tel", "Giriş Tarihi", "Çıkış Tarihi", "Çıkış Nedeni", "Unvan", "Departman", "Meslek Kodu", "Sözleşme Tipi", "Çalışma Şekli",
             "IBAN No", "Sigorta Durumu", "Kanun No", "Engellilik Derecesi", "Asgari Ücret İstisnası",
         ];
         var dosya = DenemeDosyasi.Uret(
             basliklar,
-            ["Ayşe", "Yılmaz", 11111111110d, new DateTime(1990, 5, 17), "Üniversite", 5550000000d, "ayse@ornek.test", "Deneme Mah. No: 2",
+            ["Ayşe", "Yılmaz", 11111111110d, new DateTime(1990, 5, 17), "K", "Üniversite", 5550000000d, "ayse@ornek.test", "Deneme Mah. No: 2",
                 "Ali Yılmaz", "0555 000 00 01", Giris, new DateTime(2026, 11, 30), 3, "Uzman", "Muhasebe", 3313.03, "Belirsiz süreli", "Tam zamanlı", Iban,
                 "Emekli", 5510, "2. derece", "Hayır"]);
 
@@ -114,6 +114,7 @@ public sealed class ExcelAktarimiTests(FirmaFiksturu fikstur) : IClassFixture<Fi
             LastName = "Yılmaz",
             NationalId = Tc,
             BirthDate = new DateOnly(1990, 5, 17),
+            Gender = Domain.Personnel.Gender.Female,
             EducationLevel = Domain.Personnel.EducationLevel.University,
             Phone = "05550000000",
             Email = "ayse@ornek.test",

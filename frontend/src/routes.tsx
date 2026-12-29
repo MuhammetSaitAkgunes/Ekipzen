@@ -8,6 +8,7 @@ import { RequireSession, RequireTwoFactor } from "./auth/guards";
 import { MyDocumentsPage } from "./ben/MyDocumentsPage";
 import { MyFrame } from "./ben/MyFrame";
 import { MyLeavesPage } from "./ben/MyLeavesPage";
+import { PayrollFilesPage } from "./dosyalar/PayrollFilesPage";
 import { AllGapsPage } from "./eksikler/AllGapsPage";
 import { CompanyGapsPage } from "./eksikler/CompanyGapsPage";
 import { DocumentOpeningsPage } from "./erisim/DocumentOpeningsPage";
@@ -82,6 +83,7 @@ export const routes: RouteObject[] = [
                   { path: "puantaj", element: <TimesheetPage /> },
                   { path: "puantaj/:employeeId", element: <EmployeeTimesheetPage /> },
                   { path: "ay-kapanisi", element: <ClosingPage /> },
+                  { path: "dosyalar", element: <PayrollFilesPage /> },
                   { path: "personel", element: <EmployeesPage /> },
                   { path: "personel/yeni", element: <NewEmployeePage /> },
                   { path: "personel/aktar", element: <ImportPage /> },

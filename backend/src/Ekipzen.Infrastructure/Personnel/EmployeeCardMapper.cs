@@ -19,6 +19,7 @@ public sealed class EmployeeCardMapper(PersonalDataProtector protector)
         employee.NationalIdProtected = protector.Protect(card.NationalId, nameof(EmployeeCard.NationalId));
         employee.NationalIdHash = nationalIdHash;
         employee.BirthDate = card.BirthDate;
+        employee.Gender = card.Gender;
         employee.EducationLevel = card.EducationLevel;
         employee.Phone = card.Phone;
         employee.Email = card.Email;
@@ -42,6 +43,7 @@ public sealed class EmployeeCardMapper(PersonalDataProtector protector)
         LastName = employee.LastName,
         NationalId = protector.Unprotect(employee.NationalIdProtected, nameof(EmployeeCard.NationalId)),
         BirthDate = employee.BirthDate,
+        Gender = employee.Gender,
         EducationLevel = employee.EducationLevel,
         Phone = employee.Phone,
         Email = employee.Email,

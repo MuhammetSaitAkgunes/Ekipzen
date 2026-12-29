@@ -15,6 +15,7 @@ public enum ImportField
     FullName,
     NationalId,
     BirthDate,
+    Gender,
     EducationLevel,
     Phone,
     Email,

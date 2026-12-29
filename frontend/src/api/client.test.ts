@@ -161,6 +161,14 @@ test("dosya oturumla iner, süresi dolan token yenilenir", async () => {
   expect(downloaded.size).toBe(file.size);
 });
 
+test("dosyanın adı sunucunun verdiği addır", async () => {
+  vi.stubGlobal("fetch", async () => new Response("icerik", {
+    headers: { "Content-Disposition": "attachment; filename=\"defne-_.xls\"; filename*=UTF-8''defne-%C5%9F.xls" },
+  }));
+
+  expect((await apiDownload("/dosya")).name).toBe("defne-ş.xls");
+});
+
 test("inmeyen dosyada sunucunun açıklaması okunur", async () => {
   fakeServer({ "GET /dosya": problem(404, "Belge bulunamadı.") });
 

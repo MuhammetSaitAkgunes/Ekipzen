@@ -45,6 +45,9 @@ public static class ErrorCodes
     /// <summary>Değişiklik, kapatılmış bir ayı değiştirirdi. Önce ay gerekçeyle yeniden açılmalı.</summary>
     public const string MonthClosed = "month_closed";
 
+    /// <summary>İş yalnız kapanmış aydan yapılır; ay hiç kapatılmamış ya da yeniden açılmış.</summary>
+    public const string MonthNotClosed = "month_not_closed";
+
     /// <summary>Kapanışı engelleyen kayıtlar var; kontrol listesi onları gösterir.</summary>
     public const string ClosingBlocked = "closing_blocked";
 

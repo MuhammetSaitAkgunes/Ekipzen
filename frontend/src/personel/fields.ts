@@ -6,6 +6,8 @@ export type CardField = {
   label: string;
   type?: "text" | "date" | "tel" | "email";
   options?: Record<string, string>;
+  /** Yalnız kartta zaten yazılıysa görünen, yeniden seçilemeyen seçenekler. */
+  legacy?: string[];
   /** Seçenekleri sunucudan gelen resmî liste. */
   codes?: keyof EmployeeCodes;
   required?: boolean;
@@ -24,15 +26,19 @@ export const cardSections: { title: string; fields: CardField[] }[] = [
       { name: "lastName", label: "Soyad", required: true },
       { name: "nationalId", label: "TC kimlik no", inputMode: "numeric", hint: "Yabancı uyrukluda 99 ile başlayan kimlik numarası." },
       { name: "birthDate", label: "Doğum tarihi", type: "date", show: formatDate },
+      { name: "gender", label: "Cinsiyet", options: { Female: "Kadın", Male: "Erkek" } },
       {
         name: "educationLevel",
         label: "Öğrenim durumu",
+        legacy: ["HigherEducation"],
         options: {
           NotLiterate: "Okur yazar değil",
           PrimarySchool: "İlkokul",
           MiddleSchool: "Ortaokul",
           HighSchool: "Lise",
-          University: "Yüksekokul ya da üniversite",
+          HigherEducation: "Yüksekokul ya da üniversite (hangisi belirtilmemiş)",
+          College: "Yüksekokul",
+          University: "Üniversite",
           Masters: "Yüksek lisans",
           Doctorate: "Doktora",
         },
