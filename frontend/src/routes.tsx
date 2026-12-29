@@ -11,6 +11,7 @@ import { MyLeavesPage } from "./ben/MyLeavesPage";
 import { MyPayslipsPage } from "./ben/MyPayslipsPage";
 import { PayrollPage } from "./bordro/PayrollPage";
 import { PayrollPersonPage } from "./bordro/PayrollPersonPage";
+import { PayrollFilesPage } from "./dosyalar/PayrollFilesPage";
 import { AllGapsPage } from "./eksikler/AllGapsPage";
 import { CompanyGapsPage } from "./eksikler/CompanyGapsPage";
 import { DocumentOpeningsPage } from "./erisim/DocumentOpeningsPage";
@@ -88,6 +89,7 @@ export const routes: RouteObject[] = [
                   { path: "ay-kapanisi", element: <ClosingPage /> },
                   { path: "bordro", element: <PayrollPage /> },
                   { path: "bordro/:employeeId", element: <PayrollPersonPage /> },
+                  { path: "dosyalar", element: <PayrollFilesPage /> },
                   { path: "personel", element: <EmployeesPage /> },
                   { path: "personel/yeni", element: <NewEmployeePage /> },
                   { path: "personel/aktar", element: <ImportPage /> },

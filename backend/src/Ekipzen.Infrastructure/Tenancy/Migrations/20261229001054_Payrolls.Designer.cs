@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Ekipzen.Infrastructure.Tenancy.Migrations
 {
     [DbContext(typeof(TenantDbContext))]
-    [Migration("20261228223320_Payrolls")]
+    [Migration("20261229001054_Payrolls")]
     partial class Payrolls
     {
         /// <inheritdoc />
@@ -1089,6 +1089,70 @@ namespace Ekipzen.Infrastructure.Tenancy.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Ekipzen.Domain.PayrollFiles.PayrollFileDownload", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("DownloadedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DownloadedByEmail")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("DownloadedByName")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("DownloadedByRole")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("DownloadedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("Format")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateOnly>("Month")
+                        .HasColumnType("date");
+
+                    b.Property<int>("RowCount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("PayrollFileDownloads", null, t =>
+                        {
+                            t.HasTrigger("TR_PayrollFileDownloads_Immutable");
+
+                            t.HasCheckConstraint("CK_PayrollFileDownloads_Month", "DAY([Month]) = 1");
+
+                            t.HasCheckConstraint("CK_PayrollFileDownloads_Role", "[DownloadedByRole] <> N'Employee'");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+                });
+
             modelBuilder.Entity("Ekipzen.Domain.Personnel.Employee", b =>
                 {
                     b.Property<int>("Id")
@@ -1143,6 +1207,10 @@ namespace Ekipzen.Infrastructure.Tenancy.Migrations
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Gender")
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
 
                     b.Property<DateOnly>("HireDate")
                         .HasColumnType("date");

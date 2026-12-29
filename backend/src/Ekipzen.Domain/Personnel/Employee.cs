@@ -32,6 +32,8 @@ public sealed class Employee : ITenantScoped
 
     public DateOnly? BirthDate { get; set; }
 
+    public Gender? Gender { get; set; }
+
     public EducationLevel? EducationLevel { get; set; }
 
     public string? Phone { get; set; }

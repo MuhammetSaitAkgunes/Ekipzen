@@ -86,7 +86,7 @@ export function EmployeeForm({ companyId, initial, cancelTo, save, onError, chil
 type InputProps = { field: CardField; codes: UseQueryResult<EmployeeCodes>; value: string; error?: string; onChange: (value: string) => void };
 
 function CardInput({ field, codes, value, error, onChange }: InputProps) {
-  const { label, hint, required, type = "text", inputMode, options } = field;
+  const { label, hint, required, type = "text", inputMode, options, legacy } = field;
   // Tarayıcı bu bilgileri başka birinin formuna önermemeli.
   const shared = { label, hint, error, required, value, autoComplete: "off" };
   if (field.codes) return <CodeSelect label={label} hint={hint} error={error} value={value} query={codes} list={field.codes} onChange={onChange} />;
@@ -95,7 +95,7 @@ function CardInput({ field, codes, value, error, onChange }: InputProps) {
   return (
     <SelectField {...shared} onChange={(event) => onChange(event.target.value)}>
       <option value="">Seçilmedi</option>
-      {Object.entries(options).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
+      {Object.entries(options).filter(([key]) => key === value || !legacy?.includes(key)).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
     </SelectField>
   );
 }

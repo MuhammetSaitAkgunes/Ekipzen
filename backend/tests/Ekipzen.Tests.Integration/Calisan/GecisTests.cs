@@ -3,6 +3,7 @@ using Ekipzen.Application.Features.Access;
 using Ekipzen.Application.Features.Documents;
 using Ekipzen.Application.Features.Pay;
 using Ekipzen.Domain.Payroll.WorkPay;
+using Ekipzen.Domain.Personnel;
 using Ekipzen.Infrastructure.Tenancy;
 using Ekipzen.Tests.Integration.Bordro;
 using Ekipzen.Tests.Integration.EkKazanc;
@@ -149,6 +150,49 @@ public sealed class GecisTests : IAsyncLifetime
     }
 
     /// <summary>
+    /// Kabul ölçütü: dolu tabloda ileri, geri ve yeniden. "Yüksekokul ya da üniversite" yazılmış kart tahminle üniversite olmaz;
+    /// yarıda kesilen geçiş hiçbir iz bırakmaz ve yeniden denenince tamamlanır.
+    /// </summary>
+    [Fact]
+    public async Task DosyaGecisi_DoluTablodaUygulanir_YaridaKesilinceIzBirakmaz()
+    {
+        var yetkili = await FirmaTarafi.YetkiliAsync(_fikstur);
+        var izinler = new Izinler(_fikstur, yetkili.Firma, yetkili.Token, await yetkili.PersonelEkleAsync());
+        var kart = await izinler.KartAsync();
+        (await izinler.KartiDuzeltAsync(kart, kart.Employee with { Gender = Gender.Female, EducationLevel = EducationLevel.College }))
+            .EnsureSuccessStatusCode();
+        await using var baglam = new TenantDbContextFactory().CreateDbContext([]);
+        baglam.Database.SetConnectionString(TestSunucusu.BaglantiDizesi(yetkili.Firma.DatabaseName));
+
+        await OncesineDonAsync(baglam, "PayrollFiles");
+        (await OgrenimVeIzAsync()).Should().Be("University 0");
+
+        // Son adımın yerini tutan bir ad: önceki adımların hepsi yapıldıktan sonra geçiş hata verir.
+        await TestSunucusu.CalistirAsync(yetkili.Firma.DatabaseName,
+            "EXEC(N'CREATE VIEW [TR_PayrollFileDownloads_Immutable] AS SELECT 1 AS Bir')");
+        await FluentActions.Awaiting(() => baglam.Database.MigrateAsync()).Should().ThrowAsync<SqlException>();
+        (await OgrenimVeIzAsync()).Should().Be("University 0", "yarım kalan geçiş geri alınır");
+        await TestSunucusu.CalistirAsync(yetkili.Firma.DatabaseName, "DROP VIEW [TR_PayrollFileDownloads_Immutable]");
+
+        for (var tur = 0; tur < 2; tur++)
+        {
+            await baglam.Database.MigrateAsync();
+            (await OgrenimVeIzAsync()).Should().Be("HigherEducation 2");
+            (await izinler.KartAsync()).Employee.Should().BeEquivalentTo(
+                kart.Employee with { EducationLevel = EducationLevel.HigherEducation }, "cinsiyet geri dönüşte silinir, ötekiler kalır");
+            await OncesineDonAsync(baglam, "PayrollFiles");
+            (await OgrenimVeIzAsync()).Should().Be("University 0");
+        }
+
+        await baglam.Database.MigrateAsync();
+
+        Task<string> OgrenimVeIzAsync() => TestSunucusu.OkuAsync<string>(yetkili.Firma.DatabaseName, """
+            SELECT CONCAT((SELECT MAX(EducationLevel) FROM Employees), ' ',
+                (SELECT COUNT(*) FROM sys.columns WHERE name = N'Gender') + (SELECT COUNT(*) FROM sys.tables WHERE name = N'PayrollFileDownloads'))
+            """);
+    }
+
+    /// <summary>
     /// Kabul ölçütü: içinde puantaj, izin, ücret ve kural olan firmanın tabloları yükseltilir, geri alınır, yeniden yükseltilir; ayın
     /// sayıları değişmez ve ay kapatılabilir. Ay ortasında başlayan ücret eski tabloya sığmaz: geri alma o satırı silmez, durur.
     /// </summary>
@@ -180,7 +224,7 @@ public sealed class GecisTests : IAsyncLifetime
         var geriAl = () => OncesineDonAsync(baglam, "MonthClosings");
         (await geriAl.Should().ThrowAsync<SqlException>()).WithMessage("*CK_EmployeeWages_Month*");
 
-        // Sonraki geçişler kendi işlemlerinde çoktan geri alındı; firma ancak yeniden yükseltilince açılır.
+        // Sonradan eklenen geçişler duran adımdan önce geri alındı; firma onlar yeniden uygulanınca açılır.
         await baglam.Database.MigrateAsync();
         (await ayse.Hesap.UcretlerAsync()).Should().HaveCount(2);
         (await ayse.AyAsync()).History.Should().ContainSingle("yarım kalan geri alma hiçbir şeyi silmez");

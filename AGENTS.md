@@ -157,6 +157,16 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
   bordroyu tutturmak için kural bükülmez. Kapsamı ve kaynakları `docs/bordro-hesabi.md` anlatır.
 - Excel aktarımı (`Features/Personnel/Import`) kendi kuralını yazmaz: hücreyi karta çevirir, kararı kartın kuralları
   verir. Yeni bir sütun yazımı yalnız `ColumnMatcher` listesine eklenir. Emin olunamayan hücre tahmin edilmez, hata olur.
+- Bordro programına giden dosya: çekirdek hiçbir programı tanımaz. Bir programın adı, kodları ve sütunları yalnız kendi
+  klasöründedir (`Infrastructure/PayrollFiles/<Program>`); `BordroProgramiAdiTests` bütün kaynağı ve ekranı buna göre okur.
+  Yeni program `IPayrollFileFormat` uygulayan yeni bir sınıftır, başka hiçbir yere yazılmaz. Biçimin zorunlu tuttuğu alan
+  boşsa kişi dosyaya girmez; emin olunamayan değer yazılmaz, `Notes` ile söylenir.
+- Puantaj dosyası yalnız `IClosedMonthReader` ile okunur, canlı puantaja ve ücrete bakmaz; ay kapalı değilse dosya yoktur.
+  Kapanışta boş kalan sayı dosyada da boştur, nedeni indirmeden önce söylenir.
+- Dosyayı üreten her uç indirmeyi önce `IPayrollFileLog` ile yazar, kayıt yazılamazsa dosya verilmez. Dosya saklanmaz,
+  günlüğe ve hata yanıtına içeriği düşmez. Kayıt değişmez (tetikleyici) ve yalnız firma yetkilisine açıktır.
+- Excel dosyası `Spreadsheets/XlsWriter` ve `XlsxWriter` ile yazılır. İkisinde de formül yazan yol yoktur: "=" ile başlayan
+  ad metin kalır. Bu yüzden dosyaya formül eklenmez, sayının kendisi yazılır.
 - Dosya alan uç dosyayı diske yazdırmaz (`RequestFormLimits` ile `MemoryBufferThreshold`) ve okunan dosyada boyutu,
   açılmış boyutu ve satır sayısını sınırlar. Dosyadaki formül hesaplanmaz.
 - `Platform` bölümü (kullanıcı, firma, erişim, oturum) ayrı bir veritabanıdır ve özlük kodunu

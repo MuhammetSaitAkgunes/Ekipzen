@@ -196,6 +196,23 @@ test("kart okunur, düzeltme okunan sürümle gider", async () => {
   expect(server.sent("PUT /firmalar/12/personel/5")[0]!.body).toEqual({ version: "AAE=", employee: fixed.employee, datesWereWrong: false });
 });
 
+test("birleşik yazılmış eski öğrenim formda durur ama yeni kartta seçilemez; cinsiyet boş bırakılabilir", async () => {
+  const saved: Employee = { ...ayse, employee: { ...ayse.employee, educationLevel: "HigherEducation" } };
+  const server = serverWith({ "GET /firmalar/12/personel/5": { body: saved }, "PUT /firmalar/12/personel/5": { body: saved } });
+  const { user, router } = renderApp("/app/f/12/personel/5/duzelt");
+
+  expect(await screen.findByLabelText("Öğrenim durumu")).toHaveDisplayValue("Yüksekokul ya da üniversite (hangisi belirtilmemiş)");
+  await user.selectOptions(screen.getByLabelText("Öğrenim durumu"), "Yüksekokul");
+  expect(screen.queryByRole("option", { name: /hangisi belirtilmemiş/ })).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Kaydet" }));
+  expect(await screen.findByRole("region", { name: "Kimlik" })).toBeInTheDocument();
+  expect(server.sent("PUT /firmalar/12/personel/5")[0]!.body).toMatchObject({ employee: { educationLevel: "College", gender: null } });
+
+  await router.navigate("/app/f/12/personel/yeni");
+  expect(await screen.findByLabelText("Cinsiyet")).toHaveDisplayValue("Seçilmedi");
+  expect(screen.queryByRole("option", { name: /hangisi belirtilmemiş/ })).not.toBeInTheDocument();
+});
+
 test("başkası değiştirdiyse form ezmez, güncel kart yeniden okunur", async () => {
   let current = ayse;
   const server = serverWith({

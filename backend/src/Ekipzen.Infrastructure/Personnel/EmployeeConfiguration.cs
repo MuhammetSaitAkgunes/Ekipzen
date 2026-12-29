@@ -23,6 +23,7 @@ internal sealed class EmployeeConfiguration : IEntityTypeConfiguration<Employee>
         employee.Property(e => e.LastName).HasMaxLength(100);
         employee.Property(e => e.NationalIdProtected).HasMaxLength(ProtectedLength);
         employee.Property(e => e.NationalIdHash).HasColumnType("binary(32)");
+        employee.Property(e => e.Gender).HasConversion<string>().HasMaxLength(16);
         employee.Property(e => e.EducationLevel).HasConversion<string>().HasMaxLength(32);
         employee.Property(e => e.Phone).HasMaxLength(32);
         employee.Property(e => e.Email).HasMaxLength(256);

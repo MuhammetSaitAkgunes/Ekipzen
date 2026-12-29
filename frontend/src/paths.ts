@@ -20,6 +20,7 @@ export const paths = {
   timesheets: (companyId: number, month?: string) => `/app/f/${companyId}/puantaj${month ? `?ay=${month}` : ""}`,
   employeeTimesheet: (companyId: number, id: number, month: string) => `/app/f/${companyId}/puantaj/${id}?ay=${month}`,
   closing: (companyId: number, month?: string) => `/app/f/${companyId}/ay-kapanisi${month ? `?ay=${month}` : ""}`,
+  payrollFiles: (companyId: number, month?: string) => `/app/f/${companyId}/dosyalar${month ? `?ay=${month}` : ""}`,
   myLeaves: (companyId: number) => `/app/f/${companyId}/ben`,
   payroll: (companyId: number, month?: string) => `/app/f/${companyId}/bordro${month ? `?ay=${month}` : ""}`,
   payrollPerson: (companyId: number, id: number, month: string) => `/app/f/${companyId}/bordro/${id}?ay=${month}`,

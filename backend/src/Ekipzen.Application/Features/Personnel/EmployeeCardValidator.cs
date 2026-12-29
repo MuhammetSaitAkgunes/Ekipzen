@@ -68,6 +68,7 @@ public sealed class EmployeeCardValidator : AbstractValidator<EmployeeCard>
         RuleFor(x => x.BirthDate)
             .Must(date => date is null || (date >= Earliest && date < clock.TodayInTurkey()))
             .WithMessage("Doğum tarihi geçersiz.");
+        RuleFor(x => x.Gender).IsInEnum().WithMessage("Cinsiyet geçersiz.");
         RuleFor(x => x.EducationLevel).IsInEnum().WithMessage("Öğrenim durumu geçersiz.");
         RuleFor(x => x.Iban)
             .Must(iban => iban is null || IdentityNumbers.IsTurkishIban(iban))

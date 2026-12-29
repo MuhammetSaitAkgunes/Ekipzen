@@ -18,6 +18,8 @@ public sealed record EmployeeCard
 
     public DateOnly? BirthDate { get; init; }
 
+    public Gender? Gender { get; init; }
+
     public EducationLevel? EducationLevel { get; init; }
 
     public string? Phone { get; init => field = InputText.Clean(value); }

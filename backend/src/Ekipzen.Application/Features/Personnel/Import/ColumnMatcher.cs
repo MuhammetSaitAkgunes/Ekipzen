@@ -18,6 +18,7 @@ public static partial class ColumnMatcher
         (ImportField.NationalId, ["TC", "TC No", "TC Kimlik", "TC Kimlik No", "TC Kimlik Numarası", "TCKN", "TC No Kimlik", "Kimlik No",
             "Kimlik Numarası", "Vatandaşlık No", "TC Vatandaşlık No", "SGK Sicil TC", "Sigortalı TC", "Sigortalı TC Kimlik No"]),
         (ImportField.BirthDate, ["Doğum Tarihi", "Doğum Tar", "D. Tarihi", "Doğum Günü"]),
+        (ImportField.Gender, ["Cinsiyet", "Cinsiyeti"]),
         (ImportField.EducationLevel, ["Öğrenim", "Öğrenim Durumu", "Eğitim", "Eğitim Durumu", "Öğrenim Düzeyi", "Eğitim Seviyesi", "Tahsil", "Tahsili", "Mezuniyet"]),
         (ImportField.Phone, ["Telefon", "Telefon No", "Telefon Numarası", "Tel", "Tel No", "Cep", "Cep Tel", "Cep No", "Cep Telefonu", "GSM", "GSM No", "Mobil"]),
         (ImportField.Email, ["E-posta", "E-posta Adresi", "E-mail", "E-mail Adresi", "Mail", "Mail Adresi", "Kişisel E-posta", "Elektronik Posta"]),
