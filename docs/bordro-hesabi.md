@@ -77,9 +77,12 @@ yazılmamış alan varsayılmaz: biri eksikse bordro hesaplanmaz, hangisi olduğ
 | İcra borcuna önce sayılan kesinti | En son yazılan toplam ve ondan sonraki onaylı bordrolar | Hangi ayın eksik olduğu söylenir |
 
 - Bir ayda iki çalışma dönemi olan kişi hesaplanmaz: iki dönemin vergisi ve istisnası birlikte bulunur.
-- Tavanı aşan ek ödemesi olan ayla birlikte sonraki iki ay da hesaplanmaz. Önceki iki ay Ekipzen'de yoksa devir
-  bilinemez ve uyarı çıkmaz; müşavirin programıyla karşılaştırmada fark olarak görünür.
-- Onaylı bir bordronun matrahını aldığı önceki bordro sonradan düşerse onay kalır, sayfada uyarı çıkar.
+- Tavanı aşan ek ödemesi olan ayla birlikte sonraki iki ay da hesaplanmaz. Önceki iki aydan birine ek ödeme yazılmış ama o
+  ayın onaylı bir hesabı yoksa devir bilinemez, uyarı çıkar. Ödeme Ekipzen'e hiç yazılmamışsa uyarı da çıkmaz; müşavirin
+  programıyla karşılaştırmada fark olarak görünür.
+- Bordronun vergi matrahı önceki ayların bugünkü haline uymuyorsa kişisiyle uyarı çıkar, onaylı ayda da taslakta da: matrahın
+  alındığı bordro düşmüş, elle yazılan matrahın ayı başka bir toplamla onaylanmış ya da önceki ayın kendi matrahı eskimiş
+  olabilir. Onay kendiliğinden düşmez; taslak ancak görüldüğü işaretlenerek onaylanır.
 - Bugün kapalı bir icra dosyası o ay açık olsa da hesaba girmez, uyarı çıkar: dosyanın durumu aya göre tutulmaz.
 
 ## Kurallar ve dayanağı

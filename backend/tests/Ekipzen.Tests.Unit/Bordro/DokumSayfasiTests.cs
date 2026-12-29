@@ -37,13 +37,15 @@ public sealed class DokumSayfasiTests
     }
 
     [Theory]
-    [InlineData("45.601,86", "45601.86")]
-    [InlineData("45601,8", "45601.8")]
-    [InlineData("45601 TL", "45601")]
+    [InlineData("12.345,67", "12345.67")]
+    [InlineData("12345,6", "12345.6")]
+    [InlineData("12345 TL", "12345")]
     [InlineData("0", "0")]
     [InlineData("1.234.567,00 ₺", "1234567")]
-    [InlineData("45601.86", null)]
-    [InlineData("45,601.86", null)]
+    [InlineData("12345.67", null)]
+    [InlineData("12,345.67", null)]
+    [InlineData("٣٤", null)]
+    [InlineData("1٣,50", null)]
     [InlineData("-5", null)]
     [InlineData("1,234", null)]
     [InlineData("yok", null)]
@@ -70,6 +72,14 @@ public sealed class DokumSayfasiTests
         FluentActions.Invoking(() => ExternalStatementSheet.Read(Sayfa(["TC", "Ad soyad"], ["10000000146", "Ayşe"]))).Should().Throw<ValidationException>();
         FluentActions.Invoking(() => ExternalStatementSheet.Read(Sayfa(["Personel no", "Net"], [5d, 1d]))).Should().Throw<ValidationException>();
     }
+
+    /// <summary>Hangi sütunun doğru olduğu bilinemez; ilkini sessizce almak yanlış fark gösterirdi.</summary>
+    [Theory]
+    [InlineData("Brüt", "Toplam brüt (TL)", "\"Brüt\" ve \"Toplam brüt\"")]
+    [InlineData("Net", "NET", "\"Net\" ve \"NET\"")]
+    public void AyniKaleminIkiSutunu_AdlariylaReddedilir(string ilk, string ikinci, string beklenen) =>
+        FluentActions.Invoking(() => ExternalStatementSheet.Read(Sayfa(["TC", ilk, ikinci], ["10000000146", 5d, 6d])))
+            .Should().Throw<ValidationException>().Which.Errors.Single().ErrorMessage.Should().Contain(beklenen);
 
     private static Sheet Sayfa(params object[][] satirlar) => new("Sayfa",
         [.. satirlar.Select((satir, i) => new SheetRow(i + 1, [.. satir.Select(h => h is double sayi ? SheetCell.Of(sayi) : SheetCell.Of((string)h))]))], false);

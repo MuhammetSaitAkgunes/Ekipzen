@@ -80,19 +80,15 @@ public sealed class MonthlyPayStore(
     {
         var byId = people.ToDictionary(p => p.Id);
         var byNationalId = people.Where(p => p.NationalIdHash is not null).ToDictionary(p => Convert.ToHexString(p.NationalIdHash!));
+        var names = people.Select(p => TurkishText.Key(p.FullName)).ToHashSet();
         var seen = new HashSet<int>();
         var outcomes = new List<ExternalRowOutcome>();
         foreach (var row in rows)
         {
-            outcomes.Add(await FindAsync(row) switch
-            {
-                null => new ExternalRowOutcome(null, NotInMonth),
-                { } person when row.FullName is not null && TurkishText.Key(row.FullName) != TurkishText.Key(person.FullName) =>
-                    new ExternalRowOutcome(null, "Personel no ile ad birbirini tutmuyor."),
-                { } person when !seen.Add(person.Id) =>
-                    new ExternalRowOutcome(null, "Bu kişi dosyada birden çok satırda; yalnız ilk satırı alındı."),
-                { } person => new ExternalRowOutcome(person.Id, null),
-            });
+            var person = await FindAsync(row);
+            var (problem, warning) = CheckName(row, person, names);
+            problem ??= seen.Add(person!.Id) ? null : "Bu kişi dosyada birden çok satırda; yalnız ilk satırı alındı.";
+            outcomes.Add(problem is null ? new(person!.Id, null, warning) : new(null, problem));
         }
 
         return outcomes;
@@ -106,6 +102,34 @@ public sealed class MonthlyPayStore(
             byNationalId.Count > 0 && await hasher.FindHashAsync(nationalId, cancellationToken) is { } hash
                 ? byNationalId.GetValueOrDefault(Convert.ToHexString(hash))
                 : null;
+    }
+
+    /// <summary>
+    /// Personel no ile bulunan kişinin adı tutmalıdır. TC kesindir ve ad başka programda farklı yazılmış olabilir; ama ad ayın
+    /// başka bir kişisininse sütunlar kaymış olabilir, tutar kimseye yazılmaz.
+    /// </summary>
+    /// <param name="row">Dosyadaki satır.</param>
+    /// <param name="person">Satırın gösterdiği kişi.</param>
+    /// <param name="names">Aydaki herkesin adı.</param>
+    private static (string? Problem, string? Warning) CheckName(ExternalRow row, Person? person, HashSet<string> names)
+    {
+        if (person is null)
+        {
+            return (NotInMonth, null);
+        }
+
+        var name = TurkishText.Key(row.FullName);
+        if (name.Length == 0 || name == TurkishText.Key(person.FullName))
+        {
+            return (null, null);
+        }
+
+        return (row.NationalId is null, names.Contains(name)) switch
+        {
+            (true, _) => ("Personel no ile ad birbirini tutmuyor.", null),
+            (_, true) => ("TC kimlik no ile ad ayrı kişileri gösteriyor.", null),
+            _ => (null, "TC kimlik noya göre yazıldı, ama dosyadaki ad kayıttakinden farklı. Doğru kişi olduğunu denetleyin."),
+        };
     }
 
     private async Task<List<Person>> FindPeopleAsync(TimesheetMonth month, CancellationToken cancellationToken)

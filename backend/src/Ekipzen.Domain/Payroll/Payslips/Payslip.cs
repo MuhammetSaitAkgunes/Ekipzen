@@ -27,6 +27,12 @@ public enum PayslipNotice
 
     /// <summary>Bugün kapalı bir icra dosyası o ay açıktı; kapanan dosya hesaba girmez.</summary>
     GarnishmentClosedSince,
+
+    /// <summary>Önceki iki aya yazılmış ek ödemenin prim tavanını aşıp aşmadığı bilinmiyor; aşan kısım bu ayın primine girerdi.</summary>
+    PremiumCarryUnknown,
+
+    /// <summary>Kullanılan vergi matrahı önceki ayların bugünkü haline uymuyor.</summary>
+    TaxBasesOutdated,
 }
 
 /// <summary>
@@ -69,6 +75,8 @@ public sealed record Payslip
     /// <summary>Müşavirin programındaki bordronun yazılan kalemleri.</summary>
     public required IReadOnlyDictionary<StatementLine, decimal> External { get; init; }
 
+    public bool HasOutdatedBases => Notices.Contains(PayslipNotice.TaxBasesOutdated);
+
     public ComparisonState Comparison => this switch
     {
         { Statement: null } => ComparisonState.NotCalculated,
@@ -81,6 +89,16 @@ public sealed record Payslip
         ? [.. Enum.GetValues<StatementLine>().Select(line =>
             new LineComparison(line, statement.AmountOf(line), External.TryGetValue(line, out var amount) ? amount : null))]
         : [];
+
+    /// <summary>Aynı bordro, matrah uyarısı bugüne göre.</summary>
+    public Payslip WithOutdatedBases(bool isOutdated) => this with
+    {
+        Notices =
+        [
+            .. Notices.Where(n => n != PayslipNotice.TaxBasesOutdated),
+            .. isOutdated ? [PayslipNotice.TaxBasesOutdated] : Array.Empty<PayslipNotice>(),
+        ],
+    };
 
     /// <summary>Record'un kendi metni bütün alanları yazar; ücret ve icra günlüğe düşmemeli.</summary>
     public override string ToString() => nameof(Payslip);

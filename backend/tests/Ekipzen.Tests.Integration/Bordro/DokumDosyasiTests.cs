@@ -35,7 +35,7 @@ public sealed class DokumDosyasiTests(FirmaFiksturu fikstur) : IClassFixture<Fir
         var ayse = (await yetkili.KisiAsync()).Payslips.Single().Amounts!;
         var rapor = await OkuAsync<ExternalImportReport>(await yetkili.DosyaYukleAsync(Dosya(
             ["Personel no", "Ad soyad", "Net ödenen", "Brüt kazanç"], [yetkili.Personel, "AYŞE YILMAZ", ayse.AmountPayable, "45.000,00"])));
-        rapor.Should().BeEquivalentTo(new ExternalImportReport(1, []));
+        rapor.Should().BeEquivalentTo(new ExternalImportReport(1, [], []));
         (await yetkili.AyAsync()).People.Select(k => (k.FirstName, k.Comparison)).Should().BeEquivalentTo(
             [("Ayşe", ComparisonState.Matches), ("Burak", ComparisonState.NotEntered)]);
     }
@@ -61,9 +61,29 @@ public sealed class DokumDosyasiTests(FirmaFiksturu fikstur) : IClassFixture<Fir
             [null, burak.Personel, "Burak Yılmaz", null, null])));
 
         rapor.Saved.Should().Be(1);
+        rapor.Warnings.Should().ContainSingle("TC tutuyor, ad kimsenin değil: yazılır ama söylenir").Which.Row.Should().Be(2);
         rapor.Problems.Select(p => p.Row).Should().Equal(3, 4, 5, 6, 7);
         (await yetkili.KisiAsync()).External.Amounts.Should().Equal(new ExternalAmount(StatementLine.GrossPay, 45_000m));
         (await burak.KisiAsync()).External.Amounts.Should().BeEmpty();
+    }
+
+    /// <summary>Kaymış bir TC sütunu tutarı başkasına yazdırırdı: ad ayın başka bir kişisininse satır kimseye yazılmaz.</summary>
+    [Theory]
+    [InlineData("BURAK YILMAZ", 0, 1, 0)]
+    [InlineData("AYSE YILMAZ", 1, 0, 0)]
+    [InlineData("Ayşe Yılmaz Demir", 1, 0, 1)]
+    public async Task TcIleAd_AyriKisileriGosteriyorsa_Yazilmaz(string ad, int yazilan, int sorun, int uyari)
+    {
+        var yetkili = await Bordrolar.HazirAsync(fikstur);
+        var kart = await yetkili.Kapanis.Izin.KartAsync();
+        (await yetkili.Kapanis.Izin.KartiDuzeltAsync(kart, kart.Employee with { NationalId = Tc })).EnsureSuccessStatusCode();
+        await yetkili.PersonelAsync("Burak");
+        await yetkili.Kapanis.KapatAsync();
+
+        var rapor = await OkuAsync<ExternalImportReport>(await yetkili.DosyaYukleAsync(Dosya(["TC", "Ad Soyad", "Net"], [Tc, ad, 1m])));
+
+        (rapor.Saved, rapor.Problems.Count, rapor.Warnings.Count).Should().Be((yazilan, sorun, uyari));
+        (await yetkili.KisiAsync()).External.Amounts.Should().HaveCount(yazilan);
     }
 
     [Fact]
@@ -112,6 +132,7 @@ public sealed class DokumDosyasiTests(FirmaFiksturu fikstur) : IClassFixture<Fir
             await yetkili.DokumYazAsync([new(StatementLine.NetPay, -81_818.18m)]),
             await yetkili.DosyaYukleAsync(Dosya(["Net"], [81_818.18m])),
         ];
+        var ozet = (await musavir.AyAsync()).Fingerprint!;
         var onay = await musavir.OnaylaAsync();
         (await calisan.BordromDeneAsync()).EnsureSuccessStatusCode();
         var tutar = (await yetkili.KisiAsync()).Payslips.Single().Amounts!;
@@ -122,7 +143,7 @@ public sealed class DokumDosyasiTests(FirmaFiksturu fikstur) : IClassFixture<Fir
         [
             .. new[] { 6_161.61m, 717.71m, 81_818.18m, 382_500m, 280_755m, tutar.AmountPayable, tutar.IncomeTax }
                 .SelectMany(t => new[] { FormattableString.Invariant($"{t:0.00}"), $"{t:0.00}".Replace('.', ',') }),
-            "Gizli gerekçe",
+            "Gizli gerekçe", ozet,
         ];
         var yazilanlar = gunluk.Olaylar.Select(o => o.RenderMessage() + string.Join(' ', o.Properties.Values) + o.Exception)
             .Concat(await Task.WhenAll(hatalar.Select(h => h.Content.ReadAsStringAsync()))).ToList();

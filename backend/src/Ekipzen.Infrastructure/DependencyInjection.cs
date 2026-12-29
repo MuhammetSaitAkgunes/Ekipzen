@@ -152,6 +152,7 @@ public static class DependencyInjection
         services.AddSingleton<PayslipCalculator>();
         services.AddSingleton<IExternalTemplateWriter, ExternalTemplateWriter>();
         services.AddScoped<PayrollRecordMapper>();
+        services.AddScoped<EarlierPayrolls>();
         services.AddScoped<PayrollDrafts>();
         services.AddScoped<IPayrollReader, PayrollReader>();
         services.AddScoped<IPayrollStore, PayrollStore>();

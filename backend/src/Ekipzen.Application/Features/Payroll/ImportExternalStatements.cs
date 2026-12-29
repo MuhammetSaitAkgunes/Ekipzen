@@ -17,7 +17,9 @@ public sealed record ImportExternalStatementsCommand(DateOnly Month, byte[] Cont
 
 /// <param name="Saved">Yazılan kişi sayısı.</param>
 /// <param name="Problems">Yazılmayan satırlar.</param>
-public sealed record ExternalImportReport(int Saved, IReadOnlyList<ExternalRowProblem> Problems);
+/// <param name="Warnings">Yazılan ama bakılması gereken satırlar.</param>
+public sealed record ExternalImportReport(
+    int Saved, IReadOnlyList<ExternalRowProblem> Problems, IReadOnlyList<ExternalRowProblem> Warnings);
 
 public sealed record ExternalRowProblem(int Row, string Message);
 
@@ -53,13 +55,15 @@ public sealed class ExternalStatementFileHandler(ISpreadsheetReader reader, IExt
         var readable = rows.Where(row => row.Problem is null).ToList();
         var outcomes = await records.ImportExternalAsync(
             TimesheetMonth.Of(request.Month), readable.ConvertAll(row => row.Row), cancellationToken);
-        var problems = rows.Select(row => (row.Number, row.Problem))
-            .Concat(readable.Zip(outcomes, (row, outcome) => (row.Number, outcome.Problem)))
-            .Where(row => row.Problem is not null)
-            .OrderBy(row => row.Number)
-            .Select(row => new ExternalRowProblem(row.Number, row.Problem!));
-        return new ExternalImportReport(outcomes.Count(outcome => outcome.Problem is null), [.. problems]);
+        return new ExternalImportReport(
+            outcomes.Count(outcome => outcome.Problem is null),
+            ToList(rows.Select(row => (row.Number, row.Problem))
+                .Concat(readable.Zip(outcomes, (row, outcome) => (row.Number, outcome.Problem)))),
+            ToList(readable.Zip(outcomes, (row, outcome) => (row.Number, outcome.Warning))));
     }
+
+    private static List<ExternalRowProblem> ToList(IEnumerable<(int Number, string? Message)> rows) =>
+        [.. from row in rows where row.Message is not null orderby row.Number select new ExternalRowProblem(row.Number, row.Message)];
 
     private IReadOnlyList<ParsedExternalRow> ReadRows(byte[] content, CancellationToken cancellationToken)
     {

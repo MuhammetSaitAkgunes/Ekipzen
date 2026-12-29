@@ -118,6 +118,17 @@ test("onay sırasında bordro değişirse güncel bordro için yeniden onay iste
   expect(screen.queryByRole("checkbox")).toBeNull();
 });
 
+test("eskimiş matrah taslakta kişisiyle söylenir, prim devri bilinmiyorsa o da", async () => {
+  serverWith({ [`GET ${MONTH}`]: { body: { ...draft, hasLostBasis: true, people: [{ ...ayse, notices: ["TaxBasesOutdated", "PremiumCarryUnknown"] }] } } });
+  const { user } = renderApp(PAGE);
+
+  expect(await screen.findByText(/bu ay kendiliğinden yeniden hesaplanır/)).toBeInTheDocument();
+  expect(screen.getByText(/Kesilen vergi yanlış olabilir/)).toBeInTheDocument();
+  expect(screen.getByText(/aşan kısım bu ayın primine de girer/)).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Bordroyu onayla" }));
+  expect(screen.getByRole("checkbox", { name: /vergi matrahı eskimiş kişileri gördüm/ })).not.toBeChecked();
+});
+
 test("firma yetkilisi onay düğmesi görmez, müşavir onayını gerekçeyle geri alır", async () => {
   serverWith({}, "CompanyAdmin");
   const view = renderApp(PAGE);
@@ -127,7 +138,7 @@ test("firma yetkilisi onay düğmesi görmez, müşavir onayını gerekçeyle ge
 
   const server = serverWith({ [`GET ${MONTH}`]: { body: { ...approved, hasLostBasis: true } }, [`POST ${MONTH}/onayi-geri-al`]: { status: 204 } });
   const { user } = renderApp(PAGE);
-  expect(await screen.findByText(/onayı sonradan düşmüş/)).toBeInTheDocument();
+  expect(await screen.findByText(/sonra bu ayın onayını geri alıp yeniden onaylayın/)).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Onayı geri al" }));
   await user.type(screen.getByLabelText("Neden geri alınıyor"), "Avans eklenecek");
   await user.click(screen.getByRole("button", { name: "Onayı geri al" }));
@@ -138,7 +149,7 @@ test("firma yetkilisi onay düğmesi görmez, müşavir onayını gerekçeyle ge
 test("şablon iner, yüklenen dosyanın yazılmayan satırları nedenleriyle görünür", async () => {
   const server = serverWith({
     [`GET ${MONTH}/dokum-sablonu`]: { body: new Blob(["x"]) },
-    [`POST ${MONTH}/dokum`]: { body: { saved: 3, problems: [{ row: 7, message: "Bu kişi kapatılan ayda yok." }] } },
+    [`POST ${MONTH}/dokum`]: { body: { saved: 3, problems: [{ row: 7, message: "Bu kişi kapatılan ayda yok." }], warnings: [{ row: 9, message: "Ad farklı." }] } },
   });
   const { user } = renderApp(PAGE);
   const file = await region("Müşavirin programıyla karşılaştır");
@@ -148,6 +159,7 @@ test("şablon iner, yüklenen dosyanın yazılmayan satırları nedenleriyle gö
   await user.upload(file.getByLabelText("Doldurulmuş Excel dosyası"), new File(["x"], "dokum.xlsx"));
   await user.click(file.getByRole("button", { name: "Yükle ve karşılaştır" }));
   expect(await file.findByText("3 kişinin tutarları yazıldı.")).toBeInTheDocument();
+  expect(within(file.getByRole("region", { name: "Denetlenecek satırlar" })).getByText("9. satır: Ad farklı.")).toBeInTheDocument();
   expect(file.getByText("7. satır: Bu kişi kapatılan ayda yok.")).toBeInTheDocument();
   expect((server.sent(`POST ${MONTH}/dokum`)[0]!.body as FormData).get("file")).toBeInstanceOf(File);
 });

@@ -14,7 +14,8 @@ namespace Ekipzen.Infrastructure.Payroll;
 
 /// <summary>Onaylanmamış ayın bordrosu: kapanmış aydan ve bugünkü girdilerden her okumada yeniden hesaplanır.</summary>
 public sealed class PayrollDrafts(
-    TenantDbContext db, IClosedMonthReader closedMonths, PayrollRecordMapper mapper, PayslipCalculator calculator)
+    TenantDbContext db, IClosedMonthReader closedMonths, EarlierPayrolls earlierPayrolls, PayrollRecordMapper mapper,
+    PayslipCalculator calculator)
 {
     /// <remarks>Kaç kişi olursa olsun sorgu sayısı aynıdır.</remarks>
     /// <param name="month">Ay.</param>
@@ -37,8 +38,9 @@ public sealed class PayrollDrafts(
         var periods = employees.ToDictionary(e => e.Id, EmploymentPeriod.Of);
         var garnishments = (await db.Set<Garnishment>().AsNoTracking().Where(g => ids.Contains(g.EmployeeId))
             .ToListAsync(cancellationToken)).ToLookup(g => g.EmployeeId);
-        var records = await ReadRecordsAsync(month.First, garnishments, ids, cancellationToken);
-        var earlier = await ReadEarlierAsync(month.First, garnishments, periods, cancellationToken);
+        var indebted = garnishments.Select(g => g.Key).ToList();
+        var records = await ReadRecordsAsync(month.First, ids, indebted, cancellationToken);
+        var earlier = await earlierPayrolls.ReadAsync(month.First, ids, indebted, cancellationToken);
         var settings = await db.FindSettingsAsync(month.First, cancellationToken);
 
         return new PayrollDraft(closed.ClosingId,
@@ -61,33 +63,17 @@ public sealed class PayrollDrafts(
         ]);
     }
 
-    /// <summary>Ayın girdileri; icrası olanın önceki aylarda yazılmış "önce kesilen" toplamları da.</summary>
+    /// <summary>Ayın ve primin devredebileceği son iki ayın girdileri; icrası olanda bütün önceki aylarınki.</summary>
     private async Task<ILookup<(int, MonthlyPayRecordKind), MonthlyPayRecord>> ReadRecordsAsync(
-        DateOnly month, ILookup<int, Garnishment> garnishments, List<int> ids, CancellationToken cancellationToken)
+        DateOnly month, List<int> ids, List<int> indebted, CancellationToken cancellationToken)
     {
-        var indebted = garnishments.Select(g => g.Key).ToList();
+        var carried = month.AddMonths(-PayrollHistory.PremiumCarryMonths);
         return (await db.Set<MonthlyPayRecord>().AsNoTracking()
             .Where(r => ids.Contains(r.EmployeeId)
                 && (r.Month == month
-                    || (r.Month < month && r.Kind == MonthlyPayRecordKind.Entry && indebted.Contains(r.EmployeeId))))
+                    || (r.Month < month && r.Kind == MonthlyPayRecordKind.Entry
+                        && (r.Month >= carried || indebted.Contains(r.EmployeeId)))))
             .ToListAsync(cancellationToken)).ToLookup(r => (r.EmployeeId, r.Kind));
-    }
-
-    private async Task<ILookup<int, EarlierPayslip>> ReadEarlierAsync(
-        DateOnly month, ILookup<int, Garnishment> garnishments, Dictionary<int, IReadOnlyList<EmploymentPeriod>> periods,
-        CancellationToken cancellationToken)
-    {
-        var ids = periods.Keys.ToList();
-        var indebted = garnishments.Select(g => g.Key).ToList();
-        var months = periods.Values.Select(p => PayrollHistory.LastWorkedMonth(p, month)).OfType<DateOnly>()
-            .Concat(Enumerable.Range(1, PayrollHistory.PremiumCarryMonths).Select(back => month.AddMonths(-back)))
-            .Distinct().ToList();
-        var rows = await db.Set<ApprovedPayslip>().AsNoTracking().InForce()
-            .Where(p => ids.Contains(p.EmployeeId) && p.Payroll!.Month < month
-                && (months.Contains(p.Payroll.Month) || indebted.Contains(p.EmployeeId)))
-            .Select(p => new { Row = p, p.Payroll!.Month })
-            .ToListAsync(cancellationToken);
-        return rows.ToLookup(r => r.Row.EmployeeId, r => new EarlierPayslip(r.Row.ApprovedPayrollId, mapper.Read(r.Row, r.Month)));
     }
 }
 
@@ -103,7 +89,8 @@ public sealed record PayrollDraft(int ClosingId, IReadOnlyList<PayrollDraftRow> 
     /// <summary>Hesaplanabilen kimse yoksa onaylanacak bir bordro da yoktur.</summary>
     public bool CanBeApproved => Rows.Any(r => r.Payslip.Statement is not null);
 
-    public bool HasOpenItems => Rows.Any(r => r.Payslip.Comparison != ComparisonState.Matches);
+    /// <summary>Müşavirin gördüğünü işaretlemeden onaylayamayacağı kişiler var.</summary>
+    public bool HasOpenItems => Rows.Any(r => r.Payslip.Comparison != ComparisonState.Matches || r.Payslip.HasOutdatedBases);
 
     /// <summary>Onayla donacak her şeyin özeti; aynı sayılarla yeniden kapanan ay da yeniden onay ister.</summary>
     public string Fingerprint()

@@ -26,7 +26,7 @@ public interface IPayrollStore
     /// <param name="month">Ay.</param>
     /// <param name="requestId">Aynı gönderim yinelenirse ikinci bir onay yazılmaz.</param>
     /// <param name="fingerprint">Ekranda görülen bordronun <see cref="PayrollMonthDto.Fingerprint"/> değeri.</param>
-    /// <param name="acceptsOpenItems">Müşavir hesaplanamayan, karşılaştırılmamış ya da farklı çıkanları bilerek onaylıyor.</param>
+    /// <param name="acceptsOpenItems">Müşavir hesaplanamayan, karşılaştırılmamış, farklı çıkan ya da vergi matrahı eskimiş kişileri bilerek onaylıyor.</param>
     /// <param name="cancellationToken">İptal.</param>
     /// <exception cref="ConflictException">Ay kapalı değil, bordro değişmiş, zaten onaylı ya da onaylanamıyor.</exception>
     Task ApproveAsync(
@@ -71,6 +71,7 @@ public sealed record TemplatePerson(int EmployeeId, string FirstName, string Las
 }
 
 /// <summary>Dosyadaki bir kişi: ya TC'si ya da personel numarası ile adı vardır.</summary>
+/// <param name="FullName">TC'nin yanında yazılıysa kişiyi bulmaz, yalnız denetler.</param>
 public sealed record ExternalRow(int? EmployeeId, string? FullName, string? NationalId)
 {
     public IReadOnlyDictionary<StatementLine, decimal> Amounts { get; init; } = new Dictionary<StatementLine, decimal>();
@@ -80,7 +81,8 @@ public sealed record ExternalRow(int? EmployeeId, string? FullName, string? Nati
 
 /// <param name="EmployeeId">Yazıldıysa kişi.</param>
 /// <param name="Problem">Yazılmadıysa nedeni.</param>
-public sealed record ExternalRowOutcome(int? EmployeeId, string? Problem);
+/// <param name="Warning">Yazıldı, ama biri bakmalı.</param>
+public sealed record ExternalRowOutcome(int? EmployeeId, string? Problem, string? Warning = null);
 
 public interface IPayrollSettingsStore
 {

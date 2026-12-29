@@ -117,7 +117,9 @@ public sealed class KisiBordrosuTests
         var bordro = Hesap.Calculate(Kaynak() with { History = Gecmis(new(2026, 10, 1), Matrah, new EarlierPayslip(7, onceki)) });
 
         (bordro.TaxBasesFrom, bordro.TaxBasesPayrollId).Should().Be((TaxBaseSource.EarlierPayroll, 7));
-        bordro.Input!.TaxBaseBefore.Should().Be(onceki.Statement!.CumulativeTaxBase);
+        (bordro.Input!.TaxBaseBefore, bordro.Input.MinimumWageTaxBaseBefore).Should().Be(
+            (onceki.Statement!.CumulativeTaxBase, onceki.Statement.CumulativeMinimumWageTaxBase));
+        bordro.Input.MinimumWageTaxBaseBefore.Should().BePositive();
         bordro.Notices.Should().Equal(PayslipNotice.EnteredTaxBasesNotUsed);
     }
 
@@ -139,6 +141,49 @@ public sealed class KisiBordrosuTests
         var bordro = Hesap.Calculate(Kaynak() with { History = Gecmis(new(2025, 1, 6), Matrah, new EarlierPayslip(3, asan)) });
 
         bordro.Refusals.Should().HaveCount(reddedilir ? 1 : 0);
+        bordro.Notices.Should().BeEmpty();
+    }
+
+    /// <summary>Ek ödemesi yazılmış ama onaylı hesabı olmayan ayda tavanın aşılıp aşılmadığı bilinmez; hesaplanan ay sorun değildir.</summary>
+    [Theory]
+    [InlineData(10, 1, false, true)]
+    [InlineData(9, 1, false, true)]
+    [InlineData(8, 1, false, false)]
+    [InlineData(10, 0, false, false)]
+    [InlineData(10, 1, true, false)]
+    public void HesabiOlmayanAydakiEkOdeme_Soylenir(int ay, int ikramiye, bool hesapli, bool soylenir)
+    {
+        var onceki = new DateOnly(2026, ay, 1);
+        var bordrosu = Hesap.Calculate(Kaynak() with { Employment = Donem() with { Month = onceki }, History = Gecmis(onceki) });
+        var gecmis = new PayrollHistory(
+            [new EmploymentPeriod(new(2025, 1, 6), null, 0, 0)], hesapli ? [new EarlierPayslip(3, bordrosu)] : [],
+            new Dictionary<DateOnly, MonthlyPayValues> { [Kasim] = Matrah, [onceki] = new() { Bonus = ikramiye } });
+
+        Hesap.Calculate(Kaynak() with { History = gecmis, Entered = MonthlyPayValues.Empty }).Notices
+            .Contains(PayslipNotice.PremiumCarryUnknown).Should().Be(soylenir);
+    }
+
+    /// <summary>Elle yazılan matrah, o ayın sonradan onaylanan toplamıyla karşılaştırılır; kabul edilen kuruş farkı uyarmaz.</summary>
+    [Theory]
+    [InlineData("0", "0", false)]
+    [InlineData("0.05", "0.05", false)]
+    [InlineData("0.06", "0", true)]
+    [InlineData("0", "0.06", true)]
+    public void ElleYazilanMatrah_OncekiAyinToplaminaUymuyorsaEskimistir(string fark, string istisnaFarki, bool eskimis)
+    {
+        var onceki = Hesap.Calculate(Kaynak() with { Employment = Donem() with { Month = new(2026, 10, 1) }, History = Gecmis(new(2026, 10, 1)) });
+        var yazilan = new MonthlyPayValues
+        {
+            TaxBaseBefore = onceki.Statement!.CumulativeTaxBase + Sayi(fark),
+            MinimumWageTaxBaseBefore = onceki.Statement.CumulativeMinimumWageTaxBase + Sayi(istisnaFarki),
+        };
+        var bordro = Hesap.Calculate(Kaynak() with { History = Gecmis(new(2026, 10, 1), yazilan) });
+        bordro.TaxBasesFrom.Should().Be(TaxBaseSource.Entered);
+        Gecmis(new(2026, 10, 1)).HasOutdatedBases(bordro).Should().BeFalse("karşılaştırılacak onaylı ay yok");
+
+        Gecmis(new(2026, 10, 1), null, new EarlierPayslip(7, onceki)).HasOutdatedBases(bordro).Should().Be(eskimis);
+
+        static decimal Sayi(string metin) => decimal.Parse(metin, System.Globalization.CultureInfo.InvariantCulture);
     }
 
     [Fact]

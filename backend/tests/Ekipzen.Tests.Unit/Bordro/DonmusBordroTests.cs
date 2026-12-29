@@ -1,9 +1,15 @@
+using Ekipzen.Application.Common;
+using Ekipzen.Application.Common.Exceptions;
+using Ekipzen.Application.Features.Payroll;
 using Ekipzen.Domain.Garnishments;
 using Ekipzen.Domain.Payroll;
 using Ekipzen.Domain.Payroll.Payslips;
 using Ekipzen.Domain.Payroll.WorkPay;
 using Ekipzen.Infrastructure.Payroll;
+using Ekipzen.Infrastructure.Personnel;
 using FluentAssertions;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Ekipzen.Tests.Unit.Bordro;
 
@@ -49,6 +55,33 @@ public sealed class DonmusBordroTests
         PayrollRecordMapper.Deserialize<MonthlyPayValues>(Metin).SameAs(girdi).Should().BeTrue();
     }
 
+    /// <summary>Başka bir kişinin, dönemin ya da ayın kaydı satırına konmuşsa açılmaz.</summary>
+    [Theory]
+    [InlineData(5, "2025-01-06", 11, true)]
+    [InlineData(6, "2025-01-06", 11, false)]
+    [InlineData(5, "2025-01-07", 11, false)]
+    [InlineData(5, "2025-01-06", 10, false)]
+    public void DonmusKayit_YalnizKendiSatirindaAcilir(int personel, string giris, int ay, bool acilir)
+    {
+        var kayitlar = new PayrollRecordMapper(
+            new PersonalDataProtector(new EphemeralDataProtectionProvider(), new Firma()), NullLogger<PayrollRecordMapper>.Instance);
+        var satir = new ApprovedPayslip
+        {
+            EmployeeId = personel, HiredOn = DateOnly.Parse(giris), IsCalculated = true, RecordProtected = kayitlar.Protect(Bordro()),
+        };
+
+        var oku = FluentActions.Invoking(() => kayitlar.Read(satir, new(2026, ay, 1)));
+
+        if (acilir)
+        {
+            oku().EmployeeId.Should().Be(5);
+        }
+        else
+        {
+            oku.Should().Throw<ConflictException>().Which.Code.Should().Be(ErrorCodes.PayrollUnreadable);
+        }
+    }
+
     [Fact]
     public void Kayitlar_MetneCevrilinceTutarYazmaz()
     {
@@ -57,7 +90,7 @@ public sealed class DonmusBordroTests
         [
             bordro, bordro.Compare()[0], new EarlierPayslip(3, bordro), new BroughtForward(45m, 45m, TaxBaseSource.Entered, 3),
             new MonthlyPayValues { Bonus = 45m }, new PaidDebt(3, 45m), KisiBordrosuTests.Kaynak(), new PayrollDraftRow("Ayşe", "Yılmaz", bordro),
-            new PayrollDraft(3, [new("Ayşe", "Yılmaz", bordro)]),
+            new PayrollDraft(3, [new("Ayşe", "Yılmaz", bordro)]), new ApprovePayrollCommand(new(2026, 11, 1), default, "45", true),
         ];
 
         kayitlar.Select(k => k.ToString()).Should().OnlyContain(m => !m!.Contains("45") && !m.Contains("Ayşe"));
@@ -70,4 +103,9 @@ public sealed class DonmusBordroTests
         Notices = [PayslipNotice.GarnishmentClosedSince], TaxBasesFrom = TaxBaseSource.EarlierPayroll, TaxBasesPayrollId = 3,
         External = new Dictionary<StatementLine, decimal> { [StatementLine.NetPay] = 1.5m },
     };
+
+    private sealed class Firma : ICurrentTenant
+    {
+        public int Id => 1;
+    }
 }

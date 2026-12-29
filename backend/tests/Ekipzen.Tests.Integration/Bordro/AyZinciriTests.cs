@@ -42,6 +42,82 @@ public sealed class AyZinciriTests(FirmaFiksturu fikstur) : IClassFixture<FirmaF
         (await RetAsync(yetkili)).Should().ContainSingle().Which.Should().Contain("Ekim 2026");
     }
 
+    /// <summary>
+    /// Kabul ölçütü: önceki bir ay değişince ondan sonraki bütün aylar uyarır, taslak da. Eskimiş matrahla hesaplanan bordro,
+    /// dökümle tutsa bile görüldüğü işaretlenmeden onaylanamaz.
+    /// </summary>
+    [Fact]
+    public async Task OncekiAyYenidenOnaylaninca_ZincirinButunHalkalariVeTaslakUyarir()
+    {
+        const string Agustos = "2026-08";
+        var yetkili = await Bordrolar.HazirAsync(fikstur, Agustos);
+        var musavir = await yetkili.MusavirAsync();
+        var onaylar = new Dictionary<string, int>();
+        foreach (var ay in new[] { Agustos, "2026-09", Bordrolar.Ekim, Bordrolar.Kasim })
+        {
+            await yetkili.Kapanis.KapatAsync(ay);
+            onaylar[ay] = await musavir.OnaylaAsync(ay);
+        }
+
+        await Hesaplar.TamamAsync(musavir.GeriAlDeneAsync(onaylar[Agustos], ay: Agustos));
+        await Hesaplar.TamamAsync(yetkili.GirdiYazAsync(
+            Bordrolar.MatrahOf(Agustos) with { Bonus = 50_000m }, Agustos, (await yetkili.KisiAsync(Agustos)).Entry.Version));
+        await musavir.OnaylaAsync(Agustos);
+
+        (await yetkili.AyAsync(Agustos)).HasLostBasis.Should().BeFalse();
+        (await yetkili.AyAsync(Bordrolar.Ekim)).HasLostBasis.Should().BeTrue();
+        (await yetkili.AyAsync()).HasLostBasis.Should().BeTrue("zincirin başındaki ağustos değişti");
+        (await yetkili.KisiAsync()).Payslips.Single().Notices.Should().Equal(PayslipNotice.TaxBasesOutdated);
+
+        await Hesaplar.TamamAsync(musavir.GeriAlDeneAsync(onaylar[Bordrolar.Kasim]));
+        await yetkili.DokumTutsunAsync();
+        var taslak = await yetkili.AyAsync();
+        (taslak.State, taslak.HasLostBasis, taslak.HasOpenItems).Should().Be((PayrollState.Draft, true, true));
+        taslak.People.Single().Notices.Should().Equal(PayslipNotice.TaxBasesOutdated);
+        await ReddedilirAsync(
+            musavir.OnaylaDeneAsync(taslak.Fingerprint, acikKalemlerle: false), HttpStatusCode.Conflict, "payroll_has_open_items");
+
+        foreach (var ay in new[] { "2026-09", Bordrolar.Ekim })
+        {
+            await Hesaplar.TamamAsync(musavir.GeriAlDeneAsync(onaylar[ay], ay: ay));
+            await musavir.OnaylaAsync(ay);
+        }
+
+        (await yetkili.AyAsync()).HasLostBasis.Should().BeFalse();
+    }
+
+    /// <summary>Kasım elle yazılan matrahla onaylandıktan sonra ekim başka bir toplamla onaylanırsa kasım uyarır; tutuyorsa uyarmaz.</summary>
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(51_000, true)]
+    public async Task ElleYazilanMatrah_SonradanOnaylananAylaCelisirse_Uyarir(int fazla, bool uyarir)
+    {
+        var yetkili = await Bordrolar.HazirAsync(fikstur);
+        var ekimin = Bordrolar.MatrahOf(Bordrolar.Ekim);
+        await Hesaplar.TamamAsync(yetkili.GirdiYazAsync(ekimin with { TaxBaseBefore = ekimin.TaxBaseBefore + fazla }, Bordrolar.Ekim));
+        await yetkili.Kapanis.KapatAsync(Bordrolar.Ekim);
+        await yetkili.Kapanis.KapatAsync();
+        var musavir = await yetkili.MusavirAsync();
+        await musavir.OnaylaAsync();
+        (await yetkili.AyAsync()).HasLostBasis.Should().BeFalse();
+
+        await musavir.OnaylaAsync(Bordrolar.Ekim);
+
+        (await yetkili.AyAsync()).HasLostBasis.Should().Be(uyarir);
+    }
+
+    /// <summary>Onaysız aya yazılmış büyük ikramiye unutulmaz: tavanı aşan kısmı bu ayın primine girebilir.</summary>
+    [Fact]
+    public async Task OnaysizAyaYazilanIkramiye_SonrakiAydaSoylenir()
+    {
+        var (yetkili, _) = await Bordrolar.KapaliAsync(fikstur);
+        (await yetkili.KisiAsync()).Payslips.Single().Notices.Should().BeEmpty();
+
+        await Hesaplar.TamamAsync(yetkili.GirdiYazAsync(new MonthlyPayValues { Bonus = 400_000m }, Bordrolar.Ekim));
+
+        (await yetkili.KisiAsync()).Payslips.Single().Notices.Should().Equal(PayslipNotice.PremiumCarryUnknown);
+    }
+
     /// <summary>Ay geri açılınca onayı da düşer; ondan devreden matrah da kalmaz.</summary>
     [Fact]
     public async Task OncekiAyGeriAcilinca_MatrahiDevretmez()

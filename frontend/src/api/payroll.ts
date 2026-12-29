@@ -6,7 +6,7 @@ import type { Month } from "./timesheets";
 /** `MonthOpen`: ay kapanmadı. `Draft`: hesaplandı, müşavir onaylamadı. `Approved`: dondu, çalışan kendininkini görür. */
 export type PayrollState = "MonthOpen" | "Draft" | "Approved";
 export type ComparisonState = "NotEntered" | "Matches" | "Differs" | "NotCalculated";
-export type PayslipNotice = "EarlierEmployerNotEntered" | "EnteredTaxBasesNotUsed" | "GarnishmentClosedSince";
+export type PayslipNotice = "EarlierEmployerNotEntered" | "EnteredTaxBasesNotUsed" | "GarnishmentClosedSince" | "PremiumCarryUnknown" | "TaxBasesOutdated";
 export type PayrollWarning = "MealDaysExceedWorkedDays" | "WorkedDaysMissing";
 export type TaxBaseSource = "YearStart" | "StartedHere" | "EarlierPayroll" | "Entered";
 export type MealPayment = "Cash" | "Card";
@@ -35,8 +35,8 @@ export type PayrollApproval = {
 /**
  * @property unsupportedMonth Ay hiç kimse için hesaplanamıyorsa nedeni.
  * @property fingerprint Onay isteğiyle geri gider: onaylanan, ekranda görülen bordrodur. Onaylanacak bir şey yoksa `null`.
- * @property hasOpenItems Hesaplanamayan, karşılaştırılmamış ya da farklı çıkan biri var.
- * @property hasLostBasis Matrahın alındığı önceki bir bordronun onayı sonradan düşmüş.
+ * @property hasOpenItems Hesaplanamayan, karşılaştırılmamış ya da farklı çıkan biri var; onay bekleyen ayda matrahı eskimiş olan da sayılır.
+ * @property hasLostBasis Birinin vergi matrahı önceki ayların bugünkü haline uymuyor.
  */
 export type PayrollMonth = {
   state: PayrollState; unsupportedMonth: string | null; settings: PayrollSettings | null; fingerprint: string | null; hasOpenItems: boolean;
@@ -77,7 +77,9 @@ export type PayrollPersonDetail = {
   debts: GarnishmentDebt[];
 };
 
-export type ExternalImportReport = { saved: number; problems: { row: number; message: string }[] };
+export type RowMessage = { row: number; message: string };
+/** @property problems Yazılmayan satırlar. @property warnings Yazılan ama bakılması gerekenler. */
+export type ExternalImportReport = { saved: number; problems: RowMessage[]; warnings: RowMessage[] };
 
 export type PersonMonth = { companyId: number; employeeId: number; month: Month };
 

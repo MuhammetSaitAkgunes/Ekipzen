@@ -21,7 +21,7 @@ public sealed record BroughtForward(decimal TaxBase, decimal MinimumWageTaxBase,
 /// hangi ayın eksik olduğu söylenir.
 /// </summary>
 /// <param name="periods">Kişinin bütün çalışma dönemleri.</param>
-/// <param name="earlier">Önceki ayların yürürlükteki onaylı bordroları; en az son iki ay, yılın çalışılan son ayı ve icrası olanda bütün aylar.</param>
+/// <param name="earlier">Önceki ayların yürürlükteki onaylı bordroları; en az son iki ay, yılın önceki ayları ve icrası olanda bütün aylar.</param>
 /// <param name="entries">Kişinin ay ay elle yazılmış girdileri.</param>
 public sealed class PayrollHistory(
     IReadOnlyList<EmploymentPeriod> periods, IReadOnlyCollection<EarlierPayslip> earlier,
@@ -61,6 +61,26 @@ public sealed class PayrollHistory(
             : null;
     }
 
+    /// <summary>
+    /// Kullanılan matrah önceki ayların bugünkü haline uymuyor mu? Üç yoldan olur: matrahın alındığı bordro düşmüştür, elle
+    /// yazılmış matrahın ayı sonradan başka bir toplamla onaylanmıştır ya da önceki ayın kendi matrahı uymuyordur.
+    /// </summary>
+    public bool AreOutdated(DateOnly month, BroughtForward used) =>
+        LastWorkedMonth(periods, month) is { } previous
+        && (FindCalculated(previous)?.Payslip is { } current
+            ? !IsSame(used, current.Statement!) || HasOutdatedBases(current)
+            : used.Source == TaxBaseSource.EarlierPayroll);
+
+    /// <inheritdoc cref="AreOutdated"/>
+    /// <param name="payslip">Kişinin onaylı bordrosu. Hesaplanamamışsa uymayan bir şeyi yoktur.</param>
+    public bool HasOutdatedBases(Payslip payslip) =>
+        payslip is { Input: { } input, TaxBasesFrom: { } source }
+        && AreOutdated(payslip.Month, new BroughtForward(input.TaxBaseBefore, input.MinimumWageTaxBaseBefore, source));
+
+    private static bool IsSame(BroughtForward used, PayrollStatement current) =>
+        ExternalStatementTolerance.Matches(used.TaxBase, current.CumulativeTaxBase)
+        && ExternalStatementTolerance.Matches(used.MinimumWageTaxBase, current.CumulativeMinimumWageTaxBase);
+
     /// <summary>Dosyanın borcuna bu aydan önce sayılan toplam.</summary>
     /// <param name="garnishmentId">İcra kaydı.</param>
     /// <param name="servedOn">Tebliğ günü; ondan önceki aylarda kesinti olamaz.</param>
@@ -90,9 +110,16 @@ public sealed class PayrollHistory(
     }
 
     /// <summary>Önceki iki aydan birinde tavanı aşan ek ödeme var; aşan kısım bu ayın primine de girerdi.</summary>
-    public bool CarriesPremium(DateOnly month) => MonthsBetween(month.AddMonths(-PremiumCarryMonths), month)
-        .SelectMany(m => _byMonth[m])
-        .Any(e => e.Payslip.Refusals.Any(r => r.Reason == RefusalReason.PremiumCeilingExceeded));
+    public bool CarriesPremium(DateOnly month) => MonthsBetween(month.AddMonths(-PremiumCarryMonths), month).Any(ExceedsCeiling);
+
+    /// <summary>
+    /// Önceki iki aydan birine ek ödeme yazılmış, ama o ayın onaylı bir hesabı yok: tavanı aşıp aşmadığı bilinmiyor.
+    /// </summary>
+    public bool MayCarryPremium(DateOnly month) => MonthsBetween(month.AddMonths(-PremiumCarryMonths), month).Any(m =>
+        entries.GetValueOrDefault(m) is { HasExtraPayment: true } && FindCalculated(m) is null && !ExceedsCeiling(m));
+
+    private bool ExceedsCeiling(DateOnly month) =>
+        _byMonth[month].Any(e => e.Payslip.Refusals.Any(r => r.Reason == RefusalReason.PremiumCeilingExceeded));
 
     private EarlierPayslip? FindCalculated(DateOnly month) => _byMonth[month].FirstOrDefault(e => e.Payslip.Statement is not null);
 

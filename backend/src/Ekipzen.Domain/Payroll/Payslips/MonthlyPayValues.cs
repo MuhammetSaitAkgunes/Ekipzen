@@ -28,6 +28,8 @@ public sealed record MonthlyPayValues
     /// <summary>Bu aydan önce icra dosyalarının borcuna sayılmış kesintiler.</summary>
     public IReadOnlyList<PaidDebt> PaidDebts { get; init; } = [];
 
+    public bool HasExtraPayment => Bonus + TransportAllowance + OtherEarnings > 0m;
+
     public bool HasTaxBases => TaxBaseBefore is not null && MinimumWageTaxBaseBefore is not null;
 
     public bool SameAs(MonthlyPayValues other) =>

@@ -11,7 +11,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Ekipzen.Infrastructure.Payroll;
 
 public sealed class PayrollReader(
-    TenantDbContext db, PayrollDrafts drafts, PayrollRecordMapper mapper, PayrollCalculator calculator) : IPayrollReader
+    TenantDbContext db, PayrollDrafts drafts, EarlierPayrolls earlierPayrolls, PayrollRecordMapper mapper, PayrollCalculator calculator)
+    : IPayrollReader
 {
     public async Task<PayrollMonthDto> OfMonthAsync(TimesheetMonth month, CancellationToken cancellationToken)
     {
@@ -26,13 +27,13 @@ public sealed class PayrollReader(
             var frozen = await ReadFrozenAsync(inForce.Id, first, employeeId: null, cancellationToken);
             return new PayrollMonthDto(
                 PayrollState.Approved, unsupported, settings, Fingerprint: null, frozen.Exists(r => r.Payslip.Comparison != ComparisonState.Matches),
-                await HasLostBasisAsync(frozen, cancellationToken), ToItems(frozen), approvals);
+                HasOutdatedBases(frozen), ToItems(frozen), approvals);
         }
 
         return await drafts.ReadAsync(month, employeeId: null, cancellationToken) is { } draft
             ? new PayrollMonthDto(
                 PayrollState.Draft, unsupported, settings, draft.CanBeApproved ? draft.Fingerprint() : null, draft.HasOpenItems,
-                HasLostBasis: false, ToItems(draft.Rows), approvals)
+                HasOutdatedBases(draft.Rows), ToItems(draft.Rows), approvals)
             : new PayrollMonthDto(PayrollState.MonthOpen, unsupported, settings, null, false, false, [], approvals);
     }
 
@@ -75,7 +76,7 @@ public sealed class PayrollReader(
             : (PayrollState.MonthOpen, []);
     }
 
-    /// <summary>Donmuş bordro, bugünkü adlarla. Ad bordronun parçası değildir, karttan gelir.</summary>
+    /// <summary>Donmuş bordro, bugünkü adlarla ve bugünkü matrah uyarısıyla. İkisi de dondurulan tutarların parçası değildir.</summary>
     private async Task<List<PayrollDraftRow>> ReadFrozenAsync(
         int payrollId, DateOnly month, int? employeeId, CancellationToken cancellationToken)
     {
@@ -85,16 +86,11 @@ public sealed class PayrollReader(
             where payslip.ApprovedPayrollId == payrollId && (employeeId == null || payslip.EmployeeId == employeeId)
             orderby employee.FirstName, employee.LastName, employee.Id, payslip.HiredOn
             select new { Payslip = payslip, employee.FirstName, employee.LastName }).ToListAsync(cancellationToken);
-        return rows.ConvertAll(r => new PayrollDraftRow(r.FirstName, r.LastName, mapper.Read(r.Payslip, month)));
+        return await earlierPayrolls.CheckBasesAsync(
+            month, rows.ConvertAll(r => new PayrollDraftRow(r.FirstName, r.LastName, mapper.Read(r.Payslip, month))), cancellationToken);
     }
 
-    /// <summary>Matrahın alındığı önceki bordro sonradan düştüyse bu ayın vergisi de değişebilir.</summary>
-    private async Task<bool> HasLostBasisAsync(List<PayrollDraftRow> rows, CancellationToken cancellationToken)
-    {
-        var used = rows.Select(r => r.Payslip.TaxBasesPayrollId).OfType<int>().Distinct().ToList();
-        return used.Count > 0
-            && await db.Set<ApprovedPayroll>().InForce().CountAsync(p => used.Contains(p.Id), cancellationToken) < used.Count;
-    }
+    private static bool HasOutdatedBases(IEnumerable<PayrollDraftRow> rows) => rows.Any(r => r.Payslip.HasOutdatedBases);
 
     private static List<PayrollPersonDto> ToItems(IEnumerable<PayrollDraftRow> rows) =>
         [.. rows.Select(r => r.Payslip.ToListItem(r.FirstName, r.LastName))];

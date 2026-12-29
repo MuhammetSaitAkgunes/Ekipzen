@@ -13,7 +13,11 @@ public sealed record GetPayrollMonthQuery(DateOnly Month) : IRequest<PayrollMont
 public sealed record GetPayrollPersonQuery(DateOnly Month, int EmployeeId) : IRequest<PayrollPersonDetailDto>;
 
 /// <summary>Müşavir ayın bordrosunu onaylar.</summary>
-public sealed record ApprovePayrollCommand(DateOnly Month, Guid RequestId, string Fingerprint, bool AcceptsOpenItems) : IRequest;
+public sealed record ApprovePayrollCommand(DateOnly Month, Guid RequestId, string Fingerprint, bool AcceptsOpenItems) : IRequest
+{
+    /// <summary>Özet ücretlerden türer, günlüğe düşmemeli.</summary>
+    public override string ToString() => nameof(ApprovePayrollCommand);
+}
 
 /// <summary>Müşavir onayını geri alır.</summary>
 public sealed record WithdrawPayrollCommand(DateOnly Month, int PayrollId, string? Reason) : IRequest

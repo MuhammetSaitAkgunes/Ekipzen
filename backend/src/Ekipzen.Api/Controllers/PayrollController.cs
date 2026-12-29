@@ -133,7 +133,11 @@ public sealed record ExternalStatementRequest(byte[]? Version, IReadOnlyList<Ext
 /// <param name="RequestId">Onayla birlikte üretilir, yeniden göndermede değişmez.</param>
 /// <param name="Fingerprint">Onaylanan bordroyla gelen değer.</param>
 /// <param name="AcceptsOpenItems">Hesaplanamayan, karşılaştırılmamış ve farklı çıkan kişileri müşavir gördü.</param>
-public sealed record ApprovePayrollRequest(Guid RequestId, string Fingerprint, bool AcceptsOpenItems);
+public sealed record ApprovePayrollRequest(Guid RequestId, string Fingerprint, bool AcceptsOpenItems)
+{
+    /// <summary>Özet ücretlerden türer, günlüğe düşmemeli.</summary>
+    public override string ToString() => nameof(ApprovePayrollRequest);
+}
 
 /// <param name="PayrollId">Ekranda görülen onay.</param>
 /// <param name="Reason">Onayın neden geri alındığı.</param>

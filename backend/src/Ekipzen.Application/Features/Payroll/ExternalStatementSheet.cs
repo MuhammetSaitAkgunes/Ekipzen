@@ -60,6 +60,12 @@ public static partial class ExternalStatementSheet
             throw ImportFileRules.Rejected("Dosyada tanınan bir bordro kalemi bulunamadı. Şablonu indirip onu doldurun.");
         }
 
+        if (columns.Repeated is { } repeated)
+        {
+            throw ImportFileRules.Rejected(
+                $"\"{repeated.First}\" ve \"{repeated.Second}\" sütunları aynı kalem sayılıyor; hangisinin doğru olduğu bilinemiyor. Yanlış olan sütunu silip yeniden yükleyin.");
+        }
+
         if (columns.NationalId is null && (columns.EmployeeNumber is null || columns.FullName is null))
         {
             throw ImportFileRules.Rejected(
@@ -79,7 +85,7 @@ public static partial class ExternalStatementSheet
 
         var (person, unknown) = ReadPerson(row, columns);
         var problem = unknown ?? (cells.Exists(cell => cell.Amount.Problem)
-            ? "Tutarlardan biri okunamadı. 45.601,86 biçiminde, eksi olmadan yazın."
+            ? "Tutarlardan biri okunamadı. 12.345,67 biçiminde, eksi olmadan yazın."
             : null);
         return new ParsedExternalRow(row.Number, problem, person with
         {
@@ -93,12 +99,12 @@ public static partial class ExternalStatementSheet
     /// </summary>
     private static (ExternalRow Person, string? Problem) ReadPerson(SheetRow row, Columns columns)
     {
+        var name = columns.FullName is { } f ? CellReader.Text(row[f]).Value : null;
         if (columns.NationalId is { } c && InputText.Compact(CellReader.NationalId(row[c]).Value) is { Length: IdentityNumbers.NationalIdLength } nationalId)
         {
-            return (new ExternalRow(null, null, nationalId), null);
+            return (new ExternalRow(null, name, nationalId), null);
         }
 
-        var name = columns.FullName is { } f ? CellReader.Text(row[f]).Value : null;
         var number = columns.EmployeeNumber is { } n ? CellReader.Text(row[n]).Value : null;
         return name is not null && int.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out var employeeId)
             ? (new ExternalRow(employeeId, name, null), null)
@@ -107,10 +113,14 @@ public static partial class ExternalStatementSheet
 
     private static Columns ReadColumns(SheetRow row)
     {
-        var headers = row.Cells.Select((cell, index) => (Key: TurkishText.Key(Notes().Replace(cell.Text ?? string.Empty, string.Empty)), Index: index)).ToList();
+        var headers = row.Cells.Select((cell, index) => (Text: Notes().Replace(cell.Text ?? string.Empty, string.Empty).Trim(), Index: index))
+            .Select(h => (Key: TurkishText.Key(h.Text), h.Text, h.Index)).ToList();
+        var lines = headers.Where(h => ByHeader.ContainsKey(h.Key)).ToLookup(h => ByHeader[h.Key]);
         return new Columns(
-            Find(NumberHeaders), Find(NameHeaders), Find(NationalIdHeaders),
-            headers.Where(h => ByHeader.ContainsKey(h.Key)).DistinctBy(h => ByHeader[h.Key]).ToDictionary(h => h.Index, h => ByHeader[h.Key]));
+            Find(NumberHeaders), Find(NameHeaders), Find(NationalIdHeaders), lines.ToDictionary(l => l.First().Index, l => l.Key))
+        {
+            Repeated = lines.Where(l => l.Count() > 1).Select(l => ((string, string)?)(l.First().Text, l.ElementAt(1).Text)).FirstOrDefault(),
+        };
 
         int? Find(HashSet<string> names) => headers.Where(h => names.Contains(h.Key)).Select(h => (int?)h.Index).FirstOrDefault();
     }
@@ -137,14 +147,18 @@ public static partial class ExternalStatementSheet
 
     private static (decimal? Value, bool Problem) Checked(decimal amount) => PayAmountRules.IsTotal(amount) ? (amount, false) : (null, true);
 
-    /// <summary>"45.601,86", "45601,86" ve "45601". "45601.86" reddedilir: noktanın ondalık mı binlik mi olduğu belli değildir.</summary>
-    [GeneratedRegex(@"^(\d{1,3}(\.\d{3})+|\d{1,12})(,\d{1,2})?\s*(₺|TL)?$")]
+    /// <summary>"12.345,67", "12345,67" ve "12345". "12345.67" reddedilir: noktanın ondalık mı binlik mi olduğu belli değildir.</summary>
+    [GeneratedRegex(@"^([0-9]{1,3}(\.[0-9]{3})+|[0-9]{1,12})(,[0-9]{1,2})?\s*(₺|TL)?$")]
     private static partial Regex WrittenAmount();
 
     [GeneratedRegex(@"\([^)]*\)")]
     private static partial Regex Notes();
 
-    private sealed record Columns(int? EmployeeNumber, int? FullName, int? NationalId, IReadOnlyDictionary<int, StatementLine> Lines);
+    private sealed record Columns(int? EmployeeNumber, int? FullName, int? NationalId, IReadOnlyDictionary<int, StatementLine> Lines)
+    {
+        /// <summary>Aynı kaleme denk gelen iki sütunun başlıkları.</summary>
+        public (string First, string Second)? Repeated { get; init; }
+    }
 }
 
 /// <param name="Number">Excel'deki satır numarası.</param>

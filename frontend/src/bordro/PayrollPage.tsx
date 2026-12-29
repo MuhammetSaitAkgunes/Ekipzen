@@ -44,6 +44,14 @@ export const ControlMode = () => (
   </p>
 );
 
+const outdated = "Bazı kişilerin vergi matrahı önceki ayların bugünkü haline uymuyor; kim oldukları listede yazıyor.";
+/** Düzeltme en eski aydan başlar: her ay matrahını bir öncekinden alır. */
+const outdatedBases = {
+  MonthOpen: null,
+  Draft: `${outdated} Önceki aylardan aynı uyarıyı verenlerin onayını en eskisinden başlayarak geri alıp yeniden onaylayın; bu ay kendiliğinden yeniden hesaplanır.`,
+  Approved: `${outdated} Önceki aylardan onayı düşeni ve aynı uyarıyı vereni en eskisinden başlayarak yeniden onaylayın, sonra bu ayın onayını geri alıp yeniden onaylayın.`,
+};
+
 type Props = { companyId: number; month: Month; payroll: PayrollMonth };
 
 function Payroll({ companyId, month, payroll }: Props) {
@@ -61,7 +69,7 @@ function Payroll({ companyId, month, payroll }: Props) {
   return (
     <>
       {payroll.unsupportedMonth && <p className="ez-form-error" role="alert">{payroll.unsupportedMonth}</p>}
-      {payroll.hasLostBasis && <p className="ez-form-warning" role="status">Bu bordronun vergi matrahını aldığı önceki bir ayın onayı sonradan düşmüş. O ay yeniden onaylanınca bu ayın onayını geri alıp yeniden hesaplatın.</p>}
+      {payroll.hasLostBasis && <p className="ez-form-warning" role="status">{outdatedBases[payroll.state]}</p>}
       <People companyId={companyId} month={month} people={payroll.people} />
       <PayrollApprovalSection companyId={companyId} month={month} payroll={payroll} />
       {payroll.state === "Draft" && !payroll.unsupportedMonth && <ExternalFileSection companyId={companyId} month={month} />}

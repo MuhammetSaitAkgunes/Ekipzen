@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { reloadPay } from "../api/pay";
-import { downloadExternalTemplate, importExternal, type ExternalImportReport } from "../api/payroll";
+import { downloadExternalTemplate, importExternal, type ExternalImportReport, type RowMessage } from "../api/payroll";
 import type { Month } from "../api/timesheets";
 import { Button } from "../ui/Button";
 import { Field } from "../ui/Field";
@@ -40,14 +40,17 @@ export function ExternalFileSection({ companyId, month }: Props) {
   );
 }
 
-const Report = ({ report: { saved, problems } }: { report: ExternalImportReport }) => (
+const Report = ({ report: { saved, problems, warnings } }: { report: ExternalImportReport }) => (
   <>
     <p className="ez-notice" role="status">{saved} kişinin tutarları yazıldı.</p>
-    {problems.length > 0 && (
-      <section className="ez-form-warning" aria-label="Yazılmayan satırlar">
-        <p>{problems.length} satır yazılmadı:</p>
-        <ul>{problems.map(({ row, message }) => <li key={row}>{row}. satır: {message}</li>)}</ul>
-      </section>
-    )}
+    <Rows title="Yazılmayan satırlar" text={`${problems.length} satır yazılmadı:`} rows={problems} />
+    <Rows title="Denetlenecek satırlar" text={`${warnings.length} satır yazıldı ama denetlenmeli:`} rows={warnings} />
   </>
+);
+
+const Rows = ({ title, text, rows }: { title: string; text: string; rows: RowMessage[] }) => rows.length > 0 && (
+  <section className="ez-form-warning" aria-label={title}>
+    <p>{text}</p>
+    <ul>{rows.map(({ row, message }) => <li key={row}>{row}. satır: {message}</li>)}</ul>
+  </section>
 );
