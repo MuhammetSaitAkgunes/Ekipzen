@@ -25,23 +25,37 @@ public sealed class EarlierPayrolls(TenantDbContext db, PayrollRecordMapper mapp
         return rows.ToLookup(r => r.Row.EmployeeId, r => new EarlierPayslip(r.Row.ApprovedPayrollId, mapper.Read(r.Row, r.Month)));
     }
 
+    /// <summary>Ayın ve primin devredebileceği son iki ayın girdileri; icrası olanda bütün önceki aylarınki.</summary>
+    public async Task<ILookup<(int, MonthlyPayRecordKind), MonthlyPayRecord>> ReadRecordsAsync(
+        DateOnly month, IReadOnlyCollection<int> employeeIds, IReadOnlyCollection<int> indebted, CancellationToken cancellationToken)
+    {
+        var carried = month.AddMonths(-PayrollHistory.PremiumCarryMonths);
+        return (await db.Set<MonthlyPayRecord>().AsNoTracking()
+            .Where(r => employeeIds.Contains(r.EmployeeId)
+                && (r.Month == month
+                    || (r.Month < month && r.Kind == MonthlyPayRecordKind.Entry
+                        && (r.Month >= carried || indebted.Contains(r.EmployeeId)))))
+            .ToListAsync(cancellationToken)).ToLookup(r => (r.EmployeeId, r.Kind));
+    }
+
     /// <summary>
-    /// Donmuş bordronun vergi matrahını önceki ayların bugünkü haliyle karşılaştırır; uyarı bugüne göre yazılır, donmuş tutarlar
-    /// değişmez.
+    /// Donmuş bordronun önceki aylardan aldıklarını o ayların bugünkü haliyle karşılaştırır; uyarı bugüne göre yazılır, donmuş
+    /// tutarlar değişmez.
     /// </summary>
     public async Task<List<PayrollDraftRow>> CheckBasesAsync(
         DateOnly month, List<PayrollDraftRow> rows, CancellationToken cancellationToken)
     {
         var ids = rows.Select(r => r.Payslip.EmployeeId).Distinct().ToList();
+        var indebted = rows.Where(r => r.Payslip.Input is { Garnishments.Count: > 0 }).Select(r => r.Payslip.EmployeeId).Distinct().ToList();
         var periods = (await db.Set<Employee>().AsNoTracking().Include(e => e.PastEmployments)
             .Where(e => ids.Contains(e.Id)).ToListAsync(cancellationToken)).ToDictionary(e => e.Id, EmploymentPeriod.Of);
-        var earlier = await ReadAsync(month, ids, indebted: [], cancellationToken);
+        var earlier = await ReadAsync(month, ids, indebted, cancellationToken);
+        var records = await ReadRecordsAsync(month, ids, indebted, cancellationToken);
         return rows.ConvertAll(row =>
         {
-            var payslip = row.Payslip;
-            var history = new PayrollHistory(
-                periods[payslip.EmployeeId], [.. earlier[payslip.EmployeeId]], new Dictionary<DateOnly, MonthlyPayValues>());
-            return row with { Payslip = payslip.WithOutdatedBases(history.HasOutdatedBases(payslip)) };
+            var id = row.Payslip.EmployeeId;
+            var entries = records[(id, MonthlyPayRecordKind.Entry)].ToDictionary(r => r.Month, mapper.ReadEntry);
+            return row with { Payslip = row.Payslip.WithNoticesOf(new PayrollHistory(periods[id], [.. earlier[id]], entries)) };
         });
     }
 }

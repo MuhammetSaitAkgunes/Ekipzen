@@ -76,7 +76,7 @@ public sealed class PayrollReader(
             : (PayrollState.MonthOpen, []);
     }
 
-    /// <summary>Donmuş bordro, bugünkü adlarla ve bugünkü matrah uyarısıyla. İkisi de dondurulan tutarların parçası değildir.</summary>
+    /// <summary>Donmuş bordro, bugünkü adlarla ve önceki aylara bakan uyarıların bugünkü haliyle. İkisi de dondurulan tutarların parçası değildir.</summary>
     private async Task<List<PayrollDraftRow>> ReadFrozenAsync(
         int payrollId, DateOnly month, int? employeeId, CancellationToken cancellationToken)
     {

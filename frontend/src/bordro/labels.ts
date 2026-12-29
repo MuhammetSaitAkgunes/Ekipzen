@@ -57,7 +57,7 @@ export const notices: Record<PayslipNotice, string> = {
   EnteredTaxBasesNotUsed: "Vergi matrahı önceki ayın onaylı bordrosundan alındı, elle yazılan kullanılmadı.",
   GarnishmentClosedSince: "Bu ay açık olan bir icra dosyası sonradan kapatılmış. Kapanan dosya hesaba girmedi.",
   PremiumCarryUnknown: "Önceki iki aydan birine ek ödeme yazılmış, ama o ayın onaylı bir hesabı yok. Ödeme prim tavanını aştıysa aşan kısım bu ayın primine de girer; bu hesapta yok.",
-  TaxBasesOutdated: "Vergi matrahı önceki ayların bugünkü haline uymuyor: önceki bir ay sonradan değişmiş ya da onayı düşmüş. Kesilen vergi yanlış olabilir.",
+  BasesOutdated: "Vergi matrahı ya da icraya önce kesilen toplam, önceki ayların bugünkü haline uymuyor: önceki bir ay sonradan değişmiş ya da onayı düşmüş. Kesilen vergi ya da icra yanlış olabilir.",
 };
 
 export const warnings: Record<PayrollWarning, string> = {

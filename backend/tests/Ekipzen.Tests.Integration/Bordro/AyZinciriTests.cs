@@ -67,13 +67,13 @@ public sealed class AyZinciriTests(FirmaFiksturu fikstur) : IClassFixture<FirmaF
         (await yetkili.AyAsync(Agustos)).HasLostBasis.Should().BeFalse();
         (await yetkili.AyAsync(Bordrolar.Ekim)).HasLostBasis.Should().BeTrue();
         (await yetkili.AyAsync()).HasLostBasis.Should().BeTrue("zincirin başındaki ağustos değişti");
-        (await yetkili.KisiAsync()).Payslips.Single().Notices.Should().Equal(PayslipNotice.TaxBasesOutdated);
+        (await yetkili.KisiAsync()).Payslips.Single().Notices.Should().Equal(PayslipNotice.BasesOutdated);
 
         await Hesaplar.TamamAsync(musavir.GeriAlDeneAsync(onaylar[Bordrolar.Kasim]));
         await yetkili.DokumTutsunAsync();
         var taslak = await yetkili.AyAsync();
         (taslak.State, taslak.HasLostBasis, taslak.HasOpenItems).Should().Be((PayrollState.Draft, true, true));
-        taslak.People.Single().Notices.Should().Equal(PayslipNotice.TaxBasesOutdated);
+        taslak.People.Single().Notices.Should().Equal(PayslipNotice.BasesOutdated);
         await ReddedilirAsync(
             musavir.OnaylaDeneAsync(taslak.Fingerprint, acikKalemlerle: false), HttpStatusCode.Conflict, "payroll_has_open_items");
 
@@ -84,6 +84,62 @@ public sealed class AyZinciriTests(FirmaFiksturu fikstur) : IClassFixture<FirmaF
         }
 
         (await yetkili.AyAsync()).HasLostBasis.Should().BeFalse();
+    }
+
+    /// <summary>
+    /// Kabul ölçütü: önceki ayın icra toplamı sonradan düzeltilince onaylı kasım uyarır, yoksa borçtan fazla kesinti fark edilmezdi.
+    /// Toplamı kendine elle yazılmış ekim uyarmaz.
+    /// </summary>
+    [Fact]
+    public async Task IcraToplami_SonradanDegisince_SonrakiOnayliAyUyarir()
+    {
+        var yetkili = await Bordrolar.HazirAsync(fikstur, Bordrolar.Ekim);
+        (await yetkili.IcraYazDeneAsync("2026-09-05")).EnsureSuccessStatusCode();
+        await yetkili.Kapanis.KapatAsync(Bordrolar.Ekim);
+        await yetkili.Kapanis.KapatAsync();
+        var musavir = await yetkili.MusavirAsync();
+        var icra = (await yetkili.KisiAsync(Bordrolar.Ekim)).Debts.Single().GarnishmentId;
+        var ekim = await EkimiOnaylaAsync(kesilen: 1_000m);
+        await musavir.OnaylaAsync();
+        (await yetkili.AyAsync()).HasLostBasis.Should().BeFalse();
+
+        await Hesaplar.TamamAsync(musavir.GeriAlDeneAsync(ekim, ay: Bordrolar.Ekim));
+        (await yetkili.AyAsync()).HasLostBasis.Should().BeTrue();
+        await EkimiOnaylaAsync(kesilen: 19_000m);
+
+        (await yetkili.AyAsync(Bordrolar.Ekim)).HasLostBasis.Should().BeFalse();
+        (await yetkili.AyAsync()).HasLostBasis.Should().BeTrue("matrah aynı, ama borç ekimde bitti");
+        (await yetkili.KisiAsync()).Payslips.Single().Notices.Should().Equal(PayslipNotice.BasesOutdated);
+
+        async Task<int> EkimiOnaylaAsync(decimal kesilen)
+        {
+            await Hesaplar.TamamAsync(yetkili.GirdiYazAsync(
+                Bordrolar.MatrahOf(Bordrolar.Ekim) with { PaidDebts = [new(icra, kesilen)] }, Bordrolar.Ekim,
+                (await yetkili.KisiAsync(Bordrolar.Ekim)).Entry.Version));
+            return await musavir.OnaylaAsync(Bordrolar.Ekim);
+        }
+    }
+
+    /// <summary>Aylar sırasız onaylanınca prim devri uyarısı bugüne göredir: ekim tavanı aşınca çıkar, sorunsuz onaylanınca kalkar.</summary>
+    [Theory]
+    [InlineData(400_000, true)]
+    [InlineData(1_000, false)]
+    public async Task PrimDevri_OnayliAydaBuguneGoreSoylenir(int ikramiye, bool uyarir)
+    {
+        var yetkili = await Bordrolar.HazirAsync(fikstur);
+        await Hesaplar.TamamAsync(yetkili.GirdiYazAsync(Bordrolar.MatrahOf(Bordrolar.Ekim) with { Bonus = ikramiye }, Bordrolar.Ekim));
+        // Ekim'in onaylanabilmesi için hesaplanan başka biri gerekir.
+        await Hesaplar.TamamAsync(new Bordrolar(await yetkili.Kapanis.PersonelAsync("Burak"))
+            .GirdiYazAsync(Bordrolar.MatrahOf(Bordrolar.Ekim), Bordrolar.Ekim));
+        await yetkili.Kapanis.KapatAsync(Bordrolar.Ekim);
+        await yetkili.Kapanis.KapatAsync();
+        var musavir = await yetkili.MusavirAsync();
+        await musavir.OnaylaAsync();
+        (await yetkili.KisiAsync()).Payslips.Single().Notices.Should().Contain(PayslipNotice.PremiumCarryUnknown);
+
+        await musavir.OnaylaAsync(Bordrolar.Ekim);
+
+        (await yetkili.KisiAsync()).Payslips.Single().Notices.Contains(PayslipNotice.PremiumCarryUnknown).Should().Be(uyarir);
     }
 
     /// <summary>Kasım elle yazılan matrahla onaylandıktan sonra ekim başka bir toplamla onaylanırsa kasım uyarır; tutuyorsa uyarmaz.</summary>

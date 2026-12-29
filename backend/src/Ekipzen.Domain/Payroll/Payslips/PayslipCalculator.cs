@@ -172,7 +172,7 @@ public sealed class PayslipCalculator(PayrollCalculator calculator)
             (PayslipNotice.GarnishmentClosedSince, sources.Garnishments.Any(g =>
                 g.Status == GarnishmentStatus.Closed && g.ServedOn < month.AddMonths(1) && g.ClosedOn >= month)),
             (PayslipNotice.PremiumCarryUnknown, sources.History.MayCarryPremium(month)),
-            (PayslipNotice.TaxBasesOutdated, bases is not null && sources.History.AreOutdated(month, bases)),
+            (PayslipNotice.BasesOutdated, bases is not null && sources.History.AreOutdated(month, bases)),
         ];
         return all.Where(n => n.Applies).Select(n => n.Notice);
     }

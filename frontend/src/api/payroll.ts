@@ -6,7 +6,7 @@ import type { Month } from "./timesheets";
 /** `MonthOpen`: ay kapanmadı. `Draft`: hesaplandı, müşavir onaylamadı. `Approved`: dondu, çalışan kendininkini görür. */
 export type PayrollState = "MonthOpen" | "Draft" | "Approved";
 export type ComparisonState = "NotEntered" | "Matches" | "Differs" | "NotCalculated";
-export type PayslipNotice = "EarlierEmployerNotEntered" | "EnteredTaxBasesNotUsed" | "GarnishmentClosedSince" | "PremiumCarryUnknown" | "TaxBasesOutdated";
+export type PayslipNotice = "EarlierEmployerNotEntered" | "EnteredTaxBasesNotUsed" | "GarnishmentClosedSince" | "PremiumCarryUnknown" | "BasesOutdated";
 export type PayrollWarning = "MealDaysExceedWorkedDays" | "WorkedDaysMissing";
 export type TaxBaseSource = "YearStart" | "StartedHere" | "EarlierPayroll" | "Entered";
 export type MealPayment = "Cash" | "Card";
@@ -35,8 +35,8 @@ export type PayrollApproval = {
 /**
  * @property unsupportedMonth Ay hiç kimse için hesaplanamıyorsa nedeni.
  * @property fingerprint Onay isteğiyle geri gider: onaylanan, ekranda görülen bordrodur. Onaylanacak bir şey yoksa `null`.
- * @property hasOpenItems Hesaplanamayan, karşılaştırılmamış ya da farklı çıkan biri var; onay bekleyen ayda matrahı eskimiş olan da sayılır.
- * @property hasLostBasis Birinin vergi matrahı önceki ayların bugünkü haline uymuyor.
+ * @property hasOpenItems Hesaplanamayan, karşılaştırılmamış ya da farklı çıkan biri var; onay bekleyen ayda önceki ayların eski haline dayanan da sayılır.
+ * @property hasLostBasis Birinin vergi matrahı ya da icra toplamı önceki ayların bugünkü haline uymuyor.
  */
 export type PayrollMonth = {
   state: PayrollState; unsupportedMonth: string | null; settings: PayrollSettings | null; fingerprint: string | null; hasOpenItems: boolean;

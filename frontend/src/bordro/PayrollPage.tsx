@@ -44,8 +44,8 @@ export const ControlMode = () => (
   </p>
 );
 
-const outdated = "Bazı kişilerin vergi matrahı önceki ayların bugünkü haline uymuyor; kim oldukları listede yazıyor.";
-/** Düzeltme en eski aydan başlar: her ay matrahını bir öncekinden alır. */
+const outdated = "Bazı kişilerin vergi matrahı ya da icra toplamı önceki ayların bugünkü haline uymuyor; kim oldukları listede yazıyor.";
+/** Düzeltme en eski aydan başlar: her ay bir öncekine dayanır. */
 const outdatedBases = {
   MonthOpen: null,
   Draft: `${outdated} Önceki aylardan aynı uyarıyı verenlerin onayını en eskisinden başlayarak geri alıp yeniden onaylayın; bu ay kendiliğinden yeniden hesaplanır.`,

@@ -31,8 +31,8 @@ public enum PayslipNotice
     /// <summary>Önceki iki aya yazılmış ek ödemenin prim tavanını aşıp aşmadığı bilinmiyor; aşan kısım bu ayın primine girerdi.</summary>
     PremiumCarryUnknown,
 
-    /// <summary>Kullanılan vergi matrahı önceki ayların bugünkü haline uymuyor.</summary>
-    TaxBasesOutdated,
+    /// <summary>Kullanılan vergi matrahı ya da icraya önce kesilen toplam, önceki ayların bugünkü haline uymuyor.</summary>
+    BasesOutdated,
 }
 
 /// <summary>
@@ -75,7 +75,7 @@ public sealed record Payslip
     /// <summary>Müşavirin programındaki bordronun yazılan kalemleri.</summary>
     public required IReadOnlyDictionary<StatementLine, decimal> External { get; init; }
 
-    public bool HasOutdatedBases => Notices.Contains(PayslipNotice.TaxBasesOutdated);
+    public bool HasOutdatedBases => Notices.Contains(PayslipNotice.BasesOutdated);
 
     public ComparisonState Comparison => this switch
     {
@@ -90,13 +90,15 @@ public sealed record Payslip
             new LineComparison(line, statement.AmountOf(line), External.TryGetValue(line, out var amount) ? amount : null))]
         : [];
 
-    /// <summary>Aynı bordro, matrah uyarısı bugüne göre.</summary>
-    public Payslip WithOutdatedBases(bool isOutdated) => this with
+    /// <summary>Aynı bordro; önceki aylara bakan uyarılar donduğu günkü değil, bugünkü haliyle.</summary>
+    public Payslip WithNoticesOf(PayrollHistory today) => this with
     {
         Notices =
         [
-            .. Notices.Where(n => n != PayslipNotice.TaxBasesOutdated),
-            .. isOutdated ? [PayslipNotice.TaxBasesOutdated] : Array.Empty<PayslipNotice>(),
+            .. Notices.Where(n => n is not (PayslipNotice.BasesOutdated or PayslipNotice.PremiumCarryUnknown)),
+            .. Statement is not null && (today.MayCarryPremium(Month) || today.CarriesPremium(Month))
+                ? [PayslipNotice.PremiumCarryUnknown] : Array.Empty<PayslipNotice>(),
+            .. today.HasOutdatedBases(this) ? [PayslipNotice.BasesOutdated] : Array.Empty<PayslipNotice>(),
         ],
     };
 

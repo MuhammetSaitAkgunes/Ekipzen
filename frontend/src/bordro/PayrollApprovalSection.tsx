@@ -77,7 +77,7 @@ function Approve({ month, payroll: { fingerprint, hasOpenItems, people }, approv
       {hasOpenItems && (
         <label className="ez-check">
           <input type="checkbox" checked={asked.accepts} onChange={(event) => setAsked({ ...asked, accepts: event.target.checked })} />
-          Hesaplanamayan, karşılaştırılmamış, farklı çıkan ya da vergi matrahı eskimiş kişileri gördüm.
+          Hesaplanamayan, karşılaştırılmamış, farklı çıkan ya da önceki ayların eski haline dayanan kişileri gördüm.
         </label>
       )}
       <FormError error={error} />

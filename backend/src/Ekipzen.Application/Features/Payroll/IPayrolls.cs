@@ -26,7 +26,7 @@ public interface IPayrollStore
     /// <param name="month">Ay.</param>
     /// <param name="requestId">Aynı gönderim yinelenirse ikinci bir onay yazılmaz.</param>
     /// <param name="fingerprint">Ekranda görülen bordronun <see cref="PayrollMonthDto.Fingerprint"/> değeri.</param>
-    /// <param name="acceptsOpenItems">Müşavir hesaplanamayan, karşılaştırılmamış, farklı çıkan ya da vergi matrahı eskimiş kişileri bilerek onaylıyor.</param>
+    /// <param name="acceptsOpenItems">Müşavir hesaplanamayan, karşılaştırılmamış, farklı çıkan ya da önceki ayların eski haline dayanan kişileri bilerek onaylıyor.</param>
     /// <param name="cancellationToken">İptal.</param>
     /// <exception cref="ConflictException">Ay kapalı değil, bordro değişmiş, zaten onaylı ya da onaylanamıyor.</exception>
     Task ApproveAsync(

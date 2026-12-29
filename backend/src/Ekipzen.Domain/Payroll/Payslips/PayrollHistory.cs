@@ -1,3 +1,4 @@
+using Ekipzen.Domain.Garnishments;
 using Ekipzen.Domain.Leave;
 
 namespace Ekipzen.Domain.Payroll.Payslips;
@@ -68,12 +69,19 @@ public sealed class PayrollHistory(
     public bool AreOutdated(DateOnly month, BroughtForward used) =>
         LastWorkedMonth(periods, month) is { } previous
         && (FindCalculated(previous)?.Payslip is { } current
-            ? !IsSame(used, current.Statement!) || HasOutdatedBases(current)
+            ? !IsSame(used, current.Statement!) || HasOutdatedTaxBases(current)
             : used.Source == TaxBaseSource.EarlierPayroll);
 
-    /// <inheritdoc cref="AreOutdated"/>
+    /// <summary>Onaylı bordronun matrahı ya da icraya önce kesilen toplamı bugün başka çıkardı ya da artık bulunamıyor.</summary>
     /// <param name="payslip">Kişinin onaylı bordrosu. Hesaplanamamışsa uymayan bir şeyi yoktur.</param>
-    public bool HasOutdatedBases(Payslip payslip) =>
+    public bool HasOutdatedBases(Payslip payslip) => HasOutdatedTaxBases(payslip) || HasOutdatedDebt(payslip);
+
+    private bool HasOutdatedDebt(Payslip payslip) => payslip.Input is { } input && input.Garnishments
+        .Where(claim => claim is { Status: GarnishmentStatus.Open, DebtAmount: not null })
+        .Any(claim => FindPaidDebt(claim.GarnishmentId, claim.ServedOn, payslip.Month, out _) is not { } paid
+            || !ExternalStatementTolerance.Matches(claim.PaidTowardDebt, paid));
+
+    private bool HasOutdatedTaxBases(Payslip payslip) =>
         payslip is { Input: { } input, TaxBasesFrom: { } source }
         && AreOutdated(payslip.Month, new BroughtForward(input.TaxBaseBefore, input.MinimumWageTaxBaseBefore, source));
 

@@ -63,7 +63,7 @@ public static class ErrorCodes
     /// <summary>Bordroda onaylanacak bir hesap yok.</summary>
     public const string PayrollNotCalculated = "payroll_not_calculated";
 
-    /// <summary>Hesaplanamayan, karşılaştırılmamış, farklı çıkan ya da vergi matrahı eskimiş kişiler var; müşavir bunu bilerek onayladığını ayrıca söylemeli.</summary>
+    /// <summary>Hesaplanamayan, karşılaştırılmamış, farklı çıkan ya da önceki ayların eski haline dayanan kişiler var; müşavir bunu bilerek onayladığını ayrıca söylemeli.</summary>
     public const string PayrollHasOpenItems = "payroll_has_open_items";
 
     /// <summary>Bordronun şifreli bir kaydı bu firmanın anahtarlarıyla açılamıyor.</summary>

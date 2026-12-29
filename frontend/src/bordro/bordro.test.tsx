@@ -119,14 +119,14 @@ test("onay sırasında bordro değişirse güncel bordro için yeniden onay iste
 });
 
 test("eskimiş matrah taslakta kişisiyle söylenir, prim devri bilinmiyorsa o da", async () => {
-  serverWith({ [`GET ${MONTH}`]: { body: { ...draft, hasLostBasis: true, people: [{ ...ayse, notices: ["TaxBasesOutdated", "PremiumCarryUnknown"] }] } } });
+  serverWith({ [`GET ${MONTH}`]: { body: { ...draft, hasLostBasis: true, people: [{ ...ayse, notices: ["BasesOutdated", "PremiumCarryUnknown"] }] } } });
   const { user } = renderApp(PAGE);
 
   expect(await screen.findByText(/bu ay kendiliğinden yeniden hesaplanır/)).toBeInTheDocument();
-  expect(screen.getByText(/Kesilen vergi yanlış olabilir/)).toBeInTheDocument();
+  expect(screen.getByText(/Kesilen vergi ya da icra yanlış olabilir/)).toBeInTheDocument();
   expect(screen.getByText(/aşan kısım bu ayın primine de girer/)).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Bordroyu onayla" }));
-  expect(screen.getByRole("checkbox", { name: /vergi matrahı eskimiş kişileri gördüm/ })).not.toBeChecked();
+  expect(screen.getByRole("checkbox", { name: /eski haline dayanan kişileri gördüm/ })).not.toBeChecked();
 });
 
 test("firma yetkilisi onay düğmesi görmez, müşavir onayını gerekçeyle geri alır", async () => {

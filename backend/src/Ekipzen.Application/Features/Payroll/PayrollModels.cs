@@ -24,8 +24,8 @@ public enum PayrollState
 /// Hesabın, girdilerin ve karşılaştırmanın özeti. Onay isteğiyle geri gelir: onaylanan, ekranda görülen bordrodur. Onaylanacak
 /// bir şey yoksa boş.
 /// </param>
-/// <param name="HasOpenItems">Hesaplanamayan, karşılaştırılmamış ya da farklı çıkan biri var; onay bekleyen ayda matrahı eskimiş olan da sayılır.</param>
-/// <param name="HasLostBasis">Birinin vergi matrahı önceki ayların bugünkü haline uymuyor; kim olduğu uyarısında yazar.</param>
+/// <param name="HasOpenItems">Hesaplanamayan, karşılaştırılmamış ya da farklı çıkan biri var; onay bekleyen ayda önceki ayların eski haline dayanan da sayılır.</param>
+/// <param name="HasLostBasis">Birinin vergi matrahı ya da icra toplamı önceki ayların bugünkü haline uymuyor; kim olduğu uyarısında yazar.</param>
 /// <param name="People">Ada göre sıralı. Ay kapalı değilse boş.</param>
 /// <param name="History">Ayın bütün onayları, yeniden eskiye.</param>
 public sealed record PayrollMonthDto(

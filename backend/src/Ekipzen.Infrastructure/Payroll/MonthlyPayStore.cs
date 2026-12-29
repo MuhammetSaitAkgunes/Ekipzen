@@ -119,7 +119,7 @@ public sealed class MonthlyPayStore(
         }
 
         var name = TurkishText.Key(row.FullName);
-        if (name.Length == 0 || name == TurkishText.Key(person.FullName))
+        if (row.FullName is null || name == TurkishText.Key(person.FullName))
         {
             return (null, null);
         }

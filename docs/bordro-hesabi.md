@@ -82,7 +82,8 @@ yazılmamış alan varsayılmaz: biri eksikse bordro hesaplanmaz, hangisi olduğ
   programıyla karşılaştırmada fark olarak görünür.
 - Bordronun vergi matrahı önceki ayların bugünkü haline uymuyorsa kişisiyle uyarı çıkar, onaylı ayda da taslakta da: matrahın
   alındığı bordro düşmüş, elle yazılan matrahın ayı başka bir toplamla onaylanmış ya da önceki ayın kendi matrahı eskimiş
-  olabilir. Onay kendiliğinden düşmez; taslak ancak görüldüğü işaretlenerek onaylanır.
+  olabilir. Onaylı ayda icraya önce kesilen toplam da böyle denetlenir. Onay kendiliğinden düşmez; taslak ancak görüldüğü
+  işaretlenerek onaylanır.
 - Bugün kapalı bir icra dosyası o ay açık olsa da hesaba girmez, uyarı çıkar: dosyanın durumu aya göre tutulmaz.
 
 ## Kurallar ve dayanağı

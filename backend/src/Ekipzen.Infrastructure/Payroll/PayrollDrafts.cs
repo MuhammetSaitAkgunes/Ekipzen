@@ -39,7 +39,7 @@ public sealed class PayrollDrafts(
         var garnishments = (await db.Set<Garnishment>().AsNoTracking().Where(g => ids.Contains(g.EmployeeId))
             .ToListAsync(cancellationToken)).ToLookup(g => g.EmployeeId);
         var indebted = garnishments.Select(g => g.Key).ToList();
-        var records = await ReadRecordsAsync(month.First, ids, indebted, cancellationToken);
+        var records = await earlierPayrolls.ReadRecordsAsync(month.First, ids, indebted, cancellationToken);
         var earlier = await earlierPayrolls.ReadAsync(month.First, ids, indebted, cancellationToken);
         var settings = await db.FindSettingsAsync(month.First, cancellationToken);
 
@@ -61,19 +61,6 @@ public sealed class PayrollDrafts(
                    External = external,
                })),
         ]);
-    }
-
-    /// <summary>Ayın ve primin devredebileceği son iki ayın girdileri; icrası olanda bütün önceki aylarınki.</summary>
-    private async Task<ILookup<(int, MonthlyPayRecordKind), MonthlyPayRecord>> ReadRecordsAsync(
-        DateOnly month, List<int> ids, List<int> indebted, CancellationToken cancellationToken)
-    {
-        var carried = month.AddMonths(-PayrollHistory.PremiumCarryMonths);
-        return (await db.Set<MonthlyPayRecord>().AsNoTracking()
-            .Where(r => ids.Contains(r.EmployeeId)
-                && (r.Month == month
-                    || (r.Month < month && r.Kind == MonthlyPayRecordKind.Entry
-                        && (r.Month >= carried || indebted.Contains(r.EmployeeId)))))
-            .ToListAsync(cancellationToken)).ToLookup(r => (r.EmployeeId, r.Kind));
     }
 }
 

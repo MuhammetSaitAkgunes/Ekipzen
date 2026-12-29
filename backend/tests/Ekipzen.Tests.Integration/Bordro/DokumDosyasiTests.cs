@@ -56,13 +56,14 @@ public sealed class DokumDosyasiTests(FirmaFiksturu fikstur) : IClassFixture<Fir
             [Tc, null, null, 1m, null],
             [null, burak.Personel, "Başka Biri", 1m, null],
             [null, burak.Personel, null, 1m, null],
+            [null, burak.Personel, "***", 1m, null],
             ["10000000078", null, null, 1m, null],
             [null, burak.Personel, "Burak Yılmaz", "45000.50", null],
             [null, burak.Personel, "Burak Yılmaz", null, null])));
 
         rapor.Saved.Should().Be(1);
         rapor.Warnings.Should().ContainSingle("TC tutuyor, ad kimsenin değil: yazılır ama söylenir").Which.Row.Should().Be(2);
-        rapor.Problems.Select(p => p.Row).Should().Equal(3, 4, 5, 6, 7);
+        rapor.Problems.Select(p => p.Row).Should().Equal(3, 4, 5, 6, 7, 8);
         (await yetkili.KisiAsync()).External.Amounts.Should().Equal(new ExternalAmount(StatementLine.GrossPay, 45_000m));
         (await burak.KisiAsync()).External.Amounts.Should().BeEmpty();
     }

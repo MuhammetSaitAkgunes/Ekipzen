@@ -102,7 +102,7 @@ public sealed class PayrollStore(
         if (draft.HasOpenItems && !acceptsOpenItems)
         {
             throw new ConflictException(
-                "Hesaplanamayan, karşılaştırılmamış, farklı çıkan ya da vergi matrahı eskimiş kişiler var. Bunları gördüğünüzü işaretleyip yeniden onaylayın.",
+                "Hesaplanamayan, karşılaştırılmamış, farklı çıkan ya da önceki ayların eski haline dayanan kişiler var. Bunları gördüğünüzü işaretleyip yeniden onaylayın.",
                 ErrorCodes.PayrollHasOpenItems);
         }
     }
