@@ -37,7 +37,7 @@ Mali müşavirler ve müşteri firmaları arasında personel verisinin WhatsApp,
 2. Çalışanın kendi girişi
 3. Ay sonu kapanışı: kontrol listesi, firma onayı, ay kilidi, Luca dosyaları
 4. Kontrol modunda bordro: Ekipzen hesaplar, Luca'nın sonucuyla karşılaştırır; resmî bordro Luca'da kalır
-5. Müşavir paneli: firma başına kapanış durumu, toplu hatırlatma
+5. Müşavir paneli: firma başına durum, firmaya hatırlatma
 6. Yeni arayüz tasarımı ve son tur (belge erişim kaydı)
 
 ## 3. Özellikler
@@ -58,6 +58,7 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 | Ay kapanışı | Var: kontrol listesi, firma onayı, ay kilidi, gerekçeyle geri açma, geçmiş | Yok | Kapalı ayın sayıları donar; müşavir onaylayamaz, geri açabilir |
 | Bordro dosyaları | Var: seçilen personelin dosyası ve kapanmış ayın puantajı, programdan bağımsız Excel ya da program şablonu olarak; eksikler indirmeden önce görünür | Yok | Üretilen dosya gerçek programda henüz denenmedi |
 | Bordro | Var, kontrol modunda: kapalı aydan hesap, kişi kişi döküm, aylık girdiler, müşavirin programıyla Excel ya da elle karşılaştırma, müşavir onayı | Var | İkincil modül. Hesabı bir mali müşavir henüz onaylamadı; 2027 tutarları yayımlanınca eklenir |
+| Müşavir paneli ve hatırlatma | Var: bütün firmaların kapanmamış ayı, bordro onayı, eksik ve süresi dolan belgesi tek listede; aynı ekrandan firmaya e-posta ve hazır WhatsApp iletisi | Yok | WhatsApp'ta Gönder'e müşavir basar; kendiliğinden giden hatırlatma yoktur |
 
 ## 4. Mimari ve teknoloji
 - Dil / framework: .NET 10 (LTS)
@@ -83,6 +84,8 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 - Hesap kuralı ve ücret: fazla çalışma, tatil çalışması, aylık saat ve yemek değerleri firma ya da kişi için ay başından geçerli yazılır; yazılmayan kalem bir üstten gelir (kişi, firma, kanun). Kanunun altındaki değer reddedilir. Puantaj uygulanan değeri kaynağıyla gösterir, ücret girilmişse tutarı hesaplar; bordro değildir. Bordro çekirdeği aynı değerleri okur. Ücret şifreli durur
 - Ay kapanışı: firma yetkilisi gördüğü sayıları onaylar, ay kilitlenir ve herkesin sayıları şifreli donar (`ClosedEmployees`). Ayı değiştiren her yazma kapalı aya dokunuyorsa reddedilir; denetim kaydetmenin içindedir, tek tek ekranlarda değil. Karara bağlanmamış izin ve hesaplanamayan kişi engeller, eksik belge ve girilmemiş ücret uyarır. Yetkili ya da müşavir gerekçeyle geri açar, onay düşer, eski kayıt iz olarak kalır. Kapandıktan sonra eklenen personel o aya girmez, ekranda söylenir. İcra dondurulmaz
 - Bordro: yalnız kapalı aydan, her okumada yeniden hesaplanır; saklanan bir taslak yoktur. Müşavir gördüğü bordroyu onaylar, sunucu aynı hesabı ay kilidi altında yineleyip özetleri karşılaştırır ve şifreli dondurur (`ApprovedPayslips`). Ay geri açılınca ya da müşavir onayını geri alınca onay düşer, çalışan bordrosunu göremez. Yıl içi matrah ve icra toplamı önceki onaylı bordrolardan devreder; eksik ay adıyla söylenir, sıfır sayılmaz. Önceki bir ay sonradan değişirse onu izleyen bütün aylar uyarır, onayları düşmez. Müşavirin programındaki tutarlar genel Excel şablonuyla ya da elle girer, kalem başına 5 kuruşu aşan fark gösterilir
+- Müşavir paneli (`GET /api/musavir-paneli`) firmalar arası okumanın üçüncü kullanıcısıdır, tablosu yoktur, her okumada hesaplanır ve yalnız kişinin müşavir olduğu firmaları gösterir. Biten son ay her zaman beklenir; daha eskiler ancak firmanın kapattığı ilk aydan sonra
+- Hatırlatma: iletiyi sunucu kurar, müşavir göndermeden önce aynen görür. E-posta davetini kabul etmiş firma yetkililerine gider; WhatsApp bağlantısı firmanın tek numarasına aynı içerikle açılır, çok uzunsa sonunda kaç kaydın kaldığını söyler. Kayıt (`CompanyReminders`) e-postadan önce yazılır, aynı ileti iki kez gitmez. Sağlıkla ilgili belgenin adı iletide geçmez. İletinin metni saklanmaz ve günlüğe yazılmaz
 - Çalışma düzeni firmanındır ve geçerlilik tarihlidir; farklı çalışan kişinin kendi düzeni olur. Resmî tatiller 2025-2031 için kodda, tarihli listede (Diyanet)
 - Bordro programına giden dosyalar: çekirdek hiçbir programı tanımaz, her program kendi klasöründe tek bir çeviricidir (`Infrastructure/PayrollFiles`), program kullanmayan için Genel Excel. Biçimin istediği alanı boş olan kişi dosyaya girmez. Puantaj dosyası yalnız kapanışta donmuş aydan çıkar. Dosya saklanmaz; her indirme değişmeyen bir kayda yazılır, kaydı yalnız firma yetkilisi görür
 - Excel aktarımı: `.xlsx` ve `.xls`, en çok 5 MB ve 2000 kişi. Başlıklar bilinen adlara göre eşlenir, kalanını kişi seçer; kaydetmeden önce satır satır önizleme. Dosya sunucuda saklanmaz. Kayıtlı kişiye dokunulmaz, atlanır; TC yoksa aynı ad ve işe giriş tarihi aynı kişi sayılır
@@ -104,10 +107,10 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 ## 6. Şu anki durum
 - **Konum:** şimdilik Pixmod'un bir modülü olarak sunulur. Firmaları biz kurarız. Müşavir erişimini biz açarız; firmanın onayı zorunludur, onay veren kişi ve tarih kayda geçer.
 - **Pilot:** bir mali müşavir ofisinde ve birkaç firmayla açılacak.
-- **Ana dalda:** pilotun altı maddesi, çalışma dönemleri, izin, istisnayla puantaj, bordro hesabının çekirdeği, firma ve kişi oranlarıyla puantaj hesabı, çalışanın kendi girişi, kartın bordro alanları, belge açılış kaydı, ay kapanışı ve ay kilidi, bordro programına giden dosyalar, bordro ekranı ve müşavir onayı (1–24. adımlar).
-- **Şu an üzerinde çalışılan:** SGK meslek kodunu arayarak seçme penceresi (`faz3/meslek-kodu`).
-- **Denenmeyi bekleyen:** üretilen dosyaların gerçek bordro programına yüklenmesi. Cinsiyet ve ayrılış nedeninin yazımı tahmindir, program kabul etmezse yalnız çevirici düzeltilir.
-- **Sıradaki adım:** müşavir paneli. Ürün, altı paket bitince müşavire gösterilecek. Turhost'ta deneme kurulumu sona bırakıldı.
+- **Ana dalda:** pilotun altı maddesi, çalışma dönemleri, izin, istisnayla puantaj, bordro hesabının çekirdeği, firma ve kişi oranlarıyla puantaj hesabı, çalışanın kendi girişi, kartın bordro alanları, belge açılış kaydı, ay kapanışı ve ay kilidi, bordro programına giden dosyalar, bordro ekranı ve müşavir onayı, SGK meslek kodunu arayarak seçme (1–24 ve 27. adımlar).
+- **Şu an üzerinde çalışılan:** müşavir paneli ve firmaya hatırlatma (25. adım, `faz3/musavir-paneli`).
+- **Denenmeyi bekleyen:** uzun bir hatırlatmanın gerçek WhatsApp'ta (telefon ve Windows uygulaması) eksiksiz açılması; üretilen dosyaların gerçek bordro programına yüklenmesi. Cinsiyet ve ayrılış nedeninin yazımı tahmindir, program kabul etmezse yalnız çevirici düzeltilir.
+- **Sıradaki adım:** yeni arayüz tasarımı ve son tur (26. adım). Ürün, altı paket bitince müşavire gösterilecek. Turhost'ta deneme kurulumu sona bırakıldı.
 - **Gerçek veriden önce şart (öneri):** firma silme, yedekten dönüş denemesi.
 - **Açık sorular:**
   - TenantId (kod incelemesinin cevabı): girişi doğru veritabanına ve klasöre yönlendirir, yanlış bağlantıda ikinci savunma katmanıdır, ileride birkaç firmayı tek veritabanında tutma yolunu açık bırakır. Müşavir yetkisini tek başına çözmez.
@@ -118,6 +121,16 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 
 ## 7. Karar günlüğü
 > Kural: kayıt başına en fazla 3-4 satır. En yeni kayıt en üste.
+
+### 2026-12-29 — Müşavir paneli ve firmaya hatırlatma (25. adım)
+- **Ne yapıldı:** müşavir bütün firmalarının ne beklediğini tek listede görür; tek düğme firmaya e-posta yollar ve aynı metinle WhatsApp'ı açar. Onay panelden verilmez, hatırlatma kendiliğinden gitmez.
+- **Neden:** firma neyi hazırlayacağını iletiden tam bilsin. Bu yüzden iki kural yalnız bu ileti için değişti: WhatsApp kapsama girdi, e-postada çalışan ve belge adı geçebilir. TC, ücret, dosya ve sağlıkla ilgili belgenin adı yine geçmez; süre bildirimi eskisi gibi yalnız sayı taşır.
+- **Alternatif / ödün:** iletiyi WhatsApp'a kendiliğinden göndermek işletme hesabı ister, ertelendi. Ekipzen WhatsApp'ın yalnız açıldığını bilir, gönderildiğini bilemez ve öyle yazar.
+
+### 2026-12-29 — SGK meslek kodu arayarak seçilir
+- **Ne yapıldı:** alana basınca açılan pencerede meslek adıyla ya da kodla aranır; kartta kodun yanında ad da okunur.
+- **Neden:** formu dolduran kişi kodu ezbere bilemez.
+- **Alternatif / ödün:** liste İŞKUR'un sayfasından (7766 meslek, 29.12.2026), tek dosyada; arama sunucuda; listede olmayan kod uyarıyla yine seçilebilir, çünkü resmî listeye kod eklenir.
 
 ### 2026-12-29 — Bordro ekranı birleşti (24. adım)
 - **Ne yapıldı:** kullanıcı denemesinden geçti ve ana dala girdi. Denemede çıkan iki anlatım eksiği düzeltildi: asgari ücret istisnası uygulanmayan bordro bunu söylüyor, form hangisinin seçileceğini yazıyor.
