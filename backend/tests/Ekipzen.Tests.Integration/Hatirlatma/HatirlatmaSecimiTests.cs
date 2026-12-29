@@ -70,6 +70,48 @@ public sealed class HatirlatmaSecimiTests(FirmaFiksturu fikstur) : IClassFixture
         (await musavir.AyarlarAsync()).Companies.Single().MutedByOthers.Should().BeEmpty();
     }
 
+    /// <summary>Öteki müşavirin genelde kapattığı bütün ortak firmalarda, tek firmada kapattığı yalnız orada görünür.</summary>
+    [Fact]
+    public async Task OtekiMusavirinTekFirmadaKapattigi_YalnizOradaGorunur()
+    {
+        var musavir = await KisiAsync(fikstur, _uygulama);
+        var oteki = await KisiAsync(fikstur, _uygulama);
+        var a = await musavir.FirmaAsync("A Ltd.");
+        var b = await musavir.FirmaAsync("B Ltd.");
+        await fikstur.MusavirYapAsync(a.Id, oteki.Eposta);
+        await fikstur.MusavirYapAsync(b.Id, oteki.Eposta);
+
+        await oteki.SecAsync(ReminderCategories.MonthClosing, acik: false);
+        await oteki.SecAsync(ReminderCategories.MissingDocuments, acik: false, a);
+
+        (await musavir.AyarlarAsync()).Companies.Select(f => string.Join('+', f.MutedByOthers.Select(m => m.Category)))
+            .Should().Equal("MonthClosing+MissingDocuments", "MonthClosing");
+    }
+
+    /// <summary>
+    /// Girişini yapmış yetkilisi olmayan firmaya hiçbir tür gitmez; ekran bunu bilir. Müşavirin kendisine giden, panelde firmaya
+    /// yapılmış hatırlatma sayılmaz.
+    /// </summary>
+    [Fact]
+    public async Task GirisiniYapmisYetkilisiOlmayanFirma_Soylenir()
+    {
+        var musavir = await KisiAsync(fikstur, _uygulama);
+        var firma = await musavir.FirmaAsync();
+        await musavir.BelgeAsync(firma, await musavir.PersonelAsync(firma), "work_permit", new DateOnly(2027, 1, 10));
+        await musavir.TetikleAsync("2026-12-29");
+
+        var ayarlar = await musavir.AyarlarAsync();
+        ayarlar.Companies.Single().HasRecipient.Should().BeFalse();
+        ayarlar.History.Should().ContainSingle().Which.IsToCompany.Should().BeFalse();
+        (await musavir.PanelAsync()).Single().Status!.LastReminder.Should().BeNull();
+
+        var yetkili = await fikstur.Kimlik.KisiAsync();
+        (await fikstur.ErisimAcAsync(firma.Id, yetkili, "CompanyAdmin")).EnsureSuccessStatusCode();
+        (await musavir.AyarlarAsync()).Companies.Single().HasRecipient.Should().BeTrue();
+        await fikstur.KapatAsync(firma.Id, yetkili);
+        (await musavir.AyarlarAsync()).Companies.Single().HasRecipient.Should().BeFalse();
+    }
+
     /// <summary>Çift basma ya da iki sekme: hepsi aynı anda gelse de hata olmaz, tek satır yazılır.</summary>
     [Fact]
     public async Task AyniAndaGelenSecimler_HataVermez_TekSatirYazilir()
@@ -184,7 +226,7 @@ public sealed class HatirlatmaSecimiTests(FirmaFiksturu fikstur) : IClassFixture
 
         var beklenen = $$"""
             {"muted":["PayrollApproval"],
-            "companies":[{"id":{{firma.Id}},"name":"Çınar Ltd.","available":true,"muted":[],"mutedByOthers":[]}],
+            "companies":[{"id":{{firma.Id}},"name":"Çınar Ltd.","available":true,"hasRecipient":true,"muted":[],"mutedByOthers":[]}],
             "historyDays":30,
             "history":[{"companyId":{{firma.Id}},"companyName":"Çınar Ltd.","categories":["MonthClosing","MissingDocuments"],"isToCompany":true,
             "reminder":{"remindedAtUtc":"2026-12-29T09:00:00Z","remindedBy":null,"recipients":1,"emailsSent":1,"emailsFailed":0,"hasWhatsApp":false} }]}

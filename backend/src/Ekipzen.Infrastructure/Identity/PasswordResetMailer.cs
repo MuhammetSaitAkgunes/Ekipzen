@@ -48,6 +48,11 @@ public sealed class PasswordResetMailer(
             {
                 await SendAsync(emailAddress, stoppingToken);
             }
+            catch (EmailNotSentException) when (stoppingToken.IsCancellationRequested)
+            {
+                // Uygulama kapanıyor; yarıda kalan bağlantı hata değildir.
+                return;
+            }
             catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
             {
                 // Yalnız hatanın türü yazılır: e-posta sunucusunun mesajı alıcının adresini taşıyabilir.

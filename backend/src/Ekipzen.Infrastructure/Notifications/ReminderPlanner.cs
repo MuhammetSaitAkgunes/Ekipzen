@@ -20,7 +20,7 @@ namespace Ekipzen.Infrastructure.Notifications;
 public sealed class ReminderPlanner(PlatformDbContext platform, IConfiguration configuration)
 {
     /// <summary>
-    /// Müşaviri olmayan firmada bunları kapatabilecek kimse yoktur ve bekleyen de yoktur; yalnız belge süresi hatırlatılır.
+    /// Girişini yapmış müşaviri olmayan firmada bunları kapatabilecek kimse yoktur; yalnız belge süresi hatırlatılır.
     /// </summary>
     private const ReminderCategories NeedsAdvisor = ReminderCategories.MonthClosing | ReminderCategories.MissingDocuments;
 
@@ -36,7 +36,7 @@ public sealed class ReminderPlanner(PlatformDbContext platform, IConfiguration c
         var people = await ReadPeopleAsync(companies, cancellationToken);
         var toCompanies =
             from company in companies
-            let advisors = people.FindAll(p => p.TenantId == company.Id && p.Role == AccessRole.Advisor)
+            let advisors = people.FindAll(p => p.TenantId == company.Id && p.Role == AccessRole.Advisor && p.HasLoggedIn)
             let muted = advisors.Aggregate(
                 advisors.Count == 0 ? NeedsAdvisor : ReminderCategories.None, (all, advisor) => all | advisor.Muted)
             from admin in people.Where(p => p.TenantId == company.Id && p.Role == AccessRole.CompanyAdmin && p.HasLoggedIn)
@@ -45,10 +45,10 @@ public sealed class ReminderPlanner(PlatformDbContext platform, IConfiguration c
             select ToCompany(admin, due, [.. advisors.Select(a => a.Name)]);
         var toAdvisors =
             from advisor in people.Where(p => p.Role == AccessRole.Advisor && p.HasLoggedIn)
-            let due = FindForAdvisor(companies.Single(c => c.Id == advisor.TenantId), advisor, history)
-            where due.Any
-            group due by (advisor.UserId, advisor.Email, advisor.Name) into person
-            select ToAdvisor(person.Key.UserId, person.Key.Email, person.Key.Name, [.. person]);
+            group advisor by (advisor.UserId, advisor.Email, advisor.Name) into person
+            let due = FindForAdvisor([.. person], companies, history)
+            where due.Count > 0
+            select ToAdvisor(person.Key.UserId, person.Key.Email, person.Key.Name, due);
         return [.. toCompanies, .. toAdvisors];
     }
 
@@ -63,7 +63,7 @@ public sealed class ReminderPlanner(PlatformDbContext platform, IConfiguration c
         var firstOfMonth = TimesheetMonth.Of(history.Today).First;
 
         // Elle giden e-posta aynı işleri yazar; haftayı o da yeniden başlatır.
-        DateOnly? LastOf(ReminderCategories category) => Later(history.LastOf(admin, category)?.Day, company.LastManualEmail);
+        DateOnly? LastOf(ReminderCategories category) => Later(history.LastOf(admin, category)?.Day, company.LastManualEmailTo(admin.GrantedAtUtc));
 
         bool AreMonthsDue(DateOnly? last) => ReminderSchedule.IsDue(
             last, history.Today, hasNewWork: last < firstOfMonth && work.Months[^1].Month == firstOfMonth.AddMonths(-1));
@@ -78,22 +78,42 @@ public sealed class ReminderPlanner(PlatformDbContext platform, IConfiguration c
         };
     }
 
-    private static Due FindForAdvisor(CompanyFacts company, Person advisor, History history)
+    /// <summary>
+    /// Müşavirin haftası firma başına değil kendi başınadır: günü gelince bütün firmalarında bekleyen her şey tek iletide yazılır.
+    /// Ayrı sayılsaydı, firmaları ayrı günlerde kapanan müşavire neredeyse her gün ileti giderdi. Yalnız yeni kapanan ay beklemez.
+    /// </summary>
+    /// <remarks>Belgenin iki basamağının arası haftadan uzundur; bu yüzden özet hiçbir basamağı atlamaz.</remarks>
+    private static List<Due> FindForAdvisor(IReadOnlyList<Person> accesses, IReadOnlyList<CompanyFacts> companies, History history)
     {
-        if (history.HasToday(advisor))
+        var work = accesses.Select(a => (Access: a, Company: companies.Single(c => c.Id == a.TenantId))).ToList();
+        var last = accesses.Select(history.LastDayOf).Max();
+        if (last == history.Today || !ReminderSchedule.IsDue(
+            last, history.Today, hasNewWork: work.Exists(w => HasNewClosing(w.Company, w.Access, history))))
         {
-            return Due.Nothing(company);
+            return [];
         }
 
-        var last = history.LastOf(advisor, ReminderCategories.PayrollApproval);
-        var isPayrollDue = !advisor.Muted.HasFlag(ReminderCategories.PayrollApproval) && company.Work.LastClosingUtc is { } closing
-            && ReminderSchedule.IsDue(last?.Day, history.Today, hasNewWork: closing > last?.AtUtc);
-        return new Due(company)
-        {
-            Payrolls = isPayrollDue ? [.. company.Work.Payrolls.Where(p => p.CanBeCalculated).Select(p => p.Month)] : [],
-            Documents = FindDocuments(company, advisor, ~advisor.Muted, history),
-        };
+        return
+        [
+            .. from item in work
+               let due = new Due(item.Company)
+               {
+                   Payrolls = AwaitsPayroll(item.Company, item.Access)
+                       ? [.. item.Company.Work.Payrolls.Where(p => p.CanBeCalculated).Select(p => p.Month)] : [],
+                   Documents = FindDocuments(item.Company, item.Access, ~item.Access.Muted, history),
+               }
+               where due.Any
+               select due,
+        ];
     }
+
+    private static bool AwaitsPayroll(CompanyFacts company, Person advisor) =>
+        company.Work.LastClosingUtc is not null && !advisor.Muted.HasFlag(ReminderCategories.PayrollApproval);
+
+    /// <summary>Müşavirin daha haberini almadığı bir kapanış var mı?</summary>
+    private static bool HasNewClosing(CompanyFacts company, Person advisor, History history) =>
+        AwaitsPayroll(company, advisor)
+        && !(company.Work.LastClosingUtc <= history.LastOf(advisor, ReminderCategories.PayrollApproval)?.AtUtc);
 
     private static IReadOnlyList<DueDocument> FindDocuments(
         CompanyFacts company, Person person, ReminderCategories allowed, History history) =>
@@ -143,7 +163,7 @@ public sealed class ReminderPlanner(PlatformDbContext platform, IConfiguration c
             .Where(a => a.RevokedAtUtc == null && a.Role != AccessRole.Employee && companyIds.Contains(a.TenantId))
             .Join(platform.Users, a => a.UserId, u => u.Id, (a, u) => new
             {
-                a.TenantId, a.Role, u.Id, Email = u.Email!, u.DisplayName, HasLoggedIn = u.PasswordHash != null,
+                a.TenantId, a.Role, a.GrantedAtUtc, u.Id, Email = u.Email!, u.DisplayName, HasLoggedIn = u.PasswordHash != null,
             })
             .OrderBy(a => a.TenantId).ThenBy(a => a.DisplayName).ThenBy(a => a.Id)
             .ToListAsync(cancellationToken);
@@ -152,7 +172,7 @@ public sealed class ReminderPlanner(PlatformDbContext platform, IConfiguration c
             .ToLookup(m => m.UserId);
 
         return accesses.ConvertAll(a => new Person(
-            a.Id, a.TenantId, a.Role, a.Email, a.DisplayName, a.HasLoggedIn,
+            a.Id, a.TenantId, a.Role, a.GrantedAtUtc, a.Email, a.DisplayName, a.HasLoggedIn,
             a.Role != AccessRole.Advisor
                 ? ReminderCategories.None
                 : muted[a.Id].Where(m => m.TenantId is null || m.TenantId == a.TenantId)
@@ -180,7 +200,8 @@ public sealed class ReminderPlanner(PlatformDbContext platform, IConfiguration c
 
     /// <summary>Firmaya erişimi açık bir yetkili ya da müşavir. Çalışan yoktur: hatırlatma bütün personeli anlatır.</summary>
     private sealed record Person(
-        string UserId, int TenantId, AccessRole Role, string Email, string Name, bool HasLoggedIn, ReminderCategories Muted);
+        string UserId, int TenantId, AccessRole Role, DateTime GrantedAtUtc, string Email, string Name, bool HasLoggedIn,
+        ReminderCategories Muted);
 
     /// <summary>Kime neyin gittiği. Kesin gitmeyen ileti gitmemiş sayılır.</summary>
     private sealed record History(
@@ -189,6 +210,8 @@ public sealed class ReminderPlanner(PlatformDbContext platform, IConfiguration c
         ILookup<(string UserId, int TenantId, int DocumentId, DateOnly ExpiresOn), int> Documents)
     {
         public bool HasToday(Person person) => Reminders[(person.UserId, person.TenantId)].Any(r => r.SentOn == Today);
+
+        public DateOnly? LastDayOf(Person person) => Reminders[(person.UserId, person.TenantId)].Max(r => (DateOnly?)r.SentOn);
 
         public (DateOnly Day, DateTime AtUtc)? LastOf(Person person, ReminderCategories category) =>
             Reminders[(person.UserId, person.TenantId)].Where(r => r.Categories.HasFlag(category)).MaxBy(r => r.SentOn) is { } last
@@ -203,9 +226,14 @@ public sealed class ReminderPlanner(PlatformDbContext platform, IConfiguration c
 
 /// <summary>Açılıp okunmuş bir firmanın bugünkü hali.</summary>
 /// <param name="Expiring">Süresi yaklaşan ve geçen bütün belgeler.</param>
-/// <param name="LastManualEmail">Müşavirin elle son e-posta hatırlatmasının günü. WhatsApp'ın gidip gitmediği bilinmez, sayılmaz.</param>
+/// <param name="LastManualEmailUtc">Müşavirin elle son e-posta hatırlatması. WhatsApp'ın gidip gitmediği bilinmez, sayılmaz.</param>
 internal sealed record CompanyFacts(
-    int Id, string Name, PendingWork Work, IReadOnlyList<ExpiringDocument> Expiring, DateOnly? LastManualEmail);
+    int Id, string Name, PendingWork Work, IReadOnlyList<ExpiringDocument> Expiring, DateTime? LastManualEmailUtc)
+{
+    /// <summary>Elle son e-postanın, erişimi <paramref name="grantedAtUtc"/> anında açılan yetkiliye gittiği gün. Sonradan eklenen onu almamıştır.</summary>
+    public DateOnly? LastManualEmailTo(DateTime grantedAtUtc) =>
+        LastManualEmailUtc is { } sent && sent > grantedAtUtc ? sent.DayInTurkey() : null;
+}
 
 internal sealed record DueDocument(ExpiringDocument Document, int Stage)
 {

@@ -374,6 +374,26 @@ public sealed class SureBildirimiTests : IAsyncLifetime
         Iletiler(iki).Should().ContainSingle();
     }
 
+    /// <summary>Kaydı açılmış iletinin sonucu yazılamazsa kayıt "bilinmiyor" kalır ve ileti yinelenmez; yanıt da öyle söyler.</summary>
+    [Fact]
+    public async Task SonucYazilamazsa_BilinmiyorSayilir()
+    {
+        var eposta = await KisiAsync();
+        var firma = await _fikstur.KuruluFirmaAsync(eposta: eposta);
+        await BelgeAsync(firma, await PersonelAsync(firma), "health_report", 5);
+        await using var bozuk = _fikstur.Kimlik.YeniUygulama(servisler: s =>
+        {
+            s.AddSingleton<IEmailSender>(p => new DenetlenenEposta(
+                ActivatorUtilities.CreateInstance<FileOutboxEmailSender>(p), _ => throw new EmailNotSentException(new TimeoutException())));
+            s.ConfigureDbContext<PlatformDbContext>(o => o.AddInterceptors(new KomutuDegistiren("UPDATE [SentReminders]", "SELECT 1/0")));
+        });
+
+        var ilk = await GonderAsync(bozuk);
+
+        (ilk.Completed, ilk.EmailsSent, ilk.EmailsFailed, ilk.EmailsUnknown).Should().Be((true, 0, 0, 1));
+        (await GonderAsync()).EmailsSent.Should().Be(0);
+    }
+
     /// <summary>Dışarıdaki tetikleyici beklemeyi bırakırsa başlanmış kişi tamamlanır, kalanlar sonraki isteğe kalır.</summary>
     [Fact]
     public async Task IstekYaridaBirakilirsa_KimseIkiKezAlmaz_KimseAtlanmaz()

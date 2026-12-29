@@ -1,10 +1,13 @@
-import { useRef } from "react";
-import { useChooseReminder, useReminderSettings, type ReminderCategory, type ReminderCompany, type ReminderSettings } from "../api/reminderSettings";
+import { useRef, useState } from "react";
+import type { ApiError } from "../api/client";
+import {
+  useReminderSettings, useSaveReminderChoice, withChoice, type ReminderCategory, type ReminderChoice, type ReminderCompany, type ReminderSettings,
+} from "../api/reminderSettings";
 import { AppBar } from "../firma/AppBar";
 import { paths } from "../paths";
 import { Badge } from "../ui/Badge";
 import { Button, ButtonLink } from "../ui/Button";
-import { FormError, useSubmit } from "../ui/form";
+import { FormError, toApiError } from "../ui/form";
 import { Loaded } from "../ui/Loaded";
 import { categories } from "./categories";
 import { ReminderHistory } from "./ReminderHistory";
@@ -41,26 +44,47 @@ const NoCompanies = () => (
   </section>
 );
 
-type Choose = (category: ReminderCategory, isOn: boolean, companyId?: number) => void;
+/**
+ * Basışlar sıraya girer ve kutu hemen değişir: bir kayıt sürerken basılan kaybolmaz. Kaydedilemeyen kutu eski haline döner; hata,
+ * kişi yeniden basana kadar durur.
+ */
+function useChoices(settings: ReminderSettings) {
+  const save = useSaveReminderChoice();
+  const [waiting, setWaiting] = useState<ReminderChoice[]>([]);
+  const [error, setError] = useState<ApiError>();
+  const last = useRef(Promise.resolve());
+
+  const saveNext = async (choice: ReminderChoice) => {
+    try {
+      await save(choice);
+    } catch (cause) {
+      setError(toApiError(cause));
+    }
+
+    setWaiting((choices) => choices.slice(1));
+  };
+
+  const choose: Choose = (choice) => {
+    if (waiting.length === 0) setError(undefined);
+    setWaiting((choices) => [...choices, choice]);
+    last.current = last.current.then(() => saveNext(choice));
+  };
+
+  return { shown: waiting.reduce(withChoice, settings), error, choose };
+}
+
+type Choose = (choice: ReminderChoice) => void;
 type SettingsProps = { settings: ReminderSettings; outdated: boolean; busy: boolean; onRetry: () => void };
 
 function Settings({ settings, outdated, busy, onRetry }: SettingsProps) {
-  const save = useChooseReminder();
-  const next = useRef<Parameters<Choose>>(undefined);
-  const saving = useSubmit(() => save(...next.current!));
+  const { shown, error, choose } = useChoices(settings);
   const unread = settings.companies.filter(({ available }) => !available);
-
-  const choose: Choose = (...choice) => {
-    // Kutu kapatılsaydı klavyenin odağı kaybolurdu; süren kayıt varken basış sayılmaz.
-    if (saving.busy) return;
-    next.current = choice;
-    void saving.submit();
-  };
 
   return (
     <>
       <p className="ez-hint">
-        İşaretli hatırlatmalar günü gelince kimsenin onayını beklemeden e-postayla gider. Aynı güne düşenler tek e-postada toplanır.
+        İşaretli hatırlatmalar günü gelince kimsenin onayını beklemeden e-postayla gider. Aynı güne düşenler tek e-postada toplanır;
+        size giden, bütün firmalarınızı haftada bir yazar.
         WhatsApp kendiliğinden gitmez, müşavir panelinden siz gönderirsiniz.
       </p>
       {(outdated || unread.length > 0) && (
@@ -72,9 +96,9 @@ function Settings({ settings, outdated, busy, onRetry }: SettingsProps) {
           <Button variant="secondary" disabled={busy} onClick={onRetry}>{busy ? "Deneniyor…" : "Yeniden dene"}</Button>
         </div>
       )}
-      <FormError error={saving.error} />
-      <GeneralChoices muted={settings.muted} onChoose={choose} />
-      <CompanyChoices settings={settings} onChoose={choose} />
+      <FormError error={error} />
+      <GeneralChoices muted={shown.muted} onChoose={choose} />
+      <CompanyChoices settings={shown} onChoose={choose} />
       <ReminderHistory days={settings.historyDays} records={settings.history} />
     </>
   );
@@ -87,7 +111,7 @@ const GeneralChoices = ({ muted, onChoose }: { muted: ReminderCategory[]; onChoo
       {categories.map(({ code, name, to, when }) => (
         <li key={code}>
           <label className="ez-check">
-            <input type="checkbox" checked={!muted.includes(code)} aria-describedby={`${code}-ne-zaman`} onChange={(event) => onChoose(code, event.target.checked)} />
+            <input type="checkbox" checked={!muted.includes(code)} aria-describedby={`${code}-ne-zaman`} onChange={(event) => onChoose({ category: code, isOn: event.target.checked })} />
             {name}
           </label>
           <p id={`${code}-ne-zaman`} className="ez-hint">{to} {when}</p>
@@ -109,7 +133,10 @@ const CompanyChoices = ({ settings: { companies, muted }, onChoose }: { settings
         <tbody>
           {companies.map((company) => (
             <tr key={company.id}>
-              <td>{company.name}{!company.available && <> <Badge tone="warning">Şu an okunamıyor</Badge></>}</td>
+              <td>
+                {company.name}{!company.available && <> <Badge tone="warning">Şu an okunamıyor</Badge></>}
+                {!company.hasRecipient && <p className="ez-hint">Girişini yapmış yetkili yok, firmaya e-posta gitmez.</p>}
+              </td>
               {categories.map(({ code, name }) => (
                 <td key={code} data-label={name}>
                   {muted.includes(code)
@@ -132,7 +159,7 @@ function CompanyChoice({ company: { id, name: companyName, available, muted, mut
   return (
     <>
       <label className="ez-check">
-        <input type="checkbox" checked={!muted.includes(code)} disabled={!available} aria-label={`${companyName}: ${name}`} onChange={(event) => onChoose(code, event.target.checked, id)} />
+        <input type="checkbox" checked={!muted.includes(code)} disabled={!available} aria-label={`${companyName}: ${name}`} onChange={(event) => onChoose({ category: code, isOn: event.target.checked, companyId: id })} />
         {muted.includes(code) ? "Kapalı" : "Açık"}
       </label>
       {others.length > 0 && <p className="ez-hint">{others.join(", ")} kapattı, firmaya gitmiyor.</p>}

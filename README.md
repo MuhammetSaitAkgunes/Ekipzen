@@ -314,18 +314,25 @@ listede verir. Geri çekilen, yenisi yüklenmiş olan (`DocumentRenewal`) ve ayr
 ### Kendiliğinden giden hatırlatmalar
 
 `POST /api/operator/hatirlatmalar` ([operator.http](backend/src/Ekipzen.Api/operator.http)) o gün hatırlatılacakları gönderir.
-Uygulama kendisi başlatmaz; istek her gün bir kez dışarıdan gönderilmelidir. Kimsenin onayı beklenmez.
+Kimsenin onayı beklenmez. Uygulama kendisi başlatmaz, isteği dışarıdan bir tetikleyici gönderir:
+
+- Her gün bir kez, sabah bir saatte. Gece yarısına kurulmaz: süren istek ertesi güne taşar.
+- Yanıt gelmezse ya da `completed` `false` ise birkaç dakika arayla yinelenir, en çok birkaç kez. Yinelenen istek yalnız kalanları
+  gönderir; yinelenmezse kalanlar ertesi güne kalır. Sınırsız yinelenmez: kalıcı hata veren tek bir adres `completed` alanını hep
+  `false` tutar.
 
 | Tür | Kime | Ne zaman |
 |---|---|---|
 | Ay kapanışı | Firma yetkilileri | Ay bitince, sonra kapanana kadar haftada bir |
-| Belge süresi | Firma yetkilileri; müşavire yalnız sayısı | 30 gün kala, 7 gün kala ve son tarih geçince birer kez (`ExpirySchedule`) |
+| Belge süresi | Firma yetkilileri | 30 gün kala, 7 gün kala ve son tarih geçince birer kez (`ExpirySchedule`) |
 | Eksik belge | Firma yetkilileri | Tamamlanana kadar haftada bir |
 | Bordro onayı | Müşavir | Firma ayı kapatınca, sonra onaylanana kadar haftada bir |
+| Belge sayıları | Müşavir | Haftalık iletisinde: son iletiden beri yeni bir basamağa gelen belgelerin sayısı |
 
-Bir kişiye bir firma için günde en çok bir ileti gider, aynı güne düşenler birleşir. Müşavir bütün firmaları için tek ileti alır.
-Hafta, o kişiye son gidişten sayılan 7 gündür (`ReminderSchedule`); istek birkaç gün gönderilmezse birikenler tek iletiye sığar.
-Yalnız davetini kabul etmiş kişiye gider. Müşaviri olmayan firmaya yalnız belge süresi hatırlatılır.
+Yetkiliye firma başına günde en çok bir ileti gider, aynı güne düşenler birleşir. Hafta son gidişten sayılan 7 gündür
+(`ReminderSchedule`); istek birkaç gün gönderilmezse birikenler tek iletiye sığar. Müşavirin haftası bütün firmaları için tektir:
+bekleyen her şey aynı iletide yazılır, haftayı yalnız yeni kapanan ay beklemez.
+Yalnız davetini kabul etmiş kişiye gider. Girişini yapmış müşaviri olmayan firmaya yalnız belge süresi hatırlatılır.
 
 | İstek | Yaptığı |
 |---|---|
@@ -337,9 +344,9 @@ Firmanın müşavirlerinden birinin kapattığı tür firmaya gitmez; öteki mü
 
 | Gönderimin yanıtı | Anlamı |
 |---|---|
-| `completed` | `false` ise okunamayan firma ya da gitmeyen ileti var; istek yinelenince yalnız eksik kalanlar gider. Yineleme sayısı sınırlı olmalı: kalıcı hata veren tek bir adres onu hep `false` tutar |
+| `completed` | `false` ise okunamayan firma ya da gitmeyen ileti var; istek yinelenince yalnız eksik kalanlar gider |
 | `emailsSent`, `emailsFailed` | Bu istekte giden ve gitmediği kesin olan ileti sayısı |
-| `emailsUnknown` | Sunucuya verilip yanıtı alınamayanlar. İki kez gitmesin diye yinelenmez |
+| `emailsUnknown` | Yanıtı alınamayan ya da sonucu kaydedilemeyen iletiler. İki kez gitmesin diye yinelenmez |
 | `companies` | Firma başına `outcome`: `Checked`, `Skipped` (kurulumu yarım ya da bakımda), `Failed` (nedeni `reason`) |
 
 Geliştirme ortamında `?gun=2027-01-05` eklenince istek o günmüş gibi işlenir; başka ortamda 400 döner. Denemeyi baştan almak

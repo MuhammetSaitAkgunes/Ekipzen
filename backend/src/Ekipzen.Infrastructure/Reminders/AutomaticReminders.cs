@@ -21,11 +21,17 @@ public sealed class AutomaticReminders(PlatformDbContext platform) : IAutomaticR
             join advisor in platform.Users on access.UserId equals advisor.Id
             select new { access.TenantId, muted.Category, advisor.DisplayName }).Distinct().ToListAsync(cancellationToken);
 
+        var reachable = await platform.TenantAccesses
+            .Where(a => a.RevokedAtUtc == null && a.Role == AccessRole.CompanyAdmin && companyIds.Contains(a.TenantId))
+            .Join(platform.Users.Where(u => u.PasswordHash != null), a => a.UserId, u => u.Id, (a, _) => a.TenantId)
+            .ToHashSetAsync(cancellationToken);
+
         return new ReminderChoices(
             [.. own.Where(m => m.TenantId is null).Select(m => m.Category)],
             own.Where(m => m.TenantId is not null).ToLookup(m => m.TenantId!.Value, m => m.Category),
             others.OrderBy(m => m.Category).ThenBy(m => m.DisplayName, StringComparer.Ordinal)
-                .ToLookup(m => m.TenantId, m => new MutedByOtherDto(m.Category, m.DisplayName)));
+                .ToLookup(m => m.TenantId, m => new MutedByOtherDto(m.Category, m.DisplayName)),
+            reachable);
     }
 
     public async Task ChooseAsync(string userId, int? companyId, ReminderCategories category, bool isOn, CancellationToken cancellationToken)

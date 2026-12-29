@@ -26,7 +26,7 @@ internal sealed record Hatirlatmalar(FirmaFiksturu Fikstur, WebApplicationFactor
     public static WebApplicationFactory<Program> SabitSaatli(FirmaFiksturu fikstur, Action<IServiceCollection>? servisler = null) =>
         fikstur.Kimlik.YeniUygulama(servisler: s =>
         {
-            s.AddSingleton<TimeProvider>(new SabitSaat(new DateTimeOffset(2026, 12, 29, 9, 0, 0, TimeSpan.Zero)));
+            s.AddSingleton<TimeProvider>(new SabitSaat());
             servisler?.Invoke(s);
         });
 
@@ -51,8 +51,13 @@ internal sealed record Hatirlatmalar(FirmaFiksturu Fikstur, WebApplicationFactor
     {
         var firma = await Fikstur.KuruluFirmaAsync(ad, yetkili);
         await Fikstur.MusavirYapAsync(firma.Id, Eposta);
+        await ErisimGunuAsync(firma, "2026-12-01");
         return firma;
     }
+
+    /// <summary>Firmanın açık erişimleri o gün verilmiş sayılır. Uygulamaların saati sabit, erişimi açan isteğinki değildir.</summary>
+    public Task ErisimGunuAsync(Tenant firma, string gun) => TestSunucusu.CalistirAsync(
+        Fikstur.Kimlik.Veritabani.Ad, $"UPDATE TenantAccesses SET GrantedAtUtc = '{gun}' WHERE TenantId = {firma.Id} AND RevokedAtUtc IS NULL");
 
     public Task<HttpResponseMessage> PanelDeneAsync() => GonderAsync(HttpMethod.Get, "/api/musavir-paneli");
 
@@ -178,9 +183,12 @@ internal sealed record Hatirlatmalar(FirmaFiksturu Fikstur, WebApplicationFactor
         return (await yanit.Content.ReadFromJsonAsync<T>(FirmaFiksturu.Json))!;
     }
 
-    private sealed class SabitSaat(DateTimeOffset simdi) : TimeProvider
+    /// <summary>Kendiliğinden ilerlemeyen saat.</summary>
+    public sealed class SabitSaat : TimeProvider
     {
-        public override DateTimeOffset GetUtcNow() => simdi;
+        public DateTimeOffset Simdi { get; set; } = new(2026, 12, 29, 9, 0, 0, TimeSpan.Zero);
+
+        public override DateTimeOffset GetUtcNow() => Simdi;
     }
 
     private sealed class DenetlenenEposta(IEmailSender asil, Func<EmailMessage, Task> araya) : IEmailSender

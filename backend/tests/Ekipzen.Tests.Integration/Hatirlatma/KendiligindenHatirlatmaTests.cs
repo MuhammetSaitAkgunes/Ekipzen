@@ -8,6 +8,7 @@ using Ekipzen.Tests.Integration.Kapanis;
 using Ekipzen.Tests.Integration.Kimlik;
 using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Hosting.Internal;
@@ -122,6 +123,60 @@ public sealed class KendiligindenHatirlatmaTests(FirmaFiksturu fikstur) : IClass
         musavir.KendiIletileri().Should().HaveCount(2);
     }
 
+    /// <summary>
+    /// Müşavirin haftası bütün firmaları için tektir: firmalar ayrı günlerde kapansa da her firma için ayrı ileti çıkmaz, günü gelen
+    /// iletide bekleyen bütün firmalar yazar. Yeni kapanan ay beklemez ama aynı gün ikinci ileti de gitmez.
+    /// </summary>
+    [Fact]
+    public async Task FirmalarAyriGunlerdeKapaninca_MusavireHaftadaBirToplanir()
+    {
+        var musavir = await KisiAsync(fikstur, _uygulama);
+        var bir = (await Bordrolar.HazirAsync(fikstur)).Kapanis.Uygulamada(_uygulama);
+        var iki = (await Bordrolar.HazirAsync(fikstur)).Kapanis.Uygulamada(_uygulama);
+        await fikstur.MusavirYapAsync(bir.Izin.Firma.Id, musavir.Eposta);
+        await fikstur.MusavirYapAsync(iki.Izin.Firma.Id, musavir.Eposta);
+        await musavir.BelgeAsync(bir.Izin.Firma, bir.Izin.Personel, "work_permit", new DateOnly(2027, 1, 20));
+
+        await bir.KapatAsync();
+        await musavir.TetikleAsync("2026-12-29");
+        await iki.KapatAsync();
+        await musavir.TetikleAsync("2026-12-29");
+        var gidenler = await KendiIletileriAsync(musavir, new(2026, 12, 30), new(2027, 1, 14));
+
+        musavir.KendiIletileri()[0].Body.Should().Contain("Süresi yaklaşan: 1\n");
+        gidenler.Keys.Should().Equal("30.12", "06.01", "13.01");
+        gidenler.Values.Should().OnlyContain(metin => metin.Split('\n').Count(s => s == $"- {FirmaFiksturu.FirmaAdi}: Kasım 2026") == 2);
+        gidenler["06.01"].Should().NotContain("belge");
+        gidenler["13.01"].Should().Contain("Süresi yaklaşan: 1\n").And.Contain("Firma sayısı: 1\n");
+    }
+
+    /// <summary>
+    /// Belgenin süresi firmaya kendi gününde, müşavire haftalık özetinde gider. Özet hiçbir belgenin hiçbir basamağını atlamaz.
+    /// </summary>
+    [Fact]
+    public async Task BelgeSayisi_MusavireHaftadaBirGider_BasamakAtlanmaz()
+    {
+        var (musavir, firma, yetkili) = await HazirAsync();
+        var personel = await musavir.PersonelAsync(firma);
+        await musavir.BelgeAsync(firma, personel, "work_permit", new DateOnly(2027, 1, 10));
+        await musavir.BelgeAsync(firma, personel, "driving_license", new DateOnly(2027, 1, 30));
+        await musavir.BelgeAsync(firma, personel, "vocational_certificate", new DateOnly(2027, 1, 31));
+
+        await musavir.SecAsync(ReminderCategories.MonthClosing, acik: false);
+        await musavir.SecAsync(ReminderCategories.MissingDocuments, acik: false);
+        var gidenler = await KendiIletileriAsync(musavir, Bugun, new(2027, 2, 7));
+
+        gidenler.Select(g => (g.Key, string.Join('+', g.Value.Split('\n').Where(s => s.StartsWith("- Süresi", StringComparison.Ordinal)))))
+            .Should().Equal(
+                ("29.12", "- Süresi yaklaşan: 1"),
+                ("05.01", "- Süresi yaklaşan: 3"),
+                ("12.01", "- Süresi geçen: 1"),
+                ("23.01", "- Süresi yaklaşan: 1"),
+                ("30.01", "- Süresi yaklaşan: 1"),
+                ("06.02", "- Süresi geçen: 2"));
+        musavir.Iletiler(yetkili).Should().HaveCount(9, "firmaya her basamak kendi gününde gider");
+    }
+
     /// <summary>Haftası dolmadan kapanan yeni ay beklemez. Müşavir kendi hatırlatmasını kapatınca haftası dolsa da gitmez.</summary>
     [Fact]
     public async Task YeniKapananAy_HaftayiBeklemez()
@@ -227,7 +282,7 @@ public sealed class KendiligindenHatirlatmaTests(FirmaFiksturu fikstur) : IClass
         musavir.KendiIletileri().Should().BeEmpty();
     }
 
-    /// <summary>Davetini kabul etmemiş müşavirin adresi doğrulanmamıştır: kendi iletisi gitmez, seçimi olmadığı için firmayı da durdurmaz.</summary>
+    /// <summary>Davetini kabul etmemiş müşavirin adresi doğrulanmamıştır, iletisi gitmez. Seçim de yapamaz: tek müşavir oysa yalnız belge süresi gider.</summary>
     [Fact]
     public async Task DavetiniKabulEtmeyenMusavir_IletiAlmaz()
     {
@@ -239,7 +294,12 @@ public sealed class KendiligindenHatirlatmaTests(FirmaFiksturu fikstur) : IClass
 
         fikstur.Kimlik.Epostalar(davetli).Should().ContainSingle("yalnız davetin kendisi gitti");
         musavir.KendiIletileri().Should().ContainSingle();
-        musavir.Iletiler(yetkili).Should().ContainSingle();
+        musavir.Iletiler(yetkili).Should().ContainSingle().Which.Body.Should().EndWith("mali müşaviriniz seçer: Mehmet Kaya\n");
+
+        await fikstur.KapatAsync(firma.Id, musavir.Eposta);
+        await musavir.TetikleAsync("2027-01-05");
+        Son(musavir, yetkili).Should().Equal(["Yaklaşan"], "seçebilecek müşavir kalmadı, 5 Ocak'ta yalnız belgenin yedinci günü var");
+        musavir.Iletiler(yetkili)[^1].Body.Should().NotContain("müşaviriniz");
     }
 
     /// <summary>
@@ -279,6 +339,66 @@ public sealed class KendiligindenHatirlatmaTests(FirmaFiksturu fikstur) : IClass
         Son(musavir, yetkili).Should().Equal(yineGider ? ["Aralık 2026"] : ["Aralık 2026", "Eksik"]);
     }
 
+    /// <summary>Elle e-posta gittikten sonra eklenen yetkili onu almamıştır, haftası beklemez. Hiç gitmeyen ileti de haftayı başlatmaz.</summary>
+    [Fact]
+    public async Task ElleHatirlatma_AlmamisYetkiliyiBekletmez()
+    {
+        var (musavir, firma, yetkili) = await HazirAsync();
+        await musavir.PersonelAsync(firma);
+        await musavir.HatirlatAsync(firma);
+        await musavir.ErisimGunuAsync(firma, "2026-12-28");
+        var yeni = await fikstur.Kimlik.KisiAsync();
+        (await fikstur.ErisimAcAsync(firma.Id, yeni, "CompanyAdmin")).EnsureSuccessStatusCode();
+        await TestSunucusu.CalistirAsync(
+            fikstur.Kimlik.Veritabani.Ad,
+            $"UPDATE TenantAccesses SET GrantedAtUtc = '2026-12-30' WHERE TenantId = {firma.Id} AND UserId = (SELECT Id FROM AspNetUsers WHERE Email = '{yeni}')");
+
+        await musavir.TetikleAsync("2026-12-31");
+
+        musavir.Iletiler(yeni).Should().ContainSingle();
+        musavir.Iletiler(yetkili).Should().ContainSingle("elle gideni aldı, haftası dolmadı");
+    }
+
+    [Fact]
+    public async Task ElleHatirlatma_KesinGitmediyse_HaftaBaslamaz()
+    {
+        var (musavir, firma, yetkili) = await HazirAsync();
+        await musavir.PersonelAsync(firma);
+        await using var bozuk = Epostali(fikstur, ileti =>
+            ileti.To == yetkili ? throw new EmailNotSentException(new TimeoutException()) : Task.CompletedTask);
+        (await (musavir with { Uygulama = bozuk }).HatirlatAsync(firma)).Reminder.EmailsFailed.Should().Be(1);
+
+        await musavir.TetikleAsync("2026-12-30");
+
+        musavir.Iletiler(yetkili).Should().ContainSingle();
+    }
+
+    /// <summary>Gece yarısını aşan istekte kaydın saati ileti gittiği andır; geri giden saat, eski bir kapanışı yeni iş gösterirdi.</summary>
+    [Fact]
+    public async Task GeceYarisiniAsanIstek_KaydinSaatiGeriGitmez()
+    {
+        var (musavir, firma, _) = await HazirAsync();
+        await musavir.PersonelAsync(firma);
+        (await fikstur.ErisimAcAsync(firma.Id, await fikstur.Kimlik.KisiAsync(), "CompanyAdmin")).EnsureSuccessStatusCode();
+        var saat = new SabitSaat { Simdi = new(2026, 12, 30, 20, 59, 0, TimeSpan.Zero) };
+        await using var gece = Epostali(
+            fikstur,
+            _ =>
+            {
+                saat.Simdi = new(2026, 12, 30, 21, 1, 0, TimeSpan.Zero);
+                return Task.CompletedTask;
+            },
+            s => s.AddSingleton<TimeProvider>(saat));
+
+        await TetikleAsync(gece, string.Empty);
+
+        await using var platform = fikstur.Kimlik.Veritabani.YeniBaglam();
+        (await platform.SentReminders.Where(r => r.TenantId == firma.Id).OrderBy(r => r.SentAtUtc).Select(r => new { r.SentOn, r.SentAtUtc }).ToListAsync())
+            .Should().Equal(
+                new { SentOn = new DateOnly(2026, 12, 30), SentAtUtc = new DateTime(2026, 12, 30, 20, 59, 0) },
+                new { SentOn = new DateOnly(2026, 12, 30), SentAtUtc = new DateTime(2026, 12, 30, 21, 1, 0) });
+    }
+
     /// <summary>Kendiliğinden giden ileti panelde "son hatırlatma" olur; ekranı ondan önce açmış müşavir görmeden yenisini yollayamaz.</summary>
     [Fact]
     public async Task KendiligindenGiden_PaneldeGorunur_EskiEkrandanElleGonderilmez()
@@ -300,12 +420,12 @@ public sealed class KendiligindenHatirlatmaTests(FirmaFiksturu fikstur) : IClass
         (await musavir.PanelAsync()).Single().Status!.LastReminder!.RemindedBy.Should().Be("Mehmet Kaya");
     }
 
-    /// <summary>İleti ad taşır: gönderim sürerken erişimi kapatılan yetkili onu almaz.</summary>
+    /// <summary>İleti ad taşır: gönderim sürerken yetkisi kapatılan onu almaz, firmada çalışan olarak girişi kalsa da.</summary>
     [Fact]
     public async Task GonderimSurerkenErisimiKapanan_Almaz()
     {
         var (musavir, firma, bir) = await HazirAsync();
-        await musavir.PersonelAsync(firma);
+        var personel = await musavir.PersonelAsync(firma);
         var iki = await fikstur.Kimlik.KisiAsync();
         (await fikstur.ErisimAcAsync(firma.Id, iki, "CompanyAdmin")).EnsureSuccessStatusCode();
         string? ilk = null;
@@ -315,6 +435,7 @@ public sealed class KendiligindenHatirlatmaTests(FirmaFiksturu fikstur) : IClass
             {
                 ilk = ileti.To;
                 await fikstur.KapatAsync(firma.Id, ilk == bir ? iki : bir);
+                await CalisanYapAsync(firma, personel, ilk == bir ? iki : bir);
             }
         });
 
@@ -322,6 +443,37 @@ public sealed class KendiligindenHatirlatmaTests(FirmaFiksturu fikstur) : IClass
 
         musavir.Iletiler(ilk!).Should().ContainSingle();
         musavir.Iletiler(ilk == bir ? iki : bir).Should().BeEmpty();
+    }
+
+    /// <summary>Firmalarından birindeki erişimi gönderim sürerken kapanan müşavire o firmayı anlatan ileti gitmez; sıradaki istekte kalan firma gider.</summary>
+    [Fact]
+    public async Task GonderimSurerkenBirErisimiKapananMusavir_YalnizKalanFirmayiAlir()
+    {
+        var bir = await KisiAsync(fikstur, _uygulama);
+        var iki = await KisiAsync(fikstur, _uygulama);
+        var kapanan = await bir.FirmaAsync("Kapanan Ltd.");
+        var kalan = await bir.FirmaAsync("Kalan Ltd.");
+        foreach (var firma in new[] { kapanan, kalan })
+        {
+            await fikstur.MusavirYapAsync(firma.Id, iki.Eposta);
+            await bir.BelgeAsync(firma, await bir.PersonelAsync(firma), "work_permit", new DateOnly(2027, 1, 10));
+        }
+
+        Hatirlatmalar? oteki = null;
+        await using var yavas = Epostali(fikstur, async ileti =>
+        {
+            if ((ileti.To == bir.Eposta || ileti.To == iki.Eposta) && oteki is null)
+            {
+                oteki = ileti.To == bir.Eposta ? iki : bir;
+                await fikstur.KapatAsync(kapanan.Id, oteki.Eposta);
+            }
+        });
+
+        (await TetikleAsync(yavas, "2026-12-29")).Completed.Should().BeFalse();
+        oteki!.KendiIletileri().Should().BeEmpty();
+
+        await bir.TetikleAsync("2026-12-29");
+        oteki.KendiIletileri().Should().ContainSingle().Which.Body.Should().Contain("Firma sayısı: 1\n");
     }
 
     /// <summary>Kesin gitmeyen ileti aynı gün yinelenir, geçmişte tek satır kalır; ertesi güne kalırsa yeni satır açılır.</summary>
@@ -335,12 +487,15 @@ public sealed class KendiligindenHatirlatmaTests(FirmaFiksturu fikstur) : IClass
 
         (await TetikleAsync(bozuk, "2026-12-28")).EmailsFailed.Should().Be(1);
         (await TetikleAsync(bozuk, "2026-12-29")).EmailsFailed.Should().Be(1);
+        await musavir.SecAsync(ReminderCategories.MissingDocuments, acik: false);
         await musavir.TetikleAsync("2026-12-29");
 
-        Son(musavir, yetkili).Should().Equal("Kasım 2026", "Yaklaşan", "Eksik");
+        Son(musavir, yetkili).Should().Equal("Kasım 2026", "Yaklaşan");
         musavir.Iletiler(yetkili).Should().ContainSingle();
         var gecmis = (await musavir.AyarlarAsync()).History.Where(h => h.IsToCompany).Select(h => h.Reminder).ToList();
         gecmis.Select(g => (g.EmailsSent, g.EmailsFailed)).Should().Equal((1, 0), (0, 1));
+        (await musavir.AyarlarAsync()).History.First(h => h.IsToCompany).Categories.Should().Equal(
+            [ReminderCategories.MonthClosing, ReminderCategories.DocumentExpiry], "kayıt gerçekten gideni yazar");
     }
 
     /// <summary>Yayında günü kimse seçemez: hatırlatmalar yalnız gerçek gününde gider.</summary>
@@ -372,6 +527,31 @@ public sealed class KendiligindenHatirlatmaTests(FirmaFiksturu fikstur) : IClass
         }
         where bolum is not null
         select bolum;
+
+    /// <summary>İstek o günlerin hepsinde gelir; müşavirin kendi iletisi hangi gün ne yazarak gitti.</summary>
+    private static async Task<Dictionary<string, string>> KendiIletileriAsync(Hatirlatmalar musavir, DateOnly ilk, DateOnly son)
+    {
+        var gidenler = new Dictionary<string, string>();
+        for (var gun = ilk; gun <= son; gun = gun.AddDays(1))
+        {
+            var once = musavir.KendiIletileri().Count;
+            await musavir.TetikleAsync($"{gun:yyyy-MM-dd}");
+            if (musavir.KendiIletileri().Skip(once).SingleOrDefault() is { } yeni)
+            {
+                gidenler.Add($"{gun:dd.MM}", yeni.Body);
+            }
+        }
+
+        return gidenler;
+    }
+
+    private async Task CalisanYapAsync(Tenant firma, int personel, string eposta)
+    {
+        await using var platform = fikstur.Kimlik.Veritabani.YeniBaglam();
+        var kisi = await platform.Users.Where(u => u.Email == eposta).Select(u => u.Id).SingleAsync();
+        platform.Add(TenantAccess.ForEmployee(kisi, firma.Id, personel, DateTime.UtcNow, kisi));
+        await platform.SaveChangesAsync();
+    }
 
     private static IEnumerable<string> Son(Hatirlatmalar musavir, string eposta) => Bolumler(musavir.Iletiler(eposta)[^1].Body);
 

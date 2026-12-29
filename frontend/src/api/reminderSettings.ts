@@ -6,11 +6,13 @@ export type ReminderCategory = "MonthClosing" | "DocumentExpiry" | "MissingDocum
 
 /**
  * Müşavirin bir firmadaki seçimleri.
- * @property available `false` ise firma şu an okunamıyor. @property muted Yalnız bu firmada kapattıkları.
+ * @property available `false` ise firma şu an okunamıyor. @property hasRecipient Girişini yapmış firma yetkilisi var mı?
+ * @property muted Yalnız bu firmada kapattıkları.
  * @property mutedByOthers Firmanın öteki müşavirlerinin kapattıkları; bunlar firmaya gitmez.
  */
 export type ReminderCompany = {
-  id: number; name: string; available: boolean; muted: ReminderCategory[]; mutedByOthers: { category: ReminderCategory; advisorName: string }[];
+  id: number; name: string; available: boolean; hasRecipient: boolean; muted: ReminderCategory[];
+  mutedByOthers: { category: ReminderCategory; advisorName: string }[];
 };
 
 /** @property categories Elle yapılanda boştur, o beklenen her şeyi yazar. @property isToCompany Değilse kişinin kendisine gitmiştir. */
@@ -31,24 +33,32 @@ export const useReminderSettings = () =>
     staleTime: 0,
   });
 
-const toggled = (muted: ReminderCategory[], category: ReminderCategory, isOn: boolean) =>
-  isOn ? muted.filter((item) => item !== category) : [...muted, category];
+/** @property companyId Verilmezse bütün firmalar için. */
+export type ReminderChoice = { category: ReminderCategory; isOn: boolean; companyId?: number };
 
-/** Seçimi kaydeder ve ekranda gösterir. @returns `companyId` verilmezse bütün firmalar için. */
-export function useChooseReminder() {
+const toggled = (muted: ReminderCategory[], { category, isOn }: ReminderChoice) =>
+  [...muted.filter((item) => item !== category), ...(isOn ? [] : [category])];
+
+/** Seçim yapılınca ekranın görüneceği hal. */
+export const withChoice = (settings: ReminderSettings, choice: ReminderChoice): ReminderSettings =>
+  choice.companyId === undefined
+    ? { ...settings, muted: toggled(settings.muted, choice) }
+    : {
+        ...settings,
+        companies: settings.companies.map((company) =>
+          company.id === choice.companyId ? { ...company, muted: toggled(company.muted, choice) } : company),
+      };
+
+/** Seçimi kaydeder ve okunmuş ayarlara işler. */
+export function useSaveReminderChoice() {
   const queryClient = useQueryClient();
-  return async (category: ReminderCategory, isOn: boolean, companyId?: number) => {
+  return async (choice: ReminderChoice) => {
+    const { category, isOn, companyId } = choice;
     // Kayıttan önce başlamış bir okuma, eski seçimi geri getirmesin.
     await queryClient.cancelQueries({ queryKey: settingsKey });
     await apiFetch<void>(companyId === undefined ? "/hatirlatmalar/secim" : `/firmalar/${companyId}/hatirlatma/secim`, {
       method: "PUT", body: { category, isOn },
     });
-    queryClient.setQueryData<ReminderSettings>(settingsKey, (settings) => settings && (companyId === undefined
-      ? { ...settings, muted: toggled(settings.muted, category, isOn) }
-      : {
-          ...settings,
-          companies: settings.companies.map((company) =>
-            company.id === companyId ? { ...company, muted: toggled(company.muted, category, isOn) } : company),
-        }));
+    queryClient.setQueryData<ReminderSettings>(settingsKey, (settings) => settings && withChoice(settings, choice));
   };
 }

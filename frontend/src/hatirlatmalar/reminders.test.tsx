@@ -12,8 +12,8 @@ const automatic: Reminder = { remindedAtUtc: "2026-12-29T03:00:00Z", remindedBy:
 const settings: ReminderSettings = {
   muted: [],
   companies: [
-    { id: 7, name: "Çınar Ltd.", available: true, muted: ["PayrollApproval"], mutedByOthers: [{ category: "MonthClosing", advisorName: "Zeynep Ak" }] },
-    { id: 12, name: "Defne A.Ş.", available: true, muted: [], mutedByOthers: [] },
+    { id: 7, name: "Çınar Ltd.", available: true, hasRecipient: true, muted: ["PayrollApproval"], mutedByOthers: [{ category: "MonthClosing", advisorName: "Zeynep Ak" }] },
+    { id: 12, name: "Defne A.Ş.", available: true, hasRecipient: true, muted: [], mutedByOthers: [] },
   ],
   historyDays: 30,
   history: [
@@ -74,6 +74,45 @@ test("kaydedilemeyen seçim ekranda değişmiş görünmez", async () => {
 
   expect(await screen.findByRole("alert")).toBeInTheDocument();
   expect(general().getByRole("checkbox", { name: "Ay kapanışı" })).toBeChecked();
+});
+
+test("arka arkaya basılanların hepsi sırayla kaydedilir, kaydedilemeyen eski haline döner ve hatası kaybolmaz", async () => {
+  let answerFirst!: (answer: ReturnType<typeof problem>) => void;
+  const first = new Promise<ReturnType<typeof problem>>((resolve) => { answerFirst = resolve; });
+  let call = 0;
+  const { sent } = fakeServer({
+    "GET /hatirlatmalar": { body: settings },
+    "PUT /hatirlatmalar/secim": () => (++call === 1 ? first : { status: 204 }),
+  });
+  const { user } = renderApp(ADDRESS);
+  await screen.findByRole("heading", { name: "Bütün firmalarım" });
+  const box = (name: string) => general().getByRole("checkbox", { name });
+
+  await user.click(box("Ay kapanışı"));
+  await user.click(box("Eksik belge"));
+  await user.click(box("Belge süresi"));
+  await user.click(box("Belge süresi"));
+
+  expect(["Ay kapanışı", "Eksik belge", "Belge süresi"].map((name) => (box(name) as HTMLInputElement).checked)).toEqual([false, false, true]);
+  expect(sent("PUT /hatirlatmalar/secim")).toHaveLength(1);
+
+  answerFirst(problem(500, "Internal"));
+
+  await waitFor(() => expect(sent("PUT /hatirlatmalar/secim").map(({ body }) => body)).toEqual([
+    { category: "MonthClosing", isOn: false }, { category: "MissingDocuments", isOn: false },
+    { category: "DocumentExpiry", isOn: false }, { category: "DocumentExpiry", isOn: true },
+  ]));
+  await waitFor(() => expect(box("Ay kapanışı")).toBeChecked());
+  expect(box("Eksik belge")).not.toBeChecked();
+  expect(screen.getByRole("alert")).toBeInTheDocument();
+});
+
+test("girişini yapmış yetkilisi olmayan firmanın satırı e-posta gitmeyeceğini yazar", async () => {
+  fakeServer({ "GET /hatirlatmalar": { body: { ...settings, companies: [settings.companies[0]!, { ...settings.companies[1]!, hasRecipient: false }] } } });
+  renderApp(ADDRESS);
+
+  expect((await screen.findByRole("checkbox", { name: "Defne A.Ş.: Eksik belge" })).closest("tr")).toHaveTextContent("Girişini yapmış yetkili yok, firmaya e-posta gitmez.");
+  expect(screen.getAllByText(/firmaya e-posta gitmez/)).toHaveLength(1);
 });
 
 test("geçmiş neyin ne zaman, kime ve hangi sonuçla gittiğini yazar", async () => {

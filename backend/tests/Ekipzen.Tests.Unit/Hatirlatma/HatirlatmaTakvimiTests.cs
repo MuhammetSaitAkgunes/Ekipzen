@@ -1,3 +1,4 @@
+using Ekipzen.Domain.Documents;
 using Ekipzen.Domain.Reminders;
 using FluentAssertions;
 
@@ -16,4 +17,10 @@ public sealed class HatirlatmaTakvimiTests
     [InlineData(1, true, true)]
     public void IlkGun_VeHaftadaBirGider_YeniIsHaftayiBeklemez(int? gunOnce, bool yeniIs, bool gider) =>
         ReminderSchedule.IsDue(gunOnce is { } gun ? Bugun.AddDays(-gun) : null, Bugun, yeniIs).Should().Be(gider);
+
+    /// <summary>Müşavirin belge özeti haftada bir çıkar. Bir basamak haftadan kısa sürseydi özet onu görmeden geçebilirdi.</summary>
+    [Fact]
+    public void BelgeninHerBasamagi_EnAzBirHaftaSurer() =>
+        ExpirySchedule.Stages.Zip(ExpirySchedule.Stages.Skip(1), (bir, sonraki) => bir - sonraki)
+            .Should().OnlyContain(gun => gun >= ReminderSchedule.RepeatDays);
 }

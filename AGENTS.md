@@ -117,10 +117,11 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
   belge adı ve tutar taşımaz.
 - Ad taşıyan ileti 29 Aralık 2026'dan beri kimsenin onayını beklemeden de gider (önceki kural yalnız müşavirin isteğiyle gitmesiydi):
   firma neyi hazırlayacağını, müşavir her seferinde düğmeye basmadan öğrensin. Karşılığında müşavir her türü bütün firmalarda ya da
-  tek firmada kapatabilir (`MutedReminder`); firmanın müşavirlerinden birinin kapattığı gitmez, müşaviri olmayan firmaya yalnız belge
-  süresi gider. WhatsApp kendiliğinden gönderilmez.
+  tek firmada kapatabilir (`MutedReminder`); firmanın müşavirlerinden birinin kapattığı gitmez, girişini yapmış müşaviri olmayan
+  firmaya yalnız belge süresi gider. WhatsApp kendiliğinden gönderilmez.
 - Kendiliğinden giden hatırlatmanın kuralı: hafta `ReminderSchedule`, belge basamağı `ExpirySchedule`, kime ne gideceği
-  `ReminderPlanner`. Kişi, firma ve gün başına tek ileti vardır, bunu `SentReminder`ın benzersiz indeksi tutar. Kayıt gönderimden önce
+  `ReminderPlanner`. Müşavirin haftası firma başına değil, bütün firmaları için tektir; belge basamağı haftadan kısa olamaz, yoksa
+  müşavirin özeti onu atlar. Kişi, firma ve gün başına tek ileti vardır, bunu `SentReminder`ın benzersiz indeksi tutar. Kayıt gönderimden önce
   kesinleşir; yalnız gitmediği kesin olan ileti yeniden denenir. Uygulama içinde zamanlayıcı kurulmaz; gönderimi operatörün isteği
   başlatır, isteğe gün yalnız geliştirme ortamında verilebilir. Hatırlatma taşıyan her e-posta `ReminderMailer`dan geçer.
 - Elle hatırlatmada her düğme yalnız kendi kanalını kullanır. İstek ekranda görülenin özetini taşır; metin, alıcı, numara ya da son

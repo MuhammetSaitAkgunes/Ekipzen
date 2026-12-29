@@ -24,10 +24,12 @@ public sealed record ReminderSettingsDto(
     IReadOnlyList<ReminderHistoryDto> History);
 
 /// <param name="Available">Firma şu an okunamıyorsa <c>false</c>; elle yapılmış hatırlatmaları geçmişte eksiktir.</param>
+/// <param name="HasRecipient">Girişini yapmış firma yetkilisi var. Yoksa açık türler de firmaya gitmez.</param>
 /// <param name="Muted">Kişinin yalnız bu firmada kapattıkları.</param>
 /// <param name="MutedByOthers">Firmanın öteki müşavirlerinin kapattıkları; bunlar firmaya gitmez.</param>
 public sealed record ReminderCompanyChoicesDto(
-    int Id, string Name, bool Available, IReadOnlyList<ReminderCategories> Muted, IReadOnlyList<MutedByOtherDto> MutedByOthers);
+    int Id, string Name, bool Available, bool HasRecipient, IReadOnlyList<ReminderCategories> Muted,
+    IReadOnlyList<MutedByOtherDto> MutedByOthers);
 
 public sealed record MutedByOtherDto(ReminderCategories Category, string AdvisorName);
 
@@ -56,10 +58,12 @@ public interface IAutomaticReminders
 /// <param name="Everywhere">Kişinin bütün firmalarında kapattıkları.</param>
 /// <param name="ByCompany">Kişinin tek firmada kapattıkları.</param>
 /// <param name="ByOthers">Firmaların öteki müşavirlerinin kapattıkları.</param>
+/// <param name="Reachable">Girişini yapmış yetkilisi olan firmalar.</param>
 public sealed record ReminderChoices(
     IReadOnlyList<ReminderCategories> Everywhere,
     ILookup<int, ReminderCategories> ByCompany,
-    ILookup<int, MutedByOtherDto> ByOthers);
+    ILookup<int, MutedByOtherDto> ByOthers,
+    IReadOnlySet<int> Reachable);
 
 public sealed record AutomaticReminder(int CompanyId, bool IsToCompany, IReadOnlyList<ReminderCategories> Categories, ReminderDto Reminder);
 
@@ -106,7 +110,8 @@ public sealed class ReminderSettingsHandler(
         return new ReminderSettingsDto(
             choices.Everywhere,
             [.. readings.Select(r => new ReminderCompanyChoicesDto(
-                r.Company.Id, r.Company.Name, r.Available, [.. choices.ByCompany[r.Company.Id]], [.. choices.ByOthers[r.Company.Id]]))],
+                r.Company.Id, r.Company.Name, r.Available, choices.Reachable.Contains(r.Company.Id),
+                [.. choices.ByCompany[r.Company.Id]], [.. choices.ByOthers[r.Company.Id]]))],
             HistoryDays,
             [.. readings
                 .SelectMany(r => (r.Result ?? []).Select(manual =>

@@ -37,7 +37,7 @@ public sealed class AutomaticReminderSender(
             "Hatırlatmalar şu an gönderiliyor. Biraz sonra yeniden deneyin.",
             cancellationToken);
 
-        var day = new ReminderDay(today ?? clock.TodayInTurkey(), clock);
+        var day = ReminderDay.Of(today, clock);
         var readings = await ReadCompaniesAsync(day.Date, cancellationToken);
         var reminders = await planner.PlanAsync([.. readings.Select(r => r.Facts).OfType<CompanyFacts>()], day.Date, cancellationToken);
 
@@ -119,7 +119,7 @@ public sealed class AutomaticReminderSender(
             await services.GetRequiredService<ICompanyStatusReader>().ReadPendingAsync(today, cancellationToken),
             await services.GetRequiredService<IExpiringDocuments>()
                 .ListAsync(today.AddDays(ExpirySchedule.WarningDays), cancellationToken),
-            lastManual is { } time ? time.DayInTurkey() : null);
+            lastManual);
     }
 
     /// <remarks>
@@ -139,17 +139,20 @@ public sealed class AutomaticReminderSender(
             var documents = ToRecords(reminder, day);
             var records = await RecordAsync(reminder, documents, day);
 
-            using var limit = new CancellationTokenSource(LimitPerEmail);
-            outcome = await mailer.SendAsync(reminder.UserId, reminder.Message, limit.Token);
+            // Kayıt artık açık: sonucu yazılamazsa ileti gitse de gitmese de yinelenmez, yanıt da onu bilinmiyor sayar.
+            outcome = EmailOutcome.Unknown;
 
-            records.ForEach(r => r.Finish(outcome));
-            if (outcome == EmailOutcome.Failed)
+            using var limit = new CancellationTokenSource(LimitPerEmail);
+            var result = await mailer.SendAsync(reminder.UserId, reminder.Message, limit.Token);
+
+            records.ForEach(r => r.Finish(result));
+            if (result == EmailOutcome.Failed)
             {
                 platform.RemoveRange(documents);
             }
 
             await platform.SaveChangesAsync();
-            return outcome;
+            return result;
         }
         catch (Exception ex)
         {
@@ -217,11 +220,20 @@ public sealed class AutomaticReminderSender(
         return records;
     }
 
-    /// <summary>İsteğin günü. Yerelde ileri alınmışsa kaydın saati de o gündedir.</summary>
-    private sealed record ReminderDay(DateOnly Date, TimeProvider Clock)
+    /// <summary>
+    /// İsteğin günü. Yerelde ileri alınmışsa kaydın saati de o kadar ileridedir. Fark başta bir kez ölçülür: gece yarısını aşan
+    /// istekte saat geri gitmez.
+    /// </summary>
+    private sealed record ReminderDay(DateOnly Date, int DaysAhead, TimeProvider Clock)
     {
-        public DateTime NowUtc =>
-            Clock.GetUtcNow().UtcDateTime.AddDays(Date.DayNumber - Clock.TodayInTurkey().DayNumber);
+        public DateTime NowUtc => Clock.GetUtcNow().UtcDateTime.AddDays(DaysAhead);
+
+        public static ReminderDay Of(DateOnly? chosen, TimeProvider clock)
+        {
+            var today = clock.TodayInTurkey();
+            var date = chosen ?? today;
+            return new ReminderDay(date, date.DayNumber - today.DayNumber, clock);
+        }
     }
 
     /// <param name="Facts">Okunamayan ya da açık olmayan firmada boş.</param>
