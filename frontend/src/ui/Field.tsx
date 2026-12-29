@@ -1,8 +1,9 @@
-import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
+import { useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
 
 type Described = { label: string; hint?: string; error?: string };
 type FieldProps = Described & Omit<InputHTMLAttributes<HTMLInputElement>, "id">;
 type SelectProps = Described & Omit<SelectHTMLAttributes<HTMLSelectElement>, "id">;
+type ButtonProps = Described & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "id">;
 type Control = { id: string; "aria-describedby": string | undefined; "aria-invalid": true | undefined };
 
 /** Sınır yazılmazsa tarayıcı altı haneli yıl da alır; sunucu onu okuyamaz. */
@@ -26,6 +27,20 @@ export function SelectField({ label, hint, error, children, ...select }: SelectP
   );
 }
 
+/** Değeri yazılmayan, basınca açılan pencerede seçilen kutu. İçindeki yazı, seçili değerdir. */
+export function ButtonField({ label, hint, error, children, ...button }: ButtonProps) {
+  return (
+    <Labelled label={label} hint={hint} error={error}>
+      {(control) => (
+        // Düğmenin adı etiketinden gelseydi ekran okuyucu seçili değeri söylemezdi.
+        <button type="button" className="ez-input ez-input--button" aria-haspopup="dialog" {...button} {...control} aria-labelledby={`${control.id}-label ${control.id}`}>
+          {children}
+        </button>
+      )}
+    </Labelled>
+  );
+}
+
 function Labelled({ label, hint, error, children }: Described & { children: (control: Control) => ReactNode }) {
   const id = useId();
   const hintId = `${id}-hint`;
@@ -34,7 +49,7 @@ function Labelled({ label, hint, error, children }: Described & { children: (con
 
   return (
     <div className={error ? "ez-field ez-field--error" : "ez-field"}>
-      <label className="ez-field__label" htmlFor={id}>{label}</label>
+      <label id={`${id}-label`} className="ez-field__label" htmlFor={id}>{label}</label>
       {children({ id, "aria-describedby": describedBy, "aria-invalid": error ? true : undefined })}
       {hint && <p id={hintId} className="ez-field__hint">{hint}</p>}
       {error && <p id={errorId} className="ez-field__error" role="alert">{error}</p>}

@@ -517,6 +517,8 @@ public sealed partial class PersonelTests(FirmaFiksturu fikstur) : IClassFixture
 
         public async Task<EmployeeDto> OkuAsync(int id) => await KartAsync(await GetirAsync(id));
 
+        public Task<HttpResponseMessage> MeslekAraAsync(string sorgu) => GonderAsync(HttpMethod.Get, $"{Adres}/meslekler{sorgu}", null);
+
         public Task<HttpResponseMessage> AraDeneAsync(object sorgu) => GonderAsync(HttpMethod.Post, $"{Adres}/ara", sorgu);
 
         public async Task<PagedResult<EmployeeListItemDto>> AraAsync(

@@ -24,6 +24,8 @@
 }
 .ez-input:focus { outline: none; border-color: var(--ez-link); box-shadow: var(--ez-focus-ring); }
 .ez-input:read-only { background: transparent; color: var(--ez-text-3); }
+/* Düğme de salt okunur sayılır; seçili değer soluk görünmesin. */
+.ez-input.ez-input--button { background: var(--ez-surface); color: var(--ez-text); text-align: left; overflow-wrap: anywhere; }
 .ez-field--error .ez-input { border-color: var(--ez-danger); }
 .ez-check { display: flex; align-items: center; gap: 0.625rem; min-height: 44px; cursor: pointer; color: var(--ez-text); font-weight: 500; }
 .ez-check input { flex: none; width: 1.25rem; height: 1.25rem; accent-color: var(--ez-primary); }
@@ -141,6 +143,27 @@
 .ez-pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.75rem; }
 .ez-pick .ez-btn { position: relative; cursor: pointer; }
 .ez-pick .ez-btn:focus-within { box-shadow: var(--ez-focus-ring); }
+
+.ez-picked { display: grid; gap: 0.375rem; justify-items: start; min-width: 0; }
+.ez-picked .ez-field { width: 100%; }
+.ez-picked .ez-link { font-size: var(--fs-14); }
+.ez-dialog {
+  width: min(42rem, calc(100vw - 2rem)); height: min(40rem, calc(100dvh - 2rem)); margin: auto; padding: 1.25rem;
+  background: var(--ez-surface); color: var(--ez-text-2); border: 1px solid var(--ez-border); border-radius: var(--r-lg);
+}
+.ez-dialog[open] { display: flex; flex-direction: column; gap: 0.875rem; }
+.ez-dialog::backdrop { background: rgb(15 23 42 / 0.45); }
+.ez-options { flex: 1; min-height: 9rem; overflow-y: auto; border: 1px solid var(--ez-border); border-radius: var(--r-md); }
+/* Çift tıklama satırın yazısını seçmesin. */
+.ez-options button {
+  display: flex; align-items: center; gap: 0.875rem; width: 100%; min-height: 44px; padding: 0.5rem 0.875rem;
+  background: none; border: 0; color: inherit; text-align: left; user-select: none;
+}
+.ez-options button + button { border-top: 1px solid var(--ez-border); }
+.ez-options button:hover { background: var(--ez-surface-2); }
+.ez-options span { min-width: 0; overflow-wrap: anywhere; }
+.ez-options strong { flex: none; color: var(--ez-text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.ez-options button[aria-selected="true"] { background: var(--ez-primary-soft); color: var(--ez-text); box-shadow: inset 3px 0 var(--ez-primary); }
 
 .ez-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
 

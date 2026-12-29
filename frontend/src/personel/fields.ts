@@ -1,4 +1,4 @@
-import type { EmployeeCard, EmployeeCodes, NamedCode } from "../api/employees";
+import type { EmployeeCard, EmployeeCodes } from "../api/employees";
 import { formatDate } from "../ui/dates";
 
 export type CardField = {
@@ -10,6 +10,8 @@ export type CardField = {
   legacy?: string[];
   /** Seçenekleri sunucudan gelen resmî liste. */
   codes?: keyof EmployeeCodes;
+  /** SGK meslek kodu: arayarak seçilir, okunurken mesleğin adı da görünür. */
+  occupation?: true;
   required?: boolean;
   hint?: string;
   inputMode?: "numeric";
@@ -53,7 +55,7 @@ export const cardSections: { title: string; fields: CardField[] }[] = [
       { name: "terminationReason", label: "SGK ayrılış nedeni", codes: "terminationReasons", hint: "İşten ayrılış bildirgesindeki neden. Sonra da yazılabilir." },
       { name: "jobTitle", label: "Görev" },
       { name: "department", label: "Bölüm" },
-      { name: "occupationCode", label: "SGK meslek kodu", hint: "2411.05 biçiminde." },
+      { name: "occupationCode", label: "SGK meslek kodu", occupation: true, hint: "Listeden arayıp seçin." },
       { name: "contractType", label: "Sözleşme türü", options: { Indefinite: "Belirsiz süreli", FixedTerm: "Belirli süreli" } },
       { name: "workType", label: "Çalışma şekli", options: { FullTime: "Tam zamanlı", PartTime: "Kısmi zamanlı", Remote: "Uzaktan" } },
       { name: "iban", label: "IBAN", hint: "Ücretin yattığı hesap.", show: (value) => value.replace(/(.{4})(?=.)/g, "$1 ") },
@@ -78,7 +80,7 @@ export const fieldsNamed = (names: CardField["name"][]) =>
 /** Sunucunun doğrulama hatasındaki alan adı. */
 export const serverField = (name: keyof EmployeeCard) => `Employee.${name[0]!.toUpperCase()}${name.slice(1)}`;
 
-export const nameCode = ({ code, name }: NamedCode) => `${code} - ${name}`;
+export const nameCode = ({ code, name }: { code: string; name?: string }) => (name ? `${code} - ${name}` : code);
 
 /** Kod listesi henüz gelmediyse kodun kendisi görünür. */
 export const displayValue = ({ name, options, codes, show }: CardField, card: Partial<EmployeeCard>, lists?: EmployeeCodes) => {

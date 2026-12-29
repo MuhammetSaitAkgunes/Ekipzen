@@ -88,6 +88,28 @@ export const useEmployeeCodes = (companyId: number) =>
     staleTime: Infinity,
   });
 
+/** @property items En çok 50 meslek. @property total Aramaya uyanların hepsi. */
+export type OccupationMatches = { items: NamedCode[]; total: number };
+
+const occupationSearch = (companyId: number, search: string) => ({
+  queryKey: ["occupations", companyId, search],
+  queryFn: ({ signal }: { signal: AbortSignal }) =>
+    apiFetch<OccupationMatches>(`${root(companyId)}/meslekler?${new URLSearchParams({ ara: search })}`, { signal }),
+  staleTime: Infinity,
+});
+
+/** SGK meslek kodlarında arama. Liste binlerce satırdır; sunucuda aranır, tarayıcıya yalnız bulunanlar gelir. */
+export const useOccupations = (companyId: number, search: string) =>
+  useQuery({ ...occupationSearch(companyId, search), placeholderData: keepPreviousData });
+
+/** Kodun meslek adı; kod listede yoksa ya da liste okunamadıysa boş kalır. */
+export const useOccupationName = (companyId: number, code: string) =>
+  useQuery({
+    ...occupationSearch(companyId, code),
+    enabled: code !== "",
+    select: ({ items }) => items.find((item) => item.code === code)?.name,
+  }).data;
+
 /** @param requestId Form başına bir kez üretilir; yinelenen gönderim ikinci bir kart açmaz. */
 export const createEmployee = (companyId: number, requestId: string, employee: EmployeeCard) =>
   apiFetch<Employee>(root(companyId), { method: "POST", body: { requestId, employee } });

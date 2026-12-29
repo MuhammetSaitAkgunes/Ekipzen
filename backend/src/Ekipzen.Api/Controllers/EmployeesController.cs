@@ -1,6 +1,8 @@
+using System.ComponentModel.DataAnnotations;
 using Ekipzen.Api.Hosting;
 using Ekipzen.Application.Common;
 using Ekipzen.Application.Features.Personnel;
+using Ekipzen.Application.Features.Personnel.Occupations;
 using Ekipzen.Domain.Common;
 using Ekipzen.Domain.Payroll.WorkPay;
 using Ekipzen.Domain.Personnel;
@@ -29,6 +31,13 @@ public sealed class EmployeesController(ISender sender) : ControllerBase
     [HttpGet("kodlar")]
     [ProducesResponseType<EmployeeCodesDto>(StatusCodes.Status200OK)]
     public EmployeeCodesDto Codes() => new(TerminationReasons.All, InsuranceIncentives.All);
+
+    /// <summary>SGK meslek kodlarında arama. Boş aramada listenin başı döner.</summary>
+    /// <param name="ara">Meslek adından kelimeler ya da kod.</param>
+    [HttpGet("meslekler")]
+    [ProducesResponseType<OccupationMatches>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public OccupationMatches Occupations([MaxLength(100)] string? ara, [FromServices] OccupationList list) => list.Search(ara);
 
     [HttpGet("{personelId:int}")]
     [ProducesResponseType<EmployeeDto>(StatusCodes.Status200OK)]
