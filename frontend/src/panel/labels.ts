@@ -1,0 +1,26 @@
+import type { AwaitedMonth, AwaitedPayroll, Reminder } from "../api/reminders";
+import { formatMonth } from "../puantaj/month";
+import { formatMoment } from "../ui/dates";
+
+/** `2026-11-01` → `2026-11` */
+export const monthOf = ({ month }: { month: string }) => month.slice(0, 7);
+
+export const describeMonth = (awaited: AwaitedMonth) => `${formatMonth(monthOf(awaited))}${awaited.isReopened ? " (yeniden açıldı)" : ""}`;
+
+export const describePayroll = (awaited: AwaitedPayroll) => `${formatMonth(monthOf(awaited))}${awaited.canBeCalculated ? "" : " (tutarları henüz kesinleşmedi)"}`;
+
+/** Yalnız gerçekten giden e-posta "gönderildi" sayılır. */
+export function describeEmails({ recipients, emailsSent, emailsFailed }: Reminder) {
+  if (recipients === 0) return "e-posta gitmedi";
+  if (emailsSent === recipients) return recipients === 1 ? "e-posta gönderildi" : `e-posta ${recipients} yetkiliye gönderildi`;
+  const counts = [[emailsSent, "gönderildi"], [emailsFailed, "gönderilemedi"], [recipients - emailsSent - emailsFailed, "sonucu bilinmiyor"]] as const;
+  return `e-posta: ${counts.filter(([count]) => count > 0).map(([count, outcome]) => (recipients === 1 ? outcome : `${count} ${outcome}`)).join(", ")}`;
+}
+
+/** Mesajı müşavir WhatsApp'ta kendisi gönderir; Ekipzen yalnız hazırladığını bilir. */
+export const describeReminder = (reminder: Reminder) =>
+  `${formatMoment(reminder.remindedAtUtc)}, ${reminder.remindedBy}: ${describeEmails(reminder)}${reminder.hasWhatsApp ? ", WhatsApp mesajı hazırlandı" : ""}`;
+
+/** `905320000001` → `+90 532 000 00 01` */
+export const formatPhone = (number: string) =>
+  `+${number.replace(/^90(\d{3})(\d{3})(\d{2})(\d{2})$/, "90 $1 $2 $3 $4")}`;

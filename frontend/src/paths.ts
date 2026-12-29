@@ -12,6 +12,7 @@ export const paths = {
   expiringDocuments: "/app/belge-sureleri",
   twoFactorSetup: "/app/iki-adimli-giris",
   allGaps: "/app/eksik-belgeler",
+  advisorPanel: "/app/musavir-paneli",
   company: (id: number) => `/app/f/${id}`,
   companyGaps: (companyId: number) => `/app/f/${companyId}/eksik-belgeler`,
   leaves: (companyId: number) => `/app/f/${companyId}/izinler`,

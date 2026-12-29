@@ -23,6 +23,7 @@ import { PayRulesPage } from "./hesap/PayRulesPage";
 import { LeavesPage } from "./izin/LeavesPage";
 import { WorkPatternsPage } from "./izin/WorkPatternsPage";
 import { ClosingPage } from "./kapanis/ClosingPage";
+import { AdvisorPanelPage } from "./panel/AdvisorPanelPage";
 import { paths } from "./paths";
 import { ImportPage } from "./personel/aktar/ImportPage";
 import { EditEmployeePage } from "./personel/EditEmployeePage";
@@ -62,6 +63,7 @@ export const routes: RouteObject[] = [
             children: [
               { path: paths.home, element: <CompaniesPage /> },
               { path: paths.allGaps, element: <AllGapsPage /> },
+              { path: paths.advisorPanel, element: <AdvisorPanelPage /> },
               { path: paths.expiringDocuments, element: <ExpiringDocumentsPage /> },
               {
                 path: "/app/f/:companyId/ben",
