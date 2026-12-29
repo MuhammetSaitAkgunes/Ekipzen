@@ -4,7 +4,7 @@ using FluentAssertions;
 
 namespace Ekipzen.Tests.Unit.Personel;
 
-/// <summary>Meslek kodu araması. Buradaki kodlar ve meslekler uydurmadır.</summary>
+/// <summary>Meslek kodu araması. 99 ile başlayan kodlar ve meslekleri uydurmadır.</summary>
 public sealed class MeslekListesiTests
 {
     private static readonly OccupationList Liste = Oku(
@@ -68,9 +68,16 @@ public sealed class MeslekListesiTests
     public void YinelenenKod_ListeyiDurdurur() =>
         ((Action)(() => Oku("9901.01\tBiri", "9901.01\tÖteki"))).Should().Throw<FormatException>();
 
-    /// <summary>Yeni liste konurken bozulan satır yayına çıkmadan burada düşer.</summary>
+    /// <summary>Yeni liste konurken bozulan satır ya da yarım kalan dosya yayına çıkmadan burada düşer.</summary>
     [Fact]
-    public void DepodakiListe_Okunur() => OccupationList.ReadOfficial().Search(null).Should().NotBeNull();
+    public void DepodakiListe_TamOkunur()
+    {
+        var liste = OccupationList.ReadOfficial();
+
+        liste.Search(null).Total.Should().BeGreaterThan(7000);
+        liste.Search("yat kaptanı").Items.Should().Equal(new NamedCode("3152.18", "Yat Kaptanı"));
+        liste.Search("4132.10").Items.Should().Equal(new NamedCode("4132.10", "Veri Giriş Elemanı"));
+    }
 
     private static OccupationList Oku(params string[] satirlar) => OccupationList.Read(new StringReader(string.Join('\n', satirlar)));
 }
