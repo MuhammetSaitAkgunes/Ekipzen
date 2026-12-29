@@ -235,8 +235,9 @@ public sealed partial class ErisimKapisiTests(FirmaFiksturu fikstur) : IClassFix
                 // Kişinin firmalarını erişim kayıtlarından bulur ve her birine kapıdan girer (FirmaListesiTests).
                 "api/firmalar",
 
-                // Aynı yoldan okurlar (EksikBelgeTests, SureBildirimiTests).
+                // Aynı yoldan okurlar (EksikBelgeTests, SureBildirimiTests, MusavirPaneliTests).
                 "api/eksik-belgeler",
+                "api/musavir-paneli",
                 "api/firmalar/belge-sureleri",
                 "api/operator/bildirimler/belge-sureleri",
                 "api/operator/firmalar",

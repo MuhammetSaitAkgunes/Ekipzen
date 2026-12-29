@@ -41,6 +41,7 @@ function Frame({ id }: { id: number }) {
           <NavLink to={paths.companyGaps(id)}>Eksik belgeler</NavLink>
           <NavLink to={paths.expiringDocuments}>Belge süreleri</NavLink>
           <OpeningsLink company={company.data} />
+          <PanelLink company={company.data} />
           {companies.length > 1 && <NavLink to={paths.home} end className="ez-menu__switch">Firmalarım</NavLink>}
         </nav>
         <main className="ez-page__main">
@@ -53,6 +54,9 @@ function Frame({ id }: { id: number }) {
 
 const OpeningsLink = ({ company }: { company: Company | undefined }) =>
   company && canReadOpenings(company.role) ? <NavLink to={paths.documentOpenings(company.id)}>Belge erişim kaydı</NavLink> : null;
+
+const PanelLink = ({ company }: { company: Company | undefined }) =>
+  company?.role === "Advisor" ? <NavLink to={paths.advisorPanel}>Müşavir paneli</NavLink> : null;
 
 /** Çerçevenin içindeki ekranların okuduğu firma. */
 export const useOpenCompany = () => useOutletContext<Company>();

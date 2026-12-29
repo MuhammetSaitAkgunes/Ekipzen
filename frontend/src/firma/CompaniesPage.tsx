@@ -39,6 +39,7 @@ function Companies({ items, busy, onRetry }: CompaniesProps) {
     );
   }
 
+  const isAdvisor = items.some(({ role }) => role === "Advisor");
   return (
     <>
       <div className="ez-head">
@@ -46,7 +47,8 @@ function Companies({ items, busy, onRetry }: CompaniesProps) {
         {items.some(({ role }) => role !== "Employee") && (
           <div className="ez-head__actions">
             <ButtonLink variant="secondary" to={paths.expiringDocuments}>Belge süreleri</ButtonLink>
-            <ButtonLink to={paths.allGaps}>Eksik belgeler</ButtonLink>
+            <ButtonLink variant={isAdvisor ? "secondary" : "primary"} to={paths.allGaps}>Eksik belgeler</ButtonLink>
+            {isAdvisor && <ButtonLink to={paths.advisorPanel}>Müşavir paneli</ButtonLink>}
           </div>
         )}
       </div>

@@ -165,6 +165,9 @@
 .ez-options strong { flex: none; color: var(--ez-text); font-weight: 600; font-variant-numeric: tabular-nums; }
 .ez-options button[aria-selected="true"] { background: var(--ez-primary-soft); color: var(--ez-text); box-shadow: inset 3px 0 var(--ez-primary); }
 
+/* Gidecek metin, satırlarıyla olduğu gibi. */
+.ez-letter { flex: 1; min-height: 9rem; padding: 0.875rem; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: var(--fs-14); background: var(--ez-bg); border: 1px solid var(--ez-border); border-radius: var(--r-md); }
+
 .ez-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
 
 @media (max-width: 760px) {

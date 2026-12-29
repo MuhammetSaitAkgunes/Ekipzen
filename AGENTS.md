@@ -23,7 +23,8 @@ Arşiv **yalnız parça alınacak bir kaynaktır**: korunmaz, bu depoya bağıml
   kullanır, bir programın kodunu ya da adını taşımaz. Çeviri, dosyayı üreten adımda program başına yazılır.
 - Roller: firma yetkilisi, mali müşavir ve çalışan. Çalışan yalnız kendi kaydına, kendisine açılmış uçlardan girer.
 - Kapsam dışı (eklenmez): işe alım, risk/analitik, aksiyon merkezi, İK rehberi, ayrılış finansal
-  hesabı, uyum modülü, abonelik tahsilatı, ekip yöneticisi rolü, SMS/WhatsApp, PDKS.
+  hesabı, uyum modülü, abonelik tahsilatı, ekip yöneticisi rolü, SMS, WhatsApp'tan otomatik gönderim, PDKS. WhatsApp'ın tek
+  kullanımı müşavirin firmaya hatırlatmasıdır: Ekipzen metni yazılı bağlantıyı açar, Gönder'e müşavir basar (29 Aralık 2026).
 - `HasatKalintisiYokTests` kapsam dışı modül adlarının kodda kalmasını engeller; testi
   gevşetmek yerine kodu düzeltin.
 
@@ -107,8 +108,16 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
 - Belgenin adı, açıklaması ve geri çekme nedeni de kişisel veri sayılır: veritabanında şifreli durur, günlüğe düşmez.
 - Belge süresinin kuralı tek yerdedir: hangi belge ötekinin yenisidir `DocumentRenewal` (eksik belge
   listesi de kullanır), hangi belge sayılır `IExpiringDocuments`, ne zaman haber verilir `ExpirySchedule`.
-  Kime haber verildiği platform veritabanındadır (`SentExpiryReminder`), yalnız numara ve tarih taşır. E-postaya personel,
+  Kime haber verildiği platform veritabanındadır (`SentExpiryReminder`), yalnız numara ve tarih taşır. Bu e-postaya personel,
   belge ya da firma adı yazılmaz. Uygulama içinde zamanlayıcı kurulmaz; gönderimi operatörün isteği başlatır.
+- Müşavirin firmaya hatırlatması (`Features/Reminders`) Ekipzen'den ad taşıyarak çıkan tek metindir: kapanmayan ay, çalışanın adı,
+  belgenin adı. Metni yalnız `ReminderText` kurar, e-posta ve WhatsApp aynı metindir; WhatsApp'ınki bağlantının adresinde gittiği
+  için kısalır. TC, ücret, izin ve sağlığı anlatan belgenin adı (`DocumentCatalog.RevealsHealth`) yazılmaz; metin saklanmaz,
+  günlüğe düşmez. Yalnız müşavirin isteğiyle ve girişini yapmış firma yetkilisine gider, kendiliğinden gönderilmez.
+- Hatırlatma isteği ekranda görülenin özetini taşır; metin, alıcı, numara ya da son hatırlatma değiştiyse gönderilmez. E-posta ancak
+  sunucu kabul edince "gönderildi", açıkça reddedince ya da bağlantı hiç kurulamayınca "gönderilemedi" sayılır; ötesi bilinmez.
+  WhatsApp için yalnız "hazırlandı" ya da "açıldı" denir.
+- Müşavir paneli (`GET /api/musavir-paneli`) şifreli hiçbir kaydı açmaz ve oradan onay verilmez.
 - İcra kaydına (`Garnishments`) yazan her işlem `GarnishmentStore` üzerinden geçer ve önce personelin satırını kilitler;
   sıra ve aynı dosya denetimi buna dayanır. Dosya no, tutar ve alacaklı günlüğe, hata mesajına ve adrese yazılmaz;
   bu sütunlara benzersiz indeks konmaz, SQL Server hata metnine satırdaki değeri yazar.
