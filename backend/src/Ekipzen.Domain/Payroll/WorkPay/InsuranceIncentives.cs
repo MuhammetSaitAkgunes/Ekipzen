@@ -16,10 +16,13 @@ public static class InsuranceIncentives
     /// <summary>Teşvik uygulanmıyor. SGK listesinde yoktur, Ekipzen'in işaretidir: "yazılmamış" ile karışmaz.</summary>
     public const string None = "00000";
 
+    /// <summary>İşveren payındaki genel indirim; oranı kişiden değil işyerinin iş kolundan bulunur.</summary>
+    public const string EmployerDiscount = "05510";
+
     public static IReadOnlyList<NamedCode> All { get; } =
     [
         new(None, "Teşvik yok"),
-        new("05510", "İşveren payında puan indirimi (5510 md. 81/1-ı)"),
+        new(EmployerDiscount, "İşveren payında puan indirimi (5510 md. 81/1-ı)"),
         new("06111", "Genç, kadın ve mesleki belge sahibi istihdamı (4447 geçici md. 10)"),
         new("14857", "Engelli sigortalı istihdamı (4857 md. 30)"),
         new("15921", "İşsizlik ödeneği alanların istihdamı (4447 md. 50)"),

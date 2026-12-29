@@ -58,6 +58,7 @@
 .ez-table tbody tr + tr td { border-top: 1px solid var(--ez-border); }
 .ez-table tbody tr:hover td { background: var(--ez-bg); }
 .ez-table--top td { vertical-align: top; }
+.ez-table .ez-amount { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ez-table td a { display: inline-block; padding: 0.25rem 0; margin-right: 0.75rem; }
 
 .ez-gaps { display: grid; gap: 0.25rem; min-width: 12rem; overflow-wrap: anywhere; }

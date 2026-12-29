@@ -76,7 +76,7 @@ export function PayrollStatusForm({ initial, written, codes, save, onLeave }: Pr
         {choice("insurance", insuranceStatuses)}
         <CodeSelect {...incentive} query={codes} list="incentives" hint="Prim beyannamesindeki kanun numarası." onChange={setIncentive} />
         {choice("disability", disabilityDegrees, "Vergi indirimi için Gelir İdaresi'nin yazısındaki derece.")}
-        {choice("appliesMinimumWageExemption", exemptionAnswers, "Birden çok işyerinden ücret alanda yalnız en yüksek ücrete uygulanır.")}
+        {choice("appliesMinimumWageExemption", exemptionAnswers, "Kişi yalnız burada çalışıyorsa \"Uygulanıyor\" seçin. \"Uygulanmıyor\", istisnayı başka işyerinde kullanan kişi içindir.")}
       </div>
       <FormError error={error} shown={["EffectiveFrom", ...names.map(serverField)]} />
       <div className="ez-actions">

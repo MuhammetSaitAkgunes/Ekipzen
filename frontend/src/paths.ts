@@ -22,6 +22,9 @@ export const paths = {
   closing: (companyId: number, month?: string) => `/app/f/${companyId}/ay-kapanisi${month ? `?ay=${month}` : ""}`,
   payrollFiles: (companyId: number, month?: string) => `/app/f/${companyId}/dosyalar${month ? `?ay=${month}` : ""}`,
   myLeaves: (companyId: number) => `/app/f/${companyId}/ben`,
+  payroll: (companyId: number, month?: string) => `/app/f/${companyId}/bordro${month ? `?ay=${month}` : ""}`,
+  payrollPerson: (companyId: number, id: number, month: string) => `/app/f/${companyId}/bordro/${id}?ay=${month}`,
+  myPayslips: (companyId: number) => `/app/f/${companyId}/ben/bordrolar`,
   myDocuments: (companyId: number) => `/app/f/${companyId}/ben/belgeler`,
   /** @param employeeId Verilirse yalnız o personelin belgeleri. */
   documentOpenings: (companyId: number, employeeId?: number) => `/app/f/${companyId}/belge-erisimleri${employeeId ? `?personel=${employeeId}` : ""}`,

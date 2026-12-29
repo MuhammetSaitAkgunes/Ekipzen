@@ -8,6 +8,9 @@ import { RequireSession, RequireTwoFactor } from "./auth/guards";
 import { MyDocumentsPage } from "./ben/MyDocumentsPage";
 import { MyFrame } from "./ben/MyFrame";
 import { MyLeavesPage } from "./ben/MyLeavesPage";
+import { MyPayslipsPage } from "./ben/MyPayslipsPage";
+import { PayrollPage } from "./bordro/PayrollPage";
+import { PayrollPersonPage } from "./bordro/PayrollPersonPage";
 import { PayrollFilesPage } from "./dosyalar/PayrollFilesPage";
 import { AllGapsPage } from "./eksikler/AllGapsPage";
 import { CompanyGapsPage } from "./eksikler/CompanyGapsPage";
@@ -66,6 +69,7 @@ export const routes: RouteObject[] = [
                 children: [
                   { index: true, element: <MyLeavesPage /> },
                   { path: "belgeler", element: <MyDocumentsPage /> },
+                  { path: "bordrolar", element: <MyPayslipsPage /> },
                   { path: "*", element: notFound },
                 ],
               },
@@ -83,6 +87,8 @@ export const routes: RouteObject[] = [
                   { path: "puantaj", element: <TimesheetPage /> },
                   { path: "puantaj/:employeeId", element: <EmployeeTimesheetPage /> },
                   { path: "ay-kapanisi", element: <ClosingPage /> },
+                  { path: "bordro", element: <PayrollPage /> },
+                  { path: "bordro/:employeeId", element: <PayrollPersonPage /> },
                   { path: "dosyalar", element: <PayrollFilesPage /> },
                   { path: "personel", element: <EmployeesPage /> },
                   { path: "personel/yeni", element: <NewEmployeePage /> },

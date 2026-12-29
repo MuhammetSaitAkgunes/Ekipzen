@@ -101,6 +101,19 @@ public sealed class SelfController(ISender sender) : ControllerBase
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<FileContentResult> DownloadFiled(int belgeId, CancellationToken cancellationToken) =>
         this.Attachment(await sender.Send(new OpenMyFiledDocumentQuery(belgeId), cancellationToken));
+
+    /// <summary>Müşavirin onayladığı aylar. Onay düşerse ay listeden çıkar.</summary>
+    [HttpGet("bordrolar")]
+    [ProducesResponseType<IReadOnlyList<MyPayslipMonthDto>>(StatusCodes.Status200OK)]
+    public Task<IReadOnlyList<MyPayslipMonthDto>> Payslips(CancellationToken cancellationToken) =>
+        sender.Send(new ListMyPayslipsQuery(), cancellationToken);
+
+    /// <summary>Kendi bordrosu, kalem kalem. Ay ilk günüyle yazılır: <c>2026-11-01</c>.</summary>
+    [HttpGet("bordrolar/{ay}")]
+    [ProducesResponseType<MyPayslipDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public Task<MyPayslipDto> Payslip(DateOnly ay, CancellationToken cancellationToken) =>
+        sender.Send(new GetMyPayslipQuery(ay), cancellationToken);
 }
 
 /// <param name="Version">Talep okunurken gelen değer.</param>

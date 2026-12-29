@@ -5,6 +5,7 @@ using Ekipzen.Application.Features.Pay;
 using Ekipzen.Domain.Payroll.WorkPay;
 using Ekipzen.Domain.Personnel;
 using Ekipzen.Infrastructure.Tenancy;
+using Ekipzen.Tests.Integration.Bordro;
 using Ekipzen.Tests.Integration.EkKazanc;
 using Ekipzen.Tests.Integration.Firma;
 using Ekipzen.Tests.Integration.Izin;
@@ -227,6 +228,34 @@ public sealed class GecisTests : IAsyncLifetime
         await baglam.Database.MigrateAsync();
         (await ayse.Hesap.UcretlerAsync()).Should().HaveCount(2);
         (await ayse.AyAsync()).History.Should().ContainSingle("yarım kalan geri alma hiçbir şeyi silmez");
+    }
+
+    /// <summary>
+    /// Kabul ölçütü: kapalı ayı olan firmanın tabloları yükseltilir, geri alınır, yeniden yükseltilir; kapanış ve ayın sayıları değişmez.
+    /// Geri alma onaylı bordroları siler, ay yeniden onaylanabilir.
+    /// </summary>
+    [Fact]
+    public async Task BordroGecisi_KapaliAyiOlanFirmadaUygulanir_GeriAlinir_YenidenUygulanir()
+    {
+        var (yetkili, musavir) = await Bordrolar.KapaliAsync(_fikstur);
+        var once = await yetkili.Kapanis.AyAsync();
+        await using var baglam = new TenantDbContextFactory().CreateDbContext([]);
+        baglam.Database.SetConnectionString(TestSunucusu.BaglantiDizesi(yetkili.Kapanis.Veritabani));
+
+        for (var tur = 0; tur < 2; tur++)
+        {
+            await OncesineDonAsync(baglam, "Payrolls");
+            (await TestSunucusu.OkuAsync<int>(yetkili.Kapanis.Veritabani, """
+                SELECT COUNT(*) FROM sys.objects WHERE name IN
+                    (N'ApprovedPayrolls', N'ApprovedPayslips', N'MonthlyPayRecords', N'PayrollSettings', N'TR_ApprovedPayrolls_Keep')
+                """)).Should().Be(0);
+            await baglam.Database.MigrateAsync();
+
+            (await yetkili.Kapanis.AyAsync()).Should().BeEquivalentTo(once);
+            await Hesaplar.TamamAsync(yetkili.AyarYazAsync());
+            await Hesaplar.TamamAsync(yetkili.GirdiYazAsync(Bordrolar.Matrah));
+            await musavir.OnaylaAsync();
+        }
     }
 
     /// <summary>Geçişten hemen öncekine döner; sonradan eklenen geçişler de geri alınır.</summary>

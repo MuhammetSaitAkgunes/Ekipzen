@@ -33,6 +33,7 @@ function Frame({ id }: { id: number }) {
       <nav className="ez-tabs" aria-label="Sayfalarım">
         <NavLink to={paths.myLeaves(id)} end>İzinlerim</NavLink>
         <NavLink to={paths.myDocuments(id)}>Belgelerim</NavLink>
+        <NavLink to={paths.myPayslips(id)}>Bordrolarım</NavLink>
       </nav>
     </div>
   );

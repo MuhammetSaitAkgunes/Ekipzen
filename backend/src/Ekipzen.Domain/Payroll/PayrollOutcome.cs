@@ -12,6 +12,9 @@ public enum RefusalReason
 
     /// <summary>Girdi eksik ya da çelişkili.</summary>
     InvalidInput,
+
+    /// <summary>Ek ödeme prim tavanını aşıyor; aşan kısım sonraki iki ayın primine devrettiği için o aylar da hesaplanamaz.</summary>
+    PremiumCeilingExceeded,
 }
 
 /// <param name="Message">Ekranda gösterilebilir; tutar içermez.</param>

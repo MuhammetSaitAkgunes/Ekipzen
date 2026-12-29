@@ -12,6 +12,10 @@ public sealed class PayrollCalculator(StatutoryCalendar calendar)
     /// <summary>Prim ve aylık ücret hesabında ay her zaman 30 gündür.</summary>
     internal const int FullMonthDays = 30;
 
+    /// <summary>Ay hiç kimse için hesaplanamıyorsa nedeni.</summary>
+    public PayrollRefusal? RefuseMonth(DateOnly month) =>
+        calendar.Find(month) is { IsConfirmed: true } ? null : PayrollRules.MonthNotConfirmed(calendar.Find(month));
+
     public PayrollOutcome Calculate(PayrollInput input)
     {
         var period = calendar.Find(input.Month);

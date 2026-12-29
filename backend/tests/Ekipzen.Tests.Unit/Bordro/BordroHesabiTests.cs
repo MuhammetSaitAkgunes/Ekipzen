@@ -219,7 +219,7 @@ public sealed class BordroHesabiTests
         { "yemeğin ödenme biçimi seçilmemiş", Girdi(50_000m) with { MealAllowance = 100m, MealDays = 20 }, RefusalReason.InvalidInput },
         { "bilinmeyen yemek ödemesi", Girdi(50_000m) with { MealPayment = (MealPayment)9 }, RefusalReason.InvalidInput },
         { "günsüz ayda ödeme", Girdi(50_000m, 0) with { Bonus = 1_000m }, RefusalReason.NotSupported },
-        { "tavanı aşan ikramiye", Girdi(290_000m) with { Bonus = 10_000m }, RefusalReason.NotSupported },
+        { "tavanı aşan ikramiye", Girdi(290_000m) with { Bonus = 10_000m }, RefusalReason.PremiumCeilingExceeded },
         { "eksi tutar", Girdi(50_000m) with { Bonus = -1m }, RefusalReason.InvalidInput },
         { "kuruştan küçük tutar", Girdi(50_000.001m), RefusalReason.InvalidInput },
         { "neti aşan kesinti", Girdi(50_000m) with { OtherDeductions = 60_000m }, RefusalReason.InvalidInput },

@@ -50,7 +50,8 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
 - Firma uçları çalışana kapalıdır, yeni yazılan da: kapı o alana yalnız `AccessAreas.Roles` içinde sayılan rolleri alır.
   Çalışanın uçları `TenantRoute.SelfPrefix` (`/ben`) altındadır, listesi testte sabittir (`CalisanaAcikUclar_YalnizBunlardir`).
   Uç personel numarasını istekten almaz, `ICurrentEmployee` verir. Yanıtı `Features/Self` içindeki kendi türüdür; firmanın
-  DTO'su çalışana dönmez. Firmanın gerekçesi, notu, dosya adı ve ücret çalışana gitmez.
+  DTO'su çalışana dönmez. Firmanın gerekçesi, notu, dosya adı ve ücret çalışana gitmez; tek istisna, müşavirin onayladığı ayda kişinin kendi bordrosudur
+  (`MyPayslipReader`; taslağı hesaplayan koda hiç uğramaz).
 - Çalışanın girişi saklanan bir durum değildir: ayrılınca ya da yeniden işe alınınca `Employee.AllowsLogin` onu her istekte kapalı sayar.
 - İstek işleyen kod firmayı kendisi seçemez. Kural iki testle korunur: `FirmayiYalnizKapiSecerTests` ve
   `AdresindeFirmaNumarasiOlmayanUclar_YalnizBunlardir`. Listelerini büyütmek bilinçli bir karardır.
@@ -143,6 +144,15 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
 - Ücret ve hesap kuralı ay başından, kişininki yeniden işe giriş gününden de geçerlidir; yeni değer yeni aydır, eskisi düzeltilmez. Çalışanın hakkını kanunun
   altına düşüren değer kaydedilmez. Ücret şifrelidir, taşıyan kayıtların `ToString` metni boştur; ücreti olmayan ayda
   tutar uydurulmaz, boş döner.
+- Bordro yalnız kapalı aydan (`IClosedMonthReader`) hesaplanır; taslağı saklanmaz, `PayrollDrafts` her okumada yeniden hesaplar.
+  Müşavirin onayı aynı hesabı ay kilidi altında yineler, ekranda görülenin özetiyle (`Fingerprint`) karşılaştırır ve dondurur
+  (`ApprovedPayrolls`, `ApprovedPayslips`; değişmeleri veritabanındaki tetikleyiciyle de kapalıdır). Onaylayan ve geri alan yalnız müşavirdir.
+- Onay, geri alınmadıysa ve dayandığı kapanış açılmadıysa geçerlidir. Bu kural yalnız `PayrollQueries.InForce` içindedir; çalışana
+  gösteren de, sonraki aya matrah ve icra toplamı devreden de onu kullanır. Eksik ay sıfır sayılmaz, adıyla söylenir (`PayrollHistory`).
+- Donmuş bordronun biçimi (`Payslip` ve taşıdıkları) yalnız boş olabilen alan eklenerek büyür (`DonmusBordronunBicimi_Degismez`).
+  Bordro, aylık girdiler ve müşavirin programındaki tutarlar şifreli durur, günlüğe ve hata iletisine yazılmaz.
+- Müşavirin programındaki tutarlar genel Excel şablonu ya da elle girişle gelir (`ExternalStatementSheet`). Yeni sütun yazımı yalnız
+  oradaki listeye eklenir; bir programın dosya biçimi çekirdeğe girmez.
 - Bordronun kuralı değişecekse önce resmî örnek testi (`TebligOrnekleriTests`) ya da yeni bir kaynak gösterilir; tek bir
   bordroyu tutturmak için kural bükülmez. Kapsamı ve kaynakları `docs/bordro-hesabi.md` anlatır.
 - Excel aktarımı (`Features/Personnel/Import`) kendi kuralını yazmaz: hücreyi karta çevirir, kararı kartın kuralları
