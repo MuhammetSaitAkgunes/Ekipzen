@@ -29,7 +29,7 @@ export function NumberForm({ number, text, setText, save }: Props) {
         autoComplete="off"
         maxLength={32}
         required={!number}
-        hint={`Hatırlatmalar bu tek numaraya hazırlanır. Yabancı numarayı + ve ülke koduyla yazın.${number ? " Silmek için boş bırakın." : ""}`}
+        hint={`WhatsApp hatırlatmaları bu tek numaraya hazırlanır. Yabancı numarayı + ve ülke koduyla yazın.${number ? " Silmek için boş bırakın." : ""}`}
         value={text}
         error={fieldError(error, "Number")}
         onChange={(event) => setText(event.target.value)}

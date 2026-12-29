@@ -18,8 +18,14 @@ export function describeEmails({ recipients, emailsSent, emailsFailed }: Reminde
 }
 
 /** Mesajı müşavir WhatsApp'ta kendisi gönderir; Ekipzen yalnız hazırladığını bilir. */
+export const describeOutcome = (reminder: Reminder) =>
+  [
+    (reminder.recipients > 0 || !reminder.hasWhatsApp) && describeEmails(reminder),
+    reminder.hasWhatsApp && "WhatsApp mesajı hazırlandı",
+  ].filter(Boolean).join(", ");
+
 export const describeReminder = (reminder: Reminder) =>
-  `${formatMoment(reminder.remindedAtUtc)}, ${reminder.remindedBy}: ${describeEmails(reminder)}${reminder.hasWhatsApp ? ", WhatsApp mesajı hazırlandı" : ""}`;
+  `${formatMoment(reminder.remindedAtUtc)}, ${reminder.remindedBy ?? "kendiliğinden"}: ${describeOutcome(reminder)}`;
 
 /** `905320000001` → `+90 532 000 00 01` */
 export const formatPhone = (number: string) =>

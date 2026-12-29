@@ -13,6 +13,7 @@ export const paths = {
   twoFactorSetup: "/app/iki-adimli-giris",
   allGaps: "/app/eksik-belgeler",
   advisorPanel: "/app/musavir-paneli",
+  reminders: "/app/hatirlatmalar",
   company: (id: number) => `/app/f/${id}`,
   companyGaps: (companyId: number) => `/app/f/${companyId}/eksik-belgeler`,
   leaves: (companyId: number) => `/app/f/${companyId}/izinler`,
