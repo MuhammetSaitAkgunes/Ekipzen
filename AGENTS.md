@@ -122,7 +122,7 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
 - Kendiliğinden giden hatırlatmanın kuralı: hafta `ReminderSchedule`, belge basamağı `ExpirySchedule`, kime ne gideceği
   `ReminderPlanner`. Kişi, firma ve gün başına tek ileti vardır, bunu `SentReminder`ın benzersiz indeksi tutar. Kayıt gönderimden önce
   kesinleşir; yalnız gitmediği kesin olan ileti yeniden denenir. Uygulama içinde zamanlayıcı kurulmaz; gönderimi operatörün isteği
-  başlatır, isteğe gün yalnız geliştirme ortamında verilebilir. Firmaya giden her e-posta `ReminderMailer`dan geçer.
+  başlatır, isteğe gün yalnız geliştirme ortamında verilebilir. Hatırlatma taşıyan her e-posta `ReminderMailer`dan geçer.
 - Elle hatırlatmada her düğme yalnız kendi kanalını kullanır. İstek ekranda görülenin özetini taşır; metin, alıcı, numara ya da son
   hatırlatma değiştiyse gönderilmez. E-posta ancak sunucu kabul edince "gönderildi", açıkça reddedince ya da ileti sunucuya hiç
   verilemeyince (`EmailNotSentException`) "gönderilemedi" sayılır; ötesi bilinmez. WhatsApp için yalnız "hazırlandı" ya da "açıldı" denir.
