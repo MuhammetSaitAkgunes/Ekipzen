@@ -33,6 +33,7 @@ type DraftProps = { companyId: number; preview: ReminderPreview; onSent: (sent: 
 
 function Draft({ companyId, preview, onSent }: DraftProps) {
   const queryClient = useQueryClient();
+  const [numberText, setNumberText] = useState<string>();
   const { recipients, whatsAppNumber, whatsAppVersion, fingerprint, lastReminder, omittedFromWhatsApp } = preview;
 
   /** Başkası numarayı değiştirmiş ya da hatırlatmış olabilir; hatanın yanında güncel hali görünmeli. */
@@ -60,20 +61,28 @@ function Draft({ companyId, preview, onSent }: DraftProps) {
     <>
       {lastReminder && <p className="ez-hint">Son hatırlatma: {describeReminder(lastReminder)}.</p>}
       <p>{describeRecipients(preview)}</p>
-      <NumberForm number={whatsAppNumber} save={save} />
+      <NumberForm number={whatsAppNumber} text={numberText} setText={setNumberText} save={save} />
       {omittedFromWhatsApp > 0 && <p className="ez-hint">Liste uzun: WhatsApp mesajı kısaltılır, {omittedFromWhatsApp} belge orada yalnız sayıyla yazar.</p>}
       <FormError error={error} />
-      {error && isOutcomeUnknown(error) && <p className="ez-hint">E-postanın gidip gitmediği bilinmiyor. Yeniden basarsanız ikinci kez gitmez.</p>}
+      {recipients.length > 0 && error && isOutcomeUnknown(error) && <p className="ez-hint">E-postanın gidip gitmediği bilinmiyor. Yeniden basarsanız ikinci kez gitmez.</p>}
       {fingerprint
-        ? (
-          <>
-            <pre className="ez-letter" aria-label="Gidecek metin">{preview.text}</pre>
-            <div className="ez-actions">
-              <Button disabled={busy} onClick={() => void submit()}>{busy ? "Gönderiliyor…" : actionOf(recipients.length > 0, whatsAppNumber !== null)}</Button>
-            </div>
-          </>
-        )
+        ? <Letter preview={preview} busy={busy} isEditingNumber={numberText !== undefined} onSend={() => void submit()} />
         : <p className="ez-hint">{recipients.length > 0 || whatsAppNumber ? "Bu firmadan beklenen bir şey yok." : "Hatırlatmak için WhatsApp numarası ekleyin ya da yetkilinin girişini yapmasını bekleyin."}</p>}
+    </>
+  );
+}
+
+type LetterProps = { preview: ReminderPreview; busy: boolean; isEditingNumber: boolean; onSend: () => void };
+
+/** Gidecek metin ve gönderme. Kaydedilmemiş numara varken gönderilmez: WhatsApp eskisine açılırdı. */
+function Letter({ preview: { text, recipients, whatsAppNumber }, busy, isEditingNumber, onSend }: LetterProps) {
+  return (
+    <>
+      <pre className="ez-letter" aria-label="Gidecek metin">{text}</pre>
+      <div className="ez-actions">
+        <Button disabled={busy || isEditingNumber} onClick={onSend}>{busy ? "Gönderiliyor…" : actionOf(recipients.length > 0, whatsAppNumber !== null)}</Button>
+      </div>
+      {isEditingNumber && <p className="ez-hint">Göndermeden önce numarayı kaydedin ya da vazgeçin.</p>}
     </>
   );
 }

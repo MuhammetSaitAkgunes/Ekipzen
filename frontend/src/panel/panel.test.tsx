@@ -165,6 +165,16 @@ test("girişini yapmamış yetkilide yalnız WhatsApp açılır", async () => {
   expect(tab.location.replace).toHaveBeenCalledOnce();
 });
 
+test("alıcı yokken yanıt gelmezse e-postadan söz edilmez", async () => {
+  fakeTab();
+  const { dialog, user } = await openDialog({ recipients: [] }, problem(500, "Internal"));
+
+  await user.click(dialog.getByRole("button", { name: "WhatsApp'ı aç" }));
+
+  expect(await dialog.findByRole("alert")).toBeInTheDocument();
+  expect(dialog.queryByText(/gidip gitmediği/)).toBeNull();
+});
+
 test("beklenen bir şey yoksa ve liste kısaldıysa söylenir, son hatırlatma görünür", async () => {
   const quiet = await openDialog({ fingerprint: null, lastReminder: reminder });
   expect(quiet.dialog.getByText("Bu firmadan beklenen bir şey yok.")).toBeInTheDocument();
@@ -191,16 +201,24 @@ test("numara pencerede değiştirilir; okunamayan numaranın nedeni kutunun alt�
   await user.click(await screen.findByRole("button", { name: "Değiştir" }));
   const input = screen.getByLabelText("Firmanın WhatsApp numarası");
   expect(input).toHaveValue("+90 532 000 00 01");
+  // Kaydedilmemiş numara varken gönderilse WhatsApp eskisine açılırdı.
+  const send = screen.getByRole("button", { name: "E-postayı gönder ve WhatsApp'ı aç" });
+  expect(send).toBeDisabled();
+  expect(screen.getByText("Göndermeden önce numarayı kaydedin ya da vazgeçin.")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Vazgeç" }));
+  expect(send).toBeEnabled();
+  await user.click(screen.getByRole("button", { name: "Değiştir" }));
 
-  await user.clear(input);
-  await user.type(input, "12");
+  await user.clear(screen.getByLabelText("Firmanın WhatsApp numarası"));
+  await user.type(screen.getByLabelText("Firmanın WhatsApp numarası"), "12");
   await user.click(screen.getByRole("button", { name: "Numarayı kaydet" }));
   expect(await screen.findByText("Numara okunamadı.")).toBeInTheDocument();
-  await user.clear(input);
-  await user.type(input, "0532 000 00 02");
+  await user.clear(screen.getByLabelText("Firmanın WhatsApp numarası"));
+  await user.type(screen.getByLabelText("Firmanın WhatsApp numarası"), "0532 000 00 02");
   await user.click(screen.getByRole("button", { name: "Numarayı kaydet" }));
 
   expect(await screen.findByText(/\+90 532 000 00 02/)).toBeInTheDocument();
+  expect(send).toBeEnabled();
   expect(server.sent("PUT /firmalar/7/hatirlatma/whatsapp-numarasi").at(-1)!.body).toEqual({ number: "0532 000 00 02", version: "AAE=" });
 });
 

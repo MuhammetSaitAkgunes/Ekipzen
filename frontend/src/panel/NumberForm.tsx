@@ -1,17 +1,16 @@
-import { useState } from "react";
 import { Button } from "../ui/Button";
 import { Field } from "../ui/Field";
 import { FormError, fieldError, useSubmit } from "../ui/form";
 import { formatPhone } from "./labels";
 
-type Props = { number: string | null; save: (number: string) => Promise<void> };
+/** @property text Kutudaki yazı; kutu kapalıyken boş. */
+type Props = { number: string | null; text: string | undefined; setText: (text?: string) => void; save: (number: string) => Promise<void> };
 
 /** Firmanın WhatsApp numarası: yazılıysa gösterilir, istenirse değiştirilir. Boş kaydedilirse silinir. */
-export function NumberForm({ number, save }: Props) {
-  const [text, setText] = useState<string>();
+export function NumberForm({ number, text, setText, save }: Props) {
   const { busy, error, submit } = useSubmit(async () => {
     await save(text!);
-    setText(undefined);
+    setText();
   });
 
   if (text === undefined) {
@@ -38,7 +37,7 @@ export function NumberForm({ number, save }: Props) {
       <FormError error={error} shown={["Number"]} />
       <div className="ez-actions">
         <Button type="submit" disabled={busy}>Numarayı kaydet</Button>
-        <Button variant="secondary" disabled={busy} onClick={() => setText(undefined)}>Vazgeç</Button>
+        <Button variant="secondary" disabled={busy} onClick={() => setText()}>Vazgeç</Button>
       </div>
     </form>
   );
