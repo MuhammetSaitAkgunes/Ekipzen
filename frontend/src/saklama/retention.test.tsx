@@ -123,6 +123,26 @@ test("belge arada değişmişse hiçbiri silinmez, neden pencerede yazar ve list
   expect(screen.queryByText(/kalıcı silindi/)).toBeNull();
 });
 
+test.each([
+  ["belge düzeltilince", /^Fotoğraf/, { ...ayse, documents: [{ ...photo, version: "AAI=" }, refused] }],
+  ["gönderi sonuçlanınca", /^Diploma/, { ...ayse, documents: [photo, { ...refused, state: "SubmissionTakenBack" }] }],
+] satisfies [string, RegExp, ExpiredPerson][])("arada %s eski seçim düşer", async (_, document, changed) => {
+  let isChanged = false;
+  serverWith({
+    [EXPIRED]: () => pageOf([isChanged ? changed : ayse]),
+    [ERASE]: () => { isChanged = true; return problem(409, "Seçtiklerinizden biri değişti.", { code: "record_changed" }); },
+  });
+  const { user } = renderApp(ADDRESS);
+  await user.click(await pick(document));
+  await user.click(eraseButton("Seçilen 1 belgeyi sil"));
+  await user.click(screen.getByRole("checkbox", { name: "Geri getirilemeyeceğini biliyorum" }));
+  await user.click(screen.getByRole("button", { name: "1 belgeyi kalıcı sil" }));
+  await user.click(await screen.findByRole("button", { name: "Listeye dön" }));
+
+  expect(await pick(document)).not.toBeChecked();
+  expect(eraseButton("Seçilenleri sil")).toBeDisabled();
+});
+
 test("yanıtı gelmeyen silme pencerede kalır, aynı istek yinelenir", async () => {
   let call = 0;
   const { sent } = serverWith({ [ERASE]: () => (++call === 1 ? problem(500, "Internal") : { body: { filesRemaining: 0 } }) });

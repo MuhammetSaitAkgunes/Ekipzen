@@ -60,7 +60,7 @@ export function ExpiredSection({ companyId, categories }: Props) {
                   {items.map((person) => (
                     // Liste değişince seçim de düşer: kişi görmediği bir hali silmesin.
                     <Person
-                      key={`${person.employeeId}/${person.documents.map((document) => `${keyOf(document)}/${document.version}`).join()}`}
+                      key={`${person.employeeId}/${person.documents.map((document) => `${keyOf(document)}/${document.version}/${document.state}`).join()}`}
                       companyId={companyId}
                       person={person}
                       categories={categories}
@@ -105,7 +105,7 @@ function Person({ companyId, person, categories, onErase }: PersonProps) {
         {person.documents.length > 1 && <Button variant="quiet" onClick={() => setPicked(isAll ? [] : person.documents.map(keyOf))}>{isAll ? "Seçimi kaldır" : "Hepsini seç"}</Button>}
         <Button variant="soft" disabled={chosen.length === 0} onClick={() => onErase(chosen)}>{chosen.length > 0 ? `Seçilen ${chosen.length} belgeyi sil` : "Seçilenleri sil"}</Button>
       </div>
-      <ul className="ez-picks" aria-label={`${name}: süresi dolan belgeler`}>
+      <ul className="ez-expired" aria-label={`${name}: süresi dolan belgeler`}>
         {person.documents.map((document) => (
           <li key={keyOf(document)}>
             <DocumentChoice document={document} type={typeName(categories, document.type)} isPicked={picked.includes(keyOf(document))} onToggle={() => toggle(keyOf(document))} />
@@ -123,13 +123,13 @@ function DocumentChoice({ document: { state, fileName, keptUntil, unreadable }, 
   return (
     <label className="ez-check">
       <input type="checkbox" checked={isPicked} onChange={onToggle} />
-      <span className="ez-pick">
-        <span className="ez-pick__type">
+      <span className="ez-expired__doc">
+        <span className="ez-expired__type">
           <strong>{type}</strong>
           {label && <Badge icon={label.icon}>{label.text}</Badge>}
           {unreadable && <Badge tone="danger">Adı okunamıyor</Badge>}
         </span>
-        {!unreadable && fileName && <span className="ez-meta ez-pick__file" title={fileName}>{fileName}</span>}
+        {!unreadable && fileName && <span className="ez-meta ez-expired__file" title={fileName}>{fileName}</span>}
         <span className="ez-meta">Süresi {formatDate(keptUntil)} günü doldu</span>
       </span>
     </label>

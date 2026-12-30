@@ -224,11 +224,11 @@ public sealed class DocumentEraser(
     }
 
     private static ConflictException NotOver() => new(
-        "Hiçbir belge silinmedi: birinin saklama süresi dolmamış ya da kişi yeniden çalışıyor. Listeyi yenileyip bakın.",
+        "Seçtiklerinizden birinin saklama süresi dolmamış ya da kişi yeniden çalışıyor. Hiçbiri silinmedi, listeye yeniden bakın.",
         ErrorCodes.RetentionNotOver);
 
     private static ConflictException Changed() => new(
-        "Hiçbir belge silinmedi: seçtiklerinizden biri siz bakarken değişti. Listeyi yenileyip bakın.", ErrorCodes.RecordChanged);
+        "Seçtiklerinizden biri siz bakarken değişti. Hiçbiri silinmedi, listeye yeniden bakın.", ErrorCodes.RecordChanged);
 
     private sealed record ErasedFile(int ErasureId, Guid FileId, bool IsRemoved, bool IsTakenBack);
 
