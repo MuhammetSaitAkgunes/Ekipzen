@@ -185,3 +185,24 @@ test("menüde açık sayfa, yazı tipi sonradan gelip adlar genişlese de görü
   resize();
   expect(menu.scrollLeft).toBe(390);
 });
+
+test("menüye sonradan eklenen bölüm de izlenir, açık sayfa onun ittiği yerde kalmaz", async () => {
+  const observed: Element[] = [];
+  vi.stubGlobal("ResizeObserver", class {
+    observe(element: Element) { observed.push(element); }
+    disconnect() {}
+  });
+  let answer = (_: { body: unknown }) => undefined as void;
+  fakeServer({
+    "GET /firmalar": { body: [defne] },
+    "GET /firmalar/12": () => new Promise((resolve) => { answer = resolve; }),
+  });
+  renderApp("/app/f/12");
+  const menu = await screen.findByRole("navigation", { name: "Firma menüsü" });
+  expect(within(menu).queryByRole("link", { name: "Müşavir paneli" })).toBeNull();
+
+  answer({ body: { ...defne, role: "Advisor" } });
+
+  const added = (await within(menu).findByRole("link", { name: "Müşavir paneli" })).closest("nav > div");
+  await waitFor(() => expect(observed).toContain(added));
+});

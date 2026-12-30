@@ -53,9 +53,16 @@ function MenuText({ icon, text, isActive }: { icon: IconName; text: string; isAc
     const menu = link?.closest("nav");
     if (!isActive || !link || !menu) return;
     // Yazı tipi ve firmanın adı sonradan gelir, menünün ölçüsü değişir. İzleyici ilk ölçüde de çağırır.
-    const observer = new ResizeObserver(() => reveal(link, menu));
-    [menu, ...menu.children].forEach((part) => observer.observe(part));
-    return () => observer.disconnect();
+    const sizes = new ResizeObserver(() => reveal(link, menu));
+    const watch = () => [menu, ...menu.children].forEach((part) => sizes.observe(part));
+    // Role bağlı bölüm de sonradan eklenir; öbür bölümlerin ölçüsünü değiştirmediği için ayrıca izlenir.
+    const groups = new MutationObserver(watch);
+    groups.observe(menu, { childList: true });
+    watch();
+    return () => {
+      groups.disconnect();
+      sizes.disconnect();
+    };
   }, [isActive]);
   return <><Icon name={icon} /><span ref={name}>{text}</span></>;
 }
