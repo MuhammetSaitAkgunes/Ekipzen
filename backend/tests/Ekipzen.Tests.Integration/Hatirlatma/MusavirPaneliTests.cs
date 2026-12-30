@@ -103,6 +103,19 @@ public sealed class MusavirPaneliTests(FirmaFiksturu fikstur) : IClassFixture<Fi
         (await BekleyenAsync()).Should().Equal(Ekim);
     }
 
+    /// <summary>Kanuni tutarı kayıtlı olmayan eski ay hiçbir zaman onaylanamaz; panelde sonsuza dek beklemez.</summary>
+    [Fact]
+    public async Task KanuniTutariOlmayanEskiAy_BordroBekleyenSayilmaz()
+    {
+        var musavir = await Hatirlatmalar.KisiAsync(fikstur, _uygulama);
+        var yetkili = await Kapanislar.HazirAsync(fikstur);
+        await fikstur.MusavirYapAsync(yetkili.Izin.Firma.Id, musavir.Eposta);
+        await yetkili.KapatAsync("2025-12");
+        await yetkili.KapatAsync();
+
+        (await musavir.PanelAsync()).Single().Status!.Payrolls.Select(p => p.Month).Should().Equal(Kasim);
+    }
+
     /// <summary>İlk kapanışı geri açılan firmadan sonraki aylar yine beklenir.</summary>
     [Fact]
     public async Task IlkKapanisGeriAcilinca_AradakiAylarListedenDusmez()
