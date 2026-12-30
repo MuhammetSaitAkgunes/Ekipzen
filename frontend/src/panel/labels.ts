@@ -1,13 +1,19 @@
 import type { AwaitedMonth, AwaitedPayroll, Reminder } from "../api/reminders";
 import { formatMonth } from "../puantaj/month";
-import { formatMoment } from "../ui/dates";
+import { formatMoment, formatShortDay, today } from "../ui/dates";
 
 /** `2026-11-01` → `2026-11` */
 export const monthOf = ({ month }: { month: string }) => month.slice(0, 7);
 
-export const describeMonth = (awaited: AwaitedMonth) => `${formatMonth(monthOf(awaited))}${awaited.isReopened ? " (yeniden açıldı)" : ""}`;
+/** `Kasım`; bu yılın ayı değilse `Kasım 2026`. */
+export const shortMonth = (awaited: { month: string }) => {
+  const name = formatMonth(monthOf(awaited));
+  return awaited.month.startsWith(today().slice(0, 4)) ? name.split(" ")[0]! : name;
+};
 
-export const describePayroll = (awaited: AwaitedPayroll) => `${formatMonth(monthOf(awaited))}${awaited.canBeCalculated ? "" : " (tutarları henüz kesinleşmedi)"}`;
+export const describeMonth = (awaited: AwaitedMonth) => `${formatMonth(monthOf(awaited))} kapanışını aç${awaited.isReopened ? ", geri açıldı" : ""}`;
+
+export const describePayroll = (awaited: AwaitedPayroll) => `${formatMonth(monthOf(awaited))} bordrosunu aç${awaited.canBeCalculated ? "" : ", tutarları kesin değil"}`;
 
 /** Yalnız gerçekten giden e-posta "gönderildi" sayılır. */
 export function describeEmails({ recipients, emailsSent, emailsFailed }: Reminder) {
@@ -24,8 +30,11 @@ export const describeOutcome = (reminder: Reminder) =>
     reminder.hasWhatsApp && "WhatsApp mesajı hazırlandı",
   ].filter(Boolean).join(", ");
 
-export const describeReminder = (reminder: Reminder) =>
-  `${formatMoment(reminder.remindedAtUtc)}, ${reminder.remindedBy ?? "kendiliğinden"}: ${describeOutcome(reminder)}`;
+const describeBy = (reminder: Reminder, when: string) => `${when}, ${reminder.remindedBy ?? "kendiliğinden"}: ${describeOutcome(reminder)}`;
+
+export const describeReminder = (reminder: Reminder) => describeBy(reminder, formatMoment(reminder.remindedAtUtc));
+
+export const describeReminderShortly = (reminder: Reminder) => describeBy(reminder, formatShortDay(reminder.remindedAtUtc));
 
 /** `905320000001` → `+90 532 000 00 01` */
 export const formatPhone = (number: string) =>

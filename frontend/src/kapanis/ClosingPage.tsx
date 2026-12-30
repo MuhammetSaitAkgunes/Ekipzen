@@ -1,142 +1,140 @@
 import { Link } from "react-router";
-import { useMonthClosing, useYearClosings, type ClosingItem, type ClosingPerson, type MonthClosing } from "../api/closings";
-import { roleLabels } from "../api/companies";
+import { useMonthClosing, type MonthClosing } from "../api/closings";
 import type { Month } from "../api/timesheets";
 import { useOpenCompany } from "../firma/CompanyFrame";
 import { paths } from "../paths";
 import { addMonths, formatMonth, useMonth } from "../puantaj/month";
-import { MonthBar } from "../puantaj/MonthBar";
+import { MonthHero } from "../puantaj/MonthHero";
 import { MonthLoaded } from "../puantaj/MonthLoaded";
-import { Badge } from "../ui/Badge";
-import { ButtonLink } from "../ui/Button";
-import { formatDate, formatMoment, today } from "../ui/dates";
+import { Avatar } from "../ui/Avatar";
+import { Button, ButtonLink } from "../ui/Button";
+import { formatShortDate, today } from "../ui/dates";
+import { Empty } from "../ui/Empty";
+import { FormError } from "../ui/form";
+import { Icon } from "../ui/Icon";
+import { Notice } from "../ui/Notice";
 import { Section } from "../ui/Section";
-import { ApprovalSection } from "./ApprovalSection";
-import { describeItem, laterChanges, states } from "./labels";
+import { CloseDialog, ReopenDialog } from "./ClosingDialogs";
+import { ClosingHero } from "./ClosingHero";
+import { ClosingHistory } from "./ClosingHistory";
+import { JobSection } from "./JobSection";
+import { laterChanges, nameOf } from "./labels";
+import { summarize } from "./summary";
+import { useClosingSteps, type ClosingSteps } from "./useClosingSteps";
 
 /** Bir ayın kapanışı: engelleyenler, uyarılar, firmanın onayı, geri açma ve geçmiş. İlk açılışta biten son ay görünür. */
 export function ClosingPage() {
   const { id: companyId } = useOpenCompany();
-  const { month, setMonth } = useMonth(addMonths(today().slice(0, 7), -1));
+  const { month } = useMonth(addMonths(today().slice(0, 7), -1));
   const closing = useMonthClosing(companyId, month);
   return (
     <>
-      <div className="ez-head">
-        <h1>Ay kapanışı</h1>
-        <div className="ez-head__actions">
-          <MonthBar month={month} onChange={setMonth} />
-          <ButtonLink variant="secondary" to={paths.timesheets(companyId, month)}>Puantajı aç</ButtonLink>
-        </div>
-      </div>
-      <p className="ez-hint">Biten ayın sayıları burada onaylanıp kapatılır. Kapanan ay değişmez; dosyalar ve bordro kapanan aydan hazırlanır.</p>
+      {!closing.data && <MonthHero companyId={companyId} month={month} page="Ay kapanışı" />}
       <MonthLoaded query={closing}>{(data) => <Month key={month} companyId={companyId} month={month} closing={data} />}</MonthLoaded>
-      <Year companyId={companyId} month={month} />
     </>
   );
 }
 
-function Month({ companyId, month, closing }: { companyId: number; month: Month; closing: MonthClosing }) {
-  const { items } = closing;
-  const list = { companyId, month };
+type Props = { companyId: number; month: Month; closing: MonthClosing };
+
+function Month({ companyId, month, closing }: Props) {
+  const steps = useClosingSteps(companyId, month, closing);
+  const { warnings } = summarize(closing);
   return (
     <>
-      <Items {...list} title="Önce düzeltilecekler" look="ez-form-error" items={items.filter(({ isBlocker }) => isBlocker)} hint="Bunlar düzelmeden ay kapatılamaz." />
-      <Items {...list} title="Uyarılar" look="ez-form-warning" items={items.filter(({ isBlocker }) => !isBlocker)} hint={closing.state === "Closed" ? "Ay bu uyarılarla kapatıldı." : "Kapatmayı engellemez."} />
-      <ApprovalSection {...list} closing={closing} />
-      <LaterChanges companyId={companyId} changes={closing.laterChanges} />
-      <Movements companyId={companyId} movements={closing.movements} />
-      <History records={closing.history} />
+      <ClosingHero companyId={companyId} month={month} closing={closing} actions={<Actions companyId={companyId} month={month} closing={closing} steps={steps} />} />
+      {steps.message && <Notice role="status"><p>{steps.message}</p></Notice>}
+      <FormError error={steps.conflict} />
+      <Lists companyId={companyId} month={month} closing={closing} />
+      {steps.close && <CloseDialog month={month} people={closing.people} warnings={warnings} close={steps.close} onLeave={steps.leave} />}
+      {steps.reopen && <ReopenDialog month={month} reopen={steps.reopen} onLeave={steps.leave} />}
     </>
   );
 }
 
-type ItemsProps = { companyId: number; month: Month; title: string; look: string; hint: string; items: ClosingItem[] };
-
-function Items({ companyId, month, title, look, hint, items }: ItemsProps) {
-  if (items.length === 0) return null;
+/** Kapatan firmanın yetkilisidir; geri açmayı müşavir de yapabilir. */
+function Actions({ companyId, month, closing, steps: { askToClose, askToReopen } }: Props & { steps: ClosingSteps }) {
+  const { role } = useOpenCompany();
+  const timesheets = <ButtonLink variant="night" icon="grid" to={paths.timesheets(companyId, month)} aria-label={`Puantaj: ${formatMonth(month)}`}>Puantaj</ButtonLink>;
+  if (closing.state === "Closed") {
+    return (
+      <>
+        <ButtonLink variant="moon" size="lg" icon="pay" to={paths.payroll(companyId, month)}>Bordroya geç</ButtonLink>
+        <Button variant="night" icon="undo" onClick={askToReopen}>Ayı geri aç</Button>
+        {timesheets}
+      </>
+    );
+  }
   return (
-    <section className={look} aria-label={title}>
-      <h2>{title} ({items.length})</h2>
-      <p>{hint}</p>
-      <ul>
-        {items.map((item) => {
-          const { text, screen } = describeItem(item);
-          return (
-            <li key={`${item.person?.id}-${item.issue}-${item.notice}-${item.gap}-${item.date}`}>
-              {item.person && <strong>{nameOf(item.person)}: </strong>}{text} {screen && <Link to={screen.to(companyId, item.person?.id ?? 0, month)}>{screen.text}</Link>}
-            </li>
-          );
-        })}
-      </ul>
-    </section>
+    <>
+      {role === "CompanyAdmin"
+        ? <Button variant="moon" size="lg" icon="lock" disabled={!askToClose} onClick={askToClose}>Ayı kapat</Button>
+        : <p>Ayı firmanın yetkilisi kapatır.</p>}
+      {timesheets}
+    </>
   );
 }
 
-const nameOf = ({ firstName, lastName }: ClosingPerson) => `${firstName} ${lastName}`;
-
-const PersonLink = ({ companyId, person }: { companyId: number; person: ClosingPerson }) => <Link to={paths.employee(companyId, person.id)}>{nameOf(person)}</Link>;
+function Lists({ companyId, month, closing }: Props) {
+  const { fixable, warnings } = summarize(closing);
+  const isClosed = closing.state === "Closed";
+  const work = (
+    <div>
+      <JobSection companyId={companyId} month={month} title="Önce düzeltilecekler" tone="danger" items={fixable} help={<p>Bunlar düzelmeden ay kapatılamaz. Düzelen satır kendiliğinden kalkar.</p>} />
+      <LaterChanges companyId={companyId} changes={closing.laterChanges} />
+      <JobSection
+        companyId={companyId} month={month} title="Uyarılar" tone="warning" items={warnings}
+        help={<p>{isClosed ? "Ay bu uyarılarla kapatıldı." : "Kapatmayı engellemez."} Ücreti olmayan kişinin bordrosu hesaplanamaz.</p>}
+      />
+      {fixable.length + warnings.length + closing.laterChanges.length === 0 && <Empty title={isClosed ? "Uyarı yok" : "Düzeltilecek iş yok"} />}
+    </div>
+  );
+  if (closing.movements.length + closing.history.length === 0) return work;
+  return (
+    <div className="ez-cols">
+      {work}
+      <div>
+        <ClosingHistory records={closing.history} />
+        <Movements companyId={companyId} movements={closing.movements} />
+      </div>
+    </div>
+  );
+}
 
 function LaterChanges({ companyId, changes }: { companyId: number; changes: MonthClosing["laterChanges"] }) {
   if (changes.length === 0) return null;
   return (
-    <Section title="Kapanıştan sonra değişenler">
-      <p className="ez-hint">Kapanan ayın sayıları bunlardan etkilenmez. Etkilemesi gerekiyorsa ay geri açılıp yeniden onaylanmalı.</p>
-      <ul>{changes.map(({ person, change }) => <li key={`${person.id}-${change}`}><PersonLink companyId={companyId} person={person} />: {laterChanges[change]}</li>)}</ul>
+    <Section title="Kapanıştan sonra değişenler" count={changes.length} help={<p>Kapanan ayın sayıları değişmez. Değişmesi gerekiyorsa ayı geri açıp yeniden onaylayın.</p>} flush>
+      <ul>
+        {changes.map(({ person, change }) => (
+          <li key={`${person.id}-${change}`} className="ez-task">
+            <Avatar name={nameOf(person)} />
+            <div><strong>{nameOf(person)}</strong><p>{laterChanges[change]}</p></div>
+            <ButtonLink variant="quiet" to={paths.employee(companyId, person.id)} aria-label={`Kartı aç: ${nameOf(person)}`}>Kartı aç</ButtonLink>
+          </li>
+        ))}
+      </ul>
     </Section>
   );
 }
 
-const describeMovement = ({ hiredOn, leftOn }: MonthClosing["movements"][number]) =>
-  [hiredOn && `${formatDate(hiredOn)} günü işe girdi`, leftOn && `${formatDate(leftOn)} son çalışma günü`].filter(Boolean).join(", ");
-
-const Movements = ({ companyId, movements }: { companyId: number; movements: MonthClosing["movements"] }) => (
-  <Section title="Girenler ve ayrılanlar">
-    {movements.length === 0
-      ? <p className="ez-hint">Bu ay işe giren ya da ayrılan yok.</p>
-      : (
-        <ul>
-          {movements.map((movement) => (
-            <li key={`${movement.person.id}-${movement.hiredOn}-${movement.leftOn}`}><PersonLink companyId={companyId} person={movement.person} />: {describeMovement(movement)}</li>
-          ))}
-        </ul>
-      )}
-  </Section>
-);
-
-const History = ({ records }: { records: MonthClosing["history"] }) => (
-  <Section title="Geçmiş">
-    {records.length === 0
-      ? <p className="ez-hint">Bu ay hiç kapatılmadı.</p>
-      : (
-        <ul className="ez-files">
-          {records.map(({ id, closedAtUtc, closedBy, people, reopening }) => (
-            <li key={id}>
-              <p>{formatMoment(closedAtUtc)}: {closedBy} onaylayıp kapattı ({people} personel).</p>
-              {reopening && (
-                <>
-                  <p>{formatMoment(reopening.atUtc)}: {reopening.by} ({roleLabels[reopening.role].toLocaleLowerCase("tr-TR")}) geri açtı, onay düştü.</p>
-                  <p className="ez-hint">Gerekçe: {reopening.reason}</p>
-                </>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-  </Section>
-);
-
-/** Yılın ayları; unutulan ay bir bakışta görülür. Okunamazsa açık ayın kendisi yeter. */
-function Year({ companyId, month }: { companyId: number; month: Month }) {
-  const year = month.slice(0, 4);
-  const months = useYearClosings(companyId, year).data;
-  if (!months) return null;
+function Movements({ companyId, movements }: { companyId: number; movements: MonthClosing["movements"] }) {
+  if (movements.length === 0) return null;
   return (
-    <Section title={`${year} ayları`}>
-      <ul className="ez-grid">
-        {months.map(({ month: number, state }) => {
-          const listed = `${year}-${String(number).padStart(2, "0")}`;
-          return <li key={listed}><Link to={paths.closing(companyId, listed)}>{formatMonth(listed)}</Link> <Badge tone={states[state].tone}>{states[state].name}</Badge></li>;
-        })}
+    <Section title="İşe girenler ve ayrılanlar" flush>
+      <ul className="ez-people">
+        {movements.map(({ person, hiredOn, leftOn }) => (
+          <li key={`${person.id}-${hiredOn}-${leftOn}`}>
+            <Link to={paths.employee(companyId, person.id)}>
+              <Avatar name={nameOf(person)} look="small" />
+              <span>{nameOf(person)}</span>
+              <span className="ez-moves">
+                {hiredOn && <span className="ez-move"><Icon name="personIn" size={18} />{formatShortDate(hiredOn)} girdi</span>}
+                {leftOn && <span className="ez-move"><Icon name="personOut" size={18} />{formatShortDate(leftOn)} ayrıldı</span>}
+              </span>
+            </Link>
+          </li>
+        ))}
       </ul>
     </Section>
   );

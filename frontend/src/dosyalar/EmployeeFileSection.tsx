@@ -12,10 +12,10 @@ export function EmployeeFileSection({ companyId, format, month }: { companyId: n
     <Section title="Personel dosyası">
       <MonthLoaded query={people}>
         {(items) => (items.length === 0
-          ? <p className="ez-hint" role="status">{formatMonth(month)} içinde çalışan personel yok.</p>
+          ? <p role="status">{formatMonth(month)} içinde çalışan personel yok.</p>
           : (
             <>
-              <p className="ez-hint">{formatMonth(month)} içinde işe girenler seçili gelir. Ücret ve sigorta durumu bu ayınkidir.</p>
+              <p className="ez-meta">{formatMonth(month)} içinde işe girenler seçili gelir. Ücret ve sigorta durumu bu ayınkidir.</p>
               <PeopleToFile
                 companyId={companyId}
                 file="Personel dosyası"

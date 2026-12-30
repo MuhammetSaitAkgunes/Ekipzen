@@ -48,7 +48,7 @@ export function PayRuleForm({ items, initial, written, above, save, onLeave }: P
 
   return (
     <form ref={form} className="ez-form" onSubmit={submit}>
-      <p className="ez-hint">Yalnız farklı olan kalemi yazın. Boş bıraktığınız kalem {above} döner.</p>
+      <p className="ez-meta">Yalnız farklı olan kalemi yazın. Boş bıraktığınız kalem {above} döner.</p>
       <MonthField value={effectiveFrom} fixed={initial !== undefined} error={fieldError(error, "EffectiveFrom")} rehires={written.rehires} onChange={setEffectiveFrom} />
       <div className="ez-grid">
         {items.map((info) => (
@@ -67,7 +67,7 @@ export function PayRuleForm({ items, initial, written, above, save, onLeave }: P
       <FormError error={error} shown={["EffectiveFrom", ...itemNames]} />
       <div className="ez-actions">
         <Button type="submit" disabled={busy}>{busy ? "Kaydediliyor…" : "Kaydet"}</Button>
-        <Button variant="secondary" onClick={onLeave}>{error?.status === 409 ? "Güncel kurallara dön" : "Vazgeç"}</Button>
+        <Button variant="quiet" onClick={onLeave}>{error?.status === 409 ? "Güncel kurallara dön" : "Vazgeç"}</Button>
       </div>
     </form>
   );

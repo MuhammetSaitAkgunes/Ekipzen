@@ -40,7 +40,7 @@ const serverWith = (handlers: Parameters<typeof fakeServer>[0]) =>
   });
 
 const openPage = () => {
-  const view = renderApp("/app/f/12/personel/5");
+  const view = renderApp("/app/f/12/personel/5?bolum=icra");
   return { ...view, section: async (name = "İcra dosyaları") => within(await screen.findByRole("region", { name })) };
 };
 

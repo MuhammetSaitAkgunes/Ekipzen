@@ -33,8 +33,8 @@ export function ColumnsStep({ companyId, file, columns, mapping, onMap, onRead, 
   };
 
   return (
-    <form className="ez-card-form" onSubmit={preview.submit}>
-      <p className="ez-hint">Tanınan sütunlar seçili geldi. Kalanını siz seçin; seçilmeyen sütun aktarılmaz.</p>
+    <form className="ez-form" onSubmit={preview.submit}>
+      <p>Tanınan sütunlar seçili geldi. Kalanını siz seçin; seçilmeyen sütun aktarılmaz.</p>
       <div className="ez-grid">
         {columns.sheets.length > 1 && (
           <SelectField label="Sayfa" disabled={busy} value={columns.sheet} onChange={(event) => read(event.target.value)}>
@@ -51,7 +51,7 @@ export function ColumnsStep({ companyId, file, columns, mapping, onMap, onRead, 
           <tbody>
             {columns.columns.map(({ index, header, example }) => (
               <tr key={index}>
-                <td>{header ?? <span className="ez-hint">Başlıksız ({index + 1}. sütun)</span>}</td>
+                <td>{header ?? <span className="ez-meta">Başlıksız ({index + 1}. sütun)</span>}</td>
                 <td className="ez-wide">{example}</td>
                 <td>
                   <select
@@ -69,11 +69,11 @@ export function ColumnsStep({ companyId, file, columns, mapping, onMap, onRead, 
           </tbody>
         </table>
       </div>
-      {missing.length > 0 && <p className="ez-hint" role="status">Devam etmek için şunların sütununu da seçin: {missing.join(", ")}.</p>}
+      {missing.length > 0 && <p role="status">Devam etmek için şunların sütununu da seçin: {missing.join(", ")}.</p>}
       <FormError error={reading.error ?? preview.error} />
       <div className="ez-actions">
         <Button type="submit" disabled={busy || missing.length > 0}>{preview.busy ? "Denetleniyor…" : "Önizle"}</Button>
-        <Button variant="secondary" disabled={busy} onClick={onBack}>Başka dosya seç</Button>
+        <Button variant="quiet" disabled={busy} onClick={onBack}>Başka dosya seç</Button>
       </div>
     </form>
   );

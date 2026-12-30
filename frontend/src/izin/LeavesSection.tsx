@@ -6,6 +6,7 @@ import {
 import { Button } from "../ui/Button";
 import { formatDate } from "../ui/dates";
 import { Loaded } from "../ui/Loaded";
+import { Notice } from "../ui/Notice";
 import { Section } from "../ui/Section";
 import { formatChange, formatDays, movementKinds } from "./fields";
 import { LeaveForm } from "./LeaveForm";
@@ -40,8 +41,8 @@ export function LeavesSection(owner: LeaveOwner) {
   }
 
   return (
-    <Section title="İzinler" actions={leaves.data && types.data && <Button variant="secondary" onClick={() => open("leave")}>İzin gir</Button>}>
-      {message && <p className="ez-notice" role="status">{message}</p>}
+    <Section title="İzinler" actions={leaves.data && types.data && <Button variant="soft" icon="plus" onClick={() => open("leave")}>İzin gir</Button>}>
+      {message && <Notice role="status"><p>{message}</p></Notice>}
       <Loaded query={types}>
         {(known) => <Loaded query={leaves}>{(data) => <Content owner={owner} data={data} types={known} onOpen={open} />}</Loaded>}
       </Loaded>
@@ -76,8 +77,8 @@ function Content({ owner, data: { accounts, requests }, types, onOpen }: Content
   return (
     <>
       {requests.length === 0
-        ? <p className="ez-hint">Kayıtlı izin yok.</p>
-        : <ul className="ez-files" aria-label="İzin talepleri">{requests.map((request) => <LeaveRow key={request.id} owner={owner} request={request} types={types} />)}</ul>}
+        ? <p>Kayıtlı izin yok.</p>
+        : <ul className="ez-items ez-items--open" aria-label="İzin talepleri">{requests.map((request) => <LeaveRow key={request.id} owner={owner} request={request} types={types} />)}</ul>}
       {current && <Ledger account={current} title="Yıllık izin bakiyesi" onOpen={onOpen} />}
       {earlier.map((account) => <Ledger key={account.start} account={account} title={`Önceki dönem: ${formatDate(account.start)} - ${formatDate(account.end!)}`} />)}
     </>
@@ -90,18 +91,14 @@ type LedgerProps = { account: LeaveAccount; title: string; onOpen?: (kind: "Open
 function Ledger({ account: { available, lacksOpening, entries }, title, onOpen }: LedgerProps) {
   const hasOpening = entries.some(({ kind }) => kind === "Opening");
   return (
-    <section aria-label={title} className="ez-section">
-      <div className="ez-head">
+    <section aria-label={title} className="ez-part">
+      <div className="ez-part__head">
         <h3>{title}: {formatDays(available)}</h3>
-        {onOpen && (
-          <div className="ez-head__actions">
-            {!hasOpening && <Button variant="secondary" onClick={() => onOpen("Opening")}>Açılış bakiyesi gir</Button>}
-            <Button variant="secondary" onClick={() => onOpen("Adjustment")}>Bakiyeyi düzelt</Button>
-          </div>
-        )}
+        {onOpen && !hasOpening && <Button variant="quiet" onClick={() => onOpen("Opening")}>Açılış bakiyesi gir</Button>}
+        {onOpen && <Button variant="quiet" onClick={() => onOpen("Adjustment")}>Bakiyeyi düzelt</Button>}
       </div>
-      {lacksOpening && <p className="ez-form-warning">Açılış bakiyesi girilmedi. Önceki yıllarda kullanılan izin bilinmediği için bakiye yüksek görünüyor.</p>}
-      {entries.length === 0 ? <p className="ez-hint">Henüz bir hizmet yılı dolmadı, kazanılmış yıllık izin yok.</p> : <Entries entries={entries} />}
+      {lacksOpening && <Notice tone="warning"><p>Açılış bakiyesi girilmedi, gerçek bakiye daha az olabilir.</p></Notice>}
+      {entries.length === 0 ? <p>İlk hizmet yılı dolmadı, kazanılmış izin yok.</p> : <Entries entries={entries} />}
     </section>
   );
 }
@@ -123,7 +120,7 @@ const Entries = ({ entries }: { entries: LeaveEntry[] }) => (
         {entries.map((entry) => (
           <tr key={`${entry.date}-${entry.kind}-${entry.leaveRequestId}-${entry.balance}`}>
             <td>{formatDate(entry.date)}</td>
-            <td>{entryTitle(entry)}{entry.note && <span className="ez-hint"> ({entry.note})</span>}</td>
+            <td>{entryTitle(entry)}{entry.note && <span className="ez-meta"> ({entry.note})</span>}</td>
             <td>{formatChange(entry.days)}</td>
             <td>{formatDays(entry.balance)}</td>
           </tr>

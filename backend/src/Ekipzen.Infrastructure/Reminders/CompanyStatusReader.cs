@@ -6,6 +6,7 @@ using Ekipzen.Application.Features.Timesheets;
 using Ekipzen.Domain.Closing;
 using Ekipzen.Domain.Payroll;
 using Ekipzen.Domain.Payroll.Payslips;
+using Ekipzen.Domain.Payroll.Statutory;
 using Ekipzen.Domain.Personnel;
 using Ekipzen.Domain.Reminders;
 using Ekipzen.Domain.Timesheets;
@@ -59,13 +60,17 @@ public sealed class CompanyStatusReader(
         return [.. months.Select(month => new AwaitedMonth(month, IsReopened: everClosed.Contains(month)))];
     }
 
+    /// <summary>Daha eski ayın kanuni tutarı kayıtlı değildir, bordrosu hiçbir zaman onaylanamaz.</summary>
+    private static readonly DateOnly FirstPayrollMonth = StatutoryCalendar.Official.Periods.Min(p => p.From);
+
     /// <summary>Kapanmış her ay onay bekler; hiç bordro onaylanmamış olsa da.</summary>
     private async Task<IReadOnlyList<AwaitedPayroll>> FindPayrollsAsync(
         TimesheetMonth lastFinished, HashSet<DateOnly> closed, CancellationToken cancellationToken)
     {
         var approved = await db.Set<ApprovedPayroll>().InForce().Select(p => p.Month).ToListAsync(cancellationToken);
         var months = AwaitedMonths.Find(
-            lastFinished, EarliestOf(closed), month => closed.Contains(month.First) && !approved.Contains(month.First));
+            lastFinished, EarliestOf(closed),
+            month => month.First >= FirstPayrollMonth && closed.Contains(month.First) && !approved.Contains(month.First));
         return [.. months.Select(month => new AwaitedPayroll(month, CanBeCalculated: calculator.RefuseMonth(month) is null))];
     }
 

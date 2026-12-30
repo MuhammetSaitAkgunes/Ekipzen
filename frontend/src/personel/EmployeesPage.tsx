@@ -2,10 +2,14 @@ import { Link } from "react-router";
 import { useEmployees, type EmployeeListItem, type EmployeePage, type EmployeeStatus } from "../api/employees";
 import { useOpenCompany } from "../firma/CompanyFrame";
 import { paths } from "../paths";
+import { Avatar } from "../ui/Avatar";
 import { Badge } from "../ui/Badge";
 import { ButtonLink } from "../ui/Button";
 import { formatDate } from "../ui/dates";
+import { Folder } from "../ui/Drawings";
+import { Empty } from "../ui/Empty";
 import { Field, SelectField } from "../ui/Field";
+import { Hero } from "../ui/Hero";
 import { Loaded } from "../ui/Loaded";
 import { Pager } from "../ui/Pager";
 import { StatusBadge } from "./StatusBadge";
@@ -18,13 +22,15 @@ export function EmployeesPage() {
 
   return (
     <>
-      <div className="ez-head">
-        <h1>Personel</h1>
-        <div className="ez-head__actions">
-          <ButtonLink variant="secondary" to={paths.importEmployees(companyId)}>Excel'den aktar</ButtonLink>
-          <ButtonLink to={paths.newEmployee(companyId)}>Personel ekle</ButtonLink>
-        </div>
-      </div>
+      <Hero
+        title="Personel"
+        actions={(
+          <>
+            <ButtonLink variant="moon" size="lg" icon="plus" to={paths.newEmployee(companyId)}>Personel ekle</ButtonLink>
+            <ButtonLink variant="night" icon="upload" to={paths.importEmployees(companyId)}>Excel'den aktar</ButtonLink>
+          </>
+        )}
+      />
       <div role="search" className="ez-filters">
         <Field
           label="Ara"
@@ -52,10 +58,11 @@ export function EmployeesPage() {
 }
 
 const Nobody = ({ searching }: { searching: boolean }) => (
-  <section className="ez-empty" role="status">
-    <h2>{searching ? "Uyan personel yok" : "Henüz personel yok"}</h2>
-    <p>{searching ? "Aramayı ya da durum seçimini değiştirin." : "İlk personeli eklediğinizde burada görünür."}</p>
-  </section>
+  <div role="status">
+    <Empty title={searching ? "Uyan personel yok" : "Henüz personel yok"} drawing={searching ? undefined : <Folder />}>
+      <p>{searching ? "Aramayı ya da durum seçimini değiştirin." : "İlk personeli eklediğinizde burada görünür."}</p>
+    </Empty>
+  </div>
 );
 
 type ResultsProps = { companyId: number; page: EmployeePage; onPage: (page: number) => void };
@@ -82,15 +89,23 @@ function Results({ companyId, page: { items, total, page, pageSize }, onPage }: 
   );
 }
 
-const Row = ({ companyId, employee }: { companyId: number; employee: EmployeeListItem }) => (
-  <tr>
-    <td>
-      <Link to={paths.employee(companyId, employee.id)}>{employee.firstName} {employee.lastName}</Link>
-      {!employee.hasNationalId && <Badge tone="warning">TC eksik</Badge>}
-    </td>
-    <td className="ez-wide">{employee.jobTitle}</td>
-    <td className="ez-wide">{employee.department}</td>
-    <td className="ez-wide">{formatDate(employee.hireDate)}</td>
-    <td><StatusBadge terminationDate={employee.terminationDate} /></td>
-  </tr>
-);
+function Row({ companyId, employee }: { companyId: number; employee: EmployeeListItem }) {
+  const name = `${employee.firstName} ${employee.lastName}`;
+  return (
+    <tr>
+      <td>
+        <div className="ez-who">
+          <Avatar name={name} look="small" />
+          <div>
+            <Link to={paths.employee(companyId, employee.id)}>{name}</Link>{" "}
+            {!employee.hasNationalId && <Badge tone="warning">TC eksik</Badge>}
+          </div>
+        </div>
+      </td>
+      <td className="ez-wide">{employee.jobTitle}</td>
+      <td className="ez-wide">{employee.department}</td>
+      <td className="ez-wide">{formatDate(employee.hireDate)}</td>
+      <td><StatusBadge terminationDate={employee.terminationDate} /></td>
+    </tr>
+  );
+}

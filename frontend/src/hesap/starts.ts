@@ -18,6 +18,9 @@ export const startsMidMonth = (day: string) => !day.endsWith("-01");
 /** `Aralık 2026`; yeniden işe giriş gününden başlıyorsa `11 Aralık 2026`. */
 export const formatStart = (day: string) => (startsMidMonth(day) ? formatDate(day) : formatMonth(day.slice(0, 7)));
 
+/** `Temmuz 2026 ayından beri` */
+export const formatSince = (day: string) => `${formatStart(day)} ${startsMidMonth(day) ? "gününden" : "ayından"} beri`;
+
 /** Dönemin ilk kaydının başladığı gün: giriş ayının başı, o ayın başı önceki döneminse giriş günü. */
 export const firstStart = ({ hiredOn, termsFrom }: Rehire) => (startsMidMonth(termsFrom) ? hiredOn : termsFrom);
 

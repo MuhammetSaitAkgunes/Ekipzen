@@ -1,57 +1,60 @@
-import { Link, useParams } from "react-router";
+import { useParams } from "react-router";
 import { ApiError } from "../api/client";
-import { useEmployeeTimesheet, type EmployeeTimesheet, type TimesheetTotals } from "../api/timesheets";
+import { useEmployeeTimesheet, type EmployeeTimesheet, type TimesheetIssue } from "../api/timesheets";
 import { useOpenCompany } from "../firma/CompanyFrame";
 import { ExtraPaySection } from "../hesap/ExtraPaySection";
 import { ClosedNotice } from "../kapanis/ClosedNotice";
 import { parseId, paths } from "../paths";
+import { Avatar } from "../ui/Avatar";
 import { ButtonLink } from "../ui/Button";
+import { Icon } from "../ui/Icon";
 import { Message } from "../ui/Message";
+import { Notice } from "../ui/Notice";
 import { Section } from "../ui/Section";
 import { DayMark, Legend } from "./DayMark";
 import { EntriesSection } from "./EntriesSection";
-import { describeIssue, formatCount, formatHours, solvedIn } from "./labels";
+import { describeIssue, solvedIn } from "./labels";
 import { useMonth } from "./month";
-import { MonthBar } from "./MonthBar";
+import { MonthHero } from "./MonthHero";
 import { MonthLoaded } from "./MonthLoaded";
+import { TotalsSection } from "./TotalsSection";
 
 const WEEK = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
 
 /** Bir personelin bir ayı: günler, toplamlar, belirsiz kalanlar ve yazılan istisnalar. */
 export function EmployeeTimesheetPage() {
   const { id: companyId } = useOpenCompany();
-  const { month, setMonth } = useMonth();
+  const { month } = useMonth();
   const employeeId = parseId(useParams().employeeId);
   const timesheet = useEmployeeTimesheet({ companyId, employeeId: employeeId ?? 0 }, month);
-  const back = <ButtonLink variant="secondary" to={paths.timesheets(companyId, month)}>Bütün personel</ButtonLink>;
+  const everyone = { to: paths.timesheets(companyId, month), text: "Bütün personel" };
 
   if (employeeId === null || (timesheet.error instanceof ApiError && timesheet.error.status === 404)) {
-    return <Message title="Personel bulunamadı" actions={back} />;
+    return <Message title="Personel bulunamadı" actions={<ButtonLink to={everyone.to}>{everyone.text}</ButtonLink>} />;
   }
 
   const name = timesheet.data && `${timesheet.data.firstName} ${timesheet.data.lastName}`;
   return (
     <>
-      <div className="ez-head">
-        <h1>{name ?? "Puantaj"}</h1>
-        <div className="ez-head__actions">
-          <MonthBar month={month} onChange={setMonth} />
-          {back}
-        </div>
-      </div>
+      <MonthHero companyId={companyId} month={month} page="Puantaj" person={name} back={everyone} before={name && <Avatar name={name} look="large" />} />
       <MonthLoaded query={timesheet}>
         {(person) => (
           <>
             {person.closing && <ClosedNotice companyId={companyId} month={month} closing={person.closing} />}
-            {person.isLeftOut && <p className="ez-form-warning">Bu kişi ay kapatıldıktan sonra eklendi, kapanan ayda yok. Ayın sayılarına girmesi için ay geri açılıp yeniden onaylanmalı.</p>}
-            <Issues companyId={companyId} issues={person.issues} />
-            <EntriesSection key={month} owner={{ companyId, employeeId }} month={month} person={person} />
-            <Section title="Günler">
-              <Calendar days={person.days} />
-              <Legend />
-            </Section>
-            <Section title="Ay toplamı"><Totals totals={person.totals} /></Section>
-            <ExtraPaySection owner={{ companyId, employeeId }} month={month} />
+            {person.isLeftOut && <Notice tone="warning"><p>Bu kişi ay kapatıldıktan sonra eklendi, kapanan ayda yok. Ayın sayılarına girmesi için ay geri açılıp yeniden onaylanmalı.</p></Notice>}
+            <IssueSection companyId={companyId} title="Belirsiz kalanlar" tone="danger" issues={person.issues.filter((issue) => issue.isUnclear)} />
+            <IssueSection companyId={companyId} title="Uyarılar" tone="warning" issues={person.issues.filter((issue) => !issue.isUnclear)} />
+            <div className="ez-cols">
+              <div>
+                <EntriesSection key={month} owner={{ companyId, employeeId }} month={month} person={person} />
+                <Section title="Günler">
+                  <Calendar days={person.days} />
+                  <Legend />
+                </Section>
+                <ExtraPaySection owner={{ companyId, employeeId }} month={month} />
+              </div>
+              <div><TotalsSection totals={person.totals} /></div>
+            </div>
           </>
         )}
       </MonthLoaded>
@@ -61,26 +64,26 @@ export function EmployeeTimesheetPage() {
 
 const solutions = { workPatterns: "Çalışma düzenini aç", leaves: "İzinleri aç" };
 
-function Issues({ companyId, issues }: Pick<EmployeeTimesheet, "issues"> & { companyId: number }) {
-  const groups = [
-    { title: "Belirsiz kalanlar", look: "ez-form-error", items: issues.filter((issue) => issue.isUnclear) },
-    { title: "Uyarılar", look: "ez-form-warning", items: issues.filter((issue) => !issue.isUnclear) },
-  ];
-  return groups.filter(({ items }) => items.length > 0).map(({ title, look, items }) => (
-    <section key={title} className={look} aria-label={title}>
-      <h2>{title}</h2>
+type IssueProps = { companyId: number; title: string; tone: "danger" | "warning"; issues: TimesheetIssue[] };
+
+function IssueSection({ companyId, title, tone, issues }: IssueProps) {
+  if (issues.length === 0) return null;
+  return (
+    <Section title={title} count={issues.length} tone={tone} flush>
       <ul>
-        {items.map((issue) => {
+        {issues.map((issue) => {
           const screen = solvedIn[issue.kind];
           return (
-            <li key={`${issue.kind}-${issue.date}-${issue.entryId}`}>
-              {describeIssue(issue)} {screen && <Link to={paths[screen](companyId)}>{solutions[screen]}</Link>}
+            <li key={`${issue.kind}-${issue.date}-${issue.entryId}`} className="ez-task">
+              <span className={`ez-what ez-what--${tone}`}><Icon name={tone === "danger" ? "alert" : "warning"} /></span>
+              <p>{describeIssue(issue)}</p>
+              {screen && <ButtonLink variant="soft" to={paths[screen](companyId)}>{solutions[screen]}</ButtonLink>}
             </li>
           );
         })}
       </ul>
-    </section>
-  ));
+    </Section>
+  );
 }
 
 /** Pazartesiyle başlayan takvim. */
@@ -99,25 +102,4 @@ function Calendar({ days }: Pick<EmployeeTimesheet, "days">) {
       </ol>
     </div>
   );
-}
-
-const withDays = (days: number, minutes: number) => (days > 0 ? `${days} gün, ${formatHours(minutes)} saat` : "Yok");
-
-function Totals({ totals }: { totals: TimesheetTotals }) {
-  const rows = [
-    ["Prim günü", formatCount(totals.premiumDays)],
-    ["Çalışılan gün", formatCount(totals.workedDays)],
-    ["Yemek günü", `${formatCount(totals.mealDays)}${totals.mealDaysEntered ? "" : " (çalışılan gün)"}`],
-    ["Hafta tatili", totals.weeklyRestDays],
-    ["Çalışılmayan gün", totals.offDays],
-    ["Resmî tatil", totals.holidayDays],
-    ["Yıllık izin", totals.annualLeaveDays],
-    ["Öteki ücretli izin", totals.otherPaidLeaveDays],
-    ["Eksik gün", totals.missingByReason.map(({ reason, days }) => `${days} ${reason?.name ?? "nedeni okunamıyor"}`).join(", ") || "Yok"],
-    ["Fazla çalışma", `${formatHours(totals.overtimeMinutes)} saat`],
-    ["Fazla süreli çalışma", `${formatHours(totals.extraHoursMinutes)} saat`],
-    ["Hafta tatilinde çalışma", withDays(totals.restDayWorkDays, totals.restDayWorkMinutes)],
-    ["Resmî tatilde çalışma", withDays(totals.holidayWorkDays, totals.holidayWorkMinutes)],
-  ] as const;
-  return <dl className="ez-grid">{rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>;
 }

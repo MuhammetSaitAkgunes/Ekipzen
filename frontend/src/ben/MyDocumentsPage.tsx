@@ -4,18 +4,25 @@ import {
   downloadMyFiledDocument, downloadMySubmission, reloadMyDocuments, takeBackDocument, useMyDocuments, useMyDocumentTypes, type MyDocuments, type MyDocumentType, type MySubmission,
 } from "../api/me";
 import type { SubmissionStatus } from "../api/submissions";
+import { iconOf } from "../belgeler/icons";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 import { formatDate, formatDay } from "../ui/dates";
+import { Folder } from "../ui/Drawings";
+import { Empty } from "../ui/Empty";
 import { FormError, useSubmit } from "../ui/form";
+import type { IconName } from "../ui/Icon";
+import { Item } from "../ui/Item";
 import { Loaded } from "../ui/Loaded";
+import { Notice } from "../ui/Notice";
 import { openFile } from "../ui/openFile";
 import { Section } from "../ui/Section";
 import { useMyCompanyId } from "./MyFrame";
+import { MyPage } from "./MyPage";
 import { SendForm } from "./SendForm";
 
-const statuses: Record<SubmissionStatus, { text: string; tone: "success" | "warning" | "neutral" }> = {
-  Pending: { text: "Firma bakacak", tone: "warning" },
+const statuses: Record<SubmissionStatus, { text: string; tone: "success" | "warning" | "neutral"; icon?: IconName }> = {
+  Pending: { text: "Firma bakacak", tone: "warning", icon: "clock" },
   Accepted: { text: "Kabul edildi", tone: "success" },
   Rejected: { text: "Kabul edilmedi", tone: "neutral" },
   TakenBack: { text: "Geri alındı", tone: "neutral" },
@@ -32,13 +39,13 @@ export function MyDocumentsPage() {
 
   if (sending && types.data) {
     return (
-      <Section title="Belge gönder">
+      <MyPage title="Belge gönder" isForm>
         <SendForm companyId={companyId} types={types.data.filter(({ canSend }) => canSend)} onClose={() => setSending(false)} onSent={async () => {
           await reloadMyDocuments(queryClient, companyId);
           setSending(false);
           setSent(true);
         }} />
-      </Section>
+      </MyPage>
     );
   }
 
@@ -47,39 +54,38 @@ export function MyDocumentsPage() {
     setSending(true);
   };
   return (
-    <>
-      <h1>Belgelerim</h1>
-      {sent && <p className="ez-notice" role="status">Belgeniz firmaya iletildi. Sonucunu burada görürsünüz.</p>}
+    <MyPage title="Belgelerim">
       <Loaded query={types}>
         {(known) => (
           <>
-            <Button size="lg" block onClick={open}>Belge gönder</Button>
+            <Button size="lg" block icon="camera" onClick={open}>Belge gönder</Button>
+            {sent && <Notice role="status"><p>Belgeniz firmaya iletildi. Sonucunu burada görürsünüz.</p></Notice>}
             <Loaded query={documents}>{(data) => <Lists companyId={companyId} documents={data} types={known} />}</Loaded>
           </>
         )}
       </Loaded>
-    </>
+    </MyPage>
   );
 }
 
 function Lists({ companyId, documents: { submissions, onFile }, types }: { companyId: number; documents: MyDocuments; types: MyDocumentType[] }) {
   const nameOf = (code: string | null) => types.find((type) => type.code === code)?.name ?? "Belge";
-  if (submissions.length + onFile.length === 0) return <p className="ez-hint">Henüz belgeniz yok.</p>;
+  if (submissions.length + onFile.length === 0) return <Empty title="Henüz belge yok" drawing={<Folder />} />;
   return (
     <>
       {submissions.length > 0 && (
-        <Section title="Gönderdikleriniz">
-          <ul className="ez-docs">
+        <Section title="Gönderdikleriniz" flush>
+          <ul className="ez-items">
             {submissions.map((item) => <SentDocument key={item.id} companyId={companyId} item={item} typeName={nameOf(item.type)} />)}
           </ul>
         </Section>
       )}
       {onFile.length > 0 && (
-        <Section title="Firmadaki dosyanızdan">
-          <ul className="ez-docs">
+        <Section title="Firmadaki dosyanızdan" flush>
+          <ul className="ez-items">
             {onFile.map(({ id, type, expiresOn, filedAtUtc }) => (
-              <DocumentLine key={id} title={nameOf(type)} open={() => openFile(() => downloadMyFiledDocument(companyId, id), nameOf(type))}>
-                <p className="ez-hint">{formatDay(filedAtUtc)} tarihinde eklendi{expiresOn && `, son tarihi ${formatDate(expiresOn)}`}</p>
+              <DocumentLine key={id} icon={iconOf(type)} title={nameOf(type)} open={() => openFile(() => downloadMyFiledDocument(companyId, id), nameOf(type))}>
+                <p className="ez-meta">{formatDay(filedAtUtc)} tarihinde eklendi{expiresOn && `, son tarihi ${formatDate(expiresOn)}`}</p>
               </DocumentLine>
             ))}
           </ul>
@@ -90,7 +96,8 @@ function Lists({ companyId, documents: { submissions, onFile }, types }: { compa
 }
 
 function SentDocument({ companyId, item, typeName }: { companyId: number; item: MySubmission; typeName: string }) {
-  const { id, fileName, sentAtUtc, status, message } = item;
+  const { id, type, fileName, sentAtUtc, status, message } = item;
+  const { text, tone, icon } = statuses[status];
   const queryClient = useQueryClient();
   const reload = () => reloadMyDocuments(queryClient, companyId);
   const takeBack = useSubmit(async () => {
@@ -103,33 +110,38 @@ function SentDocument({ companyId, item, typeName }: { companyId: number; item: 
   });
   return (
     <DocumentLine
+      icon={iconOf(type)}
       title={typeName}
-      badge={<Badge tone={statuses[status].tone}>{statuses[status].text}</Badge>}
+      badge={<Badge tone={tone} icon={icon}>{text}</Badge>}
       open={() => openFile(() => downloadMySubmission(companyId, id), fileName)}
-      actions={status === "Pending" && <button type="button" className="ez-link" disabled={takeBack.busy} onClick={() => void takeBack.submit()}>Geri al</button>}
+      actions={status === "Pending" && <Button variant="quiet" icon="undo" disabled={takeBack.busy} onClick={() => void takeBack.submit()}>Geri al</Button>}
     >
-      {message && <p>Firmanın açıklaması: {message}</p>}
-      <p className="ez-hint">{fileName}, {formatDay(sentAtUtc)} tarihinde gönderildi</p>
+      <p className="ez-meta">{fileName}, {formatDay(sentAtUtc)}</p>
+      {message && <p className="ez-quote">Firmanın açıklaması: {message}</p>}
       <FormError error={takeBack.error} />
     </DocumentLine>
   );
 }
 
-type LineProps = { title: string; badge?: ReactNode; open: () => Promise<void>; actions?: ReactNode; children: ReactNode };
+type LineProps = { icon: IconName; title: string; badge?: ReactNode; open: () => Promise<void>; actions?: ReactNode; children: ReactNode };
 
-function DocumentLine({ title, badge, open, actions, children }: LineProps) {
+function DocumentLine({ icon, title, badge, open, actions, children }: LineProps) {
   const opening = useSubmit(open);
   return (
-    <li className="ez-doc">
-      <div className="ez-doc__main">
-        <p className="ez-doc__title">{title} {badge}</p>
-        {children}
-        <FormError error={opening.error} />
-      </div>
-      <div className="ez-doc__actions" role="group" aria-label={title}>
-        <button type="button" className="ez-link" disabled={opening.busy} onClick={() => void opening.submit()}>{opening.busy ? "Açılıyor…" : "Aç"}</button>
-        {actions}
-      </div>
-    </li>
+    <Item
+      icon={icon}
+      title={title}
+      badges={badge}
+      label={title}
+      actions={
+        <>
+          <Button variant="quiet" icon="eye" disabled={opening.busy} onClick={() => void opening.submit()}>{opening.busy ? "Açılıyor…" : "Aç"}</Button>
+          {actions}
+        </>
+      }
+      details={children}
+    >
+      <FormError error={opening.error} />
+    </Item>
   );
 }

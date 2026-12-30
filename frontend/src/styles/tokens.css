@@ -1,53 +1,43 @@
-/* Renk, yazı ve ölçüler. Bileşenler yalnız --ez-* adlarını kullanır. */
+/* Renk, yazı ve ölçüler. Bileşenler yalnız bu adları kullanır. Koyu görünüm cihazın ayarını izler. */
 :root {
-  --indigo-50: #eef2ff; --indigo-300: #a5b4fc; --indigo-500: #6366f1; --indigo-700: #4338ca; --indigo-800: #3730a3;
-  --slate-0: #ffffff; --slate-50: #f8fafc; --slate-100: #f1f5f9; --slate-200: #e2e8f0; --slate-300: #cbd5e1;
-  --slate-500: #64748b; --slate-700: #334155; --slate-900: #0f172a;
-  --amber-50: #fffbeb; --amber-800: #92400e;
-  --rose-50: #fff1f2; --rose-700: #be123c;
-  --emerald-50: #ecfdf5; --emerald-800: #065f46;
-
-  --ez-font-sans: "Plus Jakarta Sans Variable", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  --ez-font: "Plus Jakarta Sans Variable", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
   --ez-font-mono: "Cascadia Mono", Consolas, Menlo, monospace;
-  --fs-12: 0.75rem; --fs-14: 0.875rem; --fs-16: 1rem; --fs-18: 1.125rem; --fs-20: 1.25rem; --fs-24: 1.5rem; --fs-30: 1.875rem;
-  --r-md: 10px; --r-lg: 14px; --r-xl: 20px; --r-full: 999px;
+  --fs-s: 0.875rem; --fs-m: 1rem; --fs-l: 1.1875rem; --fs-xl: 2rem;
+  --sp-1: 0.25rem; --sp-2: 0.5rem; --sp-3: 0.75rem; --sp-4: 1rem; --sp-5: 1.25rem; --sp-6: 1.5rem; --sp-8: 2rem;
+  --r-m: 12px; --r-l: 18px; --r-xl: 28px; --r-full: 999px;
 
-  --ez-bg: var(--slate-50);
-  --ez-surface: var(--slate-0);
-  --ez-surface-2: var(--slate-100);
-  --ez-text: var(--slate-900);
-  --ez-text-2: var(--slate-700);
-  --ez-text-3: var(--slate-500);
-  --ez-border: var(--slate-200);
-  --ez-border-strong: var(--slate-300);
-  --ez-primary: var(--indigo-700);
-  --ez-primary-hover: var(--indigo-800);
-  --ez-primary-soft: var(--indigo-50);
-  --ez-on-primary: var(--slate-0);
-  --ez-link: var(--ez-primary);
-  --ez-success: var(--emerald-800); --ez-success-soft: var(--emerald-50);
-  --ez-warning: var(--amber-800); --ez-warning-soft: var(--amber-50);
-  --ez-danger: var(--rose-700); --ez-danger-soft: var(--rose-50);
-  --ez-focus-ring: 0 0 0 3px rgb(67 56 202 / 0.28);
-  --ez-shadow: 0 1px 3px rgb(15 23 42 / 0.08), 0 1px 2px rgb(15 23 42 / 0.04);
+  --ez-brand: #5b34c4;
+  --ez-bg: #f4f1fb; --ez-surface: #ffffff; --ez-surface-2: #ece7f8;
+  --ez-text: #1d1730; --ez-text-2: #443c5a; --ez-text-3: #625979;
+  --ez-border: #ded7ee; --ez-control: #8479a0;
+  --ez-primary: #5b34c4; --ez-primary-hover: #4826a3; --ez-primary-soft: #e9e0ff; --ez-on-primary: #ffffff;
+  --ez-accent: #ff9068; --ez-accent-soft: #ffe6db; --ez-accent-ink: #8a3512; --ez-accent-line: #d4511f;
+  --ez-success: #12603f; --ez-success-soft: #d9f3e6;
+  --ez-warning: #7a4800; --ez-warning-soft: #ffedc9;
+  --ez-danger: #a8213a; --ez-danger-soft: #fde4e7;
+  --ez-sky: #1f4a8a; --ez-sky-soft: #dcebff; --ez-indigo: #343a9e; --ez-indigo-soft: #dfe3ff; --ez-plum: #6d2c83; --ez-plum-soft: #f1def6;
+  --ez-focus: #7446d6;
+  --ez-night: #34207a; --ez-night-2: #452e98; --ez-night-3: #5a41b4; --ez-on-night: #ffffff; --ez-on-night-2: #d9cffa; --ez-night-line: #a391e6;
+  --ez-moon: #ffe6b3; --ez-moon-shade: #f3cd85; --ez-on-moon: #2a1757;
+  --ez-shadow: 0 1px 2px rgb(44 24 104 / 0.06), 0 10px 28px rgb(44 24 104 / 0.08);
   color-scheme: light;
 }
 
-/* Giriş ekranlarının gece görünümü. */
-.ez-night {
-  --ez-bg: #070b18;
-  --ez-surface: #111a30;
-  --ez-surface-2: #16203a;
-  --ez-text: #f1f5f9;
-  --ez-text-2: #cbd5e1;
-  --ez-text-3: #94a3b8;
-  --ez-border: rgb(255 255 255 / 0.1);
-  --ez-border-strong: rgb(255 255 255 / 0.2);
-  --ez-primary: #4f46e5;
-  --ez-primary-hover: #6366f1;
-  --ez-link: #7dd3fc;
-  --ez-success: #6ee7b7; --ez-success-soft: #14322f;
-  --ez-danger: #fda4af; --ez-danger-soft: #35192c;
-  --ez-focus-ring: 0 0 0 3px rgb(125 211 252 / 0.55);
-  color-scheme: dark;
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ez-bg: #110d1c; --ez-surface: #1d172c; --ez-surface-2: #2a2140;
+    --ez-text: #f4f0fc; --ez-text-2: #d2c9e4; --ez-text-3: #aaa0c2;
+    --ez-border: #3a3054; --ez-control: #83769f;
+    --ez-primary: #bda6ff; --ez-primary-hover: #d0bfff; --ez-primary-soft: #35275c; --ez-on-primary: #1a0d3a;
+    --ez-accent: #ff9f7c; --ez-accent-soft: #45271e; --ez-accent-ink: #ffc0a5; --ez-accent-line: #ff9f7c;
+    --ez-success: #86dbb0; --ez-success-soft: #16382a;
+    --ez-warning: #f5c76d; --ez-warning-soft: #3d2e10;
+    --ez-danger: #ff9fae; --ez-danger-soft: #48202b;
+    --ez-sky: #b5d3ff; --ez-sky-soft: #1d3557; --ez-indigo: #c3c8ff; --ez-indigo-soft: #2b3066; --ez-plum: #e6b8f2; --ez-plum-soft: #43264e;
+    --ez-focus: #bda6ff;
+    --ez-night: #27195a; --ez-night-2: #35246f; --ez-night-3: #493591; --ez-on-night: #ffffff; --ez-on-night-2: #d3c8f5; --ez-night-line: #9583d8;
+    --ez-moon: #ffe6b3; --ez-moon-shade: #f0c87c; --ez-on-moon: #2a1757;
+    --ez-shadow: 0 0 0 1px #2f2648;
+    color-scheme: dark;
+  }
 }

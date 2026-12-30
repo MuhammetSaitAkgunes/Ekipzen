@@ -2,6 +2,7 @@ import { deletePayRule, savePayRule, usePayItems, usePayRules, type AppliedRate,
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 import { Loaded } from "../ui/Loaded";
+import { Notice } from "../ui/Notice";
 import { Section } from "../ui/Section";
 import { describeLaw, formatRate, payItems, sources } from "./labels";
 import { PayRuleForm } from "./PayRuleForm";
@@ -35,8 +36,8 @@ export function PayRulesSection({ owner, title }: { owner: RuleOwner; title: str
   }
 
   return (
-    <Section title={title} actions={items.data && rules.data && <Button variant="secondary" onClick={() => editor.open("new")}>Hesap kuralı ekle</Button>}>
-      {editor.message && <p className="ez-notice" role="status">{editor.message}</p>}
+    <Section title={title} actions={items.data && rules.data && <Button variant="soft" icon="plus" onClick={() => editor.open("new")}>Hesap kuralı ekle</Button>}>
+      {editor.message && <Notice role="status"><p>{editor.message}</p></Notice>}
       <Loaded query={items}>
         {(laws) => (
           <Loaded query={rules}>
@@ -67,7 +68,7 @@ function Applied({ applied, items }: { applied: AppliedRate[]; items: PayItemInf
   return (
     <div className="ez-table-wrap">
       <table className="ez-table ez-table--stack">
-        <caption className="ez-hint">Bu ay geçerli değerler</caption>
+        <caption>Bu ay geçerli değerler</caption>
         <thead><tr><th scope="col">Kalem</th><th scope="col">Değer</th><th scope="col">Kaynağı</th><th scope="col">Yasal sınır</th></tr></thead>
         <tbody>
           {items.map((info) => {

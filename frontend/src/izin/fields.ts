@@ -1,4 +1,5 @@
-import type { DayKind, LeaveStatus, MovementKind, WorkDay, Weekday } from "../api/leaves";
+import type { DayKind, LeaveStatus, MovementKind, WorkDay, Weekday, WorkPattern } from "../api/leaves";
+import { today } from "../ui/dates";
 
 export const dayKinds: Record<DayKind, string> = {
   Work: "Çalışma günü",
@@ -70,5 +71,8 @@ export const summarizeWeek = (days: WorkDay[]) => {
   }
   return groups.map(({ first, last, text }) => `${weekdays[first]}${first === last ? "" : ` - ${weekdays[last]}`}: ${text}`);
 };
+
+/** Bugün geçerli düzen; liste en yenisinden eskiye gelir. */
+export const currentPattern = (patterns: WorkPattern[] = []) => patterns.find(({ effectiveFrom }) => effectiveFrom <= today());
 
 export const totalMinutes = (days: WorkDay[]) => days.reduce((sum, { minutes }) => sum + minutes, 0);

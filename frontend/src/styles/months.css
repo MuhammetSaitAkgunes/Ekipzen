@@ -1,0 +1,35 @@
+/* Puantaj ve bordro. */
+
+/* Günün işareti */
+.ez-day { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 1.875rem; min-height: 1.875rem; padding: 0 0.25rem; border-radius: 8px; color: var(--ez-text-2); font-size: var(--fs-s); font-weight: 650; }
+.ez-day small { margin-left: 0.125rem; color: var(--ez-primary); font-size: var(--fs-s); }
+.ez-day:is(.ez-day--WeeklyRest, .ez-day--Off) { background: var(--ez-surface-2); }
+.ez-day:is(.ez-day--Holiday, .ez-day--HalfHoliday) { background: var(--ez-primary-soft); color: var(--ez-primary); }
+.ez-day:is(.ez-day--AnnualLeave, .ez-day--PaidLeave) { background: var(--ez-success-soft); color: var(--ez-success); }
+.ez-day--Missing { background: var(--ez-danger-soft); color: var(--ez-danger); }
+.ez-day--Unknown { background: var(--ez-warning-soft); color: var(--ez-warning); }
+.ez-legend { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-5); font-size: var(--fs-s); }
+.ez-legend li { display: flex; align-items: center; gap: var(--sp-2); }
+
+/* Firmanın ayı */
+.ez-timesheet :is(th, td) { white-space: nowrap; }
+.ez-timesheet tbody th { min-width: 14rem; white-space: normal; }
+.ez-timesheet .ez-timesheet__day { padding: 0.375rem 0.125rem; text-align: center; }
+/* Günler yana kayarken kimin satırı olduğu görünür kalır. */
+.ez-timesheet tr > :first-child { position: sticky; left: 0; z-index: 1; background: var(--ez-surface); }
+
+/* Yan yana iki tablo */
+.ez-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: var(--sp-4); align-items: start; }
+.ez-section__body .ez-pair { margin: 0 calc(-1 * var(--sp-5)); }
+.ez-section__body .ez-pair .ez-table-wrap { margin: 0; }
+
+/* Kişinin ayı */
+.ez-calendar, .ez-calendar ol { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--sp-1); }
+.ez-calendar ol { grid-column: 1 / -1; }
+.ez-calendar__name { color: var(--ez-text-3); font-size: var(--fs-s); text-align: center; }
+.ez-calendar li { display: grid; justify-items: center; gap: 0.125rem; padding: var(--sp-1) 0; border: 1px solid var(--ez-border); border-radius: var(--r-m); font-size: var(--fs-s); }
+
+@media (max-width: 640px) {
+  .ez-timesheet tbody th { min-width: 10rem; }
+  .ez-timesheet .ez-ava { display: none; }
+}

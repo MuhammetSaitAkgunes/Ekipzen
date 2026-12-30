@@ -70,7 +70,7 @@ test("personelin sayfasından gelince yalnız onun belgeleri görünür, hepsine
   await user.click(await screen.findByRole("link", { name: "Kimler açtı" }));
 
   expect(await screen.findByText(/Yalnız Ayşe Yılmaz adlı personelin/)).toBeInTheDocument();
-  expect(await screen.findByText("Henüz açılan belge yok.")).toBeInTheDocument();
+  expect(await screen.findByText("Henüz açılan belge yok")).toBeInTheDocument();
   expect(server.sent(LIST)).toHaveLength(0);
   await user.click(screen.getByRole("link", { name: "Bütün personeli göster" }));
 

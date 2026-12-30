@@ -1,11 +1,14 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { closeLeave, useLeaveTypes, type LeaveOwner, type LeaveRequest } from "../api/leaves";
-import { reloadTimesheets, withdrawEntry, type EmployeeTimesheet, type Month, type TimesheetEntry } from "../api/timesheets";
+import { reloadTimesheets, withdrawEntry, type EmployeeTimesheet, type Month, type EntryKind, type TimesheetEntry } from "../api/timesheets";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
+import { Confirm } from "../ui/Confirm";
 import { formatDate } from "../ui/dates";
-import { FormError, useSubmit } from "../ui/form";
+import { Item } from "../ui/Item";
+import { Notice } from "../ui/Notice";
+import type { IconName } from "../ui/Icon";
 import { Section } from "../ui/Section";
 import { EntryForm } from "./EntryForm";
 import { entryKinds, formatHours } from "./labels";
@@ -38,10 +41,10 @@ export function EntriesSection({ owner, month, person }: { owner: LeaveOwner; mo
   }
 
   return (
-    <Section title="İstisnalar" actions={!isClosed && <Button onClick={() => setOpened({ requestId: crypto.randomUUID() })}>İstisna yaz</Button>}>
-      {notice && <p className="ez-notice" role="status">{notice}</p>}
-      {person.entries.length + person.leaves.length === 0 && <p className="ez-hint">Yazılmış istisna yok; ay, çalışma düzeniyle tam sayılıyor.</p>}
-      <ul className="ez-docs">
+    <Section title="İstisnalar" actions={!isClosed && <Button variant="soft" icon="plus" onClick={() => setOpened({ requestId: crypto.randomUUID() })}>İstisna yaz</Button>}>
+      {notice && <Notice role="status"><p>{notice}</p></Notice>}
+      {person.entries.length + person.leaves.length === 0 && <p>İstisna yok, ay tam sayılıyor.</p>}
+      <ul className="ez-items ez-items--inset">
         {person.entries.map((entry) => (
           <EntryRow key={entry.id} entry={entry} isClosed={isClosed} onEdit={() => setOpened({ requestId: crypto.randomUUID(), replaced: entry })} onWithdraw={async () => {
             await withdrawEntry(owner, entry);
@@ -64,23 +67,28 @@ const formatRange = (start: string, end: string) => (start === end ? formatDate(
 const amountOf = ({ kind, startDate, endDate, minutes, mealDays }: TimesheetEntry["entry"]) =>
   kind === "MealDays" ? `${mealDays} gün` : [formatRange(startDate!, endDate!), minutes && `${formatHours(minutes)} saat`].filter(Boolean).join(", ");
 
+const icons: Record<EntryKind, IconName> = { Absence: "missing", Overtime: "clock", ExtraHours: "clock", RestDayWork: "sun", HolidayWork: "star", MealDays: "cash" };
+
 type EntryRowProps = { entry: TimesheetEntry; isClosed: boolean; onEdit: () => void; onWithdraw: () => Promise<void> };
 
 function EntryRow({ entry: { entry, unreadable }, isClosed, onEdit, onWithdraw }: EntryRowProps) {
+  const [asking, setAsking] = useState(false);
   const name = `${entryKinds[entry.kind]}, ${amountOf(entry)}`;
   return (
-    <li className="ez-doc">
-      <div className="ez-doc__main">
-        <p className="ez-doc__title">{entryKinds[entry.kind]}{unreadable && <Badge tone="danger">Okunamıyor</Badge>}</p>
-        <p>{amountOf(entry)}</p>
-        {entry.note && <p className="ez-hint">{entry.note}</p>}
-      </div>
-      {!isClosed && (
-        <Undo label="Geri al" name={name} question="Bu kayıt puantajda sayılmayacak." action={onWithdraw}>
-          {!unreadable && <button type="button" className="ez-link" aria-label={`Düzelt: ${name}`} onClick={onEdit}>Düzelt</button>}
-        </Undo>
+    <Item
+      icon={icons[entry.kind]}
+      title={entryKinds[entry.kind]}
+      badges={unreadable && <Badge tone="danger">Okunamıyor</Badge>}
+      details={<><p>{amountOf(entry)}</p>{entry.note && <p className="ez-meta">{entry.note}</p>}</>}
+      actions={!isClosed && (
+        <>
+          {!unreadable && <Button variant="quiet" aria-label={`Düzelt: ${name}`} onClick={onEdit}>Düzelt</Button>}
+          <Button variant="quiet" aria-label={`Geri al: ${name}`} onClick={() => setAsking(true)}>Geri al</Button>
+        </>
       )}
-    </li>
+    >
+      {asking && <Confirm label={`Geri al: ${name}`} question="Bu kayıt puantajda sayılmayacak." button="Geri al" action={onWithdraw} onCancel={() => setAsking(false)} />}
+    </Item>
   );
 }
 
@@ -88,46 +96,25 @@ type LeaveRowProps = { companyId: number; leave: LeaveRequest; isClosed: boolean
 
 /** Buradan yalnız rapor iptal edilir; öteki izinlerin kararı ve bakiyesi izin ekranındadır. */
 function LeaveRow({ companyId, leave: { leave, status, unreadable }, isClosed, onCancel }: LeaveRowProps) {
+  const [asking, setAsking] = useState(false);
   const typeName = useLeaveTypes(companyId).data?.find(({ code }) => code === leave.type)?.name ?? "İzin";
   const range = formatRange(leave.startDate, leave.endDate);
+  const isSick = leave.type === SICK;
+  const name = `${typeName}, ${range}`;
   return (
-    <li className="ez-doc">
-      <div className="ez-doc__main">
-        <p className="ez-doc__title">
-          {typeName}
-          {status === "Pending" && <Badge tone="warning">Onay bekliyor</Badge>}
+    <Item
+      icon={isSick ? "heart" : "sun"}
+      title={typeName}
+      badges={(
+        <>
+          {status === "Pending" && <Badge tone="warning" icon="clock">Onay bekliyor</Badge>}
           {unreadable && <Badge tone="danger">Okunamıyor</Badge>}
-        </p>
-        <p>{range}</p>
-      </div>
-      {leave.type === SICK && !isClosed && <Undo label="İptal et" name={`${typeName}, ${range}`} question="Rapor iptal edilecek, günler yeniden çalışılmış sayılacak." action={onCancel} />}
-    </li>
-  );
-}
-
-type UndoProps = { label: string; name: string; question: string; action: () => Promise<void>; children?: ReactNode };
-
-/** Geri dönüşü olmayan adım ikinci bir basış ister. */
-function Undo({ label, name, question, action, children }: UndoProps) {
-  const [asking, setAsking] = useState(false);
-  const { busy, error, submit, clearError } = useSubmit(action);
-
-  if (!asking) {
-    return (
-      <div className="ez-doc__actions">
-        {children}
-        <button type="button" className="ez-link" aria-label={`${label}: ${name}`} onClick={() => setAsking(true)}>{label}</button>
-      </div>
-    );
-  }
-  return (
-    <div className="ez-panel" role="group" aria-label={`${label}: ${name}`}>
-      <p>{question}</p>
-      <FormError error={error} />
-      <div className="ez-actions">
-        <Button disabled={busy} onClick={() => void submit()}>{busy ? "Kaydediliyor…" : label}</Button>
-        <Button variant="secondary" onClick={() => { clearError(); setAsking(false); }}>Vazgeç</Button>
-      </div>
-    </div>
+        </>
+      )}
+      details={<p>{range}</p>}
+      actions={isSick && !isClosed && <Button variant="quiet" aria-label={`İptal et: ${name}`} onClick={() => setAsking(true)}>İptal et</Button>}
+    >
+      {asking && <Confirm label={`İptal et: ${name}`} question="Rapor iptal edilecek, günler yeniden çalışılmış sayılacak." button="İptal et" action={onCancel} onCancel={() => setAsking(false)} />}
+    </Item>
   );
 }

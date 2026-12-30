@@ -5,11 +5,11 @@ import { lines as names } from "./labels";
 
 /** Yalnız müşavirin programında tutarı yazılmış kalemler. */
 export function ComparisonTable({ lines }: { lines: ComparisonLine[] }) {
-  if (lines.length === 0) return <p className="ez-hint">Bordro hesaplanamadığı için karşılaştırılamıyor.</p>;
+  if (lines.length === 0) return <p>Bordro hesaplanamadığı için karşılaştırılamıyor.</p>;
   return (
     <div className="ez-table-wrap">
       <table className="ez-table ez-table--stack">
-        <caption className="ez-hint">Kalem başına 5 kuruşa kadar fark görmezden gelinir.</caption>
+        <caption>Karşılaştırma <span className="ez-meta">(kalem başına 5 kuruşa kadar fark sayılmaz)</span></caption>
         <thead><tr><th scope="col">Kalem</th><th scope="col">Ekipzen</th><th scope="col">Müşavirin programı</th><th scope="col">Fark</th></tr></thead>
         <tbody>
           {lines.flatMap(({ line, calculated, external, differs }) => (external === null ? [] : [(

@@ -71,7 +71,7 @@ test("izin girilir, onaylanır, iptal edilir; defter ve bakiye her adımda günc
       return { body: current.requests[0] };
     },
   });
-  const { user } = renderApp("/app/f/12/personel/5");
+  const { user } = renderApp("/app/f/12/personel/5?bolum=izin");
   await user.click(await (await section("İzinler")).findByRole("button", { name: "İzin gir" }));
 
   expect(screen.getByLabelText("İzin türü")).toHaveFocus();
@@ -109,7 +109,7 @@ test("bakiye yetmezse neden görünür; avans izin ancak ikinci onayla verilir",
       ? { body: request({ status: "Approved" }) }
       : problem(409, "İzin 3,5 gün, bu tarihte kullanılabilecek bakiye 2 gün.", { code: "leave_balance_short", recordId: 7 })),
   });
-  const { user } = renderApp("/app/f/12/personel/5");
+  const { user } = renderApp("/app/f/12/personel/5?bolum=izin");
 
   await user.click(await screen.findByRole("button", { name: /^Onayla:/ }));
   expect(await screen.findByText(/kullanılabilecek bakiye 2 gün/)).toBeInTheDocument();
@@ -123,7 +123,7 @@ test("açılış bakiyesi girilir; okunamayan gün gönderilmez", async () => {
     [`GET ${LEAVES}`]: { body: leaves([], { lacksOpening: true, entries: [] }) },
     [`POST ${EMPLOYEE}/izin-hareketleri`]: { body: leaves([]) },
   });
-  const { user } = renderApp("/app/f/12/personel/5");
+  const { user } = renderApp("/app/f/12/personel/5?bolum=izin");
   expect(await screen.findByText(/Açılış bakiyesi girilmedi/)).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Açılış bakiyesi gir" }));
 
@@ -177,7 +177,7 @@ test("çalışma düzeni önerilen haftayla açılır, saatleri dakikaya çevril
     [`GET /firmalar/12/resmi-tatiller?yil=${new Date().getFullYear()}`]: { body: [{ date: "2026-10-28", name: "Cumhuriyet Bayramı arifesi", isHalfDay: true }] },
   });
   const { user } = renderApp("/app/f/12/calisma-duzeni");
-  expect(await screen.findByText(/28 Ekim 2026: Cumhuriyet Bayramı arifesi/)).toHaveTextContent("Öğleden sonra");
+  expect((await screen.findByText("28 Ekim 2026: Cumhuriyet Bayramı arifesi")).closest("li")).toHaveTextContent("Öğleden sonra");
   await user.click(await screen.findByRole("button", { name: "Çalışma düzeni ekle" }));
 
   await user.clear(screen.getByLabelText("Geçerli olduğu ilk gün"));
@@ -210,7 +210,7 @@ test("kişinin kendi düzeni onun sayfasından silinir, önce sorulur", async ()
       return { status: 204 };
     },
   });
-  const { user } = renderApp("/app/f/12/personel/5");
+  const { user } = renderApp("/app/f/12/personel/5?bolum=calisma-duzeni");
   await user.click(await screen.findByRole("button", { name: "Sil: 1 Ocak 2024" }));
   expect(server.sent(`DELETE ${EMPLOYEE}/calisma-duzeni/2024-01-01`)).toEqual([]);
   await user.click(screen.getByRole("button", { name: "Evet, sil" }));
@@ -225,7 +225,7 @@ test("kanundaki süreyi aşan izin uyarılır, düzeni olmayan bekleyen iznin g�
     request({ days: null }),
     request({ id: 9, unreadable: true, leave: { type: null, startDate: "2026-02-02", endDate: "2026-02-02", note: null }, days: null }),
   ]) } });
-  renderApp("/app/f/12/personel/5");
+  renderApp("/app/f/12/personel/5?bolum=izin");
 
   const [paternity, uncounted, unreadable] = await within(await screen.findByRole("list", { name: "İzin talepleri" })).findAllByRole("listitem");
   expect(paternity).toHaveTextContent(/Kanundaki süre 10 gün, bu izin 12 gün/);
@@ -248,7 +248,7 @@ test("çalışanın istediği izin işaretlidir; ona yazılan açıklama firman�
     [`GET ${LEAVES}`]: { body: leaves([pending]) },
     [`POST ${LEAVES}/7/ret`]: { body: pending },
   });
-  const { user } = renderApp("/app/f/12/personel/5");
+  const { user } = renderApp("/app/f/12/personel/5?bolum=izin");
 
   expect(await screen.findByText("Çalışan istedi")).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: /^Reddet/ }));

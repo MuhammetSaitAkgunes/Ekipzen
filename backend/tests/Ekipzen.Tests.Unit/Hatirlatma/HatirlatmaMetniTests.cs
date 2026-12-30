@@ -118,6 +118,15 @@ public sealed partial class HatirlatmaMetniTests
             """.ReplaceLineEndings("\n"));
     }
 
+    /// <summary>Kişiler adıyla değil kendisiyle ayrılır: adaşların eksikleri tek kişiye yazılmaz.</summary>
+    [Fact]
+    public void AdasKisiler_AyriSatirdaYazilir()
+    {
+        var metin = Metin(eksik: [new(1, "Uydurma Adaş", "identity_card"), new(2, "Uydurma Adaş", "sgk_entry")]);
+
+        metin.Full.Should().Contain("- Uydurma Adaş: Kimlik fotokopisi\n- Uydurma Adaş: SGK işe giriş bildirgesi\n");
+    }
+
     /// <summary>
     /// Bağlantı sınırda kalır, taşan belge sayısıyla söylenir, e-posta tamdır. Yeni aktarılmış firmada herkesin eksiği aynıdır:
     /// otuz kişi altışar belgesiyle sığar.
@@ -211,6 +220,18 @@ public sealed partial class HatirlatmaMetniTests
         tasan.Should().Be(0);
         Ac(baglanti).Should().Contain(" ve 78 ay daha").And.Contain($"- {new string('ş', 60)}…: Kimlik fotokopisi");
         metin.Full.Should().Contain("Aralık 2031 (yeniden açıldı)\n");
+    }
+
+    /// <summary>Metin kısalırken listedeki her uzun ad kısalır, yalnız ilk satırınki değil.</summary>
+    [Fact]
+    public void UzunAdliKisiler_ListedeKisalir()
+    {
+        var metin = Metin(eksik: [new(1, new string('ş', 200), "identity_card"), new(2, new string('ç', 200), "photo")]);
+
+        var (baglanti, tasan) = Kisalt(metin);
+
+        tasan.Should().Be(0);
+        Ac(baglanti).Should().Contain($"- {new string('ş', 60)}…: ").And.Contain($"- {new string('ç', 60)}…: ");
     }
 
     /// <summary>Kısalan adın sonundaki emoji ortasından bölünmez.</summary>

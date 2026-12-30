@@ -1,0 +1,87 @@
+/* Listeler ve tablolar. */
+
+/* Yapılacak iş */
+.ez-task { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--sp-3) var(--sp-4); padding: var(--sp-4) var(--sp-5); border-top: 1px solid var(--ez-border); }
+.ez-task strong { display: block; color: var(--ez-text); font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
+.ez-what { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; }
+.ez-what svg { color: var(--ez-text-3); }
+.ez-what--danger svg { color: var(--ez-danger); } .ez-what--warning svg { color: var(--ez-warning); }
+.ez-what > span { display: inline-flex; align-items: center; gap: 0.375rem; }
+.ez-what > span + span::before { content: ""; width: 4px; height: 4px; margin-right: 0.125rem; border-radius: 50%; background: var(--ez-control); }
+
+/* Kayıt satırı */
+.ez-items { display: grid; min-width: 0; }
+.ez-item { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: var(--sp-3) var(--sp-4); padding: var(--sp-4) var(--sp-5); border-top: 1px solid var(--ez-border); }
+.ez-item > :not(.ez-item__main, .ez-item__acts, .ez-ico, .ez-ava) { grid-column: 1 / -1; }
+/* Bölümün iç boşluğunda duran liste kenarlara dayanır. */
+.ez-items--inset { margin: 0 calc(-1 * var(--sp-5)) calc(-1 * var(--sp-5)); }
+.ez-items--open { margin: 0 calc(-1 * var(--sp-5)); }
+.ez-item__main { display: grid; gap: 0.125rem; min-width: 0; overflow-wrap: anywhere; }
+.ez-item__title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); color: var(--ez-text); font-weight: 700; }
+.ez-item__title h3 { font: inherit; color: inherit; }
+.ez-item__acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--sp-1); }
+.ez-ico { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 13px; background: var(--ez-primary-soft); color: var(--ez-primary); }
+
+/* Geçmiş çizgisi */
+.ez-log { display: grid; padding: 0 var(--sp-5) var(--sp-4); }
+.ez-log li { position: relative; display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: var(--sp-3); padding-bottom: var(--sp-4); }
+.ez-log li:not(:last-child)::before { content: ""; position: absolute; left: 15px; top: 34px; bottom: 2px; width: 2px; background: var(--ez-border); }
+.ez-log__dot { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--ez-surface-2); color: var(--ez-text-2); }
+.ez-log__dot--on { background: var(--ez-primary-soft); color: var(--ez-primary); }
+.ez-log strong { display: block; color: var(--ez-text); font-weight: 650; line-height: 1.35; }
+.ez-quote { margin-top: 0.25rem; padding: 0.5rem 0.75rem; border-radius: 4px 14px 14px 14px; background: var(--ez-surface-2); color: var(--ez-text); overflow-wrap: anywhere; }
+
+.ez-dates { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: 0 var(--sp-5); }
+.ez-dates li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--sp-2); min-height: 44px; }
+.ez-dates svg { color: var(--ez-primary); }
+
+/* Tablo */
+.ez-table-wrap { position: relative; min-width: 0; overflow-x: auto; border-radius: var(--r-l); background: var(--ez-surface); box-shadow: var(--ez-shadow); }
+.ez-section .ez-table-wrap { border-radius: 0 0 var(--r-l) var(--r-l); box-shadow: none; }
+.ez-section__body .ez-table-wrap { margin: 0 calc(-1 * var(--sp-5)); border-radius: 0; }
+.ez-section__body .ez-table-wrap:last-child { margin-bottom: calc(-1 * var(--sp-5)); border-radius: 0 0 var(--r-l) var(--r-l); }
+.ez-table { width: 100%; border-collapse: collapse; }
+.ez-table :is(th, td) { padding: var(--sp-3) var(--sp-5); text-align: left; }
+.ez-table caption { padding: var(--sp-3) var(--sp-5); color: var(--ez-text); font-weight: 750; text-align: left; }
+.ez-table thead th { color: var(--ez-text-3); font-size: var(--fs-s); font-weight: 600; }
+.ez-table tbody :is(td, th) { border-top: 1px solid var(--ez-border); }
+.ez-table tbody th { font-weight: 400; }
+.ez-table tbody tr:hover > * { background: var(--ez-bg); }
+.ez-table tfoot :is(td, th) { border-top: 2px solid var(--ez-border); color: var(--ez-text); }
+.ez-table td:first-child { overflow-wrap: anywhere; }
+.ez-table--top td { vertical-align: top; }
+.ez-table :is(td, th) > a { display: inline-flex; align-items: center; min-height: 44px; margin-right: var(--sp-3); }
+.ez-table :is(.ez-fit, .ez-amount) { white-space: nowrap; }
+.ez-table thead .ez-amount, .ez-table td.ez-amount { text-align: right; }
+.ez-table .ez-total > * { color: var(--ez-text); font-weight: 700; }
+/* Dar ekranda seçim kutusu okunmaz olmasın, tablo yana kayar. */
+.ez-table .ez-input { min-width: 11rem; }
+.ez-who { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--sp-3); }
+.ez-who a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ez-text); font-weight: 700; text-decoration: none; }
+.ez-who a:hover { text-decoration: underline; }
+
+@media (max-width: 760px) {
+  .ez-table .ez-wide { display: none; }
+  /* Sütunları sığmayan liste: her satır alt alta blok olur. Adı yetmeyen hücre etiketini data-label ile söyler. */
+  .ez-table--stack thead { display: none; }
+  .ez-table--stack :is(tbody, tfoot, tr, td, th) { display: block; }
+  .ez-table--stack tr { padding: var(--sp-3) var(--sp-5); }
+  .ez-table--stack tr + tr { border-top: 1px solid var(--ez-border); }
+  .ez-table--stack :is(tbody, tfoot) :is(td, th) { padding: 0.125rem 0; border-top: 0; text-align: left; }
+  .ez-table--stack td[data-label]::before { content: attr(data-label) ": "; color: var(--ez-text-3); }
+}
+@media (max-width: 640px) {
+  .ez-task { grid-template-columns: auto minmax(0, 1fr); }
+  .ez-task > .ez-btn { grid-column: 2; justify-self: start; }
+  .ez-item { grid-template-columns: 40px minmax(0, 1fr); padding: var(--sp-4); }
+  .ez-item__acts { grid-column: 2; justify-content: flex-start; margin-left: -0.625rem; }
+}
+
+/* Türüyle birlikte etiketler */
+.ez-kind { display: grid; gap: var(--sp-1); }
+.ez-kind + .ez-kind { margin-top: var(--sp-2); }
+
+/* Bölümün içindeki başlıklı parça */
+.ez-part { display: grid; gap: var(--sp-3); min-width: 0; }
+.ez-part__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); }
+.ez-part__head h3 { flex: 1 1 14rem; }

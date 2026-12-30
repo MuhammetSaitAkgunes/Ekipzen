@@ -4,6 +4,7 @@ import { deletePayrollStatus, savePayrollStatus, usePayrollStatuses, type Payrol
 import { nameCode } from "../personel/fields";
 import { Button } from "../ui/Button";
 import { Loaded } from "../ui/Loaded";
+import { Notice } from "../ui/Notice";
 import { Section } from "../ui/Section";
 import { describeStatus } from "./labels";
 import { PayrollStatusForm } from "./PayrollStatusForm";
@@ -42,11 +43,11 @@ export function PayrollStatusSection({ owner }: { owner: LeaveOwner }) {
   };
 
   return (
-    <Section title={TITLE} actions={statuses.data && <Button variant="secondary" onClick={() => editor.open("new")}>Durum ekle</Button>}>
-      {editor.message && <p className="ez-notice" role="status">{editor.message}</p>}
+    <Section title={TITLE} actions={statuses.data && <Button variant="soft" icon="plus" onClick={() => editor.open("new")}>Durum ekle</Button>}>
+      {editor.message && <Notice role="status"><p>{editor.message}</p></Notice>}
       <Loaded query={statuses}>
         {({ statuses: list }) => (list.length === 0
-          ? <p className="ez-hint">Henüz girilmedi. Emeklilik, prim teşviki ve engellilik indirimi bordroyu değiştirir; bilinenleri yazın.</p>
+          ? <p>Henüz girilmedi. Emeklilik, prim teşviki ve engellilik indirimi bordroyu değiştirir; bilinenleri yazın.</p>
           : (
             <TermList
               terms={list}

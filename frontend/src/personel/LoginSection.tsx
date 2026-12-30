@@ -8,6 +8,7 @@ import { formatDay } from "../ui/dates";
 import { Field } from "../ui/Field";
 import { FormError, fieldError, useSubmit } from "../ui/form";
 import { Loaded } from "../ui/Loaded";
+import { Notice } from "../ui/Notice";
 import { Section } from "../ui/Section";
 
 type Props = Folder & { knownEmail: string | null };
@@ -24,7 +25,7 @@ export function LoginSection({ knownEmail, ...owner }: Props) {
             <p>{summaryOf(data)}</p>
             {isAdmin
               ? <Controls owner={owner} login={data} knownEmail={knownEmail} />
-              : <p className="ez-hint">Girişi firmanın yetkilisi açıp kapatır.</p>}
+              : <p className="ez-meta">Girişi firmanın yetkilisi açıp kapatır.</p>}
           </div>
         )}
       </Loaded>
@@ -34,7 +35,7 @@ export function LoginSection({ knownEmail, ...owner }: Props) {
 
 const summaryOf = ({ state, email, openedAtUtc }: EmployeeLogin) => ({
   None: "Kapalı. Açarsanız kişi telefonundan izin ister, kalan iznini görür ve belge gönderir. Başka kimsenin bilgisini görmez.",
-  Open: `Açık: ${email}, ${openedAtUtc && formatDay(openedAtUtc)} tarihinden beri. Kişi işten ayrılınca kendiliğinden kapanır.`,
+  Open: `Açık: ${email}, ${openedAtUtc && formatDay(openedAtUtc)} tarihinden beri. İşten ayrılınca kendiliğinden kapanır.`,
   Ended: `Kapandı: ${email}. Kişi işten ayrıldı ya da yeniden işe alındı. Çalışıyorsa yeniden davet edin.`,
 }[state]);
 
@@ -56,7 +57,7 @@ function Controls({ owner, login: { state, email }, knownEmail }: ControlsProps)
   return (
     <form className="ez-form" onSubmit={invite.submit}>
       {state !== "Open" && <Field label="Kişinin e-postası" type="email" required maxLength={256} autoComplete="off" hint="Yalnız kendisinin okuduğu bir adres olmalı: bağlantıyı açan, bu kişinin sayfasına girer." value={address} error={fieldError(invite.error, "Email")} onChange={(event) => setAddress(event.target.value)} />}
-      {invited && <p className="ez-notice" role="status">E-posta gönderildi.</p>}
+      {invited && <Notice role="status"><p>E-posta gönderildi.</p></Notice>}
       <FormError error={invite.error ?? close.error} shown={["Email"]} />
       <div className="ez-actions">
         {state === "Open"
@@ -66,7 +67,7 @@ function Controls({ owner, login: { state, email }, knownEmail }: ControlsProps)
               <Button variant="secondary" disabled={busy} onClick={() => void close.submit()}>Girişi kapat</Button>
             </>
           )
-          : <Button type="submit" disabled={busy}>Davet et</Button>}
+          : <Button type="submit" icon="mail" disabled={busy}>Davet et</Button>}
       </div>
     </form>
   );

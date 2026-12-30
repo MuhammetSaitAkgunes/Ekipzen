@@ -37,9 +37,9 @@ export function DetailFields({ categories, details, error, onChange }: Props) {
         ))}
       </SelectField>
       {(findType(categories, details.type)?.hasExpiry || details.expiresOn) && (
-        <Field label="Son tarih" type="date" hint="Süresi yoksa boş bırakın." value={details.expiresOn ?? ""} error={fieldError(error, "Document.ExpiresOn")} onChange={(event) => onChange({ ...details, expiresOn: event.target.value || null })} />
+        <Field label="Son tarih" type="date" optional value={details.expiresOn ?? ""} error={fieldError(error, "Document.ExpiresOn")} onChange={(event) => onChange({ ...details, expiresOn: event.target.value || null })} />
       )}
-      <Field label="Açıklama" maxLength={MAX_DESCRIPTION} autoComplete="off" hint="İsteğe bağlı." value={details.description ?? ""} error={fieldError(error, "Document.Description")} onChange={(event) => onChange({ ...details, description: event.target.value || null })} />
+      <Field label="Açıklama" maxLength={MAX_DESCRIPTION} autoComplete="off" optional value={details.description ?? ""} error={fieldError(error, "Document.Description")} onChange={(event) => onChange({ ...details, description: event.target.value || null })} />
     </>
   );
 }

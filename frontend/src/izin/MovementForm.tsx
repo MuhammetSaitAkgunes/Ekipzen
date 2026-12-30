@@ -46,17 +46,17 @@ export function MovementForm({ kind, save, onLeave }: Props) {
 
   return (
     <form ref={form} className="ez-form" onSubmit={submit}>
-      <p className="ez-hint">{text.intro}</p>
+      <p className="ez-meta">{text.intro}</p>
       <div className="ez-grid">
         <Field label={text.date} type="date" required max={today()} value={date} error={fieldError(error, "Movement.Date")} onChange={(event) => setDate(event.target.value)} />
         <Field label={text.days} required autoComplete="off" hint={text.daysHint} value={days} error={fieldError(error, "Movement.Days")} onChange={(event) => setDays(event.target.value)} />
         <Field label="Açıklama" required={kind === "Adjustment"} maxLength={500} autoComplete="off" hint={text.noteHint} value={note} error={fieldError(error, "Movement.Note")} onChange={(event) => setNote(event.target.value)} />
       </div>
       <FormError error={error} shown={["Movement.Date", "Movement.Days", "Movement.Note"]} />
-      {error && isOutcomeUnknown(error) && <p className="ez-hint">Yeniden Kaydet'e basabilirsiniz; ikinci bir satır yazılmaz.</p>}
+      {error && isOutcomeUnknown(error) && <p className="ez-meta">Yeniden Kaydet'e basabilirsiniz; ikinci bir satır yazılmaz.</p>}
       <div className="ez-actions">
         <Button type="submit" disabled={busy}>{busy ? "Kaydediliyor…" : "Kaydet"}</Button>
-        <Button variant="secondary" onClick={onLeave}>Vazgeç</Button>
+        <Button variant="quiet" onClick={onLeave}>Vazgeç</Button>
       </div>
     </form>
   );

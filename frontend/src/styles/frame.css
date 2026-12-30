@@ -1,36 +1,80 @@
-.ez-page { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
-.ez-page__main { flex: 1; min-width: 0; width: 100%; max-width: 72rem; margin: 0 auto; padding: clamp(1.25rem, 3vw, 2.5rem); display: grid; align-content: start; gap: 1.25rem; }
-
-.ez-bar {
-  position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 1.25rem;
-  min-height: 72px; padding: 0.75rem clamp(1rem, 3vw, 2rem);
-  background: var(--ez-surface); border-bottom: 1px solid var(--ez-border);
+/* Çerçeve: solda simgeli menü. */
+.ez-frame { display: grid; grid-template-columns: 244px minmax(0, 1fr); align-items: stretch; min-height: 100vh; min-height: 100dvh; }
+/* Uzun sayfada menü yerinde kalır. */
+.ez-rail { position: sticky; top: 0; height: 100vh; height: 100dvh; overflow: hidden; display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; padding: var(--sp-5) var(--sp-3); background: var(--ez-surface); border-right: 1px solid var(--ez-border); }
+.ez-rail__home { width: fit-content; border-radius: var(--r-m); text-decoration: none; }
+.ez-logo { display: inline-flex; align-items: center; gap: 0.625rem; min-width: 44px; min-height: 44px; padding: 0 var(--sp-2); color: var(--ez-text); font-size: 1.3125rem; font-weight: 800; letter-spacing: -0.03em; text-decoration: none; }
+.ez-logo__bg { fill: var(--ez-brand); } .ez-logo__bars { stroke: #ffffff; } .ez-logo__dot { fill: #ffe6b3; }
+.ez-rail__firm { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; padding: var(--sp-2); border-radius: var(--r-m); background: var(--ez-bg); color: var(--ez-text); font-size: var(--fs-s); font-weight: 650; line-height: 1.3; }
+.ez-rail__firm > :last-child { min-width: 0; overflow-wrap: anywhere; }
+/* Alçak ekranda yalnız menü kayar, kişi satırı altta kalır. Kenardaki gölge, o yönde devamı olduğunu söyler. */
+.ez-menu {
+  position: relative; flex: 0 1 auto; display: grid; align-content: start; gap: var(--sp-3); min-height: 0; margin: 0 -5px; padding: 5px; overflow-y: auto;
+  background:
+    linear-gradient(var(--ez-surface) 40%, transparent) top / 100% 36px no-repeat local, linear-gradient(transparent, var(--ez-surface) 60%) bottom / 100% 36px no-repeat local,
+    linear-gradient(var(--ez-border), transparent) top / 100% 10px no-repeat scroll, linear-gradient(transparent, var(--ez-border)) bottom / 100% 10px no-repeat scroll;
 }
-.ez-bar__home { display: flex; text-decoration: none; }
-.ez-bar__company { min-width: 0; padding-left: 1.25rem; border-left: 1px solid var(--ez-border-strong); font-size: var(--fs-18); font-weight: 700; line-height: 1.3; color: var(--ez-text); overflow-wrap: anywhere; }
-.ez-bar__user { margin-left: auto; display: flex; align-items: center; gap: 1rem; font-size: var(--fs-14); }
-
-.ez-frame { flex: 1; display: grid; grid-template-columns: 232px minmax(0, 1fr); }
-.ez-menu { display: flex; flex-direction: column; gap: 0.25rem; padding: 1.25rem 1rem; background: var(--ez-surface); border-right: 1px solid var(--ez-border); }
-.ez-menu a { padding: 0.625rem 0.875rem; border-radius: var(--r-md); color: var(--ez-text-2); font-size: var(--fs-14); text-decoration: none; }
+.ez-menu__group { display: grid; gap: 1px; }
+.ez-menu__group + .ez-menu__group { padding-top: var(--sp-3); border-top: 1px solid var(--ez-border); }
+.ez-menu a { display: flex; align-items: center; gap: var(--sp-3); min-height: 44px; padding: 0 var(--sp-3); border-radius: var(--r-m); color: var(--ez-text-2); font-weight: 550; text-decoration: none; transition: background-color 0.15s; }
+.ez-menu a svg { color: var(--ez-text-3); }
 .ez-menu a:hover { background: var(--ez-surface-2); }
-.ez-menu a.active { background: var(--ez-primary-soft); color: var(--ez-primary); }
-.ez-menu__switch { margin-top: 0.75rem; }
+.ez-menu a[aria-current] { background: var(--ez-primary); color: var(--ez-on-primary); font-weight: 700; }
+.ez-menu a[aria-current] svg { color: inherit; }
+.ez-rail > :not(.ez-menu) { flex: none; }
+.ez-rail__user { display: flex; align-items: center; gap: var(--sp-2); margin-top: auto; padding: var(--sp-3) var(--sp-2) 0; border-top: 1px solid var(--ez-border); color: var(--ez-text); font-weight: 600; }
+.ez-rail__user > span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.3; }
+.ez-main { display: grid; align-content: start; gap: var(--sp-6); width: 100%; min-width: 0; max-width: 88rem; margin: 0 auto; padding: var(--sp-6) clamp(1rem, 2.2vw, 1.75rem) 2.5rem; }
+.ez-cols { display: grid; grid-template-columns: minmax(0, 1fr) 20.5rem; gap: var(--sp-6); align-items: start; }
+.ez-cols > * { display: grid; gap: var(--sp-6); min-width: 0; }
 
-/* Çalışanın sayfası: dar tek sütun, menü başparmağın altında. */
-.ez-me { max-width: 36rem; }
-.ez-tabs { position: sticky; bottom: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding-bottom: env(safe-area-inset-bottom); background: var(--ez-surface); border-top: 1px solid var(--ez-border); }
-.ez-tabs a { padding: 1.125rem 0.5rem; color: var(--ez-text-2); text-align: center; text-decoration: none; }
-.ez-tabs a.active { color: var(--ez-primary); box-shadow: inset 0 3px var(--ez-primary); }
+@media (max-width: 1100px) {
+  .ez-cols { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 900px) {
+  .ez-frame { display: block; }
+  .ez-rail { position: static; height: auto; overflow: visible; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border: 0; border-bottom: 1px solid var(--ez-border); }
+  .ez-rail .ez-logo__word { display: none; }
+  .ez-rail__firm { background: none; }
+  .ez-rail__firm > .ez-ava { display: none; }
+  .ez-rail__user { grid-column: 3; grid-row: 1; margin: 0; padding: 0; border: 0; }
+  .ez-rail__user > span { display: none; }
+  .ez-menu { grid-column: 1 / -1; display: flex; gap: var(--sp-1); overflow: auto hidden; margin: 0 calc(-1 * var(--sp-3)); padding: 4px var(--sp-3); background: none; }
+  .ez-menu__group { display: flex; }
+  .ez-menu__group + .ez-menu__group { padding: 0; border: 0; }
+  .ez-menu a { white-space: nowrap; }
+}
 
-.ez-empty { display: grid; justify-items: center; gap: 0.5rem; padding: clamp(2rem, 8vw, 5rem) 1.25rem; text-align: center; background: var(--ez-surface); border: 1px dashed var(--ez-border-strong); border-radius: var(--r-lg); }
-
-@media (max-width: 760px) {
-  .ez-bar { flex-wrap: wrap; gap: 0.75rem 1rem; }
-  /* Firma adı dar ekranda kendi satırına iner, kısalmaz. */
-  .ez-bar__company { order: 1; flex-basis: 100%; padding-left: 0; border-left: 0; }
-  .ez-bar__user > span { display: none; }
-  .ez-frame { display: flex; flex-direction: column; }
-  .ez-menu { flex-direction: row; padding: 0.5rem 0.75rem; border-right: 0; border-bottom: 1px solid var(--ez-border); overflow-x: auto; }
-  .ez-menu__switch { margin: 0 0 0 auto; }
+/* Giriş, davet ve parola sayfaları: yanda çizimli koyu alan, ortada tek kutu */
+.ez-auth { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); min-height: 100vh; min-height: 100dvh; }
+.ez-auth__aside { position: relative; isolation: isolate; display: flex; flex-direction: column; gap: clamp(1.5rem, 12vh, 8rem); padding: clamp(1.25rem, 3vw, 2.5rem); background: var(--ez-night); color: var(--ez-on-night); overflow: hidden; }
+.ez-auth__aside .ez-logo { color: var(--ez-on-night); }
+.ez-auth__quote { max-width: 24rem; color: var(--ez-on-night); font-size: clamp(1.5rem, 3.2vw, 2.75rem); font-weight: 800; line-height: 1.12; letter-spacing: -0.03em; text-wrap: balance; }
+.ez-auth__scene { position: absolute; z-index: -1; inset: auto 0 0; }
+.ez-auth__scene svg { width: 100%; height: auto; }
+.ez-auth__main { display: grid; align-items: center; justify-items: center; padding: clamp(1rem, 4vw, 3rem); }
+.ez-auth__panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-5); width: 100%; max-width: 28rem; padding: clamp(1.25rem, 4vw, 2.25rem); border-radius: var(--r-xl); background: var(--ez-surface); box-shadow: var(--ez-shadow); }
+.ez-auth__subtitle { margin-top: calc(-1 * var(--sp-3)); overflow-wrap: anywhere; }
+.ez-auth__alt { color: var(--ez-text-3); }
+.ez-stages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-2); padding: var(--sp-3) clamp(1.25rem, 2.6vw, 2rem) var(--sp-4); border-top: 1px solid var(--ez-night-3); color: var(--ez-on-night-2); font-size: var(--fs-s); font-weight: 600; }
+.ez-stages li { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+.ez-stages span { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border: 2px solid var(--ez-night-line); border-radius: 50%; color: var(--ez-on-night); }
+.ez-stages [aria-current] { color: var(--ez-on-night); }
+.ez-stages [aria-current] span, .ez-stages .is-done span { border-color: var(--ez-moon); background: var(--ez-moon); color: var(--ez-on-moon); }
+.ez-steps { display: grid; gap: var(--sp-3); counter-reset: adim; }
+.ez-steps > li { display: grid; grid-template-columns: 32px minmax(0, 1fr); align-items: start; gap: var(--sp-3); counter-increment: adim; }
+.ez-steps > li::before { content: counter(adim); display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--ez-primary-soft); color: var(--ez-primary); font-weight: 750; }
+.ez-setup-key { display: grid; justify-items: center; gap: var(--sp-3); color: var(--ez-text-3); font-size: var(--fs-s); text-align: center; }
+.ez-setup-key code { color: var(--ez-text); font: 500 var(--fs-m)/1.6 var(--ez-font-mono); overflow-wrap: anywhere; }
+.ez-qr { width: 200px; height: 200px; border-radius: var(--r-m); }
+@media (max-width: 900px) {
+  .ez-auth { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .ez-auth__aside { gap: var(--sp-2); min-height: 12rem; padding: var(--sp-3) var(--sp-4) 5rem; }
+  .ez-auth__quote { max-width: 17rem; font-size: 1.25rem; }
+  .ez-auth__scene svg { height: 190px; }
+  .ez-auth__main { align-items: start; margin-top: -3.5rem; padding-top: 0; }
+  .ez-auth__panel { position: relative; }
+}
+@media (max-width: 640px) {
+  .ez-stages li { flex-direction: column; gap: var(--sp-1); text-align: center; }
 }

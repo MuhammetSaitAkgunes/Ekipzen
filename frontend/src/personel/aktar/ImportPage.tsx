@@ -3,6 +3,9 @@ import type { ImportColumns, ImportRow, Mapping } from "../../api/employeeImport
 import { useOpenCompany } from "../../firma/CompanyFrame";
 import { paths } from "../../paths";
 import { Button, ButtonLink } from "../../ui/Button";
+import { Hero } from "../../ui/Hero";
+import { Icon } from "../../ui/Icon";
+import { Notice } from "../../ui/Notice";
 import { ColumnsStep } from "./ColumnsStep";
 import { FileStep } from "./FileStep";
 import { SkippedRows, withStatus } from "./ImportRows";
@@ -27,6 +30,7 @@ export function ImportPage() {
     setSaved(undefined);
   };
 
+  const stage = [opened, preview, saved].filter(Boolean).length;
   const step = () => {
     const open = (file: Blob, columns: ImportColumns) => setOpened({ file, columns, mapping: recognized(columns.columns) });
     if (saved) return <Saved companyId={companyId} rows={saved} onAgain={startOver} />;
@@ -54,21 +58,33 @@ export function ImportPage() {
 
   return (
     <>
-      <h1>Excel'den personel aktar</h1>
+      <Hero title="Excel'den personel aktar" back={{ to: paths.employees(companyId), text: "Personel" }} foot={<Stages current={stage} />} />
       {step()}
     </>
   );
 }
+
+const stages = ["Dosya", "Sütunlar", "Önizleme", "Sonuç"];
+
+const Stages = ({ current }: { current: number }) => (
+  <ol className="ez-stages" aria-label="Adımlar">
+    {stages.map((name, index) => (
+      <li key={name} aria-current={index === current ? "step" : undefined} className={index < current ? "is-done" : undefined}>
+        <span>{index < current ? <Icon name="check" size={16} /> : index + 1}</span>{name}
+      </li>
+    ))}
+  </ol>
+);
 
 function Saved({ companyId, rows, onAgain }: { companyId: number; rows: ImportRow[]; onAgain: () => void }) {
   const added = withStatus(rows, "Added").length;
   const skipped = rows.length - added;
   return (
     <>
-      <p className="ez-notice" role="status">{added} kişi eklendi.{skipped > 0 && ` ${skipped} satır eklenmedi, nedenleri aşağıda.`}</p>
+      <Notice role="status"><p>{added} kişi eklendi.{skipped > 0 && ` ${skipped} satır eklenmedi, nedenleri aşağıda.`}</p></Notice>
       <div className="ez-actions">
-        <ButtonLink to={paths.employees(companyId)}>Personel listesi</ButtonLink>
-        <Button variant="secondary" onClick={onAgain}>Başka dosya aktar</Button>
+        <ButtonLink icon="team" to={paths.employees(companyId)}>Personel listesi</ButtonLink>
+        <Button variant="quiet" onClick={onAgain}>Başka dosya aktar</Button>
       </div>
       <SkippedRows companyId={companyId} rows={rows} />
     </>

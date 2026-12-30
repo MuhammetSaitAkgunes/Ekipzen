@@ -5,6 +5,7 @@ import { Button } from "../ui/Button";
 import { Field } from "../ui/Field";
 import { FormError, fieldError, useSubmit } from "../ui/form";
 import { formatMoney, toMoneyInput } from "../ui/money";
+import { Sums } from "../ui/Sums";
 import { readAmounts } from "./amounts";
 
 type Name = Exclude<keyof MonthlyEntry, "paidDebts">;
@@ -52,7 +53,7 @@ export function EntryForm({ values, debts, save, onLeave }: Props) {
 
   return (
     <form ref={form} className="ez-form" onSubmit={submit}>
-      <p className="ez-hint">Ödemeler, kişinin ücreti net kararlaştırıldıysa net, brüt kararlaştırıldıysa brüt yazılır. Boş bıraktığınız ödeme ve kesinti yok sayılır. Bilmediğiniz matrahı boş bırakın; gerekiyorsa bordro neden hesaplanamadığını söyler.</p>
+      <p className="ez-meta">Kişinin ücreti netse ödemeleri net, brütse brüt yazın. Bilmediğiniz matrahı boş bırakın; gerekiyorsa bordro neden hesaplanamadığını söyler.</p>
       <div className="ez-grid">
         {names.map((name) => box(name, fields[name].label, fields[name].hint))}
         {debts.map((debt) => box(debtField(debt.garnishmentId), debtLabel(debt), "Bu aydan önce bu dosyanın borcuna sayılan toplam. Hiç kesilmediyse 0."))}
@@ -60,7 +61,7 @@ export function EntryForm({ values, debts, save, onLeave }: Props) {
       <FormError error={error} shown={[...Object.keys(texts), ...names.map(serverField)]} />
       <div className="ez-actions">
         <Button type="submit" disabled={busy}>{busy ? "Kaydediliyor…" : "Kaydet"}</Button>
-        <Button variant="secondary" onClick={onLeave}>{error?.status === 409 ? "Güncel girdilere dön" : "Vazgeç"}</Button>
+        <Button variant="quiet" onClick={onLeave}>{error?.status === 409 ? "Güncel girdilere dön" : "Vazgeç"}</Button>
       </div>
     </form>
   );
@@ -71,6 +72,6 @@ export function EntrySummary({ values, debts }: { values: MonthlyEntry; debts: G
     ...names.flatMap((name) => { const amount = values[name]; return amount === null || (amount === 0 && zeroWhenEmpty.includes(name)) ? [] : [{ label: fields[name].label, amount }]; }),
     ...debts.flatMap((debt) => values.paidDebts.filter((paid) => paid.garnishmentId === debt.garnishmentId).map(({ amount }) => ({ label: debtLabel(debt), amount }))),
   ];
-  if (written.length === 0) return <p className="ez-hint">Bu aya özel girdi yok. İkramiye, yol parası, avans ve önceki aylardan birikmiş vergi matrahı burada yazılır.</p>;
-  return <dl className="ez-gaps">{written.map(({ label, amount }) => <div key={label}><dt>{label.replace(" (TL)", "")}</dt><dd>{formatMoney(amount)}</dd></div>)}</dl>;
+  if (written.length === 0) return <p>Bu aya özel girdi yok: ikramiye, yol parası, avans, birikmiş vergi matrahı.</p>;
+  return <Sums rows={written.map(({ label, amount }) => [label.replace(" (TL)", ""), formatMoney(amount)])} />;
 }

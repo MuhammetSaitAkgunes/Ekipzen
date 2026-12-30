@@ -3,10 +3,14 @@ import { Link } from "react-router";
 import { useCompanyLeaves, useLeaveBalances, useLeaveTypes, useWorkPatterns, type LeaveStatus } from "../api/leaves";
 import { useOpenCompany } from "../firma/CompanyFrame";
 import { paths } from "../paths";
+import { Avatar } from "../ui/Avatar";
 import { Badge } from "../ui/Badge";
+import { ButtonLink } from "../ui/Button";
 import { SelectField } from "../ui/Field";
 import { formatDate } from "../ui/dates";
+import { Chip, Hero } from "../ui/Hero";
 import { Loaded } from "../ui/Loaded";
+import { Notice } from "../ui/Notice";
 import { Pager } from "../ui/Pager";
 import { Section } from "../ui/Section";
 import { formatDays, statuses } from "./fields";
@@ -16,11 +20,18 @@ import { LeaveRow } from "./LeaveRow";
 export function LeavesPage() {
   const { id: companyId } = useOpenCompany();
   const patterns = useWorkPatterns({ companyId });
+  const pending = useCompanyLeaves(companyId, "Pending", 1);
   return (
     <>
-      <h1>İzinler</h1>
+      <Hero
+        title="İzinler"
+        chips={pending.data && (pending.data.total > 0 ? <Chip icon="clock">{pending.data.total} izin karar bekliyor</Chip> : <Chip icon="check">Bekleyen izin yok</Chip>)}
+        help={<p>İzin, personelin kendi kartından girilir; karar burada da verilir.</p>}
+      />
       {patterns.data?.length === 0 && (
-        <p className="ez-form-warning">Yıllık izinlerin sayılabilmesi için önce <Link to={paths.workPatterns(companyId)}>çalışma düzenini girin</Link>.</p>
+        <Notice tone="warning" actions={<ButtonLink variant="soft" to={paths.workPatterns(companyId)}>Çalışma düzenini gir</ButtonLink>}>
+          <p>Yıllık izinlerin sayılabilmesi için önce çalışma düzeni girilmeli.</p>
+        </Notice>
       )}
       <Requests companyId={companyId} />
       <Balances companyId={companyId} />
@@ -45,13 +56,13 @@ function Requests({ companyId }: { companyId: number }) {
       </SelectField>
       <Loaded query={leaves}>
         {({ items, total, pageSize }) => (total === 0
-          ? <p className="ez-hint" role="status">{status === "Pending" ? "Onay bekleyen izin yok." : "Bu durumda izin yok."}</p>
+          ? <p role="status">{status === "Pending" ? "Onay bekleyen izin yok." : "Bu durumda izin yok."}</p>
           : (
             <>
-              <ul className="ez-files">
+              <ul className="ez-items ez-items--open">
                 {items.map(({ employeeId, firstName, lastName, request }) => (
                   <LeaveRow key={request.id} owner={{ companyId, employeeId }} request={request} types={types.data ?? []}>
-                    <Link to={paths.employee(companyId, employeeId)}>{firstName} {lastName}</Link>{": "}
+                    <Link className="ez-link" to={paths.employee(companyId, employeeId)}>{firstName} {lastName}</Link>{" "}
                   </LeaveRow>
                 ))}
               </ul>
@@ -70,11 +81,11 @@ function Balances({ companyId }: { companyId: number }) {
     <Section title="Yıllık izin bakiyeleri">
       <Loaded query={balances}>
         {({ items, total, pageSize }) => (total === 0
-          ? <p className="ez-hint">Çalışan personel yok.</p>
+          ? <p>Çalışan personel yok.</p>
           : (
             <>
               <div className="ez-table-wrap">
-                <table className="ez-table">
+                <table className="ez-table ez-table--stack">
                   <thead>
                     <tr>
                       <th scope="col">Ad soyad</th>
@@ -87,12 +98,17 @@ function Balances({ companyId }: { companyId: number }) {
                     {items.map(({ employeeId, firstName, lastName, hireDate, available, pendingDays, lacksOpening }) => (
                       <tr key={employeeId}>
                         <td>
-                          <Link to={paths.employee(companyId, employeeId)}>{firstName} {lastName}</Link>{" "}
-                          {lacksOpening && <Badge tone="warning">Açılış girilmedi</Badge>}
+                          <div className="ez-who">
+                            <Avatar name={`${firstName} ${lastName}`} look="small" />
+                            <div>
+                              <Link to={paths.employee(companyId, employeeId, "izin")}>{firstName} {lastName}</Link>{" "}
+                              {lacksOpening && <Badge tone="warning">Açılış girilmedi</Badge>}
+                            </div>
+                          </div>
                         </td>
                         <td className="ez-wide">{formatDate(hireDate)}</td>
-                        <td>{formatDays(available)}</td>
-                        <td>{pendingDays > 0 ? formatDays(pendingDays) : ""}</td>
+                        <td data-label="Kalan">{formatDays(available)}</td>
+                        <td data-label={pendingDays > 0 ? "Onay bekleyen" : undefined}>{pendingDays > 0 && formatDays(pendingDays)}</td>
                       </tr>
                     ))}
                   </tbody>

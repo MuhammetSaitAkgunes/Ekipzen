@@ -7,6 +7,7 @@ import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 import { formatDate } from "../ui/dates";
 import { FormError, useSubmit } from "../ui/form";
+import { Notice } from "../ui/Notice";
 import { saveFile } from "../ui/saveFile";
 
 const keyOf = ({ employeeId, hireDate }: FilePerson) => `${employeeId} ${hireDate}`;
@@ -52,25 +53,24 @@ export function PeopleToFile({ companyId, file, people, download, reload }: Prop
   return (
     <>
       {ready.length < people.length && (
-        <p role="status">Eksik bilgisi olan {people.length - ready.length} kişi seçilemez. Eksiği personel kartında tamamlayıp bu sayfaya dönün.</p>
+        <Notice tone="warning" role="status"><p>Eksik bilgisi olan {people.length - ready.length} kişi seçilemez. Eksiği personel kartında tamamlayıp bu sayfaya dönün.</p></Notice>
       )}
-      {shared.map((note) => <p key={note} className="ez-hint">Herkeste: {note}</p>)}
+      {shared.map((note) => <p key={note} className="ez-meta">Herkeste: {note}</p>)}
+      <label className="ez-check">
+        <input
+          type="checkbox"
+          checked={allChosen}
+          disabled={ready.length === 0}
+          onChange={() => setChoices(Object.fromEntries(ready.map((person) => [keyOf(person), !allChosen])))}
+        />
+        Hepsi
+      </label>
       <div className="ez-table-wrap">
-        <table className="ez-table ez-table--top">
+        <table className="ez-table ez-table--stack ez-table--top">
           <caption className="ez-sr">{file}</caption>
           <thead>
             <tr>
-              <th scope="col">
-                <label className="ez-check">
-                  <input
-                    type="checkbox"
-                    checked={allChosen}
-                    disabled={ready.length === 0}
-                    onChange={() => setChoices(Object.fromEntries(ready.map((person) => [keyOf(person), !allChosen])))}
-                  />
-                  Hepsi
-                </label>
-              </th>
+              <th scope="col">Ad soyad</th>
               <th scope="col">Çalışma dönemi</th>
               <th scope="col">Durum</th>
             </tr>
@@ -91,7 +91,7 @@ export function PeopleToFile({ companyId, file, people, download, reload }: Prop
       </div>
       <FormError error={submission.error} />
       <div className="ez-actions">
-        <Button disabled={submission.busy || chosen.length === 0} onClick={() => void submission.submit()}>
+        <Button icon="download" disabled={submission.busy || chosen.length === 0} onClick={() => void submission.submit()}>
           {submission.busy ? "Hazırlanıyor…" : `${file}nı indir (${chosen.length} satır)`}
         </Button>
       </div>
@@ -109,7 +109,7 @@ const Row = ({ companyId, person, notes, chosen, onChoose }: RowProps) => (
         {person.firstName} {person.lastName}
       </label>
     </td>
-    <td>{formatDate(person.hireDate)}{person.terminationDate ? ` ile ${formatDate(person.terminationDate)} arası` : " tarihinden beri"}</td>
+    <td data-label="Çalışma dönemi">{formatDate(person.hireDate)}{person.terminationDate ? ` ile ${formatDate(person.terminationDate)} arası` : " tarihinden beri"}</td>
     <td>
       {isReady(person)
         ? <Badge tone="success">Hazır</Badge>
@@ -119,7 +119,7 @@ const Row = ({ companyId, person, notes, chosen, onChoose }: RowProps) => (
             <div><Link to={paths.employee(companyId, person.employeeId)}>Personel kartını aç</Link></div>
           </>
         )}
-      {notes.map((note) => <p key={note} className="ez-hint">{note}</p>)}
+      {notes.map((note) => <p key={note} className="ez-meta">{note}</p>)}
     </td>
   </tr>
 );

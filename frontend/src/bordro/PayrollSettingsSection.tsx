@@ -12,6 +12,7 @@ import { Button } from "../ui/Button";
 import { SelectField } from "../ui/Field";
 import { FormError, fieldError, useSubmit } from "../ui/form";
 import { Loaded } from "../ui/Loaded";
+import { Notice } from "../ui/Notice";
 import { Section } from "../ui/Section";
 import { employerDiscounts, mealPayments } from "./labels";
 
@@ -41,11 +42,11 @@ export function PayrollSettingsSection({ companyId, month }: { companyId: number
   }
 
   return (
-    <Section title="Bordro ayarları" actions={settings.data && <Button variant="secondary" onClick={() => editor.open("new")}>Bordro ayarı ekle</Button>}>
-      {editor.message && <p className="ez-notice" role="status">{editor.message}</p>}
+    <Section title="Bordro ayarları" actions={settings.data && <Button variant="soft" icon="plus" onClick={() => editor.open("new")}>Bordro ayarı ekle</Button>}>
+      {editor.message && <Notice role="status"><p>{editor.message}</p></Notice>}
       <Loaded query={settings}>
         {(list) => (list.length === 0
-          ? <p className="ez-hint">Henüz seçilmedi. Yemek yardımının nasıl ödendiği ve işveren indirimi bilinmeden, bunların geçtiği bordrolar hesaplanmaz.</p>
+          ? <p>Henüz seçilmedi. Yemek yardımının nasıl ödendiği ve işveren indirimi bilinmeden, bunların geçtiği bordrolar hesaplanmaz.</p>
           : (
             <TermList
               terms={markCurrent(list, month)}
@@ -94,7 +95,7 @@ function SettingsForm({ initial, fixed, month, save, onLeave }: FormProps) {
       <FormError error={error} shown={["EffectiveFrom", "MealPayment", "EmployerDiscount"]} />
       <div className="ez-actions">
         <Button type="submit" disabled={busy}>{busy ? "Kaydediliyor…" : "Kaydet"}</Button>
-        <Button variant="secondary" onClick={onLeave}>{error?.status === 409 ? "Güncel ayarlara dön" : "Vazgeç"}</Button>
+        <Button variant="quiet" onClick={onLeave}>{error?.status === 409 ? "Güncel ayarlara dön" : "Vazgeç"}</Button>
       </div>
     </form>
   );

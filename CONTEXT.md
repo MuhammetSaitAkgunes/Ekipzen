@@ -98,7 +98,7 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 - Bordro hesabı (`Domain/Payroll`, ayrıntı `docs/bordro-hesabi.md`): yalnız yurt içi özel sektörde standart 4/a çalışanı. Oranlar ve tutarlar kaynağıyla birlikte, geçerli olduğu aylara bağlı veri olarak durur; kesinleşmemiş ay ve desteklenmeyen durum hesaplanmaz, nedeni söylenir. Her kalem ayrı döner
 - Mevzuat akışı (öneri): resmî kaynak takibi, değişiklik taslağı, bizim onayımız, Luca sonuçlarıyla karşılaştırma testi, yayın.
 - Kütüphaneler: MediatR, QuestPDF vb. mevcut ücretsiz sürümlerde kalacak, gerçekten gerekmedikçe ücretli sürüme geçilmeyecek
-- Arayüz: React 19 + TypeScript (`frontend/`), API ile aynı adresten sunulur. Açık firma yalnız adreste (`/app/f/12`). Sayfa dışarıdan dosya yüklemez. Yeni tasarım son pakette
+- Arayüz: React 19 + TypeScript (`frontend/`), API ile aynı adresten sunulur. Açık firma yalnız adreste (`/app/f/12`). Sayfa dışarıdan dosya yüklemez. Renkler ve ölçüler `styles/tokens.css`, ortak parçalar `ui/` içinde; açık ve koyu tema cihazın ayarını izler
 
 ## 5. Prensipler ve kalite standartları
 - "Bitti" tanımı: kabul testi SQL 2019'da yeşil, derleme uyarısız, karar bu dosyada
@@ -108,10 +108,10 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 ## 6. Şu anki durum
 - **Konum:** şimdilik Pixmod'un bir modülü olarak sunulur. Firmaları biz kurarız. Müşavir erişimini biz açarız; firmanın onayı zorunludur, onay veren kişi ve tarih kayda geçer.
 - **Pilot:** bir mali müşavir ofisinde ve birkaç firmayla açılacak.
-- **Ana dalda:** pilotun altı maddesi, çalışma dönemleri, izin, istisnayla puantaj, bordro hesabının çekirdeği, firma ve kişi oranlarıyla puantaj hesabı, çalışanın kendi girişi, kartın bordro alanları, belge açılış kaydı, ay kapanışı ve ay kilidi, bordro programına giden dosyalar, bordro ekranı ve müşavir onayı, SGK meslek kodunu arayarak seçme, müşavir paneli ve firmaya hatırlatma (1–25 ve 27. adımlar).
-- **Şu an üzerinde çalışılan:** kendiliğinden giden hatırlatmalar ve Hatırlatmalar ekranı (28. adım, `faz3/hatirlatmalar`).
+- **Ana dalda:** pilotun altı maddesi, çalışma dönemleri, izin, istisnayla puantaj, bordro hesabının çekirdeği, firma ve kişi oranlarıyla puantaj hesabı, çalışanın kendi girişi, kartın bordro alanları, belge açılış kaydı, ay kapanışı ve ay kilidi, bordro programına giden dosyalar, bordro ekranı ve müşavir onayı, SGK meslek kodunu arayarak seçme, müşavir paneli ve firmaya hatırlatma, kendiliğinden giden hatırlatmalar (1–25, 27 ve 28. adımlar).
+- **Şu an üzerinde çalışılan:** yeni arayüz tasarımı (26. adım, `faz3/yeni-tasarim`).
 - **Denenmeyi bekleyen:** hatırlatmanın gerçek e-posta sunucusundan gitmesi (yerelde klasöre yazılır, sunucu kurulurken denenecek); üretilen dosyaların gerçek bordro programına yüklenmesi. Cinsiyet ve ayrılış nedeninin yazımı tahmindir, program kabul etmezse yalnız çevirici düzeltilir.
-- **Sıradaki adım:** yeni arayüz tasarımı ve son tur (26. adım). Ürün, altı paket bitince müşavire gösterilecek. Turhost'ta deneme kurulumu sona bırakıldı.
+- **Sıradaki adım:** son tur. Ürün, altı paket bitince müşavire gösterilecek. Turhost'ta deneme kurulumu sona bırakıldı.
 - **Gerçek veriden önce şart (öneri):** firma silme, yedekten dönüş denemesi.
 - **Açık sorular:**
   - TenantId (kod incelemesinin cevabı): girişi doğru veritabanına ve klasöre yönlendirir, yanlış bağlantıda ikinci savunma katmanıdır, ileride birkaç firmayı tek veritabanında tutma yolunu açık bırakır. Müşavir yetkisini tek başına çözmez.
@@ -122,6 +122,11 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 
 ## 7. Karar günlüğü
 > Kural: kayıt başına en fazla 3-4 satır. En yeni kayıt en üste.
+
+### 2026-12-30 — Yeni tasarım bütün ekranlarda (26. adım)
+- **Ne yapıldı:** her ekran koyu bir açılış alanıyla başlar ve durumu orada gösterir; altındaki listeler durumu ikon, renk ve kısa yazıyla birlikte söyler. Müşavir panelinin sayıları listeyi süzer, kartta eksik zorunlu belge yükle düğmeli boş çerçevedir, kartın öteki bölümleri kendi adresinde (`?bolum=`) açılır.
+- **Neden:** ekranlar düz ve yazı ağırlıklıydı, durum okunmadan anlaşılmıyordu. Haklar, veri ve sonucu olan adımlardan önceki uyarılar aynı kaldı; yeni paket yok.
+- **Alternatif / ödün:** tema seçme düğmesi yok, cihazın ayarı izlenir. İlk izin tarihi telefonda "en geç" diye yazar, çünkü önceki çalışma dönemi o ekranın verisinde yok. Kanuni tutarı kayıtlı olmayan eski aylar artık bordro onayı beklemez.
 
 ### 2026-12-29 — Hatırlatmalar kendiliğinden gider (28. adım)
 - **Ne yapıldı:** ay kapanışı, belge süresi, eksik belge ve bordro onayı günü gelince onay beklemeden e-postayla hatırlatılır. Müşavir türü bütün firmalarında ya da tek firmada kapatır, giden her şeyi aynı ekranda görür. "Hatırlat" düğmesi WhatsApp ve e-posta diye ikiye ayrıldı.

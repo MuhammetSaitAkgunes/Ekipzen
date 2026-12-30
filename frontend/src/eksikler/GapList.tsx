@@ -3,10 +3,13 @@ import { Link } from "react-router";
 import type { AllGaps, EmployeeGaps } from "../api/documentGaps";
 import { paths } from "../paths";
 import { StatusBadge } from "../personel/StatusBadge";
-import { Button } from "../ui/Button";
+import { Avatar } from "../ui/Avatar";
+import { Badge } from "../ui/Badge";
 import { formatDate } from "../ui/dates";
+import { Empty } from "../ui/Empty";
 import { SelectField } from "../ui/Field";
 import { Pager } from "../ui/Pager";
+import { RetryNotice } from "../ui/RetryNotice";
 import { findRows, type GapFilters, type GapRow } from "./gapFilters";
 import { useGapFilters } from "./useGapFilters";
 
@@ -34,13 +37,10 @@ export function GapList({ gaps, showCompany = false, outdated, busy, onRetry }: 
     <>
       <Filters gaps={gaps} filters={filters} showCompany={showCompany} onChange={change} />
       {(outdated || unread.length > 0) && (
-        <div className="ez-retry">
-          <div role="status">
-            {outdated && <p>Liste yenilenemedi, en son okunan hali görünüyor.</p>}
-            {unread.map((company) => <p key={company.id}><strong>{company.name}</strong> şu an okunamadı, eksikleri bu listede yok.</p>)}
-          </div>
-          <Button variant="secondary" disabled={busy} onClick={onRetry}>{busy ? "Deneniyor…" : "Yeniden dene"}</Button>
-        </div>
+        <RetryNotice busy={busy} onRetry={onRetry}>
+          {outdated && <p>Liste yenilenemedi, en son okunan hali görünüyor.</p>}
+          {unread.map((company) => <p key={company.id}><strong>{company.name}</strong> şu an okunamadı, eksikleri bu listede yok.</p>)}
+        </RetryNotice>
       )}
       {rows.length > 0 ? (
         <>
@@ -62,7 +62,7 @@ const summaryOf = (rows: GapRow[]) => {
 type FiltersProps = { gaps: AllGaps; filters: GapFilters; showCompany: boolean; onChange: (name: string, value: string) => void };
 
 const Filters = ({ gaps, filters, showCompany, onChange }: FiltersProps) => (
-  <div role="search" className="ez-filters ez-filters--even">
+  <div role="search" className="ez-filters">
     {showCompany && (
       <SelectField label="Firma" value={filters.company} onChange={(event) => onChange("firma", event.target.value)}>
         <option value="">Bütün firmalar</option>
@@ -92,14 +92,15 @@ function Nothing({ filtered, partial }: { filtered: boolean; partial: boolean })
     ? ["Seçime uyan belge yok", "Süzgeçleri değiştirin."]
     : ["Eksik ya da süresi dolmuş belge yok", "Kayıtlı personelin zorunlu belgeleri dosyasında."];
   return (
-    <section className="ez-empty">
-      <h2>{partial ? "Okunan firmalarda gösterilecek belge yok" : title}</h2>
+    <Empty title={partial ? "Okunan firmalarda gösterilecek belge yok" : title}>
       <p>{partial ? "Okunamayan firma için yeniden deneyin." : text}</p>
-    </section>
+    </Empty>
   );
 }
 
-const Rows = ({ rows, types, showCompany }: { rows: GapRow[]; types: AllGaps["types"]; showCompany: boolean }) => (
+type RowsProps = { rows: GapRow[]; types: AllGaps["types"]; showCompany: boolean };
+
+const Rows = ({ rows, types, showCompany }: RowsProps) => (
   <div className="ez-table-wrap">
     <table className="ez-table ez-table--top ez-table--stack">
       <thead>
@@ -110,30 +111,40 @@ const Rows = ({ rows, types, showCompany }: { rows: GapRow[]; types: AllGaps["ty
         </tr>
       </thead>
       <tbody>
-        {rows.map(({ company, employee }) => (
-          <tr key={`${company.id}-${employee.id}`}>
-            <td>
-              <Link to={paths.employee(company.id, employee.id)}>{employee.firstName} {employee.lastName}</Link>
-              {employee.terminationDate && <StatusBadge terminationDate={employee.terminationDate} />}
-            </td>
-            {showCompany && <td>{company.name}</td>}
-            <td><Documents employee={employee} types={types} /></td>
-          </tr>
-        ))}
+        {rows.map(({ company, employee }) => <Row key={`${company.id}-${employee.id}`} company={company} employee={employee} types={types} showCompany={showCompany} />)}
       </tbody>
     </table>
   </div>
 );
 
-function Documents({ employee: { missing, expired }, types }: { employee: EmployeeGaps; types: AllGaps["types"] }) {
-  const nameOf = (code: string) => types.find((type) => type.code === code)?.name ?? code;
+function Row({ company, employee, types, showCompany }: GapRow & Pick<RowsProps, "types" | "showCompany">) {
+  const name = `${employee.firstName} ${employee.lastName}`;
   return (
-    <dl className="ez-gaps">
-      <Group title="Eksik">{missing.map(nameOf)}</Group>
-      <Group title="Süresi dolmuş">{expired.map(({ type, expiresOn }) => `${nameOf(type)} (${formatDate(expiresOn)})`)}</Group>
-    </dl>
+    <tr>
+      <td>
+        <div className="ez-who">
+          <Avatar name={name} look="small" />
+          <div>
+            <Link to={paths.employee(company.id, employee.id)}>{name}</Link>
+            {employee.terminationDate && <StatusBadge terminationDate={employee.terminationDate} />}
+          </div>
+        </div>
+      </td>
+      {showCompany && <td>{company.name}</td>}
+      <td><Documents employee={employee} types={types} /></td>
+    </tr>
   );
 }
 
-const Group = ({ title, children }: { title: ReactNode; children: string[] }) =>
-  children.length > 0 && <div><dt>{title}</dt><dd>{children.join(", ")}</dd></div>;
+/** Her belge kendi işaretiyle: olmayan boş çerçeve, dolan uyarı. */
+function Documents({ employee: { missing, expired }, types }: { employee: EmployeeGaps; types: AllGaps["types"] }) {
+  const nameOf = (code: string) => types.find((type) => type.code === code)?.name ?? code;
+  return (
+    <>
+      {missing.length > 0 && <Kind name="Eksik">{missing.map((code) => <li key={code}><Badge tone="warning" icon="missing">{nameOf(code)}</Badge></li>)}</Kind>}
+      {expired.length > 0 && <Kind name="Süresi dolmuş">{expired.map(({ type, expiresOn }) => <li key={type}><Badge tone="danger">{nameOf(type)} ({formatDate(expiresOn)})</Badge></li>)}</Kind>}
+    </>
+  );
+}
+
+const Kind = ({ name, children }: { name: string; children: ReactNode }) => <div className="ez-kind"><span className="ez-meta">{name}</span><ul className="ez-chips">{children}</ul></div>;

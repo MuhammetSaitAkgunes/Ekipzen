@@ -7,6 +7,7 @@ import { renderApp } from "../test/renderApp";
 import { fakeServer, person, problem, sessionOf } from "../test/server";
 import { openFile } from "../ui/openFile";
 import { saveFile } from "../ui/saveFile";
+import { arrange } from "./arrange";
 
 vi.mock("../ui/openFile");
 vi.mock("../ui/saveFile");
@@ -53,7 +54,7 @@ type Page = Awaited<ReturnType<typeof openFolder>>;
 const pdf = (name = "rapor.pdf") => new File(["%PDF-"], name, { type: "application/pdf" });
 
 const fillUpload = async ({ user, section }: Page, file = pdf()) => {
-  await user.click(section.getByRole("button", { name: "Belge yükle" }));
+  await user.click(screen.getByRole("button", { name: "Belge yükle" }));
   await user.upload(section.getByLabelText("Dosya"), file);
   await user.selectOptions(section.getByLabelText("Belge türü"), "Sağlık raporu");
   await user.type(section.getByLabelText("Son tarih"), "2099-12-31");
@@ -65,7 +66,7 @@ const actionsOf = ({ section }: Page, name: string) => within(section.getByRole(
 
 beforeEach(() => startSession(sessionOf(person("ayse"))));
 
-test("belge yüklenir, kategorisinde son tarihiyle görünür; sıradaki yükleme yeni numara alır", async () => {
+test("belge yüklenir, son tarihiyle görünür; sıradaki yükleme yeni numara alır", async () => {
   const stored: EmployeeDocument[] = [];
   const page = await openFolder({
     [LIST]: () => ({ body: stored }),
@@ -77,7 +78,7 @@ test("belge yüklenir, kategorisinde son tarihiyle görünür; sıradaki yüklem
   await page.user.type(page.section.getByLabelText("Açıklama"), "İşe giriş");
   await page.user.click(page.section.getByRole("button", { name: "Yükle" }));
 
-  const health = within(await page.section.findByRole("region", { name: "Sağlık" }));
+  const health = within((await page.section.findByRole("heading", { name: "Sağlık raporu" })).closest("li")!);
   expect(health.getByText("Son tarih: 31 Aralık 2099")).toBeInTheDocument();
   expect(health.getByText("rapor.pdf · 1,5 MB · 25 Aralık 2026 tarihinde yüklendi")).toBeInTheDocument();
   expect(page.section.getByRole("status")).toHaveTextContent("Belge yüklendi");
@@ -142,7 +143,7 @@ test("düzeltme sürerken yükleme formu ve öteki satırların formu açılamaz
   await page.user.click(page.section.getByRole("button", { name: "Kaydet" }));
   await page.section.findByRole("button", { name: "Kaydediliyor…" });
 
-  expect(page.section.getByRole("button", { name: "Belge yükle" })).toBeDisabled();
+  expect(screen.queryByRole("button", { name: "Belge yükle" })).toBeNull();
   expect(actionsOf(page, "Kimlik fotokopisi: kimlik.jpg").getByRole("button", { name: "Düzelt" })).toBeDisabled();
 });
 
@@ -171,7 +172,7 @@ test("çok büyük dosya gönderilmeden söylenir", async () => {
 
 test("dosya seçilmeden gönderilmez", async () => {
   const page = await openFolder({});
-  await page.user.click(page.section.getByRole("button", { name: "Belge yükle" }));
+  await page.user.click(screen.getByRole("button", { name: "Belge yükle" }));
   await page.user.selectOptions(page.section.getByLabelText("Belge türü"), "Kimlik fotokopisi");
 
   await page.user.click(page.section.getByRole("button", { name: "Yükle" }));
@@ -201,15 +202,16 @@ test("son tarih yalnız süresi olan türde sorulur, tür değişince gizlice gi
   await waitFor(() => expect(uploadsIn(page)).toMatchObject([{ expiresOn: "" }]));
 });
 
-test("belgeler kategori sırasıyla, geri çekilenler ayrı ve açılamaz görünür", async () => {
+test("süresi dolan önce, ötekiler katalog sırasıyla; geri çekilenler ayrı ve açılamaz görünür", async () => {
   const expired = { ...report, id: 12, document: { ...report.document, expiresOn: "2020-01-01" } };
-  const { section } = await openFolder({ [LIST]: { body: [expired, withdrawn, report, card] } });
+  const { section, user } = await openFolder({ [LIST]: { body: [expired, withdrawn, card] } });
 
-  expect((await section.findAllByRole("heading", { level: 3 })).map((h) => h.textContent)).toEqual(["Kimlik ve işe başvuru", "Sağlık"]);
+  expect((await section.findAllByRole("heading", { level: 3 })).map((h) => h.textContent)).toEqual(["Sağlık raporu", "Kimlik fotokopisi"]);
+  expect(section.getByText("Dolmuş")).toBeInTheDocument();
   expect(section.getByText("Süresi doldu: 1 Ocak 2020")).toBeInTheDocument();
-  expect(section.getByText("Geri çekilenler (1)")).toBeInTheDocument();
+  await user.click(section.getByRole("button", { name: "Geri çekilenler (1)" }));
   expect(section.getByText("25 Aralık 2026 tarihinde geri çekildi: Yanlış kişinin raporu")).toBeInTheDocument();
-  expect(section.getAllByRole("button", { name: "Aç" })).toHaveLength(3);
+  expect(section.getAllByRole("button", { name: "Aç" })).toHaveLength(2);
 });
 
 test("belge açılır ve adıyla iner, inmezse nedeni görünür", async () => {
@@ -269,7 +271,42 @@ test("geri çekme neden ister, belge listeden geri çekilenlere geçer", async (
   await page.user.type(form.getByLabelText("Neden"), "Yanlış dosya");
   await page.user.click(form.getByRole("button", { name: "Geri çek" }));
 
-  expect(await page.section.findByText("Geri çekilenler (1)")).toBeInTheDocument();
+  await page.user.click(await page.section.findByRole("button", { name: "Geri çekilenler (1)" }));
   expect(page.section.getByText(/geri çekildi: Yanlış dosya/)).toBeInTheDocument();
   expect(page.section.getByText("Bu personelin dosyasında henüz belge yok.")).toBeInTheDocument();
+});
+
+test("eksik zorunlu belge boş çerçevede durur; oradan açılan formda türü seçilidir, tamamlananlar sayılır", async () => {
+  const page = await openFolder({ [LIST]: { body: [card] } });
+
+  expect(screen.getByText("1/2")).toBeInTheDocument();
+  expect(page.section.queryByRole("button", { name: "Yükle: Kimlik fotokopisi" })).toBeNull();
+  await page.user.click(page.section.getByRole("button", { name: "Yükle: Sağlık raporu" }));
+
+  expect(page.section.getByLabelText("Belge türü")).toHaveValue("health_report");
+  expect(page.section.getByLabelText("Dosya")).toHaveFocus();
+});
+
+const catalog: DocumentCategory[] = [{
+  code: "all", name: "Hepsi", types: [
+    { code: "health_report", name: "Sağlık raporu", requirement: "Always", hasExpiry: true },
+    { code: "other", name: "Diğer belge", requirement: "Optional", hasExpiry: true },
+    { code: "release", name: "İbraname", requirement: "AfterTermination", hasExpiry: false },
+  ],
+}];
+const dated = (id: number, expiresOn: string | null, type = "health_report"): EmployeeDocument => ({ ...report, id, document: { type, expiresOn, description: null } });
+const statesOf = (documents: EmployeeDocument[], hasLeft = false) => {
+  const { missing, filed, required, complete } = arrange(catalog, documents, hasLeft, "2026-12-30");
+  return { missing: missing.map(({ code }) => code), filed: filed.map(({ document, state }) => [document.id, state]), done: `${complete}/${required}` };
+};
+
+test("süre uyarısı yalnız geçerli belge içindir: yenisi olan, tarihsiz yenilenen ve ayrılanınki uyarmaz", () => {
+  expect(statesOf([dated(1, "2026-12-29")])).toEqual({ missing: [], filed: [[1, "expired"]], done: "0/1" });
+  expect(statesOf([dated(1, "2026-12-30")])).toEqual({ missing: [], filed: [[1, "soon"]], done: "1/1" });
+  expect(statesOf([dated(1, "2027-01-30")])).toEqual({ missing: [], filed: [[1, "fine"]], done: "1/1" });
+  expect(statesOf([dated(1, "2020-01-01"), dated(2, "2027-01-14")])).toEqual({ missing: [], filed: [[2, "soon"], [1, "fine"]], done: "1/1" });
+  expect(statesOf([dated(1, "2020-01-01"), dated(2, null)]).done).toBe("1/1");
+  expect(statesOf([dated(1, null), dated(2, "2020-01-01")]).done).toBe("0/1");
+  expect(statesOf([dated(1, "2020-01-01", "other"), dated(2, "2021-01-01", "other")])).toEqual({ missing: ["health_report"], filed: [[1, "expired"], [2, "expired"]], done: "0/1" });
+  expect(statesOf([dated(1, "2020-01-01")], true)).toEqual({ missing: ["release"], filed: [[1, "fine"]], done: "1/2" });
 });

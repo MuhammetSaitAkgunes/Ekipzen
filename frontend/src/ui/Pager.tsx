@@ -9,8 +9,8 @@ export const Pager = ({ page, pages, onPage, children }: Props) => (
     <span role="status">{children}{pages > 1 && `, sayfa ${page} / ${pages}`}</span>
     {pages > 1 && (
       <>
-        <Button variant="secondary" disabled={page <= 1} onClick={() => onPage(page - 1)}>Önceki</Button>
-        <Button variant="secondary" disabled={page >= pages} onClick={() => onPage(page + 1)}>Sonraki</Button>
+        <Button variant="soft" icon="left" disabled={page <= 1} onClick={() => onPage(page - 1)}>Önceki</Button>
+        <Button variant="soft" disabled={page >= pages} onClick={() => onPage(page + 1)}>Sonraki</Button>
       </>
     )}
   </nav>

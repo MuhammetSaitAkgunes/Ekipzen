@@ -64,7 +64,7 @@ export function PayrollStatusForm({ initial, written, codes, save, onLeave }: Pr
 
   return (
     <form ref={form} className="ez-form" onSubmit={submit}>
-      <p className="ez-hint">Bilmediğinizi boş bırakın. Durum değişince yeni bir ay ekleyin, eskisi geçmiş aylar için kalır.</p>
+      <p className="ez-meta">Bilmediğinizi boş bırakın.</p>
       <MonthField
         value={effectiveFrom}
         fixed={initial !== undefined}
@@ -81,7 +81,7 @@ export function PayrollStatusForm({ initial, written, codes, save, onLeave }: Pr
       <FormError error={error} shown={["EffectiveFrom", ...names.map(serverField)]} />
       <div className="ez-actions">
         <Button type="submit" disabled={busy}>{busy ? "Kaydediliyor…" : "Kaydet"}</Button>
-        <Button variant="secondary" onClick={onLeave}>{error?.status === 409 ? "Güncel duruma dön" : "Vazgeç"}</Button>
+        <Button variant="quiet" onClick={onLeave}>{error?.status === 409 ? "Güncel duruma dön" : "Vazgeç"}</Button>
       </div>
     </form>
   );

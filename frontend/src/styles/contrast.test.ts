@@ -2,21 +2,11 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 
 const css = readFileSync("src/styles/tokens.css", "utf8");
+const [lightBlock = "", darkBlock = ""] = css.split("@media (prefers-color-scheme: dark)");
 
-/** Bloktaki renkler; `var(--ad)` ilk tanımına kadar izlenir. */
-const colorsOf = (selector: string) => {
-  const block = css.split(selector)[1]?.split("}")[0] ?? "";
-  return new Map([...block.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((match) => [match[1]!, match[2]!]));
-};
+const colorsOf = (block: string) => new Map([...block.matchAll(/--ez-([\w-]+):\s*(#[0-9a-f]{6});/g)].map((match) => [match[1]!, match[2]!]));
 
-const light = colorsOf(":root {");
-const night = new Map([...light, ...colorsOf(".ez-night {")]);
-
-const resolve = (theme: Map<string, string>, name: string): string => {
-  const value = theme.get(name) ?? "";
-  const reference = /^var\((--[\w-]+)\)$/.exec(value)?.[1];
-  return reference ? resolve(theme, reference) : value;
-};
+const themes = { açık: colorsOf(lightBlock), koyu: new Map([...colorsOf(lightBlock), ...colorsOf(darkBlock)]) };
 
 const luminance = (hex: string) => {
   const [red, green, blue] = [1, 3, 5]
@@ -30,20 +20,38 @@ const contrast = (a: string, b: string) => {
   return (bright! + 0.05) / (dark! + 0.05);
 };
 
-const pairs = [
-  ["--ez-text", "--ez-surface"], ["--ez-text-2", "--ez-surface"], ["--ez-text-2", "--ez-surface-2"],
-  ["--ez-text-3", "--ez-surface"], ["--ez-text-3", "--ez-bg"], ["--ez-link", "--ez-surface"], ["--ez-link", "--ez-bg"],
-  ["--ez-on-primary", "--ez-primary"], ["--ez-danger", "--ez-surface"], ["--ez-danger", "--ez-danger-soft"],
-  ["--ez-success", "--ez-success-soft"],
-] as const;
+/** Yazı → üstünde durduğu zeminler. */
+const texts: Record<string, string[]> = {
+  text: ["bg", "surface", "surface-2", "primary-soft", "accent-soft", "success-soft", "warning-soft", "danger-soft"],
+  "text-2": ["bg", "surface", "surface-2", "accent-soft", "success-soft", "warning-soft", "danger-soft"],
+  "text-3": ["bg", "surface", "surface-2", "accent-soft"],
+  primary: ["bg", "surface", "surface-2", "primary-soft", "success-soft", "warning-soft", "danger-soft"],
+  "on-primary": ["primary", "primary-hover"],
+  "accent-ink": ["accent-soft"],
+  sky: ["sky-soft"], indigo: ["indigo-soft"], plum: ["plum-soft"],
+  success: ["success-soft", "surface", "bg", "surface-2"],
+  warning: ["warning-soft", "surface", "bg", "surface-2"],
+  danger: ["danger-soft", "surface", "bg", "surface-2"],
+  "on-night": ["night", "night-2", "night-3"],
+  "on-night-2": ["night", "night-2", "night-3"],
+  "on-moon": ["moon", "moon-shade"],
+  surface: ["text-3"],
+};
 
-const cases = [
-  ...pairs.map((pair) => ["gündüz", light, ...pair] as const),
-  ["gündüz", light, "--ez-warning", "--ez-warning-soft"] as const,
-  ["gündüz", light, "--ez-primary", "--ez-primary-soft"] as const,
-  ...pairs.map((pair) => ["gece", night, ...pair] as const),
-];
+/** Kutu çizgisi, çizim ve odak halkası → yanında durduğu renkler. */
+const shapes: Record<string, string[]> = {
+  control: ["surface", "bg"],
+  "night-line": ["night", "night-2"],
+  moon: ["night", "night-2", "night-3"],
+  accent: ["night"],
+  "accent-line": ["surface", "accent-soft"],
+  focus: ["bg", "surface", "surface-2", "primary-soft", "accent-soft", "success-soft", "warning-soft", "danger-soft"],
+};
 
-test.each(cases)("%s: %3$s, %4$s üstünde okunur (WCAG AA)", (_, theme, text, ground) => {
-  expect(contrast(resolve(theme, text), resolve(theme, ground))).toBeGreaterThanOrEqual(4.5);
+const casesOf = (pairs: Record<string, string[]>, least: number) =>
+  Object.keys(themes).flatMap((theme) => Object.entries(pairs).flatMap(([color, grounds]) => grounds.map((ground) => [theme as keyof typeof themes, color, ground, least] as const)));
+
+test.each([...casesOf(texts, 4.5), ...casesOf(shapes, 3)])("%s tema: %s, %s üstünde seçilir (en az %s)", (theme, color, ground, least) => {
+  const colors = themes[theme];
+  expect(contrast(colors.get(color)!, colors.get(ground)!)).toBeGreaterThanOrEqual(least);
 });

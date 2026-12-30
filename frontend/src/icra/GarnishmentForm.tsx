@@ -1,11 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { ApiError, isOutcomeUnknown } from "../api/client";
 import { refreshDocuments, uploadDocument, ACCEPTED_FILES, MAX_FILE_BYTES, type EmployeeDocument, type Folder } from "../api/documents";
 import type { Garnishment, GarnishmentCard, GarnishmentInput } from "../api/garnishments";
+import { useFocusedForm } from "../izin/useFocusedForm";
 import { Button } from "../ui/Button";
-import { Field, SelectField } from "../ui/Field";
+import { Field, FileField, SelectField } from "../ui/Field";
 import { FormError, fieldError, useSubmit } from "../ui/form";
+import { Notice } from "../ui/Notice";
 import { LETTER, NEW_FILE, amountHints, deductionTypes, emptyValues, serverField, statuses, toInput, toValues, type Name, type Values } from "./fields";
 
 type Props = {
@@ -26,7 +28,6 @@ const fileProblem = (message: string) => new ApiError(400, message, { errors: { 
 /** Ekleme ve düzeltmenin ortak formu. Kuralları sunucu denetler; hatalar kutuların altında görünür. */
 export function GarnishmentForm({ folder, letters, initial, save, onSaved, onLeave }: Props) {
   const [values, setValues] = useState(() => (initial ? toValues(initial) : emptyValues));
-  const form = useRef<HTMLFormElement>(null);
   // Seçilen dosyayla birlikte doğar: aynı dosyanın yinelenen yüklemesi arşivde ikinci bir belge açmaz.
   const [letter, setLetter] = useState<{ file: File; requestId: string }>();
   const queryClient = useQueryClient();
@@ -47,11 +48,7 @@ export function GarnishmentForm({ folder, letters, initial, save, onSaved, onLea
     await onSaved();
   });
 
-  // Form, basılan düğmenin yerini alır; klavye ve ekran okuyucu sayfanın başına düşmemeli.
-  useEffect(() => form.current?.querySelector<HTMLElement>("input")?.focus(), []);
-  useEffect(() => {
-    if (error) form.current?.querySelector<HTMLElement>("[aria-invalid]")?.focus();
-  }, [error]);
+  const form = useFocusedForm(error);
 
   const bind = (name: Name) => ({
     value: values[name],
@@ -90,14 +87,14 @@ export function GarnishmentForm({ folder, letters, initial, save, onSaved, onLea
           <LetterOptions letters={letters} linked={String(initial?.documentId ?? "")} selected={values.documentId} />
         </SelectField>
         {values.documentId === NEW_FILE && (
-          <Field label="Yazının dosyası" type="file" accept={ACCEPTED_FILES} hint="PDF, JPG, PNG ya da Word (.docx), en çok 10 MB. Belgeler bölümüne de eklenir." error={fieldError(error, "File")} onChange={({ target: { files } }) => setLetter(files?.[0] && { file: files[0], requestId: crypto.randomUUID() })} />
+          <FileField label="Yazının dosyası" chosen={letter?.file.name} accept={ACCEPTED_FILES} hint="PDF, JPG, PNG ya da Word (.docx), en çok 10 MB. Belgeler bölümüne de eklenir." error={fieldError(error, "File")} onChange={({ target: { files } }) => setLetter(files?.[0] && { file: files[0], requestId: crypto.randomUUID() })} />
         )}
         {values.status === "Closed" && <Field label="Kapanış tarihi" type="date" required {...bind("closedOn")} />}
       </div>
       <SaveError error={error} />
       <div className="ez-actions">
         <Button type="submit" disabled={busy}>{busy ? "Kaydediliyor…" : "Kaydet"}</Button>
-        <Button variant="secondary" onClick={onLeave}>{error?.status === 409 ? "Güncel listeye dön" : "Vazgeç"}</Button>
+        <Button variant="quiet" onClick={onLeave}>{error?.status === 409 ? "Güncel listeye dön" : "Vazgeç"}</Button>
       </div>
     </form>
   );
@@ -127,9 +124,9 @@ const Options = ({ of }: { of: Record<string, string> }) =>
 function SaveError({ error }: { error: ApiError | undefined }) {
   if (error && isOutcomeUnknown(error)) {
     return (
-      <p className="ez-form-error" role="alert">
-        {error.message} Kaydın yazılıp yazılmadığı belli değil. Bilgileri değiştirmeden yeniden Kaydet'e basın; ikinci bir kayıt oluşmaz.
-      </p>
+      <Notice tone="danger" role="alert">
+        <p>{error.message} Kaydın yazılıp yazılmadığı belli değil. Bilgileri değiştirmeden yeniden Kaydet'e basın; ikinci bir kayıt oluşmaz.</p>
+      </Notice>
     );
   }
   return <FormError error={error} shown={["File", ...names.map(serverField)]} />;

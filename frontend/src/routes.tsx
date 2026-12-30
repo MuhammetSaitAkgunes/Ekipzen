@@ -41,7 +41,7 @@ import { Message } from "./ui/Message";
 const notFound = <Message title="Sayfa bulunamadı" actions={<ButtonLink to={paths.home}>Başa dön</ButtonLink>} />;
 
 const Crashed = () => (
-  <main className="ez-page__main">
+  <main className="ez-main">
     <Message title="Beklenmeyen bir hata oluştu" actions={<Button onClick={() => window.location.reload()}>Sayfayı yenile</Button>} />
   </main>
 );
@@ -107,7 +107,7 @@ export const routes: RouteObject[] = [
           },
         ],
       },
-      { path: "*", element: <main className="ez-page__main">{notFound}</main> },
+      { path: "*", element: <main className="ez-main">{notFound}</main> },
     ],
   },
 ];

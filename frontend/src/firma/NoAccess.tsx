@@ -5,7 +5,7 @@ import { useSession } from "../auth/useSession";
 import { paths } from "../paths";
 import { ButtonLink } from "../ui/Button";
 import { Message } from "../ui/Message";
-import { AppBar } from "./AppBar";
+import { OfficePage } from "./OfficePage";
 
 /**
  * Sunucu, erişimi olmayan firmayla hiç olmayan firmaya aynı "Firma bulunamadı" yanıtını verir; ekran da
@@ -19,15 +19,11 @@ export function NoAccess({ contact = "Ekipzen'e" }: { contact?: string }) {
   useEffect(() => queryClient.removeQueries({ queryKey: companiesKey }), [queryClient]);
 
   return (
-    <div className="ez-page">
-      <title>Erişiminiz yok · Ekipzen</title>
-      <AppBar />
-      <main className="ez-page__main">
-        <Message title="Bu firmaya erişiminiz yok" actions={<ButtonLink to={paths.home}>Firmalarıma dön</ButtonLink>}>
-          <p>Adres yanlış yazılmış ya da erişiminiz kapatılmış olabilir.</p>
-          <p>Şu an <strong>{email}</strong> hesabıyla giriş yaptınız. Erişiminiz olması gerekiyorsa {contact} başvurun.</p>
-        </Message>
-      </main>
-    </div>
+    <OfficePage title="Erişiminiz yok">
+      <Message title="Bu firmaya erişiminiz yok" actions={<ButtonLink to={paths.home}>Firmalarıma dön</ButtonLink>}>
+        <p>Adres yanlış yazılmış ya da erişiminiz kapatılmış olabilir.</p>
+        <p>Şu an <strong>{email}</strong> hesabıyla giriş yaptınız. Erişiminiz olması gerekiyorsa {contact} başvurun.</p>
+      </Message>
+    </OfficePage>
   );
 }

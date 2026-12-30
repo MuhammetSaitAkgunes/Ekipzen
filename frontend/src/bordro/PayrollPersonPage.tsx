@@ -6,18 +6,19 @@ import { saveEntry, saveExternal, usePayrollPerson, type Payslip, type PayrollPe
 import { useOpenCompany } from "../firma/CompanyFrame";
 import { parseId, paths } from "../paths";
 import { addMonths, useMonth } from "../puantaj/month";
-import { MonthBar } from "../puantaj/MonthBar";
 import { MonthLoaded } from "../puantaj/MonthLoaded";
-import { Badge } from "../ui/Badge";
-import { Button, ButtonLink } from "../ui/Button";
+import { Avatar } from "../ui/Avatar";
+import { Button } from "../ui/Button";
 import { formatDate, today } from "../ui/dates";
+import { Chip } from "../ui/Hero";
+import { Notice } from "../ui/Notice";
 import { Section } from "../ui/Section";
 import { AmountsTable } from "./AmountsTable";
 import { ComparisonTable } from "./ComparisonTable";
 import { EntryForm, EntrySummary } from "./EntryForm";
 import { ExternalForm } from "./ExternalForm";
-import { exemptionNotApplied, garnishmentStates, notices, states, taxBaseSources, warnings } from "./labels";
-import { ControlMode } from "./PayrollPage";
+import { exemptionNotApplied, garnishmentStates, notices, stateIcons, states, taxBaseSources, warnings } from "./labels";
+import { PayrollHero } from "./PayrollHero";
 import { listDeductions, listEarnings, listEmployerCost } from "./rows";
 
 /** Bir kişinin ayı: hesabı satır satır, girdileri ve müşavirin programıyla karşılaştırması. */
@@ -28,19 +29,20 @@ export function PayrollPersonPage() {
 }
 
 function Person({ companyId, employeeId }: { companyId: number; employeeId: number }) {
-  const { month, setMonth } = useMonth(addMonths(today().slice(0, 7), -1));
+  const { month } = useMonth(addMonths(today().slice(0, 7), -1));
   const owner = { companyId, employeeId, month };
   const detail = usePayrollPerson(owner);
+  const name = detail.data && `${detail.data.firstName} ${detail.data.lastName}`;
   return (
     <>
-      <div className="ez-head">
-        <h1>{detail.data ? `${detail.data.firstName} ${detail.data.lastName}, bordro` : "Bordro"}</h1>
-        <div className="ez-head__actions">
-          <MonthBar month={month} onChange={setMonth} />
-          <ButtonLink variant="secondary" to={paths.payroll(companyId, month)}>Bütün personel</ButtonLink>
-        </div>
-      </div>
-      <ControlMode />
+      <PayrollHero
+        companyId={companyId}
+        month={month}
+        person={name}
+        before={name && <Avatar name={name} look="large" />}
+        back={{ to: paths.payroll(companyId, month), text: "Bütün personel" }}
+        chips={detail.data && <Chip icon={stateIcons[detail.data.state]}>{states[detail.data.state].name}</Chip>}
+      />
       <MonthLoaded query={detail}>{(data) => <Detail key={month} owner={owner} detail={data} />}</MonthLoaded>
     </>
   );
@@ -50,8 +52,7 @@ function Detail({ owner, detail }: { owner: PersonMonth; detail: PayrollPersonDe
   const { state, payslips } = detail;
   return (
     <>
-      <p><Badge tone={states[state].tone}>{states[state].name}</Badge></p>
-      {payslips.length === 0 && <p className="ez-hint">{state === "MonthOpen" ? "Bordro ay kapanınca hesaplanır. Bu ayın girdileri şimdiden yazılabilir." : "Bu kişi kapanan ayda yok."}</p>}
+      {payslips.length === 0 && <Notice tone="warning"><p>{state === "MonthOpen" ? "Bordro ay kapanınca hesaplanır. Bu ayın girdileri şimdiden yazılabilir." : "Bu kişi kapanan ayda yok."}</p></Notice>}
       {payslips.map((payslip) => <PayslipSections key={payslip.hiredOn} payslip={payslip} isRepeated={payslips.length > 1} />)}
       <EntrySection owner={owner} detail={detail} />
       {payslips.length > 0 && <ExternalSection owner={owner} detail={detail} />}
@@ -91,7 +92,7 @@ function ExternalSection({ owner, detail: { state, external, payslips } }: Secti
   return (
     <Written title={title} button="Tutarları yaz" state={state} editor={editor}>
       {external.amounts.length === 0
-        ? <p className="ez-hint">Henüz yazılmadı. Bütün firmayı tek dosyayla yazmak için bordro sayfasındaki şablonu kullanın.</p>
+        ? <p>Henüz yazılmadı. Bütün firmayı tek dosyayla yazmak için bordro sayfasındaki şablonu kullanın.</p>
         : payslips.map(({ hiredOn, comparison }) => <ComparisonTable key={hiredOn} lines={comparison} />)}
     </Written>
   );
@@ -120,9 +121,9 @@ type WrittenProps = { title: string; button: string; state: PayrollState; editor
 function Written({ title, button, state, editor, children }: WrittenProps) {
   const isLocked = state === "Approved";
   return (
-    <Section title={title} actions={!isLocked && <Button variant="secondary" onClick={editor.open}>{button}</Button>}>
-      {editor.message && <p className="ez-notice" role="status">{editor.message}</p>}
-      {isLocked && <p className="ez-hint">Bordro onaylı. Değişiklik için önce müşavir onayını geri almalı.</p>}
+    <Section title={title} actions={!isLocked && <Button variant="soft" icon="edit" onClick={editor.open}>{button}</Button>}>
+      {editor.message && <Notice role="status"><p>{editor.message}</p></Notice>}
+      {isLocked && <p className="ez-meta">Bordro onaylı. Değişiklik için önce müşavir onayını geri almalı.</p>}
       {children}
     </Section>
   );
@@ -137,19 +138,21 @@ function PayslipSections({ payslip, isRepeated }: { payslip: Payslip; isRepeated
   return (
     <Section title={isRepeated ? `Hesap, ${formatDate(payslip.hiredOn)} girişli dönem` : "Hesap"}>
       {refusals.length > 0 && (
-        <section className="ez-form-error" aria-label="Neden hesaplanamadı">
-          <p>Bu kişinin bordrosu hesaplanamadı:</p>
+        <Notice tone="danger">
+          <p><strong>Bordro hesaplanamadı</strong></p>
           <ul>{refusals.map((refusal) => <li key={refusal}>{refusal}</li>)}</ul>
-        </section>
+        </Notice>
       )}
-      {texts.length > 0 && <div className="ez-form-warning" role="status">{texts.map((text) => <p key={text}>{text}</p>)}</div>}
+      {texts.length > 0 && <Notice tone="warning" role="status">{texts.map((text) => <p key={text}>{text}</p>)}</Notice>}
       {amounts && (
         <>
-          <p className="ez-hint">
+          <p className="ez-meta">
             {amounts.premiumDays} prim günü. Ücret {basis === "Net" ? "net" : "brüt"} kararlaştırılmış. {payslip.taxBasesFrom && taxBaseSources[payslip.taxBasesFrom]}
           </p>
-          <AmountsTable title="Kazançlar" rows={listEarnings(amounts)} />
-          <AmountsTable title="Kesintiler" rows={listDeductions(amounts)} />
+          <div className="ez-pair">
+            <AmountsTable title="Kazançlar" rows={listEarnings(amounts)} />
+            <AmountsTable title="Kesintiler" rows={listDeductions(amounts)} />
+          </div>
           {garnishments.length > 0 && <ul>{garnishments.map(({ garnishmentId, state }, index) => <li key={garnishmentId}>{index + 1}. sıradaki icra dosyası: {garnishmentStates[state]}</li>)}</ul>}
           <AmountsTable title="İşverenin payı" rows={listEmployerCost(amounts)} />
         </>

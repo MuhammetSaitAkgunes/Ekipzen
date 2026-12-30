@@ -14,15 +14,14 @@ export function DownloadsSection({ companyId }: { companyId: number }) {
   const [page, setPage] = useState(1);
   const downloads = useFileDownloads(companyId, page);
   return (
-    <Section title="İndirme kaydı">
-      <p className="ez-hint">Her indirmede buraya bir satır yazılır. Satırlar değiştirilemez ve silinemez; yalnız firma yetkilisi görür.</p>
+    <Section title="İndirme kaydı" help={<p>Her indirmede bir satır yazılır. Satırlar değiştirilemez ve silinemez; yalnız firma yetkilisi görür.</p>}>
       <Loaded query={downloads}>
         {({ items, total, pageSize }) => (total === 0
-          ? <p className="ez-hint" role="status">Henüz indirilen dosya yok.</p>
+          ? <p role="status">Henüz indirilen dosya yok.</p>
           : (
             <>
               <div className="ez-table-wrap">
-                <table className="ez-table ez-table--top">
+                <table className="ez-table ez-table--stack ez-table--top">
                   <thead>
                     <tr>
                       <th scope="col">Ne zaman</th>
@@ -46,11 +45,11 @@ const Row = ({ item }: { item: FileDownload }) => (
     <td>{formatMoment(item.downloadedAtUtc)}</td>
     <td>
       {item.name}, {roleLabels[item.role].toLocaleLowerCase("tr")}
-      <div className="ez-hint">{item.email}</div>
+      <div className="ez-meta">{item.email}</div>
     </td>
     <td>
       {kinds[item.kind]}, {formatMonth(item.month.slice(0, 7))}
-      <div className="ez-hint">{item.format}, {item.rowCount} satır</div>
+      <div className="ez-meta">{item.format}, {item.rowCount} satır</div>
     </td>
   </tr>
 );

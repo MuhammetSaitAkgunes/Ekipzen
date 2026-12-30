@@ -6,6 +6,7 @@ import {
 import { useFocusedForm } from "../izin/useFocusedForm";
 import { Button } from "../ui/Button";
 import { formatDate } from "../ui/dates";
+import { Item } from "../ui/Item";
 import { FormError, fieldError, useSubmit } from "../ui/form";
 import { Section } from "../ui/Section";
 import { CardFields } from "./CardFields";
@@ -16,8 +17,8 @@ const jobFields = fieldsNamed(["terminationReason", "jobTitle", "department", "o
 
 /** Biten çalışma dönemleri. Yalnız ayrılış nedeni düzeltilir; süren dönem kartın "İş" bölümündedir. */
 export const PastEmployments = ({ companyId, employee }: { companyId: number; employee: Employee }) => (
-  <Section title="Önceki çalışma dönemleri">
-    <ul className="ez-files">
+  <Section title="Önceki çalışma dönemleri" flush>
+    <ul className="ez-items">
       {employee.pastEmployments.map((employment) => (
         <Period key={employment.id} companyId={companyId} employee={employee} employment={employment} />
       ))}
@@ -30,17 +31,16 @@ type PeriodProps = { companyId: number; employee: Employee; employment: PastEmpl
 function Period({ companyId, employee, employment }: PeriodProps) {
   const [opened, setOpened] = useState<Employee>();
   const dates = `${formatDate(employment.hireDate)} - ${formatDate(employment.terminationDate)}`;
+  const written = jobFields.filter(({ name }) => name === "terminationReason" || employment[name as keyof PastEmployment]);
   return (
-    <li>
-      <div className="ez-head">
-        <h3>{dates}</h3>
-        <div className="ez-head__actions">
-          {!opened && <Button variant="secondary" aria-label={`Ayrılış nedenini düzelt: ${dates}`} onClick={() => setOpened(employee)}>Ayrılış nedenini düzelt</Button>}
-        </div>
-      </div>
-      <CardFields companyId={companyId} fields={jobFields} card={employment} />
+    <Item
+      icon="calendar"
+      title={dates}
+      actions={!opened && <Button variant="quiet" icon="edit" aria-label={`Ayrılış nedenini düzelt: ${dates}`} onClick={() => setOpened(employee)}>Ayrılış nedenini düzelt</Button>}
+    >
+      <CardFields companyId={companyId} fields={written} card={employment} />
       {opened && <ReasonForm companyId={companyId} opened={opened} employment={employment} onLeave={() => setOpened(undefined)} />}
-    </li>
+    </Item>
   );
 }
 
@@ -62,7 +62,7 @@ function ReasonForm({ companyId, opened, employment, onLeave }: ReasonProps) {
   };
 
   return (
-    <form ref={form} className="ez-form" onSubmit={submit}>
+    <form ref={form} className="ez-panel" onSubmit={submit}>
       <CodeSelect
         label="Yeni SGK ayrılış nedeni"
         value={reason}
@@ -75,7 +75,7 @@ function ReasonForm({ companyId, opened, employment, onLeave }: ReasonProps) {
       <FormError error={error} shown={["TerminationReason"]} />
       <div className="ez-actions">
         <Button type="submit" disabled={busy}>{busy ? "Kaydediliyor…" : "Kaydet"}</Button>
-        <Button variant="secondary" onClick={() => void leave()}>{error?.status === 409 ? "Güncel karta dön" : "Vazgeç"}</Button>
+        <Button variant="quiet" onClick={() => void leave()}>{error?.status === 409 ? "Güncel karta dön" : "Vazgeç"}</Button>
       </div>
     </form>
   );

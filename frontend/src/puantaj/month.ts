@@ -16,6 +16,9 @@ export const addMonths = (month: Month, count: number) => {
   return toMonth(date);
 };
 
+/** Yılın on iki ayı, sırayla. */
+export const monthsOf = (year: string): Month[] => Array.from({ length: 12 }, (_, index) => `${year}-${String(index + 1).padStart(2, "0")}`);
+
 /** Ayın son günü, `2026-11-30`. */
 export const lastDay = (month: Month) => {
   const date = toDate(addMonths(month, 1));
