@@ -7,6 +7,7 @@ using Ekipzen.Application.Features.Retention;
 using Ekipzen.Infrastructure.Tenancy;
 using Ekipzen.Tests.Integration.Calisan;
 using Ekipzen.Tests.Integration.Firma;
+using Ekipzen.Tests.Integration.Kimlik;
 using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -105,7 +106,7 @@ internal sealed record Saklamalar(FirmaTarafi Yetkili)
     public static object Istek(IEnumerable<ExpiredDocumentDto> belgeler, bool onay = true) => new
     {
         documents = belgeler.Where(b => b.Version is not null).Select(b => new { id = b.Id, version = b.Version }),
-        submissions = belgeler.Where(b => b.Version is null).Select(b => b.Id),
+        submissions = belgeler.Where(b => b.Version is null).Select(b => new { id = b.Id, state = $"{b.State}" }),
         confirmedPermanent = onay,
     };
 }
@@ -120,6 +121,13 @@ internal sealed class SorguSayan : DbCommandInterceptor
         Sayi++;
         return ValueTask.FromResult(result);
     }
+}
+
+/// <summary>Kaydın kesinleşmesinden hemen sonra bekletir.</summary>
+internal sealed class KayittanSonraBekleten(Durak durak) : DbTransactionInterceptor
+{
+    public override Task TransactionCommittedAsync(
+        DbTransaction transaction, TransactionEndEventData eventData, CancellationToken cancellationToken = default) => durak.BekleAsync();
 }
 
 /// <summary>Yazılan kalıcı olur, sonucu uygulamaya ulaşmadan bağlantı kopar. Yalnız ilk işlemde.</summary>

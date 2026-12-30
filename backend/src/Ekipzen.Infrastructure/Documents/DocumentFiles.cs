@@ -60,8 +60,18 @@ public sealed class DocumentFiles(
 
     public void Delete(Guid id) => File.Delete(PathOf(id));
 
-    private string PathOf(Guid id) => Path.Combine(TenantFolder, id.ToString("N"));
+    /// <summary>Verilenlerden diskte duranlar. Dosya başına değil, klasöre bir kez bakar.</summary>
+    /// <exception cref="DirectoryNotFoundException">Firmanın klasörü yok; disk bağlı değildir.</exception>
+    public HashSet<Guid> FindExisting(IEnumerable<Guid> ids)
+    {
+        var names = Directory.EnumerateFileSystemEntries(TenantFolder).Select(Path.GetFileName).ToHashSet();
+        return [.. ids.Where(id => names.Contains(NameOf(id)))];
+    }
+
+    private string PathOf(Guid id) => Path.Combine(TenantFolder, NameOf(id));
+
+    private static string NameOf(Guid id) => id.ToString("N");
 
     private IDataProtector Protector(Guid id) =>
-        dataProtection.CreateProtector("Ekipzen.Documents", $"{tenant.Id}", id.ToString("N"));
+        dataProtection.CreateProtector("Ekipzen.Documents", $"{tenant.Id}", NameOf(id));
 }

@@ -22,7 +22,8 @@ public sealed class RetentionSettings(
         var minimums = DocumentCatalog.Categories.SelectMany(c => c.Types)
             .Select(type => (type.Code, Minimum: schedule.MinimumFor(type.Code, today)))
             .Where(row => row.Minimum is not null)
-            .GroupBy(row => row.Minimum!, row => row.Code);
+            .GroupBy(row => row.Minimum!, row => row.Code)
+            .OrderBy(group => group.Key.Years);
         return new RetentionSettingDto(
             settings.FirstOrDefault()?.Years ?? RetentionSetting.DefaultYears,
             settings.FirstOrDefault()?.Id,

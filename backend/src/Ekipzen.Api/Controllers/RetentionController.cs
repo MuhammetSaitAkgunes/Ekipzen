@@ -62,7 +62,7 @@ public sealed class RetentionController(ISender sender) : ControllerBase
 }
 
 /// <param name="Documents">Arşivdeki belgeler, listede gelen sürümleriyle.</param>
-/// <param name="Submissions">Arşive girmemiş gönderilerin numaraları.</param>
+/// <param name="Submissions">Arşive girmemiş gönderiler, listede gelen halleriyle.</param>
 /// <param name="ConfirmedPermanent">Geri gelmeyeceği uyarısının ayrıca onayı.</param>
 public sealed record EraseDocumentsRequest(
-    IReadOnlyList<SeenDocument> Documents, IReadOnlyList<int> Submissions, bool ConfirmedPermanent);
+    IReadOnlyList<SeenDocument> Documents, IReadOnlyList<SeenSubmission> Submissions, bool ConfirmedPermanent);

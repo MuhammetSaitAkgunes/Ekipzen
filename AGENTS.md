@@ -109,7 +109,7 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
 - Silinen belgenin satırı boşaltılmış olarak durur, onu "Erased" süzgeci gizler. Süzgeci yalnız `WithErased` kaldırır, kullananlar
   `SilinenBelgeGorunmezTests` içinde yazılıdır. Belgeye okunan yeni bir alan eklenirse `Erase` onu da boşaltır, tablonun
   `CK_..._Erased` denetimi de genişler. Sıra değişmez: önce veritabanı kesinleşir, sonra dosya kaldırılır, sonra kaldırıldığı yazılır;
-  arada kesilen silme aynı istekle tamamlanır. Kaydı (`DocumentErasures`) değişmez, belgenin adını ve içeriğini taşımaz.
+  arada kesilen silme aynı istekle tamamlanır. Her silme ve tamamlama, silinmiş belgelerin klasöre geri gelmiş dosyasını da kaldırır. Kaydı (`DocumentErasures`) değişmez, belgenin adını ve içeriğini taşımaz.
 - Çalışanın gördüğü ve gönderdiği belge türleri katalogdadır (`ForEmployee`); yeni tür kapalı doğar. Gönderdiği belge
   `DocumentSubmissions` içinde bekler, firma kabul edince arşive geçer; arşivi okuyan sorgu gönderileri bilmez.
 - Eksik belge elle kaydedilmez, tablosu da yoktur: `RequiredDocuments.Check` katalog ile arşivdeki belgelerden hesaplar.

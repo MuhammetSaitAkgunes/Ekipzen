@@ -24,7 +24,7 @@ public sealed class SaklamaSuresiTests(FirmaFiksturu fikstur) : IClassFixture<Fi
         var ilk = await firma.SureAsync();
         (ilk.Years, ilk.CurrentId, ilk.History.Count).Should().Be((5, null, 0));
         ilk.Minimums.Select(m => (m.Years, m.Start)).Should().Equal(
-            (10, RetentionStart.NextCalendarYear), (15, RetentionStart.LeavingDay));
+            (10, RetentionStart.NextCalendarYear), (11, RetentionStart.NextCalendarYear), (15, RetentionStart.LeavingDay));
         ilk.Minimums.Should().OnlyContain(m => m.Sources.Count > 0 && m.Types.Count > 0);
 
         await firma.SureYazAsync(8);

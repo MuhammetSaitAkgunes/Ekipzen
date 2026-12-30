@@ -32,7 +32,7 @@ public sealed partial class RetentionSchedule
 
     /// <summary>
     /// SGK'nın isteyebileceği evrak ve işverenin tutmak zorunda olduğu özlük kaydı. Kanun süreyi belgenin yılından sayar; belgenin
-    /// yılı bilinmediği için olabilecek en geç yıl, ayrılış yılı alınır.
+    /// yılı bilinmediği için çalışırken düzenlenenlerde olabilecek en geç yıl, ayrılış yılı alınır.
     /// </summary>
     private static readonly RetentionMinimum WorkplaceRecords = new()
     {
@@ -48,8 +48,17 @@ public sealed partial class RetentionSchedule
             "sick_leave_report",
             "safety_training", "protective_equipment", "safety_instruction",
             "pay_slip", "leave_form", "wage_attachment", "wage_deduction",
-            "sgk_exit", "termination_notice", "release", "severance_statement", "service_certificate",
         ],
+    };
+
+    /// <summary>
+    /// Ayrılış evrakı ertesi yılın belgesi olabilir: ibraname, sözleşme bittikten en az bir ay sonra yazılır (6098 sayılı Kanun
+    /// md. 420), çıkış bildirgesi ve tazminat hesabı da yılı aşabilir. Kanunun 10 yılına bu yüzden bir yıl eklenir.
+    /// </summary>
+    private static readonly RetentionMinimum LeavingRecords = WorkplaceRecords with
+    {
+        Years = 11,
+        Types = ["sgk_exit", "termination_notice", "release", "severance_statement", "service_certificate"],
     };
 
     /// <summary>
@@ -66,5 +75,5 @@ public sealed partial class RetentionSchedule
         Types = ["health_report", "disability_report", "other_health", "work_accident"],
     };
 
-    public static RetentionSchedule Official { get; } = new([WorkplaceRecords, HealthFile]);
+    public static RetentionSchedule Official { get; } = new([WorkplaceRecords, LeavingRecords, HealthFile]);
 }

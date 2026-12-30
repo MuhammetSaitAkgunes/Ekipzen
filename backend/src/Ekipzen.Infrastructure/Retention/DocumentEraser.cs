@@ -32,17 +32,31 @@ public sealed class DocumentEraser(
     public async Task<ErasureResultDto> EraseAsync(EraseDocumentsCommand request, CancellationToken cancellationToken)
     {
         await ApproveAsync(request, cancellationToken);
-        var documentIds = request.Documents.Select(d => (int?)d.Id).ToList();
-        var submissionIds = request.Submissions.Select(id => (int?)id).ToList();
 
         // Onay yazıldı; kişi bu anda vazgeçse de dosyalar kaldırılır.
-        return await RemoveFilesAsync(
-            db.Set<DocumentErasure>().Where(e => documentIds.Contains(e.DocumentId) || submissionIds.Contains(e.SubmissionId)),
-            CancellationToken.None);
+        return await FinishAsync(CancellationToken.None);
     }
 
-    public Task<ErasureResultDto> FinishAsync(CancellationToken cancellationToken) =>
-        RemoveFilesAsync(db.Set<DocumentErasure>(), cancellationToken);
+    /// <remarks>
+    /// Kaldırılmış sayılan dosyalara da bakılır: klasör yedekten geri konmuş ya da belge yanlış klasöre bakılırken silinmiş olabilir.
+    /// </remarks>
+    public async Task<ErasureResultDto> FinishAsync(CancellationToken cancellationToken)
+    {
+        var erased = await ReadErasedFilesAsync(cancellationToken);
+        if (erased.Count == 0)
+        {
+            return new ErasureResultDto(0);
+        }
+
+        if (TryFindOnDisk(erased) is not { } onDisk)
+        {
+            return new ErasureResultDto(erased.Count(e => !e.IsRemoved));
+        }
+
+        var remaining = erased.Where(e => onDisk.Contains(e.FileId) && !TryRemove(e)).Select(e => e.ErasureId).ToHashSet();
+        await RecordRemovedAsync(erased.FindAll(e => !e.IsRemoved && !remaining.Contains(e.ErasureId)), onDisk);
+        return new ErasureResultDto(remaining.Count);
+    }
 
     /// <remarks>
     /// Personelin satırı kilitlidir: ikinci silme, kabul, ret ve ayrılış tarihini değiştiren yeniden işe alma sırasını bekler.
@@ -77,12 +91,12 @@ public sealed class DocumentEraser(
     private async Task<Chosen> ReadChosenAsync(EraseDocumentsCommand request, CancellationToken cancellationToken)
     {
         var seen = request.Documents.DistinctBy(d => d.Id).ToDictionary(d => d.Id, d => d.Version);
-        var submissionIds = request.Submissions.Distinct().ToList();
+        var seenStates = request.Submissions.DistinctBy(s => s.Id).ToDictionary(s => s.Id, s => s.State);
         var documents = await db.Set<EmployeeDocument>().WithErased()
             .Where(d => d.EmployeeId == request.EmployeeId && seen.Keys.Contains(d.Id)).ToListAsync(cancellationToken);
         var submissions = await db.Set<DocumentSubmission>().WithErased()
-            .Where(s => s.EmployeeId == request.EmployeeId && submissionIds.Contains(s.Id)).ToListAsync(cancellationToken);
-        if (documents.Count != seen.Count || submissions.Count != submissionIds.Count)
+            .Where(s => s.EmployeeId == request.EmployeeId && seenStates.Keys.Contains(s.Id)).ToListAsync(cancellationToken);
+        if (documents.Count != seen.Count || submissions.Count != seenStates.Count)
         {
             throw new NotFoundException("Belge bulunamadı.");
         }
@@ -90,7 +104,7 @@ public sealed class DocumentEraser(
         documents.RemoveAll(d => d.ErasedAtUtc is not null);
         submissions.RemoveAll(s => s.ErasedAtUtc is not null);
         if (documents.Exists(d => !d.Version.AsSpan().SequenceEqual(seen[d.Id]))
-            || submissions.Exists(s => s.Status == DocumentSubmissionStatus.Accepted))
+            || submissions.Exists(s => RetentionReader.StateOf(s.Status) != seenStates[s.Id]))
         {
             throw Changed();
         }
@@ -139,35 +153,63 @@ public sealed class DocumentEraser(
         garnishments.ForEach(g => g.DocumentId = null);
     }
 
-    /// <summary>Dosyası zaten olmayan da kaldırılmış sayılır: önceki istek onu kaldırıp bunu yazamadan kesilmiş olabilir.</summary>
-    private async Task<ErasureResultDto> RemoveFilesAsync(IQueryable<DocumentErasure> erasures, CancellationToken cancellationToken)
+    private Task<List<ErasedFile>> ReadErasedFilesAsync(CancellationToken cancellationToken)
     {
-        var waiting = await erasures.AsNoTracking().Where(e => e.FileRemovedAtUtc == null)
-            .Select(e => new { e.Id, e.FileId }).ToListAsync(cancellationToken);
-        var removed = waiting.FindAll(e => TryRemove(e.Id, e.FileId)).ConvertAll(e => e.Id);
-        if (removed.Count > 0)
-        {
-            DateTime? now = clock.GetUtcNow().UtcDateTime;
-
-            // Koşul ikinci kez de sorulur: aynı anda tamamlayan iki istekten yalnız biri yazar.
-            await db.Set<DocumentErasure>().Where(e => removed.Contains(e.Id) && e.FileRemovedAtUtc == null)
-                .ExecuteUpdateAsync(set => set.SetProperty(e => e.FileRemovedAtUtc, now), CancellationToken.None);
-        }
-
-        return new ErasureResultDto(waiting.Count - removed.Count);
+        // Çalışanın geri aldığı gönderinin dosyası o gün silinmiştir; yokluğu olağandır.
+        var takenBack = db.Set<DocumentSubmission>().WithErased().Where(s => s.Status == DocumentSubmissionStatus.TakenBack);
+        return db.Set<DocumentErasure>().AsNoTracking()
+            .Select(e => new ErasedFile(e.Id, e.FileId, e.FileRemovedAtUtc != null, takenBack.Any(s => s.Id == e.SubmissionId)))
+            .ToListAsync(cancellationToken);
     }
 
-    /// <remarks>Firmanın klasörü hiç yoksa disk bağlı değildir; dosya kaldırılmış sayılmaz, bekler.</remarks>
-    private bool TryRemove(int erasureId, Guid fileId)
+    /// <summary>Dosyası olmayan da kaldırılmış sayılır: önceki istek onu kaldırıp bunu yazamadan kesilmiş olabilir.</summary>
+    private async Task RecordRemovedAsync(List<ErasedFile> removed, HashSet<Guid> onDisk)
+    {
+        if (removed.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var file in removed.Where(e => !e.IsTakenBack && !onDisk.Contains(e.FileId)))
+        {
+            logger.LogWarning(
+                "{ErasureId} numaralı silmenin {FileId} dosyası yerinde yoktu. Yarıda kesilmiş bir silme değilse belge klasörünün yolu yanlış olabilir.",
+                file.ErasureId, file.FileId);
+        }
+
+        DateTime? now = clock.GetUtcNow().UtcDateTime;
+        var ids = removed.ConvertAll(e => e.ErasureId);
+
+        // Koşul ikinci kez de sorulur: aynı anda tamamlayan iki istekten yalnız biri yazar.
+        await db.Set<DocumentErasure>().Where(e => ids.Contains(e.Id) && e.FileRemovedAtUtc == null)
+            .ExecuteUpdateAsync(set => set.SetProperty(e => e.FileRemovedAtUtc, now), CancellationToken.None);
+    }
+
+    /// <summary>Klasör okunamıyorsa boştur: disk bağlı değildir, hiçbir dosya kaldırılmış sayılmaz.</summary>
+    private HashSet<Guid>? TryFindOnDisk(List<ErasedFile> erased)
     {
         try
         {
-            files.Delete(fileId);
+            return files.FindExisting(erased.Select(e => e.FileId));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            logger.LogError(ex, "Belge klasörü okunamadı; silinen belgelerin dosyaları bekliyor.");
+            return null;
+        }
+    }
+
+    /// <remarks>Windows'ta dosyayı o anda başka bir program ya da indirme okuyorsa da buraya düşer; dosya bekler.</remarks>
+    private bool TryRemove(ErasedFile file)
+    {
+        try
+        {
+            files.Delete(file.FileId);
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            logger.LogError(ex, "{ErasureId} numaralı silmenin {FileId} dosyası diskten kaldırılamadı.", erasureId, fileId);
+            logger.LogError(ex, "{ErasureId} numaralı silmenin {FileId} dosyası diskten kaldırılamadı.", file.ErasureId, file.FileId);
             return false;
         }
     }
@@ -187,6 +229,8 @@ public sealed class DocumentEraser(
 
     private static ConflictException Changed() => new(
         "Hiçbir belge silinmedi: seçtiklerinizden biri siz bakarken değişti. Listeyi yenileyip bakın.", ErrorCodes.RecordChanged);
+
+    private sealed record ErasedFile(int ErasureId, Guid FileId, bool IsRemoved, bool IsTakenBack);
 
     private sealed record Approver(string UserId, string Name, string Email, DateTime AtUtc);
 
