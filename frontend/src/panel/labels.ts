@@ -11,9 +11,9 @@ export const shortMonth = (awaited: { month: string }) => {
   return awaited.month.startsWith(today().slice(0, 4)) ? name.split(" ")[0]! : name;
 };
 
-export const describeMonth = (awaited: AwaitedMonth) => `${formatMonth(monthOf(awaited))} kapanışını aç${awaited.isReopened ? ", yeniden açıldı" : ""}`;
+export const describeMonth = (awaited: AwaitedMonth) => `${formatMonth(monthOf(awaited))} kapanışını aç${awaited.isReopened ? ", geri açıldı" : ""}`;
 
-export const describePayroll = (awaited: AwaitedPayroll) => `${formatMonth(monthOf(awaited))} bordrosunu aç${awaited.canBeCalculated ? "" : ", tutarları henüz kesinleşmedi"}`;
+export const describePayroll = (awaited: AwaitedPayroll) => `${formatMonth(monthOf(awaited))} bordrosunu aç${awaited.canBeCalculated ? "" : ", tutarları kesin değil"}`;
 
 /** Yalnız gerçekten giden e-posta "gönderildi" sayılır. */
 export function describeEmails({ recipients, emailsSent, emailsFailed }: Reminder) {

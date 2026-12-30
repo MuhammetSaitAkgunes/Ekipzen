@@ -12,7 +12,7 @@ export const Log = ({ entries }: { entries: LogEntry[] }) => (
         <div>
           <strong>{title}</strong>
           <p className="ez-meta">{detail}</p>
-          {quote && <p className="ez-quote">{quote}</p>}
+          {quote && <p className="ez-quote">Gerekçe: {quote}</p>}
         </div>
       </li>
     ))}

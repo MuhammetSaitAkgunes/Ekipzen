@@ -23,7 +23,7 @@ export function ApproveDialog({ month, payroll: { hasOpenItems, people }, approv
       <DialogList
         items={[
           { icon: "lock", text: "Bordro bu haliyle dondurulur." },
-          { icon: "team", text: `Hesaplanan ${calculated} kişi yalnız kendi bordrosunu görebilir.` },
+          { icon: "team", text: `Hesaplanan ${calculated} kişi yalnız kendi bordrosunu görebilir. Onaydan önce hiçbir personel bordrosunu göremez.` },
           { icon: "undo", text: "Gerekirse gerekçe yazıp onayı geri alırsınız." },
         ]}
       />

@@ -52,10 +52,10 @@ test("engelleyen ve uyarı ayrı listelenir, her satır düzeltildiği ekrana gi
   expect(blockers.getByRole("link", { name: "Puantaja git: Ayşe Yılmaz" })).toHaveAttribute("href", "/app/f/12/puantaj/5?ay=2026-11");
   const warnings = await section("Uyarılar");
   const [onCard, onTimesheet] = warnings.getAllByRole("listitem");
-  expect(onCard).toHaveTextContent("Burak KayaÜcreti girilmemiş16 Kas2 belgesi eksik ya da dolmuşÖnceki dönemin hesap kuralı artık sayılmıyor");
+  expect(onCard).toHaveTextContent("Burak Kaya16 Kas girişli dönem: Ücreti girilmemiş2 belgesi eksik ya da dolmuşÖnceki dönemin hesap kuralı artık sayılmıyor");
   expect(onTimesheet).toHaveTextContent("Tatilde günlük süre aşılmış, aşan saat hesapta yok");
   expect(warnings.getByRole("link", { name: "Kartı aç: Burak Kaya" })).toHaveAttribute("href", "/app/f/12/personel/6");
-  expect((await section("İşe girenler ve ayrılanlar")).getByRole("link", { name: /Burak Kaya.*işe girdi:\s*16 Kas.*son çalışma günü:\s*27 Kas/ })).toBeInTheDocument();
+  expect((await section("İşe girenler ve ayrılanlar")).getByRole("link", { name: /Burak Kaya.*16 Kas girdi.*27 Kas ayrıldı/ })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Ayı kapat" })).toBeDisabled();
   expect(await screen.findByRole("link", { name: "Ekim 2026, Kapalı" })).toHaveAttribute("href", "/app/f/12/ay-kapanisi?ay=2026-10");
 });
@@ -134,7 +134,7 @@ test("müşavir kapatamaz, gerekçeyle geri açar; onay düşer ve geçmiş kal�
   expect(server.sent(`POST ${NOVEMBER}/geri-ac`)[1]!.body).toEqual({ closingId: 7, reason: "Rapor geç geldi" });
   const history = await section("Geçmiş");
   expect(history.getByText("Defne Ak kapattı").closest("li")).toHaveTextContent("2 Aralık 2026 10:30 · 2 kişi");
-  expect(history.getByText("Mert Can geri açtı").closest("li")).toHaveTextContent("5 Aralık 2026 12:00 · mali müşavirRapor geç geldi");
+  expect(history.getByText("Mert Can geri açtı").closest("li")).toHaveTextContent("5 Aralık 2026 12:00 · mali müşavirGerekçe: Rapor geç geldi");
   expect(screen.getByText("Ayı firmanın yetkilisi kapatır.")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Ayı kapat" })).toBeNull();
 });
@@ -158,7 +158,8 @@ test("bitmemiş ayda onay düğmesi yoktur, nedeni yazar", async () => {
   serverWith({ [`GET ${NOVEMBER}`]: { body: { ...open, state: "NotFinished", fingerprint: null, items: [item({ person: null, gap: "MonthNotFinished", isBlocker: true })] } } });
   renderApp("/app/f/12/ay-kapanisi?ay=2026-11");
 
-  expect(await screen.findAllByText("Ay daha bitmedi")).not.toHaveLength(0);
+  expect(await screen.findByText("Son günü geçince kapatılabilir")).toBeInTheDocument();
+  expect(screen.getByText("Ay bitmedi")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Ayı kapat" })).toBeDisabled();
   expect(screen.queryByText(/kişi hazır/)).toBeNull();
 });
@@ -189,4 +190,20 @@ test("engel yoksa ay kapatılmaya hazırdır; son onay duran uyarıları kimde o
   expect(screen.getByText("2 uyarı duruyor: Ayşe Yılmaz, Burak Kaya.")).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Vazgeç" }));
   expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("ayda iki dönemi olanın hangi dönemi kastedildiği, girdiği ve ayrıldığı gün yazar", async () => {
+  serverWith({ [`GET ${NOVEMBER}`]: { body: {
+    ...open,
+    items: [item({ gap: "TerminationReasonMissing", date: "2026-11-12" }), item({ gap: "InsuranceMissing", date: "2026-11-14" })],
+    movements: [{ person: ayse, hiredOn: null, leftOn: "2026-11-04" }, { person: ayse, hiredOn: "2026-11-14", leftOn: null }],
+  } } });
+  renderApp("/app/f/12/ay-kapanisi?ay=2026-11");
+
+  const warnings = await section("Uyarılar");
+  expect(warnings.getByText("12 Kas girişli dönem: Ayrılış nedeni seçilmemiş")).toBeInTheDocument();
+  expect(warnings.getByText("14 Kas girişli dönem: Sigorta durumu girilmemiş")).toBeInTheDocument();
+  const movements = (await section("İşe girenler ve ayrılanlar")).getAllByRole("listitem");
+  expect(movements[0]).toHaveTextContent("4 Kas ayrıldı");
+  expect(movements[1]).toHaveTextContent("14 Kas girdi");
 });

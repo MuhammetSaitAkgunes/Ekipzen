@@ -21,6 +21,10 @@ a, .ez-link { color: var(--ez-primary); font-weight: 650; text-underline-offset:
 /* Koyu alanda odak halkası da açık renkte olmalı, mor seçilmezdi. */
 :is(.ez-hero, .ez-me__top, .ez-dialog__top) :focus-visible { outline-color: var(--ez-moon); }
 .ez-hero :is(.ez-pop, .ez-more__list) :focus-visible { outline-color: var(--ez-focus); }
+.ez-area { display: grid; gap: var(--sp-6); min-width: 0; }
+.ez-area:focus-visible { outline: none; }
+.ez-area:focus-visible > :first-child { outline: 3px solid var(--ez-focus); outline-offset: 2px; }
+.ez-nowrap { white-space: nowrap; }
 .ez-meta { color: var(--ez-text-3); font-size: var(--fs-s); overflow-wrap: anywhere; }
 .ez-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-2); }
 .ez-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

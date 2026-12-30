@@ -85,7 +85,7 @@ function Balances({ companyId }: { companyId: number }) {
           : (
             <>
               <div className="ez-table-wrap">
-                <table className="ez-table">
+                <table className="ez-table ez-table--stack">
                   <thead>
                     <tr>
                       <th scope="col">Ad soyad</th>
@@ -107,8 +107,8 @@ function Balances({ companyId }: { companyId: number }) {
                           </div>
                         </td>
                         <td className="ez-wide">{formatDate(hireDate)}</td>
-                        <td>{formatDays(available)}</td>
-                        <td>{pendingDays > 0 ? formatDays(pendingDays) : ""}</td>
+                        <td data-label="Kalan">{formatDays(available)}</td>
+                        <td data-label={pendingDays > 0 ? "Onay bekleyen" : undefined}>{pendingDays > 0 && formatDays(pendingDays)}</td>
                       </tr>
                     ))}
                   </tbody>

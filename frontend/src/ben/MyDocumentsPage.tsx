@@ -117,7 +117,7 @@ function SentDocument({ companyId, item, typeName }: { companyId: number; item: 
       actions={status === "Pending" && <Button variant="quiet" icon="undo" disabled={takeBack.busy} onClick={() => void takeBack.submit()}>Geri al</Button>}
     >
       <p className="ez-meta">{fileName}, {formatDay(sentAtUtc)}</p>
-      {message && <p className="ez-quote"><span className="ez-sr">Firmanın açıklaması: </span>{message}</p>}
+      {message && <p className="ez-quote">Firmanın açıklaması: {message}</p>}
       <FormError error={takeBack.error} />
     </DocumentLine>
   );

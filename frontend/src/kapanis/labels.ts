@@ -47,7 +47,7 @@ const notices: Record<PayNotice, Job> = {
 };
 
 const gaps: Record<ClosingGap, Job> = {
-  MonthNotFinished: { text: "Ay daha bitmedi", icon: "clock" },
+  MonthNotFinished: { text: "Son günü geçince kapatılabilir", icon: "clock" },
   NobodyWorked: { text: "Bu ay çalışan personel yok", icon: "team", screen: { text: "Personele git", to: paths.employees } },
   WageUnreadable: { text: "Ücret kaydı okunamıyor", tally: "ücret kaydı okunamıyor", icon: "cash", screen: card, part: "ucret" },
   StatusUnreadable: { text: "Sigorta ve vergi durumu okunamıyor", tally: "sigorta durumu okunamıyor", icon: "shield", screen: card, part: "sigorta-vergi" },

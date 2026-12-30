@@ -8,19 +8,21 @@ const idsOf = (items: ClosingItem[]) => new Set(items.flatMap(({ person }) => pe
  * Üst alanın söyledikleri. Yeni bir veri istemez, listeden sayılır.
  * @property ready Ayı kapanmaya hazır kişi sayısı.
  * @property wholeMonth Kişiye bağlı olmayan engel: ay bitmemiştir ya da çalışan yoktur. O zaman kişi saymak anlamsızdır.
+ * @property fixable Kişinin düzeltebileceği engeller; ayın bitmesi beklenir, düzeltilmez.
  * @property tallies Kapatmayı durduran işler, türüne göre sayılmış.
  */
 export const summarize = ({ state, people, items }: MonthClosing) => {
   const blockers = items.filter(({ isBlocker }) => isBlocker);
   const byJob = new Map<ReturnType<typeof jobOf>, number>();
-  for (const item of blockers) byJob.set(jobOf(item), (byJob.get(jobOf(item)) ?? 0) + 1);
+  const wholeMonth = blockers.find(({ person }) => !person);
+  for (const item of blockers) if (item !== wholeMonth) byJob.set(jobOf(item), (byJob.get(jobOf(item)) ?? 0) + 1);
   const isReady = state !== "Closed" && blockers.length === 0;
   const mark: MonthMarkState = isReady && state === "Open" ? "Ready" : state;
   return {
-    blockers,
+    fixable: blockers.filter((item) => jobOf(item).screen),
     warnings: items.filter(({ isBlocker }) => !isBlocker),
     ready: people - idsOf(blockers).size,
-    wholeMonth: blockers.find(({ person }) => !person),
+    wholeMonth,
     tallies: [...byJob].map(([{ icon, text, tally }, count]) => ({ icon, text: tally ? `${count} ${tally}` : text })),
     isReady,
     mark,

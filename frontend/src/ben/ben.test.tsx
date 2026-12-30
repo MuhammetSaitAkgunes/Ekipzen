@@ -112,7 +112,7 @@ test("bekleyen istek geri alınır; firmanın kararı ve açıklaması görünü
   });
   const { user } = renderApp("/app/f/12/ben");
 
-  expect(await screen.findByText("O hafta sayım var.")).toHaveTextContent("Firmanın açıklaması: O hafta sayım var.");
+  expect(await screen.findByText("Firmanın açıklaması: O hafta sayım var.")).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: /^Geri al: 2 Kasım/ }));
 
   expect(await screen.findByText("İptal edildi")).toBeInTheDocument();
@@ -200,7 +200,7 @@ test("kabul edilmeyen belge nedeniyle görünür, bekleyen geri alınır, dosyad
   });
   const { user } = renderApp("/app/f/12/ben/belgeler");
 
-  expect(await screen.findByText("Fotoğraf okunmuyor.")).toHaveTextContent("Firmanın açıklaması: Fotoğraf okunmuyor.");
+  expect(await screen.findByText("Firmanın açıklaması: Fotoğraf okunmuyor.")).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Geri al" }));
   await waitFor(() => expect(screen.queryByText("Firma bakacak")).toBeNull());
 

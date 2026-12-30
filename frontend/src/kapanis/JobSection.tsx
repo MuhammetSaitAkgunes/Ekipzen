@@ -47,9 +47,13 @@ function Row({ group: { person, screen, items }, tone, to, isFirst }: RowProps) 
   );
 }
 
-const Job = ({ item }: { item: ClosingItem }) => (
-  <>
-    <span><Icon name={jobOf(item).icon} size={18} />{describeJob(item)}</span>
-    {item.date && <span><Icon name="calendar" size={18} />{formatShortDate(item.date)}</span>}
-  </>
-);
+/** Puantaj işinin tarihi o gündür; ötekilerde tarih, kişinin ayda iki dönemi olduğunu ve hangisinin kastedildiğini söyler. */
+const Job = ({ item }: { item: ClosingItem }) => {
+  const date = item.date && formatShortDate(item.date);
+  return (
+    <>
+      <span><Icon name={jobOf(item).icon} size={18} /><span>{date && !item.issue && `${date} girişli dönem: `}{describeJob(item)}</span></span>
+      {date && item.issue && <span><Icon name="calendar" size={18} />{date}</span>}
+    </>
+  );
+};

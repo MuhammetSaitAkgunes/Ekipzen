@@ -5,6 +5,11 @@
 .ez-me__top--low { padding-bottom: var(--sp-6); }
 .ez-me__scene { position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; }
 .ez-me__scene svg { width: 100%; height: 190px; }
+/* Geniş ekranda çizim oranıyla büyür; alan da büyür ki güneş yazının altına girmesin. */
+@media (min-width: 440px) {
+  .ez-me__scene svg { height: auto; }
+  .ez-me__top:not(.ez-me__top--low) { padding-bottom: 13.75rem; }
+}
 .ez-me__line { display: flex; align-items: center; gap: var(--sp-2); min-height: 48px; }
 .ez-me__line p { flex: 1; min-width: 0; font-size: var(--fs-s); font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
 .ez-me__line .ez-btn { color: var(--ez-on-night); }

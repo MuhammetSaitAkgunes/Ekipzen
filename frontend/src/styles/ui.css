@@ -144,7 +144,7 @@ fieldset.ez-section > :not(legend) { clear: both; }
 .ez-dialog h2 { font-size: 1.5rem; font-weight: 800; }
 .ez-dialog__top { display: flex; align-items: center; gap: var(--sp-4); margin: calc(-1 * var(--sp-6)) calc(-1 * var(--sp-6)) 0; padding: var(--sp-5) var(--sp-6); border-radius: var(--r-xl) var(--r-xl) 0 0; background: var(--ez-night); color: var(--ez-on-night-2); }
 .ez-dialog__top h2 { color: var(--ez-on-night); }
-.ez-dialog__ico { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; background: var(--ez-night-3); color: var(--ez-on-night); }
+.ez-dialog__ico { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; background: var(--ez-night-3); color: var(--ez-on-night); }
 .ez-dialog__list { display: grid; gap: var(--sp-3); }
 .ez-dialog__list li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: var(--sp-3); color: var(--ez-text); }
 .ez-dialog__list svg { margin-top: 2px; color: var(--ez-primary); }
