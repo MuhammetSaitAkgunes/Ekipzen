@@ -109,8 +109,8 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 ## 6. Şu anki durum
 - **Konum:** şimdilik Pixmod'un bir modülü olarak sunulur. Firmaları biz kurarız. Müşavir erişimini biz açarız; firmanın onayı zorunludur, onay veren kişi ve tarih kayda geçer.
 - **Pilot:** bir mali müşavir ofisinde ve birkaç firmayla açılacak.
-- **Ana dalda:** pilotun altı maddesi, çalışma dönemleri, izin, istisnayla puantaj, bordro hesabının çekirdeği, firma ve kişi oranlarıyla puantaj hesabı, çalışanın kendi girişi, kartın bordro alanları, belge açılış kaydı, ay kapanışı ve ay kilidi, bordro programına giden dosyalar, bordro ekranı ve müşavir onayı, SGK meslek kodunu arayarak seçme, müşavir paneli ve firmaya hatırlatma, kendiliğinden giden hatırlatmalar (1–25, 27 ve 28. adımlar).
-- **Şu an üzerinde çalışılan:** yeni arayüz tasarımı (26. adım, `faz3/yeni-tasarim`) ve belge saklama süresi (26c, `faz3/saklama-suresi`; ekranı `faz3/saklama-suresi-ekrani`).
+- **Ana dalda:** pilotun altı maddesi, çalışma dönemleri, izin, istisnayla puantaj, bordro hesabının çekirdeği, firma ve kişi oranlarıyla puantaj hesabı, çalışanın kendi girişi, kartın bordro alanları, belge açılış kaydı, ay kapanışı ve ay kilidi, bordro programına giden dosyalar, bordro ekranı ve müşavir onayı, SGK meslek kodunu arayarak seçme, müşavir paneli ve firmaya hatırlatma, kendiliğinden giden hatırlatmalar (1–25, 27 ve 28. adımlar), yeni arayüz tasarımı (26. adım).
+- **Şu an üzerinde çalışılan:** belge saklama süresi (26c, `faz3/saklama-suresi`; sunucu tarafı ve ekranı).
 - **Denenmeyi bekleyen:** hatırlatmanın gerçek e-posta sunucusundan gitmesi (yerelde klasöre yazılır, sunucu kurulurken denenecek); üretilen dosyaların gerçek bordro programına yüklenmesi. Cinsiyet ve ayrılış nedeninin yazımı tahmindir, program kabul etmezse yalnız çevirici düzeltilir.
 - **Sıradaki adım:** son tur. Ürün, altı paket bitince müşavire gösterilecek. Turhost'ta deneme kurulumu sona bırakıldı.
 - **Gerçek veriden önce şart (öneri):** firma silme, yedekten dönüş denemesi.
@@ -125,7 +125,7 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 > Kural: kayıt başına en fazla 3-4 satır. En yeni kayıt en üste.
 
 ### 2026-12-30 — Saklama süresinin ekranı (26c)
-- **Ne yapıldı:** yetkilinin menüsünde "Saklama süresi": süre, süresi dolanlar kişi kişi, silinenler ve kaynağıyla yasal süreler. Silme penceresi, geri gelmeyeceği ayrıca işaretlenmeden düğmesini açmaz.
+- **Ne yapıldı:** yetkilinin menüsünde "Saklama süresi": süre, süresi dolanlar kişi kişi, silinenler ve kaynağıyla yasal süreler. Silme penceresi, geri gelmeyeceği ayrıca işaretlenmeden düğmesini açmaz; sonucu da pencere söyler.
 - **Neden:** silme kişi kişi onaylanır; toplu tek düğme, bakılmadan silmeye yol açardı.
 
 ### 2026-12-30 — Belge saklama süresi, sunucu tarafı (26c)
