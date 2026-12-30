@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import type { Role } from "../api/companies";
 import type { Erasure, ExpiredDocument, ExpiredPerson, RetentionSetting } from "../api/retention";
 import { startSession } from "../api/session";
@@ -52,8 +52,8 @@ test("süre, süresi dolanlar ve yasal süreler kaynağıyla görünür", async 
   serverWith();
   renderApp(ADDRESS);
 
-  expect(await pick(/^Fotoğraf vesikalik\.jpg, süresi 30 Haziran 2021 günü doldu$/)).not.toBeChecked();
-  expect(await pick(/^Diploma Reddedilmiş gönderi diploma\.pdf/)).toBeInTheDocument();
+  expect(await pick(/^Fotoğraf ?vesikalik\.jpg ?Süresi 30 Haziran 2021 günü doldu$/)).not.toBeChecked();
+  expect(await pick(/^Diploma ?Reddedilmiş gönderi ?diploma\.pdf/)).toBeInTheDocument();
   expect(screen.getByText("5 yıl").closest("p")).toHaveTextContent("İşten ayrılanın belgeleri 5 yıl saklanır.");
   expect(screen.getByRole("link", { name: "Ayşe Yılmaz" })).toHaveAttribute("href", "/app/f/12/personel/5");
   const longer = within(await screen.findByRole("region", { name: "Daha uzun saklananlar" }));
@@ -78,15 +78,19 @@ test("silme ayrıca onay ister; yalnız seçilenler görülen sürümleriyle gid
   await user.click(eraseButton("Seçilen 1 belgeyi sil"));
   const dialog = within(screen.getByRole("dialog", { name: "1 belge kalıcı silinsin mi?" }));
   expect(dialog.getByText("Ayşe Yılmaz: Diploma.")).toBeInTheDocument();
-  expect(dialog.getByText(/geri getirilemez/)).toBeInTheDocument();
-  expect(dialog.getByRole("button", { name: "Kalıcı sil" })).toBeDisabled();
+  expect(dialog.getByText("Ekipzen'den geri getirilemez.").closest(".ez-notice--danger")).not.toBeNull();
+  expect(dialog.getByRole("button", { name: "Vazgeç" })).toHaveFocus();
+  expect(dialog.getByRole("button", { name: "1 belgeyi kalıcı sil" })).toBeDisabled();
   expect(sent(ERASE)).toHaveLength(0);
 
   await user.click(dialog.getByRole("checkbox", { name: "Geri getirilemeyeceğini biliyorum" }));
-  await user.click(dialog.getByRole("button", { name: "Kalıcı sil" }));
+  await user.click(dialog.getByRole("button", { name: "1 belgeyi kalıcı sil" }));
 
-  expect(await screen.findByText("Ayşe Yılmaz: 1 belge kalıcı silindi.")).toBeInTheDocument();
-  expect(sent(ERASE).map(({ body }) => body)).toEqual([{ documents: [], submissions: [3], confirmedPermanent: true }]);
+  // Sonuç, kişinin baktığı pencerede yazar; odak da orada kalır.
+  expect(await dialog.findByText("Ayşe Yılmaz: 1 belge kalıcı silindi.")).toBeInTheDocument();
+  expect(dialog.getByRole("button", { name: "Listeye dön" })).toHaveFocus();
+  expect(sent(ERASE).map(({ body }) => body)).toEqual([{ documents: [], submissions: [{ id: 3, state: "SubmissionRejected" }], confirmedPermanent: true }]);
+  await user.click(dialog.getByRole("button", { name: "Listeye dön" }));
   await waitFor(() => expect(screen.queryByRole("checkbox", { name: /^Diploma/ })).toBeNull());
   expect(screen.queryByRole("dialog")).toBeNull();
 });
@@ -99,20 +103,22 @@ test("hepsi seçilince belge ve gönderi ayrı gider", async () => {
   await user.click(eraseButton("Hepsini seç"));
   await user.click(eraseButton("Seçilen 2 belgeyi sil"));
   await user.click(screen.getByRole("checkbox", { name: "Geri getirilemeyeceğini biliyorum" }));
-  await user.click(screen.getByRole("button", { name: "Kalıcı sil" }));
+  await user.click(screen.getByRole("button", { name: /belgeyi kalıcı sil$/ }));
 
-  await waitFor(() => expect(sent(ERASE).map(({ body }) => body)).toEqual([{ documents: [{ id: 3, version: "AAE=" }], submissions: [3], confirmedPermanent: true }]));
+  await waitFor(() => expect(sent(ERASE).map(({ body }) => body)).toEqual([{ documents: [{ id: 3, version: "AAE=" }], submissions: [{ id: 3, state: "SubmissionRejected" }], confirmedPermanent: true }]));
 });
 
-test("belge arada değişmişse hiçbiri silinmez, neden sayfada yazar ve liste yeniden okunur", async () => {
-  const { sent } = serverWith({ [ERASE]: problem(409, "Hiçbir belge silinmedi.", { code: "record_changed" }) });
+test("belge arada değişmişse hiçbiri silinmez, neden pencerede yazar ve liste yeniden okunur", async () => {
+  const { sent } = serverWith({ [ERASE]: problem(409, "Seçtiklerinizden biri değişti.", { code: "record_changed" }) });
   const { user } = renderApp(ADDRESS);
   await user.click(await pick(/^Fotoğraf/));
   await user.click(eraseButton("Seçilen 1 belgeyi sil"));
   await user.click(screen.getByRole("checkbox", { name: "Geri getirilemeyeceğini biliyorum" }));
-  await user.click(screen.getByRole("button", { name: "Kalıcı sil" }));
+  await user.click(screen.getByRole("button", { name: /belgeyi kalıcı sil$/ }));
 
-  expect(await screen.findByRole("alert")).toHaveTextContent("Hiçbir belge silinmedi.");
+  const dialog = within(await screen.findByRole("dialog", { name: "Hiçbir belge silinmedi" }));
+  expect(dialog.getByRole("alert")).toHaveTextContent("Seçtiklerinizden biri değişti.");
+  expect(dialog.getByRole("button", { name: "Listeye dön" })).toHaveFocus();
   await waitFor(() => expect(sent(EXPIRED)).toHaveLength(2));
   expect(screen.queryByText(/kalıcı silindi/)).toBeNull();
 });
@@ -124,10 +130,10 @@ test("yanıtı gelmeyen silme pencerede kalır, aynı istek yinelenir", async ()
   await user.click(await pick(/^Fotoğraf/));
   await user.click(eraseButton("Seçilen 1 belgeyi sil"));
   await user.click(screen.getByRole("checkbox", { name: "Geri getirilemeyeceğini biliyorum" }));
-  await user.click(screen.getByRole("button", { name: "Kalıcı sil" }));
+  await user.click(screen.getByRole("button", { name: /belgeyi kalıcı sil$/ }));
   expect(await within(screen.getByRole("dialog")).findByRole("alert")).toBeInTheDocument();
 
-  await user.click(screen.getByRole("button", { name: "Kalıcı sil" }));
+  await user.click(screen.getByRole("button", { name: /belgeyi kalıcı sil$/ }));
 
   expect(await screen.findByText("Ayşe Yılmaz: 1 belge kalıcı silindi.")).toBeInTheDocument();
   const [first, second] = sent(ERASE);
@@ -182,12 +188,48 @@ test("silinenler kimin onayladığını yazar; diskte kalan dosya için yeniden 
   expect(sent("POST /firmalar/12/saklama-suresi/tamamla")).toHaveLength(1);
 });
 
+test("listenin sonundaki kişinin bütün belgeleri silinince odak listede kalır, kaldırılamayan dosya söylenir", async () => {
+  let isErased = false;
+  serverWith({
+    [EXPIRED]: () => pageOf(isErased ? [{ ...ayse, employeeId: 6, firstName: "Can" }] : [{ ...ayse, employeeId: 6, firstName: "Can" }, ayse]),
+    [ERASE]: () => { isErased = true; return { body: { filesRemaining: 2 } }; },
+  });
+  const { user } = renderApp(ADDRESS);
+  await screen.findByRole("group", { name: "Ayşe Yılmaz" });
+  await user.click(eraseButton("Hepsini seç"));
+  await user.click(eraseButton("Seçilen 2 belgeyi sil"));
+  await user.click(screen.getByRole("checkbox", { name: "Geri getirilemeyeceğini biliyorum" }));
+  await user.click(screen.getByRole("button", { name: "2 belgeyi kalıcı sil" }));
+  expect(await screen.findByText(/2 dosya diskten henüz kaldırılamadı/)).toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "Listeye dön" }));
+
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.queryByRole("group", { name: "Ayşe Yılmaz" })).toBeNull();
+  expect(screen.getByRole("group", { name: "Can Yılmaz" }).closest("[tabindex='-1']")).toHaveFocus();
+});
+
+test("sonraki sayfada listenin başı görünür ve odak listededir", async () => {
+  serverWith({
+    [EXPIRED]: pageOf([ayse], 26),
+    "GET /firmalar/12/saklama-suresi/dolanlar?page=2": pageOf([{ ...ayse, employeeId: 6, firstName: "Can" }], 26),
+  });
+  const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
+  const { user } = renderApp(ADDRESS);
+
+  await user.click(await screen.findByRole("button", { name: "Sonraki" }));
+
+  expect((await screen.findByRole("group", { name: "Can Yılmaz" })).closest("[tabindex='-1']")).toHaveFocus();
+  expect(scrolled).toHaveBeenCalledTimes(1);
+});
+
 test("müşavir menüde görmez, adresi yazsa da hiçbir şey sorulmaz", async () => {
   const { calls } = serverWith({}, "Advisor");
   renderApp(ADDRESS);
 
   expect(await screen.findByText("Bu sayfayı yalnız firmanın yetkilisi görür.")).toBeInTheDocument();
   expect(screen.queryByRole("link", { name: "Saklama süresi" })).toBeNull();
+  expect(screen.getByRole("link", { name: "Firmanın başlangıcına dön" })).toHaveAttribute("href", "/app/f/12");
   expect(calls.filter(({ path }) => path.includes("saklama-suresi"))).toEqual([]);
 });
 

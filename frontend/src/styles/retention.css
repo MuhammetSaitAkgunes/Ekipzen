@@ -1,0 +1,12 @@
+/* Belge saklama süresi. */
+
+/* Geri getirilemeyen adımın düğmesi */
+.ez-btn--danger { background: var(--ez-danger); color: var(--ez-surface); font-weight: 750; }
+.ez-btn--danger:hover { filter: brightness(1.1); }
+
+/* Silinecek belgenin seçildiği liste: her belge kendi çizgisinin altında, kutusu ilk satırın hizasında */
+.ez-picks li + li { border-top: 1px solid var(--ez-border); }
+.ez-picks .ez-check { align-items: flex-start; padding: var(--sp-3) 0; }
+.ez-pick { display: grid; gap: 0.125rem; min-width: 0; }
+.ez-pick__type { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); }
+.ez-pick__file { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }

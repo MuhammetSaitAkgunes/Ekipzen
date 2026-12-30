@@ -54,13 +54,16 @@ export const useUnfinishedErasures = (companyId: number) => useRetention<Page<Er
 export const saveRetention = (companyId: number, years: number, seenId: number | null) =>
   apiFetch<void>(root(companyId), { method: "PUT", body: { years, seenId } });
 
+/** @property filesRemaining Firmanın silinmiş belgelerinden dosyası diskten henüz kaldırılamayanlar. */
+export type ErasureResult = { filesRemaining: number };
+
 /** Geri alınamaz; ya hepsi silinir ya hiçbiri. Yanıtı gelmeyen istek aynen yinelenebilir. */
 export const eraseDocuments = (companyId: number, employeeId: number, documents: ExpiredDocument[]) =>
-  apiFetch<void>(`/firmalar/${companyId}/personel/${employeeId}/saklama-suresi/sil`, {
+  apiFetch<ErasureResult>(`/firmalar/${companyId}/personel/${employeeId}/saklama-suresi/sil`, {
     method: "POST",
     body: {
       documents: documents.flatMap(({ id, version }) => (version === null ? [] : { id, version })),
-      submissions: documents.flatMap(({ id, version }) => (version === null ? id : [])),
+      submissions: documents.flatMap(({ id, version, state }) => (version === null ? { id, state } : [])),
       confirmedPermanent: true,
     },
   });

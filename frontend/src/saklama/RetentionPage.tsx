@@ -1,9 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useDocumentCategories, type DocumentCategory } from "../api/documents";
-import { canManageRetention, reloadRetention, saveRetention, useRetentionSetting, type RetentionSetting } from "../api/retention";
+import { canManageRetention, reloadRetention, saveRetention, useRetentionSetting, type RetentionMinimum, type RetentionSetting } from "../api/retention";
 import { useOpenCompany } from "../firma/CompanyFrame";
-import { Button } from "../ui/Button";
+import { paths } from "../paths";
+import { Button, ButtonLink } from "../ui/Button";
 import { formatMoment } from "../ui/dates";
 import { Hero } from "../ui/Hero";
 import { Loaded } from "../ui/Loaded";
@@ -21,7 +22,15 @@ const TITLE = "Belge saklama süresi";
 /** Ayrılanın belgeleri ne kadar saklanır, hangilerinin süresi doldu, neler silindi. Yalnız firma yetkilisine açıktır. */
 export function RetentionPage() {
   const { id: companyId, role } = useOpenCompany();
-  if (!canManageRetention(role)) return <Hero title={TITLE} lead={<p>Bu sayfayı yalnız firmanın yetkilisi görür.</p>} />;
+  if (!canManageRetention(role)) {
+    return (
+      <Hero
+        title={TITLE}
+        lead={<p>Bu sayfayı yalnız firmanın yetkilisi görür.</p>}
+        actions={<ButtonLink variant="moon" to={paths.company(companyId)}>Firmanın başlangıcına dön</ButtonLink>}
+      />
+    );
+  }
   return <Retention companyId={companyId} />;
 }
 
@@ -41,7 +50,7 @@ function Retention({ companyId }: { companyId: number }) {
         help={(
           <p>
             Süre son çalışma gününde başlar. Çalışanın belgesi burada görünmez. Süresi dolan yalnız listelenir, siz onaylamadan hiçbir şey
-            silinmez. Önceden alınmış yedeklerdeki belge, yedek silinene kadar durur.
+            silinmez. Listeyi en az altı ayda bir gözden geçirin. Önceden alınmış yedeklerdeki belge, yedek silinene kadar durur.
           </p>
         )}
         actions={current && <Button variant="moon" size="lg" icon="tune" onClick={() => { clear(); setIsAsking(true); }}>Süreyi değiştir</Button>}
@@ -68,18 +77,24 @@ function Retention({ companyId }: { companyId: number }) {
   );
 }
 
+/** Aynı kaynak birden çok süreye dayanak olabilir, bir kez yazılır. */
+const sourcesOf = (minimums: RetentionMinimum[]) => [...new Map(minimums.flatMap(({ sources }) => sources.map(({ url, title }) => [url, title])))];
+
 const Rules = ({ setting: { minimums, history }, categories }: { setting: RetentionSetting; categories: DocumentCategory[] }) => (
   <>
-    <Section title="Daha uzun saklananlar" help={<p>Kanun ya da yönetmelik daha uzun süre istediği için sizin süreniz kısa olsa da beklenir. Hukuki görüş değildir, mali müşavirinize danışın.</p>}>
+    <Section title="Daha uzun saklananlar" help={<p>Kanun ya da yönetmelik daha uzun süre istediği için sizin süreniz kısa olsa da beklenir. Hukuki görüş değildir, mali müşavirinize danışın. Çıkış evrakı ayrılışın ertesi yılı yazılmış olabildiği için bir yıl fazla bekler.</p>}>
       {minimums.map((minimum) => (
         <div key={minimum.years} className="ez-part">
           <div className="ez-part__head"><h3>{describeStart(minimum)}</h3></div>
           <p>{minimum.types.map((type) => typeName(categories, type)).join(", ")}</p>
-          <ul className="ez-meta">
-            {minimum.sources.map(({ title, url }) => <li key={url}><a href={url} target="_blank" rel="noopener noreferrer">{title}</a></li>)}
-          </ul>
         </div>
       ))}
+      <div className="ez-part">
+        <div className="ez-part__head"><h3>Kaynaklar</h3></div>
+        <ul className="ez-part ez-meta">
+          {sourcesOf(minimums).map(([url, title]) => <li key={url}><a href={url} target="_blank" rel="noopener noreferrer">{title}</a></li>)}
+        </ul>
+      </div>
     </Section>
     {history.length > 0 && (
       <Section title="Süre değişiklikleri" flush>

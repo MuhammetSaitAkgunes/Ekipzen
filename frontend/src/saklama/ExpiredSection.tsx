@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
+import { ApiError } from "../api/client";
 import type { DocumentCategory } from "../api/documents";
 import { eraseDocuments, reloadRetention, useExpiredDocuments, type ExpiredDocument, type ExpiredPerson } from "../api/retention";
 import { paths } from "../paths";
@@ -8,13 +9,13 @@ import { Avatar } from "../ui/Avatar";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 import { formatDate } from "../ui/dates";
+import { FocusArea } from "../ui/FocusArea";
 import { Loaded } from "../ui/Loaded";
-import { Notice } from "../ui/Notice";
 import { Pager } from "../ui/Pager";
 import { Section } from "../ui/Section";
-import { useStep } from "../ui/useStep";
-import { EraseDialog } from "./EraseDialog";
+import { EraseDialog, type EraseOutcome } from "./EraseDialog";
 import { keyOf, personName, stateLabels, typeName } from "./labels";
+import { showTop } from "./showTop";
 
 type Props = { companyId: number; categories: DocumentCategory[] };
 type Asked = { person: ExpiredPerson; documents: ExpiredDocument[] };
@@ -25,43 +26,58 @@ export function ExpiredSection({ companyId, categories }: Props) {
   const [asked, setAsked] = useState<Asked>();
   const queryClient = useQueryClient();
   const expired = useExpiredDocuments(companyId, page);
-  const { message, conflict, run, clear } = useStep(() => reloadRetention(queryClient, companyId));
+  const area = useRef<HTMLDivElement>(null);
+  const wasAsked = useRef(false);
 
-  const ask = (step: Asked) => {
-    clear();
-    setAsked(step);
+  /** Belge arada değişmişse (409) hiçbiri silinmemiştir. İki halde de liste, pencere kapanmadan yenilenir. */
+  const erase = async ({ person, documents }: Asked): Promise<EraseOutcome> => {
+    const outcome = await eraseDocuments(companyId, person.employeeId, documents).then(
+      ({ filesRemaining }): EraseOutcome => ({ isErased: true, waiting: filesRemaining }),
+      (error: unknown): EraseOutcome => {
+        if (error instanceof ApiError && error.status === 409) return { isErased: false, reason: error.message };
+        throw error;
+      },
+    );
+    await reloadRetention(queryClient, companyId);
+    return outcome;
   };
+
+  // Pencereyi açan düğme, belgeleri silinen kişiyle birlikte gitmiş olabilir; odak sayfanın başına düşmesin, sayfa da kaymasın.
+  useEffect(() => {
+    if (!asked && wasAsked.current && document.activeElement === document.body) area.current?.focus({ preventScroll: true });
+    wasAsked.current = !!asked;
+  }, [asked]);
 
   return (
     <Section title="Süresi dolanlar" count={expired.data?.total} tone={expired.data?.total ? "warning" : "success"}>
-      {message && <Notice role="status"><p>{message}</p></Notice>}
-      {conflict && <Notice tone="warning" role="alert"><p>{conflict.message}</p></Notice>}
-      <Loaded query={expired}>
-        {({ items, total, pageSize }) => (total === 0
-          ? <p role="status">Süresi dolan belge yok.</p>
-          : (
-            <>
-              <ul className="ez-items ez-items--open">
-                {items.map((person) => (
-                  // Liste değişince seçim de düşer: kişi görmediği bir hali silmesin.
-                  <Person
-                    key={`${person.employeeId}/${person.documents.map((document) => `${keyOf(document)}/${document.version}`).join()}`}
-                    companyId={companyId}
-                    person={person}
-                    categories={categories}
-                    onErase={(documents) => ask({ person, documents })}
-                  />
-                ))}
-              </ul>
-              <Pager page={page} pages={Math.ceil(total / pageSize)} onPage={setPage}>{total} kişi</Pager>
-            </>
-          ))}
-      </Loaded>
+      <FocusArea ref={area}>
+        <Loaded query={expired}>
+          {({ items, total, pageSize }) => (total === 0
+            ? <p role="status">Süresi dolan belge yok.</p>
+            : (
+              <>
+                <ul className="ez-items ez-items--open">
+                  {items.map((person) => (
+                    // Liste değişince seçim de düşer: kişi görmediği bir hali silmesin.
+                    <Person
+                      key={`${person.employeeId}/${person.documents.map((document) => `${keyOf(document)}/${document.version}`).join()}`}
+                      companyId={companyId}
+                      person={person}
+                      categories={categories}
+                      onErase={(documents) => setAsked({ person, documents })}
+                    />
+                  ))}
+                </ul>
+                <Pager page={page} pages={Math.ceil(total / pageSize)} onPage={(next) => { setPage(next); showTop(area); }}>{total} kişi</Pager>
+              </>
+            ))}
+        </Loaded>
+      </FocusArea>
       {asked && (
         <EraseDialog
           name={personName(asked.person)}
           types={asked.documents.map(({ type }) => typeName(categories, type))}
-          erase={() => run(eraseDocuments(companyId, asked.person.employeeId, asked.documents), `${personName(asked.person)}: ${asked.documents.length} belge kalıcı silindi.`)}
+          erase={() => erase(asked)}
           onLeave={() => setAsked(undefined)}
         />
       )}
@@ -89,7 +105,7 @@ function Person({ companyId, person, categories, onErase }: PersonProps) {
         {person.documents.length > 1 && <Button variant="quiet" onClick={() => setPicked(isAll ? [] : person.documents.map(keyOf))}>{isAll ? "Seçimi kaldır" : "Hepsini seç"}</Button>}
         <Button variant="soft" disabled={chosen.length === 0} onClick={() => onErase(chosen)}>{chosen.length > 0 ? `Seçilen ${chosen.length} belgeyi sil` : "Seçilenleri sil"}</Button>
       </div>
-      <ul aria-label={`${name}: süresi dolan belgeler`}>
+      <ul className="ez-picks" aria-label={`${name}: süresi dolan belgeler`}>
         {person.documents.map((document) => (
           <li key={keyOf(document)}>
             <DocumentChoice document={document} type={typeName(categories, document.type)} isPicked={picked.includes(keyOf(document))} onToggle={() => toggle(keyOf(document))} />
@@ -107,9 +123,14 @@ function DocumentChoice({ document: { state, fileName, keptUntil, unreadable }, 
   return (
     <label className="ez-check">
       <input type="checkbox" checked={isPicked} onChange={onToggle} />
-      <span>
-        <strong>{type}</strong> {label && <Badge icon={label.icon}>{label.text}</Badge>} {unreadable && <Badge tone="danger">Adı okunamıyor</Badge>}
-        <span className="ez-meta">{!unreadable && fileName && ` ${fileName},`} süresi {formatDate(keptUntil)} günü doldu</span>
+      <span className="ez-pick">
+        <span className="ez-pick__type">
+          <strong>{type}</strong>
+          {label && <Badge icon={label.icon}>{label.text}</Badge>}
+          {unreadable && <Badge tone="danger">Adı okunamıyor</Badge>}
+        </span>
+        {!unreadable && fileName && <span className="ez-meta ez-pick__file" title={fileName}>{fileName}</span>}
+        <span className="ez-meta">Süresi {formatDate(keptUntil)} günü doldu</span>
       </span>
     </label>
   );

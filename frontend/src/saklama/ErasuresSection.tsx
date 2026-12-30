@@ -1,17 +1,19 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router";
 import type { DocumentCategory } from "../api/documents";
 import { finishErasures, reloadRetention, useErasures, useUnfinishedErasures, type Erasure } from "../api/retention";
 import { paths } from "../paths";
 import { Badge } from "../ui/Badge";
 import { formatMoment } from "../ui/dates";
+import { FocusArea } from "../ui/FocusArea";
 import { FormError, useSubmit } from "../ui/form";
 import { Loaded } from "../ui/Loaded";
 import { Pager } from "../ui/Pager";
 import { RetryNotice } from "../ui/RetryNotice";
 import { Section } from "../ui/Section";
 import { personName, typeName } from "./labels";
+import { showTop } from "./showTop";
 
 type Props = { companyId: number; categories: DocumentCategory[] };
 
@@ -19,26 +21,29 @@ type Props = { companyId: number; categories: DocumentCategory[] };
 export function ErasuresSection({ companyId, categories }: Props) {
   const [page, setPage] = useState(1);
   const erasures = useErasures(companyId, page);
+  const area = useRef<HTMLDivElement>(null);
   return (
     <Section title="Silinenler" help={<p>Bu kayıt değiştirilemez ve silinemez. Belgenin adı ve içeriği kayıtta yoktur.</p>}>
       <Unfinished companyId={companyId} />
-      <Loaded query={erasures}>
-        {({ items, total, pageSize }) => (total === 0
-          ? <p role="status">Henüz silinen belge yok.</p>
-          : (
-            <>
-              <div className="ez-table-wrap">
-                <table className="ez-table ez-table--top ez-table--stack">
-                  <thead>
-                    <tr><th scope="col">Ne zaman</th><th scope="col">Belge</th><th scope="col">Personel</th><th scope="col">Onaylayan</th></tr>
-                  </thead>
-                  <tbody>{items.map((item) => <Row key={item.id} companyId={companyId} item={item} type={typeName(categories, item.type)} />)}</tbody>
-                </table>
-              </div>
-              <Pager page={page} pages={Math.ceil(total / pageSize)} onPage={setPage}>{total} belge</Pager>
-            </>
-          ))}
-      </Loaded>
+      <FocusArea ref={area}>
+        <Loaded query={erasures}>
+          {({ items, total, pageSize }) => (total === 0
+            ? <p role="status">Henüz silinen belge yok.</p>
+            : (
+              <>
+                <div className="ez-table-wrap">
+                  <table className="ez-table ez-table--top ez-table--stack">
+                    <thead>
+                      <tr><th scope="col">Ne zaman</th><th scope="col">Belge</th><th scope="col">Personel</th><th scope="col">Onaylayan</th></tr>
+                    </thead>
+                    <tbody>{items.map((item) => <Row key={item.id} companyId={companyId} item={item} type={typeName(categories, item.type)} />)}</tbody>
+                  </table>
+                </div>
+                <Pager page={page} pages={Math.ceil(total / pageSize)} onPage={(next) => { setPage(next); showTop(area); }}>{total} belge</Pager>
+              </>
+            ))}
+        </Loaded>
+      </FocusArea>
     </Section>
   );
 }
