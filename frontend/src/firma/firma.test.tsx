@@ -192,7 +192,7 @@ test("menüye sonradan eklenen bölüm de izlenir, açık sayfa onun ittiği yer
     observe(element: Element) { observed.push(element); }
     disconnect() {}
   });
-  let answer = (_: { body: unknown }) => undefined as void;
+  let answer: (reply: { body: unknown }) => void = () => undefined;
   fakeServer({
     "GET /firmalar": { body: [defne] },
     "GET /firmalar/12": () => new Promise((resolve) => { answer = resolve; }),
