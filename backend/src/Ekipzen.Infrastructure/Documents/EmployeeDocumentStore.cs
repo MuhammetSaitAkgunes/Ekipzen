@@ -64,13 +64,13 @@ public sealed class EmployeeDocumentStore(
         {
             files.Delete(document.FileId);
             db.ChangeTracker.Clear();
-            if (SqlErrors.IsDuplicateKey(ex)
-                && await FindSubmittedAsync(upload, cancellationToken) is { } concurrent)
+            if (!SqlErrors.IsDuplicateKey(ex))
             {
-                return concurrent;
+                throw;
             }
 
-            throw;
+            // Gönderim kaydedilmiş ama bulunamıyorsa belgesi saklama süresi dolduğu için kalıcı olarak silinmiştir.
+            return await FindSubmittedAsync(upload, cancellationToken) ?? throw AlreadySubmitted();
         }
         catch (Exception)
         {
@@ -181,10 +181,12 @@ public sealed class EmployeeDocumentStore(
         // Sessizce ilkini dönmek, kişinin sonradan seçtiği dosyayı kaydedilmiş gösterirdi.
         return await IsSameAsync(document, upload, cancellationToken)
             ? mapper.ToDto(document)
-            : throw new ConflictException(
-                "Bu form daha önce kaydedildi. Son değişiklikleriniz kaydedilmedi; belgeyi listeden düzeltin ya da yeni bir yükleme başlatın.",
-                ErrorCodes.AlreadySubmitted);
+            : throw AlreadySubmitted();
     }
+
+    private static ConflictException AlreadySubmitted() => new(
+        "Bu form daha önce kaydedildi. Son değişiklikleriniz kaydedilmedi; belgeyi listeden düzeltin ya da yeni bir yükleme başlatın.",
+        ErrorCodes.AlreadySubmitted);
 
     private async Task<bool> IsSameAsync(
         EmployeeDocument document, UploadDocumentCommand upload, CancellationToken cancellationToken) =>

@@ -273,18 +273,20 @@ Yalnız firma yetkilisi görür ve siler; müşavir 403 alır. Süresi dolan yal
 | `GET /saklama-suresi` | Firmanın süresi (seçilmemişse 5 yıl), değişikliklerin geçmişi ve yasal alt sınırlar, kaynaklarıyla |
 | `PUT /saklama-suresi` | `years` (1-40) ile süreyi değiştirir; `seenId` ekranda görülen `currentId`dir |
 | `GET /saklama-suresi/dolanlar` | Süresi dolan belgeler, kişi kişi, en eskisi önce; sayfalı |
-| `POST /personel/{personelId}/saklama-suresi/sil` | Seçilenleri kalıcı siler: `documents` (`id`, `version`), `submissions`, `confirmedPermanent: true`. Ya hepsi silinir ya hiçbiri |
+| `POST /personel/{personelId}/saklama-suresi/sil` | Seçilenleri kalıcı siler: `documents` (`id`, `version`), `submissions` (`id`, `state`), `confirmedPermanent: true`. Ya hepsi silinir ya hiçbiri |
 | `GET /saklama-suresi/silinenler` | Hangi türden belgenin, kimin onayıyla, ne zaman silindiği; `unfinished=true` dosyası diskten kaldırılamayanları verir |
-| `POST /saklama-suresi/tamamla` | Kaldırılamayan dosyaları yeniden dener |
+| `POST /saklama-suresi/tamamla` | Kaldırılamayan dosyaları yeniden dener; kaldırıldıktan sonra klasöre geri gelmiş dosyayı da kaldırır |
 
 Süre son çalışma gününde başlar, dolduğu günün ertesinde belge listeye girer. Çalışanın belgesi listelenmez ve silinemez; yeniden
-işe alınanın bütün belgelerinde süre son ayrılıştan sayılır. SGK ve ücret evrakında en az 10, sağlık dosyasında en az 15 yıl
-beklenir, firma kısa seçse de. Liste geri çekilen belgeleri ve arşive girmemiş gönderileri de içerir. Bordro, kapanan aylar, izin
-kayıtları ve belge açılış kaydı bu sürenin dışındadır.
+işe alınanın bütün belgelerinde süre son ayrılıştan sayılır. Firma kısa seçse de SGK ve ücret evrakında en az 10, sağlık dosyasında
+en az 15 yıl beklenir. Çıkış evrakı 11 yıl bekler: ayrılışın ertesi yılı yazılmış olabilir, kanun ise belgenin yılından sayar. Liste
+geri çekilen belgeleri ve arşive girmemiş gönderileri de içerir. Bordro, kapanan aylar, izin kayıtları ve belge açılış kaydı bu
+sürenin dışındadır.
 
 409 kodları: `retention_not_over` (süre dolmamış ya da kişi çalışıyor), `record_changed` (belge listelendikten sonra değişti).
-Yanıtta `filesRemaining` sıfırdan büyükse belge silinmiştir, yalnız dosyası diskte kalmıştır; aynı istek ya da `/tamamla` onu da
-kaldırır. Silinen belge uygulamadan geri getirilemez; önceden alınmış veritabanı ve klasör yedeklerinde ise yedek atılana kadar durur.
+`filesRemaining`, firmanın silinmiş belgelerinden dosyası diskten henüz kaldırılamayanların sayısıdır: disk bağlı değildir ya da
+dosyayı o anda başka bir program tutuyordur. Aynı istek ya da `/tamamla` onu da kaldırır. Silinen belge uygulamadan geri
+getirilemez; önceden alınmış veritabanı ve klasör yedeklerinde ise yedek atılana kadar durur.
 
 `20261230102501_DocumentRetention` geri alınırken süre seçimleri silinir; belge silinmiş bir firmada geri alma reddedilir.
 

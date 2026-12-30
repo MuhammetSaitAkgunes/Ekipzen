@@ -107,16 +107,20 @@ public sealed class RetentionReader(
     private ExpiredDocumentDto ToDto(DocumentSubmission submission, DateOnly keptUntil)
     {
         var read = mapper.ToDto(submission);
-        var state = submission.Status switch
-        {
-            DocumentSubmissionStatus.Pending => ExpiredDocumentState.SubmissionPending,
-            DocumentSubmissionStatus.Rejected => ExpiredDocumentState.SubmissionRejected,
-            _ => ExpiredDocumentState.SubmissionTakenBack,
-        };
+        var state = StateOf(submission.Status)!.Value;
         return new ExpiredDocumentDto(
             read.Id, state, Version: null, submission.TypeCode,
             state == ExpiredDocumentState.SubmissionTakenBack ? null : read.FileName, read.SentAtUtc, keptUntil, read.Unreadable);
     }
+
+    /// <summary>Gönderinin listedeki hali. Kabul edilen boştur: o artık arşivdeki belgedir.</summary>
+    internal static ExpiredDocumentState? StateOf(DocumentSubmissionStatus status) => status switch
+    {
+        DocumentSubmissionStatus.Pending => ExpiredDocumentState.SubmissionPending,
+        DocumentSubmissionStatus.Rejected => ExpiredDocumentState.SubmissionRejected,
+        DocumentSubmissionStatus.TakenBack => ExpiredDocumentState.SubmissionTakenBack,
+        _ => null,
+    };
 
     private sealed record LeftPersonType(int EmployeeId, DateOnly LeftOn, string TypeCode);
 }

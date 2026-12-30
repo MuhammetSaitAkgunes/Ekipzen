@@ -39,6 +39,8 @@ public sealed class SaklamaTakvimiTests
     [InlineData("employment_contract", "2016-01-01", 5, "2026-12-31", false)]
     [InlineData("employment_contract", "2015-12-31", 5, "2025-12-31", true)]
     [InlineData("employment_contract", "2010-06-30", 20, "2030-06-30", false)]
+    [InlineData("release", "2015-12-15", 5, "2026-12-31", false)]
+    [InlineData("release", "2014-12-15", 5, "2025-12-31", true)]
     [InlineData("health_report", "2011-12-30", 5, "2026-12-30", false)]
     [InlineData("health_report", "2011-12-29", 5, "2026-12-29", true)]
     [InlineData("health_report", "2000-06-30", 40, "2040-06-30", false)]
@@ -48,6 +50,16 @@ public sealed class SaklamaTakvimiTests
 
         Takvim.KeptUntil(tur, gun, yil, Bugun).Should().Be(DateOnly.Parse(sonGun));
         Takvim.IsOver(tur, gun, yil, Bugun).Should().Be(doldu);
+    }
+
+    /// <summary>Kanun belgenin yılından sayar: aralıkta ayrılanın çıkış evrakı ertesi yıl yazılmış olabilir, hepsi bir yıl daha bekler.</summary>
+    [Fact]
+    public void AyrilisEvraki_ErtesiYilYazilmisGibiBekler()
+    {
+        var ayrilis = new DateOnly(2015, 12, 15);
+
+        DocumentCatalog.Categories.SelectMany(k => k.Types).Where(t => Takvim.KeptUntil(t.Code, ayrilis, Varsayilan, Bugun) == new DateOnly(2026, 12, 31))
+            .Select(t => t.Code).Should().BeEquivalentTo("sgk_exit", "termination_notice", "release", "severance_statement", "service_certificate");
     }
 
     /// <summary>Yeni kural yeni satırdır: yürürlüğe girdiği güne kadar eskisi geçerlidir.</summary>
@@ -97,14 +109,16 @@ public sealed class SaklamaTakvimiTests
         var tam = new EraseDocumentsCommand(1, [belge], [], ConfirmedPermanent: true);
 
         Gecerli(tam).Should().BeTrue();
-        Gecerli(tam with { Documents = [], Submissions = [7] }).Should().BeTrue();
+        Gecerli(tam with { Documents = [], Submissions = [new SeenSubmission(7, ExpiredDocumentState.SubmissionPending)] }).Should().BeTrue();
         Gecerli(tam with { ConfirmedPermanent = false }).Should().BeFalse();
         Gecerli(tam with { Documents = [] }).Should().BeFalse();
         Gecerli(tam with { Documents = null! }).Should().BeFalse();
         Gecerli(tam with { Submissions = null! }).Should().BeFalse();
         Gecerli(tam with { Documents = [null!] }).Should().BeFalse();
         Gecerli(tam with { Documents = [belge with { Version = null! }] }).Should().BeFalse();
-        Gecerli(tam with { Submissions = [.. Enumerable.Range(1, EraseDocumentsCommandValidator.MaxDocuments)] }).Should().BeFalse();
+        Gecerli(tam with { Submissions = [null!] }).Should().BeFalse();
+        Gecerli(tam with { Documents = [.. Enumerable.Range(1, EraseDocumentsCommandValidator.MaxDocuments + 1).Select(id => belge with { Id = id })] })
+            .Should().BeFalse();
 
         static bool Gecerli(EraseDocumentsCommand istek) => new EraseDocumentsCommandValidator().Validate(istek).IsValid;
     }

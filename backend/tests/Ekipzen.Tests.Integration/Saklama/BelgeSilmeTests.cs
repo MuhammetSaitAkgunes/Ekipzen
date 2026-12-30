@@ -184,6 +184,61 @@ public sealed partial class BelgeSilmeTests(FirmaFiksturu fikstur) : IClassFixtu
         (await calisan.GetirAsync("ben/belgeler/1/dosya")).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
+    /// <summary>Kabul ölçütü: başka kişinin gönderisi, kendi süresi dolmuş olsa da bu kişinin adresinden silinemez.</summary>
+    [Fact]
+    public async Task BaskasininGonderisi_YokGibidir()
+    {
+        var firma = await Saklamalar.KurAsync(fikstur);
+        var gonderen = await firma.Yetkili.CalisanAsync(await firma.Yetkili.PersonelEkleAsync(giris: Saklamalar.Giris));
+        await gonderen.GonderAsync("photo");
+        await firma.Yetkili.CikisYazAsync(gonderen.Personel, Saklamalar.EskiAyrilis);
+        var can = await firma.AyrilanAsync(ad: "Can", turler: "photo");
+        var gonderi = (await firma.DolanlarAsync(gonderen.Personel)).Single();
+        var caninki = (await firma.DolanlarAsync(can)).Single();
+
+        (await firma.SilDeneAsync(can, gonderi)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await firma.SilDeneAsync(can, caninki, gonderi)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        (firma.Dosyalar().Length, await firma.SayAsync("DocumentErasures")).Should().Be((2, 0));
+    }
+
+    /// <summary>Kabul ölçütü: kişinin "bekliyor" diye gördüğü gönderi arada reddedildiyse silinmez, yeniden bakması istenir.</summary>
+    [Fact]
+    public async Task ListelendiktenSonraSonuclananGonderi_Silinmez()
+    {
+        var firma = await Saklamalar.KurAsync(fikstur);
+        var calisan = await firma.Yetkili.CalisanAsync(await firma.Yetkili.PersonelEkleAsync(giris: Saklamalar.Giris));
+        await calisan.GonderAsync("photo");
+        await firma.Yetkili.CikisYazAsync(calisan.Personel, Saklamalar.EskiAyrilis);
+        var gorulen = (await firma.DolanlarAsync(calisan.Personel)).Single();
+        (await firma.Yetkili.ReddetAsync(calisan.Personel, gorulen.Id, "okunmuyor")).EnsureSuccessStatusCode();
+
+        await Saklamalar.ReddedilirAsync(await firma.SilDeneAsync(calisan.Personel, gorulen), "record_changed");
+
+        firma.Dosyalar().Should().HaveCount(1);
+        (await firma.SilAsync(calisan.Personel, [.. await firma.DolanlarAsync(calisan.Personel)])).Should().Be(0);
+        (await firma.SilDeneAsync(calisan.Personel, gorulen)).StatusCode.Should().Be(HttpStatusCode.OK, "silinmiş gönderi için istek yinelenebilir");
+    }
+
+    /// <summary>Silinen belgenin yükleme formu yeniden gönderilirse hata değil, daha önce kaydedildiği yanıtı döner; dosya kalmaz.</summary>
+    [Fact]
+    public async Task SilinenBelgeninFormuYinelenirse_DahaOnceKaydedildiDenir()
+    {
+        var firma = await Saklamalar.KurAsync(fikstur);
+        var personel = await firma.Yetkili.PersonelEkleAsync(giris: Saklamalar.Giris);
+        var gonderim = Guid.NewGuid();
+        (await YukleAsync()).EnsureSuccessStatusCode();
+        await firma.Yetkili.CikisYazAsync(personel, Saklamalar.EskiAyrilis);
+        await firma.SilAsync(personel, [.. await firma.DolanlarAsync(personel)]);
+
+        await Saklamalar.ReddedilirAsync(await YukleAsync(), "already_submitted");
+
+        firma.Dosyalar().Should().BeEmpty();
+
+        Task<HttpResponseMessage> YukleAsync() =>
+            firma.Yetkili.YukleAsync($"personel/{personel}/belgeler", new DocumentDetails { Type = "photo" }, gonderim: gonderim);
+    }
+
     /// <summary>Kabul ölçütü: silmenin kaydı değiştirilemez ve silinemez; silinen satır yeniden doldurulamaz.</summary>
     [Fact]
     public async Task SilmeninKaydi_DegistirilemezVeSilinemez()
@@ -263,6 +318,9 @@ public sealed partial class BelgeSilmeTests(FirmaFiksturu fikstur) : IClassFixtu
         await firma.Yetkili.YenidenIseAlAsync(personel, new DateOnly(2020, 1, 6));
         (await EksikleriAsync()).Should().Contain("identity_card");
 
+        await firma.Yetkili.CikisYazAsync(personel, DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3)));
+        (await EksikleriAsync()).Should().Contain("identity_card", "ikinci dönemin belgesi hiç yüklenmedi");
+
         async Task<IReadOnlyList<string>> EksikleriAsync() =>
             (await firma.Yetkili.OkuAsync<CompanyGapsDto>("eksik-belgeler")).Employees.Single(k => k.Id == personel).Missing;
     }
@@ -298,7 +356,7 @@ public sealed partial class BelgeSilmeTests(FirmaFiksturu fikstur) : IClassFixtu
             .Should().BeEmpty();
     }
 
-    private static ExpiredDocumentDto Gonderi(int id) => new(id, default, null, "photo", null, default, default, false);
+    private static ExpiredDocumentDto Gonderi(int id, ExpiredDocumentState durum = ExpiredDocumentState.SubmissionPending) => new(id, durum, null, "photo", null, default, default, false);
 
     /// <summary>Data Protection'ın yazdığı metin her zaman böyle başlar.</summary>
     [GeneratedRegex("CfDJ8[A-Za-z0-9_-]+")]

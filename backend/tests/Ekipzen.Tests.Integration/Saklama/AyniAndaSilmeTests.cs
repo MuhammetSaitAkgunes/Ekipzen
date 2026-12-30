@@ -1,11 +1,17 @@
 using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using Ekipzen.Application.Features.Documents;
 using Ekipzen.Application.Features.Retention;
 using Ekipzen.Tests.Integration.Calisan;
 using Ekipzen.Tests.Integration.Firma;
+using Ekipzen.Tests.Integration.Hosting;
 using Ekipzen.Tests.Integration.Kimlik;
 using FluentAssertions;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.DependencyInjection;
+using Serilog.Core;
+using Serilog.Events;
 
 namespace Ekipzen.Tests.Integration.Saklama;
 
@@ -213,6 +219,55 @@ public sealed class AyniAndaSilmeTests(FirmaFiksturu fikstur) : IClassFixture<Fi
         firma.Dosyalar().Should().BeEmpty();
         (await firma.SilinenlerAsync("?unfinished=true")).Items.Should().BeEmpty();
         (await firma.TamamlaAsync()).Should().Be(0, "bitmiş işin yinelenmesi zararsızdır");
+    }
+
+    /// <summary>
+    /// Kabul ölçütü: belge yanlış klasöre bakılırken silindiyse dosyası "kaldırıldı" sayılmıştır; asıl klasör geri gelince
+    /// tamamlama da sonraki silme de onu bulup kaldırır. Yerinde olmayan dosya günlüğe uyarı yazar.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SonradanGeriGelenDosya_DaKaldirilir(bool tamamlayarak)
+    {
+        var (firma, personel, belgeler) = await SuresiDolanAsync("photo", "diploma");
+        var gunluk = new Gunluk();
+        await using var uygulama = fikstur.Kimlik.YeniUygulama(servisler: s => s.AddSingleton<ILogEventSink>(gunluk));
+        var dosya = await firma.DosyaYoluAsync(belgeler[0].Id);
+        var numara = $"{Guid.Parse(Path.GetFileName(dosya))}";
+        File.Move(dosya, $"{dosya}.saklanan");
+
+        (await firma.Uygulamada(uygulama).SilAsync(personel, belgeler[0])).Should().Be(0);
+        gunluk.Olaylar.Should().ContainSingle(o => o.Level == LogEventLevel.Warning && o.RenderMessage().Contains(numara)
+            && o.RenderMessage().Contains("yerinde yoktu"));
+
+        File.Move($"{dosya}.saklanan", dosya);
+        (tamamlayarak ? await firma.TamamlaAsync() : await firma.SilAsync(personel, belgeler[1])).Should().Be(0);
+
+        firma.Dosyalar().Should().HaveCount(tamamlayarak ? 1 : 0).And.NotContain(dosya);
+    }
+
+    /// <summary>Kabul ölçütü: onay yazıldıktan sonra sayfadan ayrılan kişinin belgesinin dosyası yine de kaldırılır.</summary>
+    [Fact]
+    public async Task OnaydanSonraBirakilanIstek_DosyayiYineKaldirir()
+    {
+        var (firma, personel, belgeler) = await SuresiDolanAsync("photo");
+        var durak = new Durak();
+        await using var uygulama = firma.Uygulama(new KayittanSonraBekleten(durak));
+        using var istemci = uygulama.CreateClient();
+        istemci.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", firma.Yetkili.Token);
+        using var birak = new CancellationTokenSource();
+
+        var istek = istemci.PostAsJsonAsync(
+            $"{firma.Yetkili.Adres}/personel/{personel}/saklama-suresi/sil", Saklamalar.Istek(belgeler), FirmaFiksturu.Json, birak.Token);
+        await durak.VarildiAsync();
+        firma.Dosyalar().Should().HaveCount(1);
+        await birak.CancelAsync();
+        durak.Birak();
+        await istek.Invoking(i => i).Should().ThrowAsync<OperationCanceledException>();
+
+        await KimlikFiksturu.OlanaKadarAsync(() => firma.Dosyalar().Length == 0);
+        await KimlikFiksturu.OlanaKadarAsync(() => firma.SilinenlerAsync("?unfinished=true").GetAwaiter().GetResult().Total == 0);
     }
 
     /// <summary>Belge diski bağlı değilse dosya kaldırılmış sayılmaz: disk geri gelince içinde duruyor olurdu.</summary>

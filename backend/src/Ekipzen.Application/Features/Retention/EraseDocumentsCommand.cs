@@ -11,19 +11,28 @@ namespace Ekipzen.Application.Features.Retention;
 /// </summary>
 /// <param name="EmployeeId">Belgelerin sahibi.</param>
 /// <param name="Documents">Arşivdeki belgeler, ekranda görülen halleriyle.</param>
-/// <param name="Submissions">Arşive girmemiş gönderilerin numaraları.</param>
+/// <param name="Submissions">Arşive girmemiş gönderiler, ekranda görülen halleriyle.</param>
 /// <param name="ConfirmedPermanent">Kişi, silinenin geri gelmeyeceği uyarısını ayrıca onayladı.</param>
 public sealed record EraseDocumentsCommand(
-    int EmployeeId, IReadOnlyList<SeenDocument> Documents, IReadOnlyList<int> Submissions, bool ConfirmedPermanent)
+    int EmployeeId, IReadOnlyList<SeenDocument> Documents, IReadOnlyList<SeenSubmission> Submissions, bool ConfirmedPermanent)
     : IRequest<ErasureResultDto>;
 
 /// <param name="Version">Belgenin listede gelen sürümü; arada düzeltilen belge silinmez.</param>
 public sealed record SeenDocument(int Id, byte[] Version);
 
-/// <summary>Onayı yazılmış ama dosyası diskten kaldırılamamış bütün silmeleri tamamlar.</summary>
+/// <param name="State">Gönderinin listede gelen hali; arada sonuçlanan gönderi silinmez.</param>
+public sealed record SeenSubmission(int Id, ExpiredDocumentState State);
+
+/// <summary>
+/// Onayı yazılmış ama dosyası diskten kaldırılamamış bütün silmeleri tamamlar. Kaldırıldıktan sonra geri gelmiş, örneğin yedekten
+/// konmuş dosyayı da kaldırır.
+/// </summary>
 public sealed record FinishErasuresCommand : IRequest<ErasureResultDto>;
 
-/// <param name="FilesRemaining">Dosyası henüz diskten kaldırılamayanlar. Belgeler silinmiştir; yalnız dosya kaldırma yinelenir.</param>
+/// <param name="FilesRemaining">
+/// Firmanın silinmiş belgelerinden, dosyası henüz diskten kaldırılamayanlar; önceki silmelerden kalanlar da sayılır. Belgeler
+/// silinmiştir, yalnız dosya kaldırma yinelenir.
+/// </param>
 public sealed record ErasureResultDto(int FilesRemaining);
 
 public interface IDocumentEraser
@@ -47,6 +56,7 @@ public sealed class EraseDocumentsCommandValidator : AbstractValidator<EraseDocu
         RuleFor(x => x.Documents).NotNull();
         RuleForEach(x => x.Documents).NotNull().ChildRules(seen => seen.RuleFor(d => d.Version).NotNull());
         RuleFor(x => x.Submissions).NotNull();
+        RuleForEach(x => x.Submissions).NotNull();
         RuleFor(x => x).Must(x => CountOf(x) is > 0 and <= MaxDocuments)
             .WithName(nameof(EraseDocumentsCommand.Documents))
             .WithMessage($"En az bir, en çok {MaxDocuments} belge seçin.");
