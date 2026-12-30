@@ -24,7 +24,7 @@ export function ExternalForm({ amounts, save, onLeave }: Props) {
   const form = useFocusedForm(error);
   return (
     <form ref={form} className="ez-form" onSubmit={submit}>
-      <p className="ez-hint">Müşavirin programındaki bordroda gördüğünüz tutarları yazın. Boş bıraktığınız kalem karşılaştırılmaz; tutarı sıfırsa 0 yazın.</p>
+      <p className="ez-meta">Boş bıraktığınız kalem karşılaştırılmaz; tutarı sıfırsa 0 yazın.</p>
       <div className="ez-grid">
         {lineNames.map((line) => (
           <Field key={line} label={`${lines[line]} (TL)`} inputMode="decimal" autoComplete="off" value={texts[line]} error={fieldError(error, line)} onChange={(event) => setTexts({ ...texts, [line]: event.target.value })} />
@@ -33,7 +33,7 @@ export function ExternalForm({ amounts, save, onLeave }: Props) {
       <FormError error={error} shown={lineNames} />
       <div className="ez-actions">
         <Button type="submit" disabled={busy}>{busy ? "Kaydediliyor…" : "Kaydet"}</Button>
-        <Button variant="secondary" onClick={onLeave}>{error?.status === 409 ? "Güncel tutarlara dön" : "Vazgeç"}</Button>
+        <Button variant="quiet" onClick={onLeave}>{error?.status === 409 ? "Güncel tutarlara dön" : "Vazgeç"}</Button>
       </div>
     </form>
   );

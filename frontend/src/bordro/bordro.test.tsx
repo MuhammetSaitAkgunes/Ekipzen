@@ -98,7 +98,7 @@ test("müşavir açık kalemleri gördüğünü işaretlemeden onaylayamaz; onay
 
   expect(await screen.findByText("Kasım 2026 bordrosu onaylandı.")).toBeInTheDocument();
   expect(server.sent(`POST ${MONTH}/onayla`)[0]!.body).toEqual({ requestId: expect.any(String), fingerprint: "ozet-1", acceptsOpenItems: true });
-  expect(screen.getByText(/Mehmet Can 3 Aralık 2026 .* tarihinde onayladı/)).toBeInTheDocument();
+  expect(screen.getByText("Mehmet Can onayladı").closest("li")).toHaveTextContent(/3 Aralık 2026/);
   expect(screen.queryByRole("region", { name: "Müşavirin programıyla karşılaştır" })).toBeNull();
 });
 
@@ -140,8 +140,8 @@ test("firma yetkilisi onay düğmesi görmez, müşavir onayını gerekçeyle ge
   const { user } = renderApp(PAGE);
   expect(await screen.findByText(/sonra bu ayın onayını geri alıp yeniden onaylayın/)).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Onayı geri al" }));
-  await user.type(screen.getByLabelText("Neden geri alınıyor"), "Avans eklenecek");
-  await user.click(screen.getByRole("button", { name: "Onayı geri al" }));
+  await user.type(screen.getByLabelText("Neden geri alınıyor?"), "Avans eklenecek");
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Geri al" }));
   expect(await screen.findByText("Onay geri alındı.")).toBeInTheDocument();
   expect(server.sent(`POST ${MONTH}/onayi-geri-al`)[0]!.body).toEqual({ payrollId: 9, reason: "Avans eklenecek" });
 });

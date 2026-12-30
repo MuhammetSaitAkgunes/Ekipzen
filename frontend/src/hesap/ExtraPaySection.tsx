@@ -6,6 +6,7 @@ import { paths } from "../paths";
 import { formatDate } from "../ui/dates";
 import { Loaded } from "../ui/Loaded";
 import { formatMoney } from "../ui/money";
+import { Notice } from "../ui/Notice";
 import { Section } from "../ui/Section";
 import { bases, formatQuantity, formatRate, notices, payItems, sources } from "./labels";
 
@@ -13,8 +14,7 @@ import { bases, formatQuantity, formatRate, notices, payItems, sources } from ".
 export function ExtraPaySection({ owner, month }: { owner: LeaveOwner; month: Month }) {
   const pay = useEmployeePay(owner, month);
   return (
-    <Section title="Ek kazançlar">
-      <p className="ez-hint">Bu bir bordro değildir. Aylık ücrete eklenen kazançları gösterir; vergi, prim ve kesinti içermez.</p>
+    <Section title="Ek kazançlar" help={<p>Bu bir bordro değildir. Aylık ücrete eklenen kazançları gösterir; vergi, prim ve kesinti içermez.</p>}>
       <Loaded query={pay}>
         {({ periods }) => (periods.length === 0
           ? <p>Bu ay ücrete eklenecek çalışma yok.</p>
@@ -38,13 +38,14 @@ const Period = ({ owner, pay, named }: PeriodProps) => (
 function Notices({ owner: { companyId, employeeId }, found }: { owner: LeaveOwner; found: PeriodPay["notices"] }) {
   if (found.length === 0) return null;
   return (
-    <div className="ez-form-warning">
+    <Notice tone="warning">
       <ul>
-        {found.map((notice) => (
-          <li key={notice}>{notices[notice].text} {notices[notice].solvedOnCard && <Link to={paths.employee(companyId, employeeId)}>Kişinin sayfasını aç</Link>}</li>
-        ))}
+        {found.map((notice) => {
+          const { text, solvedIn } = notices[notice];
+          return <li key={notice}>{text} {solvedIn && <Link className="ez-link" to={paths.employee(companyId, employeeId, solvedIn)}>Kişinin sayfasını aç</Link>}</li>;
+        })}
       </ul>
-    </div>
+    </Notice>
   );
 }
 

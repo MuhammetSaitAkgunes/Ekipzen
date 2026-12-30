@@ -1,10 +1,11 @@
-import { Link } from "react-router";
 import { downloadTimesheetFile, useTimesheetFile } from "../api/payrollFiles";
 import type { Month } from "../api/timesheets";
 import { paths } from "../paths";
 import { MonthLoaded } from "../puantaj/MonthLoaded";
 import { formatMonth } from "../puantaj/month";
+import { ButtonLink } from "../ui/Button";
 import { formatMoment } from "../ui/dates";
+import { Notice } from "../ui/Notice";
 import { Section } from "../ui/Section";
 import { PeopleToFile } from "./PeopleToFile";
 
@@ -16,16 +17,15 @@ export function TimesheetFileSection({ companyId, format, month }: { companyId: 
       <MonthLoaded query={preview}>
         {({ closingId, closedAtUtc, addedLater, people }) => (closingId === null || closedAtUtc === null
           ? (
-            <p role="status">
-              {formatMonth(month)} kapalı değil. Puantaj dosyası, firma yetkilisi ayı onaylayıp kapatınca buradan iner.{" "}
-              <Link to={paths.closing(companyId, month)}>Ay kapanışını aç</Link>
-            </p>
+            <Notice tone="warning" role="status" actions={<ButtonLink variant="soft" to={paths.closing(companyId, month)}>Ay kapanışını aç</ButtonLink>}>
+              <p>{formatMonth(month)} kapalı değil. Puantaj dosyası ay kapanınca buradan iner.</p>
+            </Notice>
           )
           : (
             <>
-              <p className="ez-hint">Sayılar {formatMoment(closedAtUtc)} tarihinde kapatılan ayındır; sonradan yapılan değişiklikler girmez.</p>
+              <p className="ez-meta">Sayılar {formatMoment(closedAtUtc)} tarihinde kapatılan ayındır; sonradan yapılan değişiklikler girmez.</p>
               {addedLater > 0 && (
-                <p role="status">Kapanıştan sonra eklenen {addedLater} kişi bu dosyada yok. Girmesi için ayın geri açılıp yeniden kapatılması gerekir.</p>
+                <Notice tone="warning" role="status"><p>Kapanıştan sonra eklenen {addedLater} kişi bu dosyada yok. Girmesi için ayın geri açılıp yeniden kapatılması gerekir.</p></Notice>
               )}
               <PeopleToFile
                 key={closingId}

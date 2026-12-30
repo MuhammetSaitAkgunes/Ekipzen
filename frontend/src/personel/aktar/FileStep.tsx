@@ -2,7 +2,7 @@ import { useState } from "react";
 import { MAX_FILE_MB, readColumns, type ImportColumns } from "../../api/employeeImport";
 import { paths } from "../../paths";
 import { Button, ButtonLink } from "../../ui/Button";
-import { Field } from "../../ui/Field";
+import { FileField } from "../../ui/Field";
 import { FormError, useSubmit } from "../../ui/form";
 
 type Props = { companyId: number; onRead: (file: Blob, columns: ImportColumns) => void };
@@ -18,10 +18,10 @@ export function FileStep({ companyId, onRead }: Props) {
   });
 
   return (
-    <form className="ez-section ez-form" onSubmit={submit}>
-      <Field
+    <form className="ez-section ez-section--form ez-form" onSubmit={submit}>
+      <FileField
         label="Excel dosyası"
-        type="file"
+        chosen={file?.name}
         accept=".xlsx,.xls"
         hint={`Başlıkları olan bir personel listesi. En çok 2000 kişi ve ${MAX_FILE_MB} MB.`}
         error={tooBig ? `Dosya ${MAX_FILE_MB} MB'tan büyük. Yalnız personel listesini yeni bir dosyaya kopyalayın.` : undefined}
@@ -30,7 +30,7 @@ export function FileStep({ companyId, onRead }: Props) {
       <FormError error={error} />
       <div className="ez-actions">
         <Button type="submit" disabled={busy || !file || tooBig}>{busy ? "Okunuyor…" : "Devam"}</Button>
-        <ButtonLink variant="secondary" to={paths.employees(companyId)}>Vazgeç</ButtonLink>
+        <ButtonLink variant="quiet" to={paths.employees(companyId)}>Vazgeç</ButtonLink>
       </div>
     </form>
   );

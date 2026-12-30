@@ -2,10 +2,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState, type ReactNode } from "react";
 import { ApiError, isOutcomeUnknown } from "../api/client";
 import { reloadPanel, reloadPreview, saveWhatsAppNumber, sendReminder, useReminderPreview, type PanelCompany, type ReminderChannel, type ReminderPreview, type ReminderResult } from "../api/reminders";
-import { Button } from "../ui/Button";
+import { Button, ExternalLink } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { FormError, useSubmit } from "../ui/form";
 import { Loaded } from "../ui/Loaded";
+import { Notice } from "../ui/Notice";
+import { endSentence } from "../ui/text";
 import { describeEmails, describeReminder } from "./labels";
 import { NumberForm } from "./NumberForm";
 import { openTab } from "./whatsAppTab";
@@ -23,11 +25,11 @@ export function ReminderDialog({ company, channel, onClose }: { company: PanelCo
   const Draft = channel === "Email" ? EmailDraft : WhatsAppDraft;
 
   return (
-    <Dialog ref={dialog} title={`${company.name}: ${titles[channel]}`} onClose={onClose}>
+    <Dialog ref={dialog} icon={channel === "Email" ? "mail" : "chat"} title={`${company.name}: ${titles[channel]}`} onClose={onClose}>
       {sent
         ? <Outcome sent={sent} />
         : <Loaded query={preview}>{(data) => <Draft companyId={company.id} preview={data} onSent={setSent} />}</Loaded>}
-      <div className="ez-actions"><Button variant="secondary" onClick={() => dialog.current?.close()}>Kapat</Button></div>
+      <div className="ez-actions"><Button variant="quiet" onClick={() => dialog.current?.close()}>Kapat</Button></div>
     </Dialog>
   );
 }
@@ -43,10 +45,10 @@ function EmailDraft({ companyId, preview, onSent }: DraftProps) {
       text={text}
       error={error}
       unreachable="Hatırlatmak için yetkilinin girişini yapmasını bekleyin ya da WhatsApp'ı kullanın."
-      action={fingerprint && <Button disabled={busy} onClick={() => void submit()}>{busy ? "Gönderiliyor…" : "E-postayı gönder"}</Button>}
+      action={fingerprint && <Button icon="mail" disabled={busy} onClick={() => void submit()}>{busy ? "Gönderiliyor…" : "E-postayı gönder"}</Button>}
     >
       <p>{describeRecipients(recipients, hasInvitedAdmin)}</p>
-      {error && isOutcomeUnknown(error) && <p className="ez-hint">E-postanın gidip gitmediği bilinmiyor. Yeniden basarsanız ikinci kez gitmez.</p>}
+      {error && isOutcomeUnknown(error) && <p className="ez-meta">E-postanın gidip gitmediği bilinmiyor. Yeniden basarsanız ikinci kez gitmez.</p>}
     </Letter>
   );
 }
@@ -71,11 +73,11 @@ function WhatsAppDraft({ companyId, preview, onSent }: DraftProps) {
       error={error}
       unreachable="Hatırlatmak için firmanın WhatsApp numarasını ekleyin."
       // Kaydedilmemiş numara varken açılmaz: WhatsApp eskisine giderdi.
-      action={fingerprint && <Button disabled={busy || isEditing} onClick={() => void submit()}>{busy ? "Açılıyor…" : "WhatsApp'ı aç"}</Button>}
+      action={fingerprint && <Button icon="chat" disabled={busy || isEditing} onClick={() => void submit()}>{busy ? "Açılıyor…" : "WhatsApp'ı aç"}</Button>}
     >
       <NumberForm number={number} text={numberText} setText={setNumberText} save={save} />
-      {isEditing && fingerprint && <p className="ez-hint">WhatsApp'ı açmadan önce numarayı kaydedin ya da vazgeçin.</p>}
-      {omitted > 0 && <p className="ez-hint">Liste uzun: mesaj kısaltıldı, {omitted} belge yalnız sayıyla yazıyor. E-postada liste tamdır.</p>}
+      {isEditing && fingerprint && <p className="ez-meta">WhatsApp'ı açmadan önce numarayı kaydedin ya da vazgeçin.</p>}
+      {omitted > 0 && <p className="ez-meta">Liste uzun: mesaj kısaltıldı, {omitted} belge yalnız sayıyla yazıyor. E-postada liste tamdır.</p>}
     </Letter>
   );
 }
@@ -85,12 +87,12 @@ type LetterProps = { preview: ReminderPreview; text: string | null; error: ApiEr
 /** İki yolun ortak görünümü: son hatırlatma, kime gideceği, gidecek metin ve düğmesi. Düğme yoksa nedeni yazar. */
 const Letter = ({ preview: { lastReminder, concernsCompany }, text, error, unreachable, action, children }: LetterProps) => (
   <>
-    {lastReminder && <p className="ez-hint">Son hatırlatma: {describeReminder(lastReminder)}.</p>}
+    {lastReminder && <p className="ez-meta">Son hatırlatma: {endSentence(describeReminder(lastReminder))}</p>}
     {children}
     <FormError error={error} />
     {action
       ? <><pre className="ez-letter" aria-label="Gidecek metin">{text}</pre><div className="ez-actions">{action}</div></>
-      : <p className="ez-hint">{concernsCompany ? unreachable : "Bu firmadan beklenen bir şey yok."}</p>}
+      : <p className="ez-meta">{concernsCompany ? unreachable : "Bu firmadan beklenen bir şey yok."}</p>}
   </>
 );
 
@@ -144,15 +146,15 @@ function Outcome({ sent: { reminder, whatsAppLink, isOpened } }: { sent: Sent })
   if (!reminder.hasWhatsApp) {
     const emails = describeEmails(reminder);
     return (
-      <p role="status" className={reminder.emailsSent === reminder.recipients ? "ez-notice" : "ez-form-warning"}>
-        {emails.charAt(0).toLocaleUpperCase("tr-TR")}{emails.slice(1)}.
-      </p>
+      <Notice tone={reminder.emailsSent === reminder.recipients ? "success" : "warning"} role="status">
+        <p>{emails.charAt(0).toLocaleUpperCase("tr-TR")}{emails.slice(1)}.</p>
+      </Notice>
     );
   }
   return (
     <div className="ez-form" role="status">
       <p>{describeWhatsApp(whatsAppLink, isOpened)}</p>
-      {whatsAppLink && <p><a href={whatsAppLink} target="_blank" rel="noopener noreferrer">{isOpened ? "WhatsApp'ı yeniden aç" : "WhatsApp'ı aç"}</a></p>}
+      {whatsAppLink && <div className="ez-actions"><ExternalLink icon="chat" variant={isOpened ? "soft" : "primary"} href={whatsAppLink}>{isOpened ? "WhatsApp'ı yeniden aç" : "WhatsApp'ı aç"}</ExternalLink></div>}
     </div>
   );
 }

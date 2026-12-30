@@ -13,7 +13,7 @@ export function AcceptInvitePage() {
   if (!link) {
     return (
       <AuthLayout title="Davet bağlantısı okunamadı">
-        <p className="ez-auth__text">
+        <p>
           Davet e-postanızdaki bağlantıyı yeniden açın. Sayfayı yenilediyseniz de aynısını yapın: bağlantı güvenlik için
           adres çubuğundan silinir.
         </p>

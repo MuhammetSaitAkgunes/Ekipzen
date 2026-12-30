@@ -2,6 +2,9 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { updateEmployee, type Employee, type EmployeeCard } from "../api/employees";
 import { paths } from "../paths";
+import { Avatar } from "../ui/Avatar";
+import { Hero } from "../ui/Hero";
+import { Notice } from "../ui/Notice";
 import { EmployeeForm } from "./EmployeeForm";
 import { OpenEmployee } from "./OpenEmployee";
 
@@ -16,24 +19,25 @@ function EditForm({ employee, companyId }: { employee: Employee; companyId: numb
   const [opened] = useState(employee);
   // Sunucu soruncaya kadar boştur. Onay yalnız sorulan iki tarih içindir; tarih sonra değişirse sunucu yeniden sorar.
   const [question, setQuestion] = useState<{ dates: string; datesWereWrong: boolean }>();
-  const { firstName, lastName } = opened.employee;
+  const name = `${opened.employee.firstName} ${opened.employee.lastName}`;
+  const card = paths.employee(companyId, opened.id);
   const rehire = paths.rehireEmployee(companyId, opened.id);
 
   return (
     <>
-      <h1>{firstName} {lastName}: düzelt</h1>
+      <Hero title={name} kicker="Kartı düzelt" back={{ to: card, text: "Personel kartı" }} before={<Avatar name={name} look="large" />} />
       {opened.employee.terminationDate && (
-        <p className="ez-hint">
-          Kişi geri döndüyse tarihleri burada değiştirmeyin, <Link to={rehire}>yeniden işe alın</Link>; önceki dönemi kartında kalır.
-        </p>
+        <Notice tone="warning">
+          <p>Kişi geri döndüyse tarihleri burada değiştirmeyin, <Link to={rehire}>yeniden işe alın</Link>; önceki dönemi kartında kalır.</p>
+        </Notice>
       )}
       <EmployeeForm
         companyId={companyId}
         initial={opened.employee}
-        cancelTo={paths.employee(companyId, opened.id)}
-        save={(card) => updateEmployee(companyId, opened, card, question?.dates === datesOf(card) && question.datesWereWrong)}
-        onError={({ code }, card) => {
-          if (code === "erases_finished_employment") setQuestion({ dates: datesOf(card), datesWereWrong: false });
+        cancelTo={card}
+        save={(values) => updateEmployee(companyId, opened, values, question?.dates === datesOf(values) && question.datesWereWrong)}
+        onError={({ code }, values) => {
+          if (code === "erases_finished_employment") setQuestion({ dates: datesOf(values), datesWereWrong: false });
         }}
       >
         {question && (

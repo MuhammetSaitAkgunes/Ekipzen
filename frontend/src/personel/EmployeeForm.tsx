@@ -7,6 +7,7 @@ import { paths } from "../paths";
 import { Button, ButtonLink } from "../ui/Button";
 import { Field, SelectField } from "../ui/Field";
 import { FormError, fieldError, useSubmit } from "../ui/form";
+import { Notice } from "../ui/Notice";
 import { CodeSelect } from "./CodeSelect";
 import { OccupationField } from "./OccupationField";
 import { cardSections, serverField, type CardField } from "./fields";
@@ -63,7 +64,7 @@ export function EmployeeForm({ companyId, initial, cancelTo, save, onError, chil
   const set = (name: keyof EmployeeCard, value: string) => setValues((current) => ({ ...current, [name]: value }));
 
   return (
-    <form ref={form} className="ez-card-form" onSubmit={submit}>
+    <form ref={form} className="ez-form" onSubmit={submit}>
       {cardSections.map((section) => (
         <fieldset key={section.title} className="ez-section">
           <legend>{section.title}</legend>
@@ -78,7 +79,7 @@ export function EmployeeForm({ companyId, initial, cancelTo, save, onError, chil
       {children}
       <div className="ez-actions">
         <Button type="submit" disabled={busy}>{busy ? "Kaydediliyor…" : "Kaydet"}</Button>
-        <ButtonLink variant="secondary" to={cancelTo}>Vazgeç</ButtonLink>
+        <ButtonLink variant="quiet" to={cancelTo}>Vazgeç</ButtonLink>
       </div>
     </form>
   );
@@ -106,16 +107,16 @@ function SaveError({ companyId, error }: { companyId: number; error: ApiError | 
   if (!error) return null;
   if (error.recordId) {
     return (
-      <p className="ez-form-error" role="alert">
-        {error.message} <Link to={paths.employee(companyId, error.recordId)}>Kartı aç</Link>
-      </p>
+      <Notice tone="danger" role="alert">
+        <p>{error.message} <Link to={paths.employee(companyId, error.recordId)}>Kartı aç</Link></p>
+      </Notice>
     );
   }
   if (isOutcomeUnknown(error)) {
     return (
-      <p className="ez-form-error" role="alert">
-        {error.message} Kaydın yazılıp yazılmadığı belli değil. Bilgileri değiştirmeden yeniden Kaydet'e basın; ikinci bir kayıt oluşmaz.
-      </p>
+      <Notice tone="danger" role="alert">
+        <p>{error.message} Kaydın yazılıp yazılmadığı belli değil. Bilgileri değiştirmeden yeniden Kaydet'e basın; ikinci bir kayıt oluşmaz.</p>
+      </Notice>
     );
   }
   return <FormError error={error} shown={allFields.map(({ name }) => serverField(name))} />;

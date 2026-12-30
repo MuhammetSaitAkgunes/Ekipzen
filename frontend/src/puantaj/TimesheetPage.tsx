@@ -4,39 +4,44 @@ import { useCompanyTimesheet, type CompanyTimesheet, type Month, type TimesheetR
 import { useOpenCompany } from "../firma/CompanyFrame";
 import { ClosedNotice } from "../kapanis/ClosedNotice";
 import { paths } from "../paths";
+import { Avatar } from "../ui/Avatar";
 import { Badge } from "../ui/Badge";
 import { ButtonLink } from "../ui/Button";
+import { Empty } from "../ui/Empty";
+import { Chip } from "../ui/Hero";
 import { Pager } from "../ui/Pager";
 import { DayMark, Legend } from "./DayMark";
 import { formatCount, formatHours } from "./labels";
 import { formatMonth, useMonth } from "./month";
-import { MonthBar } from "./MonthBar";
+import { MonthHero } from "./MonthHero";
 import { MonthLoaded } from "./MonthLoaded";
 
 /** Firmanın bir ayı. Herkes tam çalışmış sayılır; yalnız istisnalar kişinin sayfasından yazılır. */
 export function TimesheetPage() {
   const { id: companyId } = useOpenCompany();
-  const { month, setMonth } = useMonth();
-  const [list, setList] = useState({ onlyUnclear: false, page: 1 });
-  const timesheet = useCompanyTimesheet(companyId, month, list.onlyUnclear, list.page);
-
-  const changeMonth = (next: Month) => {
-    setList({ ...list, page: 1 });
-    setMonth(next);
+  const { month } = useMonth();
+  const [onlyUnclear, setOnlyUnclear] = useState(false);
+  // Sayfa numarası ayıyla durur: başka aya geçince liste baştan başlar.
+  const [turned, setTurned] = useState({ month, page: 1 });
+  const page = turned.month === month ? turned.page : 1;
+  const timesheet = useCompanyTimesheet(companyId, month, onlyUnclear, page);
+  const filter = (isChecked: boolean) => {
+    setOnlyUnclear(isChecked);
+    setTurned({ month, page: 1 });
   };
 
   return (
     <>
-      <div className="ez-head">
-        <h1>Puantaj</h1>
-        <div className="ez-head__actions">
-          <MonthBar month={month} onChange={changeMonth} />
-          <ButtonLink variant="secondary" to={paths.closing(companyId, month)}>Ay kapanışı</ButtonLink>
-        </div>
-      </div>
-      <p className="ez-hint">Herkes çalışma düzenindeki kadar çalışmış sayılır. Onaylı izinler ve resmî tatiller kendiliğinden gelir; eksik günü, raporu ve mesaiyi yazmak için kişinin adına basın.</p>
+      <MonthHero
+        companyId={companyId}
+        month={month}
+        page="Puantaj"
+        chips={timesheet.data && <UnclearChip count={timesheet.data.unclear} />}
+        help={<p>Herkes çalışma düzenindeki kadar çalışmış sayılır; onaylı izinler ve resmî tatiller kendiliğinden gelir. Eksik günü, raporu ve mesaiyi kişinin adına basıp yazın.</p>}
+        actions={<ButtonLink variant="moon" size="lg" icon="moon" to={paths.closing(companyId, month)}>Ay kapanışı</ButtonLink>}
+      />
       <label className="ez-check">
-        <input type="checkbox" checked={list.onlyUnclear} onChange={(event) => setList({ onlyUnclear: event.target.checked, page: 1 })} />
+        <input type="checkbox" checked={onlyUnclear} onChange={(event) => filter(event.target.checked)} />
         Yalnız belirsiz kalanlar{timesheet.data && ` (${timesheet.data.unclear})`}
       </label>
       <MonthLoaded query={timesheet}>
@@ -44,8 +49,8 @@ export function TimesheetPage() {
           <>
             {closing && <ClosedNotice companyId={companyId} month={month} closing={closing} />}
             {people.total === 0
-              ? <Nobody month={month} onlyUnclear={list.onlyUnclear} />
-              : <Grid companyId={companyId} month={month} people={people} onPage={(page) => setList({ ...list, page })} />}
+              ? <Nobody month={month} onlyUnclear={onlyUnclear} />
+              : <Grid companyId={companyId} month={month} people={people} onPage={(next) => setTurned({ month, page: next })} />}
           </>
         )}
       </MonthLoaded>
@@ -53,11 +58,15 @@ export function TimesheetPage() {
   );
 }
 
+const UnclearChip = ({ count }: { count: number }) =>
+  count === 0 ? <Chip icon="check">Belirsiz kalan yok</Chip> : <Chip icon="warning">{count} kişide belirsizlik</Chip>;
+
 const Nobody = ({ month, onlyUnclear }: { month: Month; onlyUnclear: boolean }) => (
-  <section className="ez-empty" role="status">
-    <h2>{onlyUnclear ? "Belirsiz kalan yok" : "Bu ay çalışan personel yok"}</h2>
-    <p>{onlyUnclear ? `${formatMonth(month)} puantajında açık soru kalmadı.` : "Personel eklediğinizde burada kendiliğinden görünür."}</p>
-  </section>
+  <div role="status">
+    <Empty title={onlyUnclear ? "Belirsiz kalan yok" : "Bu ay çalışan personel yok"}>
+      <p>{onlyUnclear ? `${formatMonth(month)} puantajında açık soru kalmadı.` : "Personel eklediğinizde burada kendiliğinden görünür."}</p>
+    </Empty>
+  </div>
 );
 
 type GridProps = { companyId: number; month: Month; people: CompanyTimesheet["people"]; onPage: (page: number) => void };
@@ -87,19 +96,27 @@ function Grid({ companyId, month, people: { items, total, page, pageSize }, onPa
   );
 }
 
-const Row = ({ companyId, month, person: { employeeId, firstName, lastName, totals, issues, days } }: { companyId: number; month: Month; person: TimesheetRow }) => (
-  <tr>
-    <th scope="row">
-      <Link to={paths.employeeTimesheet(companyId, employeeId, month)}>{firstName} {lastName}</Link>
-      <IssueBadge issues={issues} />
-    </th>
-    <td>{formatCount(totals.workedDays)}</td>
-    <td>{totals.missingDays}</td>
-    <td>{formatHours(totals.overtimeMinutes + totals.extraHoursMinutes)} sa</td>
-    <td>{formatCount(totals.premiumDays)}</td>
-    {days.map((day) => <td key={day.date} className="ez-timesheet__day"><DayMark day={day} /></td>)}
-  </tr>
-);
+function Row({ companyId, month, person: { employeeId, firstName, lastName, totals, issues, days } }: { companyId: number; month: Month; person: TimesheetRow }) {
+  const name = `${firstName} ${lastName}`;
+  return (
+    <tr>
+      <th scope="row">
+        <div className="ez-who">
+          <Avatar name={name} look="small" />
+          <div>
+            <Link to={paths.employeeTimesheet(companyId, employeeId, month)}>{name}</Link>
+            <IssueBadge issues={issues} />
+          </div>
+        </div>
+      </th>
+      <td>{formatCount(totals.workedDays)}</td>
+      <td>{totals.missingDays}</td>
+      <td>{formatHours(totals.overtimeMinutes + totals.extraHoursMinutes)} sa</td>
+      <td>{formatCount(totals.premiumDays)}</td>
+      {days.map((day) => <td key={day.date} className="ez-timesheet__day"><DayMark day={day} /></td>)}
+    </tr>
+  );
+}
 
 function IssueBadge({ issues }: { issues: TimesheetRow["issues"] }) {
   if (issues.length === 0) return null;

@@ -4,7 +4,9 @@ import type { Employee, EmployeeCard, EmployeeListItem } from "../api/employees"
 import { startSession } from "../api/session";
 import { renderApp } from "../test/renderApp";
 import { fakeServer, person, problem, sessionOf } from "../test/server";
-import { cardSections } from "./fields";
+import type { WorkDay } from "../api/leaves";
+import { cardSections, countBlanks } from "./fields";
+import { describeService } from "./service";
 
 const LIST = "POST /firmalar/12/personel/ara";
 const CREATE = "POST /firmalar/12/personel";
@@ -184,7 +186,7 @@ test("kart okunur, düzeltme okunan sürümle gider", async () => {
   const server = serverWith({ "GET /firmalar/12/personel/5": { body: ayse }, "PUT /firmalar/12/personel/5": { body: fixed } });
   const { user } = renderApp("/app/f/12/personel/5");
 
-  const identity = within(await screen.findByRole("region", { name: "Kimlik" }));
+  const identity = within(await screen.findByRole("region", { name: "Bilgiler" }));
   expect(identity.getByText("11111111110")).toBeInTheDocument();
   expect(screen.getByText("TR33 0006 1005 1978 6457 8413 26")).toBeInTheDocument();
   expect(screen.getByText("Belirsiz süreli")).toBeInTheDocument();
@@ -205,7 +207,7 @@ test("birleşik yazılmış eski öğrenim formda durur ama yeni kartta seçilem
   await user.selectOptions(screen.getByLabelText("Öğrenim durumu"), "Yüksekokul");
   expect(screen.queryByRole("option", { name: /hangisi belirtilmemiş/ })).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Kaydet" }));
-  expect(await screen.findByRole("region", { name: "Kimlik" })).toBeInTheDocument();
+  expect(await screen.findByRole("region", { name: "Bilgiler" })).toBeInTheDocument();
   expect(server.sent("PUT /firmalar/12/personel/5")[0]!.body).toMatchObject({ employee: { educationLevel: "College", gender: null } });
 
   await router.navigate("/app/f/12/personel/yeni");
@@ -268,7 +270,7 @@ test("ayrılan personel kartından yeniden işe alınır, önceki dönemi kartta
   expect(past.getByText("Uzman")).toBeInTheDocument();
   expect(past.getByText("03 - İstifa")).toBeInTheDocument();
   expect(past.getByText("Belirsiz süreli")).toBeInTheDocument();
-  expect(within(screen.getByRole("region", { name: "İş" })).getByText("Şef")).toBeInTheDocument();
+  expect(screen.getByText("Şef")).toBeInTheDocument();
   expect(screen.getByText("Çalışıyor")).toBeInTheDocument();
   expect(screen.queryByRole("link", { name: "Yeniden işe al" })).toBeNull();
   expect(address()).toBe("/app/f/12/personel/5");
@@ -414,7 +416,7 @@ test("ayrılış nedeni listeden seçilir; liste okunamazsa kayıtlı neden sili
   await first.user.selectOptions(await screen.findByLabelText("SGK ayrılış nedeni"), await screen.findByRole("option", { name: "03 - İstifa" }));
   await first.user.click(screen.getByRole("button", { name: "Kaydet" }));
   await screen.findByText("Kaydedildi.");
-  expect(within(screen.getByRole("region", { name: "İş" })).getByText("03 - İstifa")).toBeInTheDocument();
+  expect(within(screen.getByRole("region", { name: "Bilgiler" })).getByText("03 - İstifa")).toBeInTheDocument();
   expect(server.sent(PUT)[0]!.body).toMatchObject({ employee: { terminationDate: "2026-03-31", terminationReason: "03" } });
   first.unmount();
 
@@ -470,3 +472,50 @@ test("biten dönemin yalnız ayrılış nedeni düzeltilir; kart arada değişti
     { version: "AAE=", terminationReason: "03" }, { version: "AAI=", terminationReason: "03" },
   ]);
 });
+
+test("kartın öteki bölümleri durumunu söyler; basınca bölüm açılır, belgelere dönülür", async () => {
+  const card = "/firmalar/12/personel/5";
+  const week: WorkDay[] = (["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] as const).map((day, index) => ({ day, kind: index < 5 ? "Work" : "WeeklyRest", minutes: index < 5 ? 540 : 0 }));
+  serverWith({
+    [`GET ${card}`]: { body: ayse },
+    "GET /firmalar/12/belge-turleri": { body: [] },
+    [`GET ${card}/belgeler`]: { body: [] },
+    "GET /firmalar/12/izin-turleri": { body: [] },
+    [`GET ${card}/izinler`]: { body: { requests: [], accounts: [{ start: "2026-01-05", end: null, available: 0, lacksOpening: false, entries: [] }] } },
+    [`GET ${card}/calisma-duzeni`]: { body: [] },
+    "GET /firmalar/12/calisma-duzeni": { body: [{ effectiveFrom: "2020-01-01", version: "d1", days: week }] },
+    [`GET ${card}/ucretler`]: { body: { rehires: [], wages: [{ effectiveFrom: "2026-07-01", version: "u1", isCurrent: true, amount: 45_000, basis: "Net" }] } },
+    [`GET ${card}/sigorta-durumu`]: { body: { rehires: [], statuses: [] } },
+    [`GET ${card}/giris`]: { body: { state: "Open", email: "ayse@ornek.test", openedAtUtc: "2026-12-28T09:00:00Z" } },
+    [`GET ${card}/icra`]: problem(400, "Olmadı."),
+    [`GET ${card}/hesap-kurallari`]: { body: { applied: [], rules: [], rehires: [] } },
+  });
+  const { user, router } = renderApp("/app/f/12/personel/5");
+  const parts = within(await screen.findByRole("region", { name: "Bölümler" }));
+
+  expect(await parts.findByRole("link", { name: /^Kalan yıllık izin 0 gün\s*İlk hak: 5 Ocak 2027/ })).toBeInTheDocument();
+  expect(await parts.findByRole("link", { name: /^Firmanın çalışma düzeni Pazartesi - Cuma: 9:00 saat/ })).toBeInTheDocument();
+  expect(parts.getByRole("link", { name: "Sigorta ve vergi Girilmedi" })).toBeInTheDocument();
+  expect(parts.getByRole("link", { name: "Çalışanın girişi Açık" })).toBeInTheDocument();
+  expect(parts.getByRole("link", { name: "İcra Okunamadı" })).toBeInTheDocument();
+  expect(parts.getByRole("link", { name: "Hesap kuralları Firmayla aynı" })).toBeInTheDocument();
+
+  await user.click(parts.getByRole("link", { name: "Ücret Temmuz 2026 ayından beri" }));
+  expect(await screen.findByText("Aylık 45.000,00 TL, net")).toBeInTheDocument();
+  expect(router.state.location.search).toBe("?bolum=ucret");
+  expect(screen.queryByRole("region", { name: "Belgeler" })).toBeNull();
+
+  await user.click(parts.getByRole("link", { name: "Belgeler Belgelere dön" }));
+  expect(await screen.findByRole("region", { name: "Belgeler" })).toBeInTheDocument();
+});
+
+test("boş bilgiler sayılır ve formda tamamlanır; ayrılış bilgisi çalışanda eksik sayılmaz", () => {
+  expect(countBlanks(ayse.employee)).toBe(12);
+  expect(countBlanks({ ...ayse.employee, terminationDate: "2026-03-31" })).toBe(13);
+});
+
+test.each([
+  ["2026-12-28", "2026-12-30", "3. günü"], ["2024-03-01", "2026-12-30", "2 yıl 9 ay"], ["2025-12-30", "2026-12-30", "1 yıl"],
+  ["2026-01-31", "2026-02-28", "29. günü"], ["2024-02-29", "2025-02-28", "1 yıl"], ["2026-11-15", "2026-12-14", "30. günü"],
+  ["2026-11-15", "2026-12-15", "1 ay"], ["2027-01-05", "2026-12-30", "Başlangıç: 5 Ocak 2027"],
+])("%s girişli kişinin %s günündeki süresi: %s", (hireDate, day, text) => expect(describeService(hireDate, day)).toBe(text));

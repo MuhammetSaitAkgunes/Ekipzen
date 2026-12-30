@@ -45,8 +45,8 @@ export function WorkPatternForm({ initial, save, onLeave }: Props) {
 
   return (
     <form ref={form} className="ez-form" onSubmit={submit}>
-      <p className="ez-hint">
-        Hafta tatili olan günler yıllık izinden düşmez. Çalışılmayan ama hafta tatili de olmayan gün düşer; sözleşmede cumartesi hafta tatili yazıyorsa Hafta tatili seçin.
+      <p className="ez-meta">
+        Hafta tatili yıllık izinden düşmez, çalışılmayan gün düşer. Sözleşmede cumartesi hafta tatili yazıyorsa Hafta tatili seçin.
       </p>
       <Field label="Geçerli olduğu ilk gün" type="date" required readOnly={initial !== undefined} hint={initial ? "Tarih yanlışsa bu düzeni silip yenisini ekleyin." : "Bu günden önceki izinler sayılamaz."} value={effectiveFrom} error={fieldError(error, "EffectiveFrom")} onChange={(event) => setEffectiveFrom(event.target.value)} />
       <div className="ez-grid">
@@ -64,7 +64,7 @@ export function WorkPatternForm({ initial, save, onLeave }: Props) {
       <FormError error={error} shown={["EffectiveFrom", ...Object.keys(weekdays)]} />
       <div className="ez-actions">
         <Button type="submit" disabled={busy}>{busy ? "Kaydediliyor…" : "Kaydet"}</Button>
-        <Button variant="secondary" onClick={onLeave}>{error?.status === 409 ? "Güncel düzene dön" : "Vazgeç"}</Button>
+        <Button variant="quiet" onClick={onLeave}>{error?.status === 409 ? "Güncel düzene dön" : "Vazgeç"}</Button>
       </div>
     </form>
   );

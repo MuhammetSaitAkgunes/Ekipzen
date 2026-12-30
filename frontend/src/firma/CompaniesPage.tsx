@@ -1,11 +1,13 @@
 import { Link, Navigate } from "react-router";
 import { roleLabels, useCompanies, type CompanyListItem } from "../api/companies";
 import { paths } from "../paths";
+import { Avatar } from "../ui/Avatar";
 import { Badge } from "../ui/Badge";
-import { Button, ButtonLink } from "../ui/Button";
+import { Hero } from "../ui/Hero";
 import { Loaded } from "../ui/Loaded";
 import { Message } from "../ui/Message";
-import { AppBar } from "./AppBar";
+import { RetryNotice } from "../ui/RetryNotice";
+import { OfficePage } from "./OfficePage";
 
 /** Çalışan firmanın ekranlarına değil kendi sayfasına girer. */
 const addressOf = ({ id, role }: CompanyListItem) => (role === "Employee" ? paths.myLeaves(id) : paths.company(id));
@@ -18,13 +20,9 @@ export function CompaniesPage() {
   if (only?.available && others.length === 0) return <Navigate to={addressOf(only)} replace />;
 
   return (
-    <div className="ez-page">
-      <title>Firmalarım · Ekipzen</title>
-      <AppBar />
-      <main className="ez-page__main">
-        <Loaded query={companies}>{(items) => <Companies items={items} busy={companies.isFetching} onRetry={() => void companies.refetch()} />}</Loaded>
-      </main>
-    </div>
+    <OfficePage title="Firmalarım">
+      <Loaded query={companies}>{(items) => <Companies items={items} busy={companies.isFetching} onRetry={() => void companies.refetch()} />}</Loaded>
+    </OfficePage>
   );
 }
 
@@ -39,19 +37,12 @@ function Companies({ items, busy, onRetry }: CompaniesProps) {
     );
   }
 
-  const isAdvisor = items.some(({ role }) => role === "Advisor");
   return (
     <>
-      <div className="ez-head">
-        <h1>Firmalarım</h1>
-        {items.some(({ role }) => role !== "Employee") && (
-          <div className="ez-head__actions">
-            <ButtonLink variant="secondary" to={paths.expiringDocuments}>Belge süreleri</ButtonLink>
-            <ButtonLink variant={isAdvisor ? "secondary" : "primary"} to={paths.allGaps}>Eksik belgeler</ButtonLink>
-            {isAdvisor && <ButtonLink to={paths.advisorPanel}>Müşavir paneli</ButtonLink>}
-          </div>
-        )}
-      </div>
+      <Hero title="Firmalarım" lead={`${items.length} firma`} help={<p>Bir firmayı yeni sekmede açarsanız iki firmada yan yana çalışabilirsiniz.</p>} />
+      {items.some((company) => !company.available) && (
+        <RetryNotice busy={busy} onRetry={onRetry}><p>Okunamayan firmalara şu an ulaşılamıyor.</p></RetryNotice>
+      )}
       <div className="ez-table-wrap">
         <table className="ez-table">
           <thead>
@@ -61,8 +52,13 @@ function Companies({ items, busy, onRetry }: CompaniesProps) {
             {items.map((company) => (
               <tr key={`${company.id}-${company.role}`}>
                 <td>
-                  <Link to={addressOf(company)}>{company.name}</Link>
-                  {!company.available && <Badge tone="warning">Şu an okunamıyor</Badge>}
+                  <div className="ez-who">
+                    <Avatar name={company.name} look="firm" />
+                    <div>
+                      <Link to={addressOf(company)}>{company.name}</Link>
+                      {!company.available && <div><Badge tone="warning">Şu an okunamıyor</Badge></div>}
+                    </div>
+                  </div>
                 </td>
                 <td>{roleLabels[company.role]}</td>
               </tr>
@@ -70,13 +66,6 @@ function Companies({ items, busy, onRetry }: CompaniesProps) {
           </tbody>
         </table>
       </div>
-      {items.some((company) => !company.available) && (
-        <div className="ez-retry">
-          <p className="ez-hint">Okunamayan firmalara şu an ulaşılamıyor. Biraz sonra yeniden deneyebilirsiniz.</p>
-          <Button variant="secondary" disabled={busy} onClick={onRetry}>{busy ? "Deneniyor…" : "Yeniden dene"}</Button>
-        </div>
-      )}
-      <p className="ez-hint">Bir firmayı yeni sekmede açarsanız iki firmada yan yana çalışabilirsiniz.</p>
     </>
   );
 }

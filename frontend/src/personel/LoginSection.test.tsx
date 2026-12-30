@@ -20,7 +20,7 @@ const openPage = async (role: Role, login: EmployeeLogin, handlers: Parameters<t
     [`GET ${LOGIN}`]: { body: login },
     ...handlers,
   });
-  const app = renderApp("/app/f/12/personel/5");
+  const app = renderApp("/app/f/12/personel/5?bolum=giris");
   return { ...app, ...server, section: within(await screen.findByRole("region", { name: "Kendi girişi" })) };
 };
 

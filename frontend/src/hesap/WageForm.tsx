@@ -51,10 +51,9 @@ export function WageForm(props: Props) {
 
   return (
     <form ref={form} className="ez-form" onSubmit={submit}>
-      <p className="ez-hint">Kişinin tam ayda aldığı ücret; yol, yemek ve prim hariç. Zam gelince yeni bir ay ekleyin, eskisi geçmiş aylar için kalır.</p>
       <MonthField value={written.effectiveFrom} fixed={initial !== undefined} error={fieldError(error, "EffectiveFrom")} rehires={props.written.rehires} onChange={(effectiveFrom) => change({ effectiveFrom })} />
       <div className="ez-grid">
-        <Field label="Aylık ücret (TL)" inputMode="decimal" autoComplete="off" value={written.amount} error={fieldError(error, "Amount")} onChange={(event) => change({ amount: event.target.value })} />
+        <Field label="Aylık ücret (TL)" inputMode="decimal" autoComplete="off" hint="Tam ayda aldığı; yol, yemek ve prim hariç." value={written.amount} error={fieldError(error, "Amount")} onChange={(event) => change({ amount: event.target.value })} />
         <SelectField label="Net mi, brüt mü" value={written.basis} error={fieldError(error, "Basis")} onChange={(event) => change({ basis: event.target.value as WageBasis })}>
           {written.basis === "" && <option value="">Seçin</option>}
           {Object.entries(bases).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
@@ -63,7 +62,7 @@ export function WageForm(props: Props) {
       <FormError error={error} shown={["EffectiveFrom", "Amount", "Basis"]} />
       <div className="ez-actions">
         <Button type="submit" disabled={busy}>{busy ? "Kaydediliyor…" : "Kaydet"}</Button>
-        <Button variant="secondary" onClick={onLeave}>{error?.status === 409 ? "Güncel ücretlere dön" : "Vazgeç"}</Button>
+        <Button variant="quiet" onClick={onLeave}>{error?.status === 409 ? "Güncel ücretlere dön" : "Vazgeç"}</Button>
       </div>
     </form>
   );

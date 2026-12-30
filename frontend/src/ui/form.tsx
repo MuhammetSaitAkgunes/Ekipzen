@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { ApiError } from "../api/client";
+import { Notice } from "./Notice";
 
 /** Kişiye gösterilebilir hata; beklenmeyenin ayrıntısı konsola yazılır. */
 export function toApiError(cause: unknown) {
@@ -37,5 +38,5 @@ export function FormError({ error, shown = [] }: { error: ApiError | undefined; 
   const fields = Object.entries(error.fields);
   const rest = fields.filter(([field]) => !shown.includes(field)).flatMap(([, messages]) => messages);
   const text = fields.length > 0 ? rest.join(" ") : error.message;
-  return text ? <p className="ez-form-error" role="alert">{text}</p> : null;
+  return text ? <Notice tone="danger" role="alert"><p>{text}</p></Notice> : null;
 }

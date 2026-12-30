@@ -15,7 +15,7 @@ export function NumberForm({ number, text, setText, save }: Props) {
 
   if (text === undefined) {
     return (
-      <p>
+      <p className="ez-inline">
         WhatsApp: {number ? formatPhone(number) : "numara yazılmamış"}{" "}
         <button type="button" className="ez-link" onClick={() => setText(number ? formatPhone(number) : "")}>{number ? "Değiştir" : "Numara ekle"}</button>
       </p>
@@ -37,7 +37,7 @@ export function NumberForm({ number, text, setText, save }: Props) {
       <FormError error={error} shown={["Number"]} />
       <div className="ez-actions">
         <Button type="submit" disabled={busy}>Numarayı kaydet</Button>
-        <Button variant="secondary" disabled={busy} onClick={() => setText()}>Vazgeç</Button>
+        <Button variant="quiet" disabled={busy} onClick={() => setText()}>Vazgeç</Button>
       </div>
     </form>
   );

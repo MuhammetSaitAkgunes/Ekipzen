@@ -3,11 +3,13 @@ import { useState } from "react";
 import { deleteWorkPattern, reloadLeaves, saveWorkPattern, useWorkPatterns, type PatternOwner, type WorkPattern } from "../api/leaves";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
-import { formatDate, today } from "../ui/dates";
-import { FormError, useSubmit } from "../ui/form";
+import { Confirm } from "../ui/Confirm";
+import { formatDate } from "../ui/dates";
+import { Item } from "../ui/Item";
 import { Loaded } from "../ui/Loaded";
+import { Notice } from "../ui/Notice";
 import { Section } from "../ui/Section";
-import { summarizeWeek, toHours, totalMinutes } from "./fields";
+import { currentPattern, summarizeWeek, toHours, totalMinutes } from "./fields";
 import { WorkPatternForm } from "./WorkPatternForm";
 
 /** @property empty Hiç düzen yokken gösterilen açıklama. */
@@ -44,11 +46,11 @@ export function WorkPatternSection({ owner, title, empty }: Props) {
   }
 
   return (
-    <Section title={title} actions={patterns.data && <Button variant="secondary" onClick={() => setOpened("new")}>Çalışma düzeni ekle</Button>}>
-      {message && <p className="ez-notice" role="status">{message}</p>}
+    <Section title={title} actions={patterns.data && <Button variant="soft" icon="plus" onClick={() => setOpened("new")}>Çalışma düzeni ekle</Button>}>
+      {message && <Notice role="status"><p>{message}</p></Notice>}
       <Loaded query={patterns}>
         {(list) => (list.length === 0
-          ? <p className="ez-hint">{empty}</p>
+          ? <p>{empty}</p>
           : <Patterns owner={owner} patterns={list} onEdit={setOpened} onDeleted={() => show("Çalışma düzeni silindi.")} />)}
       </Loaded>
     </Section>
@@ -58,9 +60,9 @@ export function WorkPatternSection({ owner, title, empty }: Props) {
 type PatternsProps = { owner: PatternOwner; patterns: WorkPattern[]; onEdit: (pattern: WorkPattern) => void; onDeleted: () => Promise<void> };
 
 function Patterns({ owner, patterns, onEdit, onDeleted }: PatternsProps) {
-  const current = patterns.find(({ effectiveFrom }) => effectiveFrom <= today());
+  const current = currentPattern(patterns);
   return (
-    <ul className="ez-files">
+    <ul className="ez-items ez-items--inset">
       {patterns.map((pattern) => (
         <Pattern key={pattern.effectiveFrom} pattern={pattern} current={pattern === current} onEdit={() => onEdit(pattern)} remove={async () => {
           await deleteWorkPattern(owner, pattern.effectiveFrom);
@@ -75,29 +77,21 @@ type PatternProps = { pattern: WorkPattern; current: boolean; onEdit: () => void
 
 function Pattern({ pattern: { effectiveFrom, days }, current, onEdit, remove }: PatternProps) {
   const [asking, setAsking] = useState(false);
-  const removal = useSubmit(remove);
   const date = formatDate(effectiveFrom);
   return (
-    <li>
-      <div className="ez-head">
-        <h3>{date} gününden itibaren</h3>
-        {current && <Badge tone="success">Geçerli</Badge>}
-        <div className="ez-head__actions">
-          <Button variant="secondary" aria-label={`Düzelt: ${date}`} onClick={onEdit}>Düzelt</Button>
-          <Button variant="secondary" aria-label={`Sil: ${date}`} onClick={() => setAsking(true)}>Sil</Button>
-        </div>
-      </div>
-      <p>{summarizeWeek(days).join(", ")}. Haftada {toHours(totalMinutes(days))} saat.</p>
-      {asking && (
-        <div className="ez-panel" role="group" aria-label="Düzeni sil">
-          <p>Bu düzen silinsin mi? Onaylanmış izinlerin günü değişmez.</p>
-          <FormError error={removal.error} />
-          <div className="ez-actions">
-            <Button disabled={removal.busy} onClick={() => void removal.submit()}>Evet, sil</Button>
-            <Button variant="secondary" onClick={() => setAsking(false)}>Vazgeç</Button>
-          </div>
-        </div>
+    <Item
+      icon="week"
+      title={`${date} gününden itibaren`}
+      badges={current && <Badge tone="success">Geçerli</Badge>}
+      details={<p>{summarizeWeek(days).join(", ")}. Haftada {toHours(totalMinutes(days))} saat.</p>}
+      actions={(
+        <>
+          <Button variant="quiet" aria-label={`Düzelt: ${date}`} onClick={onEdit}>Düzelt</Button>
+          <Button variant="quiet" aria-label={`Sil: ${date}`} onClick={() => setAsking(true)}>Sil</Button>
+        </>
       )}
-    </li>
+    >
+      {asking && <Confirm label="Düzeni sil" question="Bu düzen silinsin mi? Onaylanmış izinlerin günü değişmez." button="Evet, sil" action={remove} onCancel={() => setAsking(false)} />}
+    </Item>
   );
 }

@@ -3,6 +3,8 @@ import type {
   TaxBaseSource,
 } from "../api/payroll";
 
+import type { IconName } from "../ui/Icon";
+
 type Tone = "neutral" | "success" | "warning" | "danger";
 
 export const states: Record<PayrollState, { name: string; tone: Tone }> = {
@@ -10,6 +12,8 @@ export const states: Record<PayrollState, { name: string; tone: Tone }> = {
   Draft: { name: "Onay bekliyor", tone: "warning" },
   Approved: { name: "Müşavir onayladı", tone: "success" },
 };
+
+export const stateIcons: Record<PayrollState, IconName> = { MonthOpen: "clock", Draft: "hourglass", Approved: "check" };
 
 export const comparisons: Record<ComparisonState, { name: string; tone: Tone }> = {
   NotEntered: { name: "Karşılaştırılmadı", tone: "neutral" },

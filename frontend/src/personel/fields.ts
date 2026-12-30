@@ -1,9 +1,12 @@
 import type { EmployeeCard, EmployeeCodes } from "../api/employees";
 import { formatDate } from "../ui/dates";
+import type { IconName } from "../ui/Icon";
 
 export type CardField = {
   name: keyof EmployeeCard;
   label: string;
+  /** Kartta okunurken adının yanında. */
+  icon: IconName;
   type?: "text" | "date" | "tel" | "email";
   options?: Record<string, string>;
   /** Yalnız kartta zaten yazılıysa görünen, yeniden seçilemeyen seçenekler. */
@@ -24,13 +27,14 @@ export const cardSections: { title: string; fields: CardField[] }[] = [
   {
     title: "Kimlik",
     fields: [
-      { name: "firstName", label: "Ad", required: true },
-      { name: "lastName", label: "Soyad", required: true },
-      { name: "nationalId", label: "TC kimlik no", inputMode: "numeric", hint: "Yabancı uyrukluda 99 ile başlayan kimlik numarası." },
-      { name: "birthDate", label: "Doğum tarihi", type: "date", show: formatDate },
-      { name: "gender", label: "Cinsiyet", options: { Female: "Kadın", Male: "Erkek" } },
+      { name: "firstName", icon: "person", label: "Ad", required: true },
+      { name: "lastName", icon: "person", label: "Soyad", required: true },
+      { name: "nationalId", icon: "idCard", label: "TC kimlik no", inputMode: "numeric", hint: "Yabancı uyrukluda 99 ile başlayan kimlik numarası." },
+      { name: "birthDate", icon: "calendar", label: "Doğum tarihi", type: "date", show: formatDate },
+      { name: "gender", icon: "person", label: "Cinsiyet", options: { Female: "Kadın", Male: "Erkek" } },
       {
         name: "educationLevel",
+        icon: "document",
         label: "Öğrenim durumu",
         legacy: ["HigherEducation"],
         options: {
@@ -50,32 +54,40 @@ export const cardSections: { title: string; fields: CardField[] }[] = [
   {
     title: "İş",
     fields: [
-      { name: "hireDate", label: "İşe giriş tarihi", type: "date", required: true, show: formatDate },
-      { name: "terminationDate", label: "İşten ayrılış tarihi", type: "date", hint: "Yalnız ayrılan personelde, son çalışma günü.", show: formatDate },
-      { name: "terminationReason", label: "SGK ayrılış nedeni", codes: "terminationReasons", hint: "İşten ayrılış bildirgesindeki neden. Sonra da yazılabilir." },
-      { name: "jobTitle", label: "Görev" },
-      { name: "department", label: "Bölüm" },
-      { name: "occupationCode", label: "SGK meslek kodu", occupation: true, hint: "Listeden arayıp seçin." },
-      { name: "contractType", label: "Sözleşme türü", options: { Indefinite: "Belirsiz süreli", FixedTerm: "Belirli süreli" } },
-      { name: "workType", label: "Çalışma şekli", options: { FullTime: "Tam zamanlı", PartTime: "Kısmi zamanlı", Remote: "Uzaktan" } },
-      { name: "iban", label: "IBAN", hint: "Ücretin yattığı hesap.", show: (value) => value.replace(/(.{4})(?=.)/g, "$1 ") },
+      { name: "hireDate", icon: "enter", label: "İşe giriş tarihi", type: "date", required: true, show: formatDate },
+      { name: "terminationDate", icon: "personOut", label: "İşten ayrılış tarihi", type: "date", hint: "Yalnız ayrılan personelde, son çalışma günü.", show: formatDate },
+      { name: "terminationReason", icon: "personOut", label: "SGK ayrılış nedeni", codes: "terminationReasons", hint: "İşten ayrılış bildirgesindeki neden. Sonra da yazılabilir." },
+      { name: "jobTitle", icon: "star", label: "Görev" },
+      { name: "department", icon: "team", label: "Bölüm" },
+      { name: "occupationCode", icon: "star", label: "SGK meslek kodu", occupation: true, hint: "Listeden arayıp seçin." },
+      { name: "contractType", icon: "signature", label: "Sözleşme türü", options: { Indefinite: "Belirsiz süreli", FixedTerm: "Belirli süreli" } },
+      { name: "workType", icon: "clock", label: "Çalışma şekli", options: { FullTime: "Tam zamanlı", PartTime: "Kısmi zamanlı", Remote: "Uzaktan" } },
+      { name: "iban", icon: "pay", label: "IBAN", hint: "Ücretin yattığı hesap.", show: (value) => value.replace(/(.{4})(?=.)/g, "$1 ") },
     ],
   },
   {
     title: "İletişim",
     fields: [
-      { name: "phone", label: "Telefon", type: "tel" },
-      { name: "email", label: "E-posta", type: "email" },
-      { name: "address", label: "Adres" },
-      { name: "emergencyContactName", label: "Acil durumda aranacak kişi" },
-      { name: "emergencyContactPhone", label: "Acil durum telefonu", type: "tel" },
+      { name: "phone", icon: "phone", label: "Telefon", type: "tel" },
+      { name: "email", icon: "mail", label: "E-posta", type: "email" },
+      { name: "address", icon: "home", label: "Adres" },
+      { name: "emergencyContactName", icon: "heart", label: "Acil durumda aranacak kişi" },
+      { name: "emergencyContactPhone", icon: "phone", label: "Acil durum telefonu", type: "tel" },
     ],
   },
 ];
 
-/** Kartta aynı adla duran alanlar; önceki dönemler de bunlarla çizilir. */
-export const fieldsNamed = (names: CardField["name"][]) =>
-  cardSections.flatMap((section) => section.fields).filter(({ name }) => names.includes(name));
+const cardFields = cardSections.flatMap((section) => section.fields);
+
+/** Kartta aynı adla duran alanlar, verilen sırayla. */
+export const fieldsNamed = (names: CardField["name"][]) => names.map((name) => cardFields.find((field) => field.name === name)!);
+
+/** Çalışanda boş olması doğal alanlar. */
+const leavingFields: CardField["name"][] = ["terminationDate", "terminationReason"];
+
+/** Kartta henüz yazılmamış bilgiler. */
+export const countBlanks = (card: EmployeeCard) =>
+  cardFields.filter(({ name }) => !card[name] && (card.terminationDate || !leavingFields.includes(name))).length;
 
 /** Sunucunun doğrulama hatasındaki alan adı. */
 export const serverField = (name: keyof EmployeeCard) => `Employee.${name[0]!.toUpperCase()}${name.slice(1)}`;

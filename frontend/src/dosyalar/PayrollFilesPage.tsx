@@ -2,7 +2,7 @@ import { useState } from "react";
 import { canReadDownloads, usePayrollFileFormats, type PayrollFileFormat } from "../api/payrollFiles";
 import { useOpenCompany } from "../firma/CompanyFrame";
 import { useMonth } from "../puantaj/month";
-import { MonthBar } from "../puantaj/MonthBar";
+import { MonthHero } from "../puantaj/MonthHero";
 import { SelectField } from "../ui/Field";
 import { Loaded } from "../ui/Loaded";
 import { DownloadsSection } from "./DownloadsSection";
@@ -12,15 +12,17 @@ import { TimesheetFileSection } from "./TimesheetFileSection";
 /** Müşavirin bordro programına yükleyeceği dosyalar. Hangi programların olduğunu ekran bilmez, sunucudan okur. */
 export function PayrollFilesPage() {
   const { id: companyId, role } = useOpenCompany();
-  const { month, setMonth } = useMonth();
+  const { month } = useMonth();
   const formats = usePayrollFileFormats(companyId);
   return (
     <>
-      <div className="ez-head">
-        <h1>Bordro dosyaları</h1>
-        <div className="ez-head__actions"><MonthBar month={month} onChange={setMonth} /></div>
-      </div>
-      <p className="ez-hint">Müşavirin bordro programına yükleyeceği dosyalar. TC, ücret ve IBAN taşırlar: indirdiğiniz dosyayı işiniz bitince silin.</p>
+      <MonthHero
+        companyId={companyId}
+        month={month}
+        page="Bordro dosyaları"
+        lead={<p>TC, ücret ve IBAN taşırlar: indirdiğiniz dosyayı işiniz bitince silin.</p>}
+        help={<p>Müşavirin bordro programına yükleyeceği dosyalar.</p>}
+      />
       <Loaded query={formats}>
         {(items) => <Files companyId={companyId} month={month} formats={items} />}
       </Loaded>

@@ -23,7 +23,7 @@ export function SkippedRows({ companyId, rows }: { companyId: number; rows: Impo
     <>
       {invalid.length > 0 && (
         <Section title={`Hatalı (${invalid.length})`}>
-          <p className="ez-hint">Bu satırlar kaydedilmez. Dosyada düzeltip yeniden aktarabilirsiniz; kaydedilmiş olanlar ikinci kez eklenmez.</p>
+          <p className="ez-meta">Bu satırlar kaydedilmez. Dosyada düzeltip yeniden aktarabilirsiniz; kaydedilmiş olanlar ikinci kez eklenmez.</p>
           <Table heads={["Satır", "Kişi", "Sorun"]}>
             {invalid.map((row) => (
               <tr key={row.row}>
@@ -37,7 +37,7 @@ export function SkippedRows({ companyId, rows }: { companyId: number; rows: Impo
       )}
       {existing.length > 0 && (
         <Section title={`Zaten kayıtlı (${existing.length})`}>
-          <p className="ez-hint">Kartlarına dokunulmaz. Dosyadaki bilgi daha yeniyse kartı açıp düzeltin; ayrılıp geri dönen kişiyi kartından yeniden işe alın.</p>
+          <p className="ez-meta">Kartlarına dokunulmaz. Dosyadaki bilgi daha yeniyse kartı açıp düzeltin; ayrılıp geri dönen kişiyi kartından yeniden işe alın.</p>
           <Table heads={["Satır", "Kişi", "Neden"]}>
             {existing.map((row) => (
               <tr key={row.row}>
@@ -55,7 +55,7 @@ export function SkippedRows({ companyId, rows }: { companyId: number; rows: Impo
 
 /** Ad ile soyad ayrı sütunda: tek sütundan bölünmüşse yanlış bölünen burada görülür. */
 export const NewRows = ({ rows }: { rows: ImportRow[] }) => (
-  <Section title={`Eklenecek (${rows.length})`}>
+  <Section title={`Eklenecek (${rows.length})`} flush>
     <Table heads={["Satır", "Ad", "Soyad", "İşe giriş", "Doğum tarihi", "Görev"]} wideFrom={4}>
       {rows.map((row) => (
         <tr key={row.row}>

@@ -56,7 +56,7 @@ export function OccupationPicker({ companyId, onPick, onClose }: Props) {
   };
 
   return (
-    <Dialog ref={dialog} title="SGK meslek kodu seç" onClose={onClose}>
+    <Dialog ref={dialog} icon="star" title="SGK meslek kodu seç" onClose={onClose}>
       <Field
         label="Meslek adı ya da kod"
         hint="Mesleği işaretleyip Seç'e basın ya da üzerine çift tıklayın."
@@ -71,7 +71,7 @@ export function OccupationPicker({ companyId, onPick, onClose }: Props) {
         onChange={(event) => { setText(event.target.value); setMarked(undefined); }}
         onKeyDown={onKeyDown}
       />
-      <p className="ez-hint" role="status">{summary(data, isError)}</p>
+      <p className="ez-meta" role="status">{summary(data, isError)}</p>
       <div id={listId} className="ez-options" role="listbox" aria-label="Meslekler">
         {rows.map((row) => (
           <button
@@ -91,7 +91,7 @@ export function OccupationPicker({ companyId, onPick, onClose }: Props) {
       </div>
       <div className="ez-actions">
         <Button disabled={!marked} onClick={() => pick(marked)}>Seç</Button>
-        <Button variant="secondary" onClick={close}>Vazgeç</Button>
+        <Button variant="quiet" onClick={close}>Vazgeç</Button>
       </div>
     </Dialog>
   );

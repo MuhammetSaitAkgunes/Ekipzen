@@ -7,7 +7,10 @@ import { useEmployee } from "../api/employees";
 import { findType } from "../belgeler/DetailFields";
 import { useOpenCompany } from "../firma/CompanyFrame";
 import { parseId, paths } from "../paths";
+import { ButtonLink } from "../ui/Button";
 import { formatDay, formatMoment } from "../ui/dates";
+import { Empty } from "../ui/Empty";
+import { Hero } from "../ui/Hero";
 import { Loaded } from "../ui/Loaded";
 import { Pager } from "../ui/Pager";
 
@@ -15,18 +18,16 @@ import { Pager } from "../ui/Pager";
 export function DocumentOpeningsPage() {
   const { id: companyId, role } = useOpenCompany();
   const employeeId = parseId(useSearchParams()[0].get("personel") ?? "");
+  const canRead = canReadOpenings(role);
   return (
     <>
-      <h1>Belge erişim kaydı</h1>
-      {canReadOpenings(role)
-        ? (
-          <>
-            <p className="ez-hint">Bir belge her açıldığında ya da indirildiğinde buraya bir satır yazılır. Satırlar değiştirilemez ve silinemez.</p>
-            {employeeId !== null && <Filter companyId={companyId} employeeId={employeeId} />}
-            <Openings key={employeeId} companyId={companyId} employeeId={employeeId} />
-          </>
-        )
-        : <p>Bu kaydı yalnız firmanın yetkilisi görür.</p>}
+      <Hero
+        title="Belge erişim kaydı"
+        lead={canRead ? undefined : <p>Bu kaydı yalnız firmanın yetkilisi görür.</p>}
+        help={canRead && <p>Bir belge her açıldığında ya da indirildiğinde buraya bir satır yazılır. Satırlar değiştirilemez ve silinemez.</p>}
+      />
+      {canRead && employeeId !== null && <Filter companyId={companyId} employeeId={employeeId} />}
+      {canRead && <Openings key={employeeId} companyId={companyId} employeeId={employeeId} />}
     </>
   );
 }
@@ -34,10 +35,10 @@ export function DocumentOpeningsPage() {
 function Filter({ companyId, employeeId }: { companyId: number; employeeId: number }) {
   const card = useEmployee(companyId, employeeId).data?.employee;
   return (
-    <p>
-      {card ? `Yalnız ${card.firstName} ${card.lastName} adlı personelin belgeleri gösteriliyor. ` : "Yalnız seçilen personelin belgeleri gösteriliyor. "}
-      <Link to={paths.documentOpenings(companyId)}>Bütün personeli göster</Link>
-    </p>
+    <div className="ez-actions">
+      <p>{card ? `Yalnız ${card.firstName} ${card.lastName} adlı personelin belgeleri gösteriliyor.` : "Yalnız seçilen personelin belgeleri gösteriliyor."}</p>
+      <ButtonLink variant="soft" to={paths.documentOpenings(companyId)}>Bütün personeli göster</ButtonLink>
+    </div>
   );
 }
 
@@ -50,7 +51,7 @@ function Openings({ companyId, employeeId }: { companyId: number; employeeId: nu
       {(types) => (
         <Loaded query={openings}>
           {({ items, total, pageSize }) => (total === 0
-            ? <p className="ez-hint" role="status">Henüz açılan belge yok.</p>
+            ? <div role="status"><Empty title="Henüz açılan belge yok" /></div>
             : (
               <>
                 <div className="ez-table-wrap">
@@ -82,12 +83,12 @@ const Row = ({ companyId, item, categories }: RowProps) => (
     <td>{formatMoment(item.openedAtUtc)}</td>
     <td data-label="Açan">
       {item.role === "Employee" ? "Kendisi" : `${item.name}, ${roleLabels[item.role].toLocaleLowerCase("tr")}`}
-      <div className="ez-hint">{item.email}</div>
+      <div className="ez-meta">{item.email}</div>
     </td>
     <td data-label="Personel"><Link to={paths.employee(companyId, item.employeeId)}>{item.firstName} {item.lastName}</Link></td>
     <td data-label="Belge">
       {findType(categories, item.type)?.name ?? "Belge"}
-      <div className="ez-hint">{formatDay(item.addedAtUtc)} tarihinde {item.isSubmission ? "çalışan gönderdi" : "yüklendi"}</div>
+      <div className="ez-meta">{formatDay(item.addedAtUtc)} tarihinde {item.isSubmission ? "çalışan gönderdi" : "yüklendi"}</div>
     </td>
   </tr>
 );

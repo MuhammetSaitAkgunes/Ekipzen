@@ -8,8 +8,14 @@ import "@fontsource-variable/plus-jakarta-sans/wght.css";
 import "./styles/tokens.css";
 import "./styles/base.css";
 import "./styles/ui.css";
-import "./styles/auth.css";
+import "./styles/lists.css";
+import "./styles/hero.css";
 import "./styles/frame.css";
+import "./styles/closing.css";
+import "./styles/panel.css";
+import "./styles/card.css";
+import "./styles/months.css";
+import "./styles/me.css";
 
 // Oturum okunmadan çizilen ilk ekran, girmiş kişiyi giriş sayfasına atardı.
 await loadSession();

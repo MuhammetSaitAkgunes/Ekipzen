@@ -3,6 +3,8 @@ import { useState } from "react";
 import { useDocuments, type Folder } from "../api/documents";
 import { createGarnishment, reloadGarnishments, updateGarnishment, useGarnishments, type Garnishment, type GarnishmentInput } from "../api/garnishments";
 import { Button } from "../ui/Button";
+import { Notice } from "../ui/Notice";
+import { RetryNotice } from "../ui/RetryNotice";
 import { Section } from "../ui/Section";
 import { LETTER } from "./fields";
 import { GarnishmentForm } from "./GarnishmentForm";
@@ -53,16 +55,13 @@ function Files({ folder, letters, saved, onOpen }: FilesProps) {
   return (
     <Section
       title="İcra dosyaları"
-      actions={data && <Button variant="secondary" onClick={() => onOpen({ requestId: crypto.randomUUID() })}>İcra dosyası ekle</Button>}
+      actions={data && <Button variant="soft" icon="plus" onClick={() => onOpen({ requestId: crypto.randomUUID() })}>İcra dosyası ekle</Button>}
     >
-      {saved && <p className="ez-notice" role="status">İcra dosyası kaydedildi.</p>}
+      {saved && <Notice role="status"><p>İcra dosyası kaydedildi.</p></Notice>}
       {data && <GarnishmentList folder={folder} garnishments={data} letters={letters} onEdit={onOpen} />}
-      {isPending && <p className="ez-hint">Yükleniyor…</p>}
+      {isPending && <p className="ez-loading" role="status">Yükleniyor…</p>}
       {error && (
-        <div className="ez-retry">
-          <p>İcra dosyaları okunamadı. {error.message}</p>
-          <Button variant="secondary" disabled={isFetching} onClick={() => void refetch()}>Yeniden dene</Button>
-        </div>
+        <RetryNotice busy={isFetching} onRetry={() => void refetch()}><p>İcra dosyaları okunamadı. {error.message}</p></RetryNotice>
       )}
     </Section>
   );

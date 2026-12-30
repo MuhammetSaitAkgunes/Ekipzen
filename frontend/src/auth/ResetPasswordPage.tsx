@@ -15,7 +15,7 @@ export function ResetPasswordPage() {
   if (done) {
     return (
       <AuthLayout title="Parolanız yenilendi">
-        <p className="ez-auth__text">Bütün cihazlardaki oturumlarınız kapandı. Yeni parolanız ve doğrulama kodunuzla girin.</p>
+        <p>Bütün cihazlardaki oturumlarınız kapandı. Yeni parolanız ve doğrulama kodunuzla girin.</p>
         <ButtonLink to={paths.login} size="lg" block>Giriş yap</ButtonLink>
       </AuthLayout>
     );
@@ -24,7 +24,7 @@ export function ResetPasswordPage() {
   if (!link) {
     return (
       <AuthLayout title="Bağlantı okunamadı">
-        <p className="ez-auth__text">
+        <p>
           E-postanızdaki bağlantıyı yeniden açın ya da <Link to={paths.forgotPassword}>yeni bağlantı isteyin</Link>.
         </p>
       </AuthLayout>

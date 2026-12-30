@@ -109,7 +109,7 @@ test("biçim ve ay değişince liste yeniden okunur", async () => {
 
   await user.selectOptions(await screen.findByLabelText("Dosya biçimi"), "Örnek Program");
   expect(await screen.findByRole("checkbox", { name: "Biçim Yılmaz" })).toBeChecked();
-  await user.click(screen.getByRole("button", { name: "Sonraki ay: Aralık 2026" }));
+  await user.click(screen.getByRole("link", { name: "Aralık 2026" }));
   expect(await screen.findByText("Aralık 2026 içinde çalışan personel yok.")).toBeInTheDocument();
   expect(screen.getByLabelText("Dosya biçimi")).toHaveValue("ornek");
 });

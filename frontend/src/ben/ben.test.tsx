@@ -38,7 +38,7 @@ test("tek firmanın çalışanı girişte doğrudan kendi sayfasına gelir, firm
   const server = serverWith();
   const { address } = renderApp("/app");
 
-  expect(await screen.findByText("11 gün")).toBeInTheDocument();
+  expect(await screen.findByText("11", { selector: ".ez-left b" })).toBeInTheDocument();
   expect(address()).toBe("/app/f/12/ben");
   expect(screen.queryByRole("link", { name: "Personel" })).toBeNull();
   expect(screen.queryByRole("link", { name: "Firmalarım" })).toBeNull();
@@ -73,7 +73,7 @@ test("izin istenir, bekleyen gün bakiyenin yanında görünür", async () => {
   await user.click(screen.getByRole("button", { name: "Gönder" }));
 
   expect(await screen.findByText(/İsteğiniz firmaya iletildi/)).toBeInTheDocument();
-  expect(screen.getByText("3 gün onay bekliyor, henüz düşülmedi.")).toBeInTheDocument();
+  expect(screen.getByText("3 gün onay bekliyor, henüz düşülmedi")).toBeInTheDocument();
   expect(server.sent(`POST ${ME}/izinler`)).toMatchObject([
     { body: { requestId: expect.any(String), leave: { type: "annual", startDate: "2026-11-02", endDate: "2026-11-04", note: null } } },
   ]);
@@ -111,7 +111,7 @@ test("bekleyen istek geri alınır; firmanın kararı ve açıklaması görünü
   });
   const { user } = renderApp("/app/f/12/ben");
 
-  expect(await screen.findByText("Firmanın açıklaması: O hafta sayım var.")).toBeInTheDocument();
+  expect(await screen.findByText("O hafta sayım var.")).toHaveTextContent("Firmanın açıklaması: O hafta sayım var.");
   await user.click(screen.getByRole("button", { name: /^Geri al: 2 Kasım/ }));
 
   expect(await screen.findByText("İptal edildi")).toBeInTheDocument();
@@ -199,7 +199,7 @@ test("kabul edilmeyen belge nedeniyle görünür, bekleyen geri alınır, dosyad
   });
   const { user } = renderApp("/app/f/12/ben/belgeler");
 
-  expect(await screen.findByText("Firmanın açıklaması: Fotoğraf okunmuyor.")).toBeInTheDocument();
+  expect(await screen.findByText("Fotoğraf okunmuyor.")).toHaveTextContent("Firmanın açıklaması: Fotoğraf okunmuyor.");
   await user.click(screen.getByRole("button", { name: "Geri al" }));
   await waitFor(() => expect(screen.queryByText("Firma bakacak")).toBeNull());
 
@@ -218,7 +218,7 @@ test("iki adımlı giriş çalışana önerilir, zorlanmaz; vazgeçen kaldığı
   serverWith();
   const { user, address } = renderApp("/app/f/12/ben/belgeler");
 
-  await user.click(await screen.findByRole("link", { name: "İki adımlı girişi kur" }));
+  await user.click(await screen.findByRole("link", { name: "Girişi kodla koru: iki adımlı girişi kur" }));
   expect(address()).toBe("/app/iki-adimli-giris");
   expect(screen.getByText(/İsteğe bağlı/)).toBeInTheDocument();
   await user.click(screen.getByRole("link", { name: "Şimdi değil" }));
@@ -263,7 +263,7 @@ test("çalışan yalnız onaylanan aylarını görür, en yenisi açık gelir", 
 test("onaylanmış ay yoksa söylenir; onayı bu sırada düşen ayın tutarı gösterilmez", async () => {
   serverWith({ [`GET ${ME}/bordrolar`]: { body: [] } });
   const first = renderApp("/app/f/12/ben/bordrolar");
-  expect(await screen.findByText(/Henüz onaylanmış bir bordronuz yok/)).toBeInTheDocument();
+  expect(await screen.findByText("Henüz bordro yok")).toBeInTheDocument();
   first.unmount();
 
   serverWith({ [`GET ${ME}/bordrolar`]: { body: [november] }, [`GET ${ME}/bordrolar/2026-11-01`]: problem(404, "Bu ayın bordrosu yok.") });

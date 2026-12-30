@@ -3,6 +3,7 @@ import type { LeaveOwner } from "../api/leaves";
 import { Button } from "../ui/Button";
 import { Loaded } from "../ui/Loaded";
 import { formatMoney } from "../ui/money";
+import { Notice } from "../ui/Notice";
 import { Section } from "../ui/Section";
 import { bases } from "./labels";
 import { TermList } from "./TermList";
@@ -32,11 +33,11 @@ export function WagesSection({ owner }: { owner: LeaveOwner }) {
   }
 
   return (
-    <Section title="Ücret" actions={wages.data && <Button variant="secondary" onClick={() => editor.open("new")}>Ücret ekle</Button>}>
-      {editor.message && <p className="ez-notice" role="status">{editor.message}</p>}
+    <Section title="Ücret" actions={wages.data && <Button variant="soft" icon="plus" onClick={() => editor.open("new")}>Ücret ekle</Button>}>
+      {editor.message && <Notice role="status"><p>{editor.message}</p></Notice>}
       <Loaded query={wages}>
         {({ wages: list }) => (list.length === 0
-          ? <p className="ez-hint">Henüz ücret girilmedi. Puantajdaki ek kazançların tutarı ücret girilince hesaplanır.</p>
+          ? <p>Henüz ücret girilmedi. Ek kazançların tutarı ücret girilince hesaplanır.</p>
           : (
             <TermList
               terms={list}

@@ -1,15 +1,18 @@
-import { useState, type ChangeEvent } from "react";
+import { useState, type ChangeEvent, type ReactNode } from "react";
 import { ApiError, isOutcomeUnknown } from "../api/client";
 import { MAX_FILE_BYTES, type DocumentDetails } from "../api/documents";
 import { sendMyDocument, type MyDocumentType } from "../api/me";
 import { DetailFields, detailErrors } from "../belgeler/DetailFields";
 import { Button } from "../ui/Button";
+import { Camera } from "../ui/Drawings";
 import { FormError, useSubmit } from "../ui/form";
+import { Icon } from "../ui/Icon";
 import { preparePhoto } from "../ui/photo";
 
 type Props = { companyId: number; types: MyDocumentType[]; onSent: () => Promise<void>; onClose: () => void };
 
-const fileProblem = (message: string) => new ApiError(400, message);
+const FILE_PROBLEM = "file";
+const fileProblem = (message: string) => new ApiError(400, message, { code: FILE_PROBLEM });
 
 /** Türü seçilir, fotoğraf çekilir ya da dosya seçilir, gönderilir. */
 export function SendForm({ companyId, types, onSent, onClose }: Props) {
@@ -36,34 +39,39 @@ export function SendForm({ companyId, types, onSent, onClose }: Props) {
     await onSent();
   });
 
+  // Dosyanın hatası formun altında değil, seçildiği yerde yazar.
+  const problem = error?.code === FILE_PROBLEM ? error : undefined;
+
   return (
     <form className="ez-form" aria-label="Belge gönder" onSubmit={submit}>
-      <DetailFields categories={[{ code: "sendable", name: "Gönderebileceğiniz belgeler", types }]} details={details} error={error} onChange={setDetails} />
       <div className="ez-pick">
-        <FilePick label="Fotoğraf çek" accept="image/*" capture="environment" disabled={preparing} onChange={choose} />
+        <FilePick label="Fotoğraf çek" drawing={<Camera />} hasProblem={problem !== undefined} accept="image/*" capture="environment" disabled={preparing} onChange={choose} />
         {/* Türler tek tek yazılır: iPhone kendi biçimindeki fotoğrafı ancak o zaman JPEG'e çevirir. */}
-        <FilePick label="Dosya seç" accept="image/jpeg,image/png,application/pdf" disabled={preparing} onChange={choose} />
+        <FilePick label="Dosya seç" drawing={<Icon name="document" size={40} />} hasProblem={problem !== undefined} accept="image/jpeg,image/png,application/pdf" disabled={preparing} onChange={choose} />
       </div>
-      <p className="ez-hint" role="status">{pickHint(preparing, file)}</p>
-      <FormError error={error} shown={detailErrors} />
-      {error && isOutcomeUnknown(error) && <p className="ez-hint">Yeniden Gönder'e basabilirsiniz; ikinci bir belge oluşmaz.</p>}
-      <Button type="submit" size="lg" block disabled={busy || preparing}>{busy ? "Gönderiliyor…" : "Gönder"}</Button>
-      <Button variant="secondary" block disabled={busy} onClick={onClose}>Vazgeç</Button>
+      <FormError error={problem} />
+      <p className={file ? undefined : "ez-meta"} role="status">{pickHint(preparing, file)}</p>
+      <DetailFields categories={[{ code: "sendable", name: "Gönderebileceğiniz belgeler", types }]} details={details} error={error} onChange={setDetails} />
+      <FormError error={problem ? undefined : error} shown={detailErrors} />
+      {error && isOutcomeUnknown(error) && <p className="ez-meta">Yeniden Gönder'e basabilirsiniz; ikinci bir belge oluşmaz.</p>}
+      <Button type="submit" size="lg" block icon="upload" disabled={busy || preparing}>{busy ? "Gönderiliyor…" : "Gönder"}</Button>
+      <Button variant="quiet" block disabled={busy} onClick={onClose}>Vazgeç</Button>
     </form>
   );
 }
 
 const pickHint = (preparing: boolean, file?: File) => {
   if (preparing) return "Fotoğraf hazırlanıyor…";
-  return file ? `Seçilen: ${file.name}` : "Fotoğraf ya da PDF, en çok 10 MB.";
+  return file ? `Seçilen: ${file.name}` : "Fotoğraf ya da PDF, en çok 10 MB";
 };
 
-type PickProps = { label: string; accept: string; capture?: "environment"; disabled: boolean; onChange: (event: ChangeEvent<HTMLInputElement>) => Promise<void> };
+type PickProps = { label: string; drawing: ReactNode; hasProblem: boolean; accept: string; capture?: "environment"; disabled: boolean; onChange: (event: ChangeEvent<HTMLInputElement>) => Promise<void> };
 
-/** Tarayıcının küçük dosya düğmesi yerine parmakla basılacak genişlikte bir düğme. */
-const FilePick = ({ label, onChange, ...input }: PickProps) => (
-  <label className="ez-btn ez-btn--secondary ez-btn--lg">
-    {label}
-    <input type="file" className="ez-sr" {...input} onChange={(event) => void onChange(event)} />
+/** Tarayıcının küçük dosya düğmesi yerine parmakla basılacak genişlikte bir alan. */
+const FilePick = ({ label, drawing, hasProblem, onChange, ...input }: PickProps) => (
+  <label className={hasProblem ? "ez-drop ez-drop--error" : "ez-drop"}>
+    {drawing}
+    <span>{label}</span>
+    <input type="file" {...input} onChange={(event) => void onChange(event)} />
   </label>
 );

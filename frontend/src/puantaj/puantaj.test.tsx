@@ -87,7 +87,7 @@ test("ay değişir ve adreste kalır; belirsizler süzülür", async () => {
   });
   const { user, router } = renderApp("/app/f/12/puantaj?ay=2026-11");
 
-  await user.click(await screen.findByRole("button", { name: "Sonraki ay: Aralık 2026" }));
+  await user.click(await screen.findByRole("link", { name: "Aralık 2026" }));
   expect(await screen.findByRole("link", { name: "Aralık Yılmaz" })).toBeInTheDocument();
   expect(router.state.location.search).toBe("?ay=2026-12");
 
@@ -251,8 +251,9 @@ test("tatilleri bilinmeyen ayda nedeni yazar, önceki aya dönülebilir", async 
 
   expect(await screen.findByText("Puantaj yalnız 2025-2031 yıllarında tutulur.")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Yeniden dene" })).toBeNull();
-  await user.click(screen.getByRole("button", { name: "Önceki ay: Aralık 2031" }));
-  expect(await screen.findByRole("heading", { name: "Ayşe Yılmaz" })).toBeInTheDocument();
+  await user.click(screen.getByRole("link", { name: "Önceki yıl: 2031" }));
+  await user.click(screen.getByRole("link", { name: /^Aralık 2031/ }));
+  expect(await screen.findByRole("heading", { name: /Ayşe Yılmaz/ })).toBeInTheDocument();
 });
 
 const closing = { closedAtUtc: "2026-12-02T07:30:00Z", closedBy: "Defne Ak" };
@@ -265,14 +266,14 @@ test("kapalı ay firmanın ve kişinin ekranında söylenir, istisna yazılamaz"
   });
   const { user } = renderApp("/app/f/12/puantaj?ay=2026-11");
 
-  expect(await screen.findByText(/Kasım 2026 kapatıldı \(Defne Ak, 2 Aralık 2026 10:30\)/)).toBeInTheDocument();
+  expect(await screen.findByText("Kasım 2026 kapalı")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Kapanışı aç" })).toHaveAttribute("href", "/app/f/12/ay-kapanisi?ay=2026-11");
   await user.click(screen.getByRole("link", { name: "Ayşe Yılmaz" }));
   const entries = within(await screen.findByRole("region", { name: "İstisnalar" }));
   expect(entries.getByText("Eksik gün")).toBeInTheDocument();
   expect(await entries.findByText("İstirahat raporu")).toBeInTheDocument();
   expect(entries.queryByRole("button")).toBeNull();
-  expect(screen.getByText(/aya kayıt yazılamaz/)).toBeInTheDocument();
+  expect(screen.getByText(/kayıt yazılamaz/)).toBeInTheDocument();
 });
 
 test("kapanıştan sonra eklenen kişiye ayda olmadığı kendi puantajında ve sayfasında söylenir", async () => {

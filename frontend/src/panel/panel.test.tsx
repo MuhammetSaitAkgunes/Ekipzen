@@ -50,7 +50,7 @@ const openDialog = async (button: string, title: string, extra: Partial<Reminder
     "POST /firmalar/7/hatirlatma": send,
   });
   const view = renderApp(ADDRESS);
-  await view.user.click(await screen.findByRole("button", { name: button }));
+  await view.user.click(await screen.findByRole("button", { name: `${button}: Çınar Ltd.` }));
   const dialog = within(await screen.findByRole("dialog", { name: `Çınar Ltd.: ${title}` }));
   await waitFor(() => expect(dialog.queryByText("Yükleniyor…")).toBeNull());
   return { ...server, ...view, dialog };
@@ -62,23 +62,82 @@ const openEmail = (email: Partial<ReminderPreview["email"]> = {}, send: Send = {
 const openWhatsApp = (whatsApp: Partial<ReminderPreview["whatsApp"]> = {}, send: Send = { body: result }) =>
   openDialog("WhatsApp'tan hatırlat", "WhatsApp'tan hatırlatma", { whatsApp: { ...preview.whatsApp, ...whatsApp } }, send);
 
+/** İşi olan firmaların satırları. */
+const firms = async () => within(await screen.findByRole("region", { name: "İşi olan firmalar" })).getAllByRole("listitem");
+
 beforeEach(() => startSession(sessionOf(person("mehmet"))));
 
 test("her firmanın neyi beklediği, sunucunun sırasıyla tek listede görünür", async () => {
   fakeServer({ "GET /musavir-paneli": { body: [cinar, defne, kapali] } });
   renderApp(ADDRESS);
 
-  const rows = (await screen.findAllByRole("row")).slice(1);
-  expect(rows.map((row) => within(row).getAllByRole("link")[0]!.textContent)).toEqual(["Çınar Ltd.", "Defne A.Ş.", "Kapalı Ltd."]);
-  const [first, second, third] = rows.map((row) => within(row));
-  expect(first!.getByRole("link", { name: "Ekim 2026 (yeniden açıldı)" })).toHaveAttribute("href", "/app/f/7/ay-kapanisi?ay=2026-10");
-  expect(first!.getByRole("link", { name: "3 eksik" })).toHaveAttribute("href", "/app/f/7/eksik-belgeler");
-  expect(first!.getByText("1 süresi dolmuş")).toBeInTheDocument();
-  expect(second!.getByRole("link", { name: "Kasım 2026" })).toHaveAttribute("href", "/app/f/12/bordro?ay=2026-11");
-  expect(second!.getByRole("link", { name: "Ocak 2027 (tutarları henüz kesinleşmedi)" })).toBeInTheDocument();
-  expect(third!.getByText("Şu an okunamıyor")).toBeInTheDocument();
-  expect(third!.queryByRole("button")).toBeNull();
-  expect(screen.getByText(/durumu bilinmeyenler: Kapalı Ltd\./)).toBeInTheDocument();
+  const rows = await firms();
+  expect(rows.map((row) => within(row).getAllByRole("link")[0]!.textContent)).toEqual(["Çınar Ltd.", "Defne A.Ş."]);
+  const [first, second] = rows.map((row) => within(row));
+  expect(first!.getByRole("link", { name: "Çınar Ltd.: Ekim 2026 kapanışını aç, yeniden açıldı" })).toHaveAttribute("href", "/app/f/7/ay-kapanisi?ay=2026-10");
+  expect(first!.getByRole("link", { name: "Çınar Ltd.: 3 eksik belgeyi aç" })).toHaveAttribute("href", "/app/f/7/eksik-belgeler");
+  expect(first!.getByText("1 dolmuş")).toBeInTheDocument();
+  expect(second!.getByRole("link", { name: "Defne A.Ş.: Kasım 2026 bordrosunu aç" })).toHaveAttribute("href", "/app/f/12/bordro?ay=2026-11");
+  expect(second!.getByRole("link", { name: "Defne A.Ş.: Ocak 2027 bordrosunu aç, tutarları henüz kesinleşmedi" })).toBeInTheDocument();
+  expect(second!.queryByRole("button")).toBeNull();
+  expect(screen.getByText("Kapalı Ltd.").closest("p")).toHaveTextContent("Kapalı Ltd. şu an okunamıyor.");
+});
+
+test("sayılar firmaları işe göre süzer; aynı sayı yeniden basılınca hepsi döner", async () => {
+  const renewing: PanelCompany = { id: 20, name: "Ada Ltd.", status: { ...calm, concernsCompany: true } };
+  const done: PanelCompany = { id: 21, name: "Zirve Ltd.", status: calm };
+  fakeServer({ "GET /musavir-paneli": { body: [cinar, defne, renewing, kapali, done] } });
+  const { user } = renderApp(ADDRESS);
+  const names = async () => (await firms()).map((row) => within(row).getAllByRole("link")[0]!.textContent);
+
+  expect(await names()).toEqual(["Çınar Ltd.", "Defne A.Ş.", "Ada Ltd."]);
+  expect(screen.getByRole("heading", { name: /5 firma/ })).toBeInTheDocument();
+  expect(within(screen.getByRole("region", { name: "Tamam" })).getByRole("link", { name: "Zirve Ltd." })).toBeInTheDocument();
+  expect(screen.getByText("yaklaşıyor")).toBeInTheDocument();
+
+  const tally = within(screen.getByRole("group", { name: "Firmaları süz" }));
+  await user.click(tally.getByRole("button", { name: /^1\s*ayı kapanmadı/ }));
+  expect(await names()).toEqual(["Çınar Ltd."]);
+  expect(screen.queryByRole("region", { name: "Tamam" })).toBeNull();
+  await user.click(tally.getByRole("button", { name: /^2\s*belge işi var/ }));
+  expect(await names()).toEqual(["Çınar Ltd.", "Ada Ltd."]);
+  await user.click(tally.getByRole("button", { name: /^1\s*bordro onayı bekliyor/ }));
+  expect(await names()).toEqual(["Defne A.Ş."]);
+  expect(screen.getByText("1 firma gösteriliyor")).toHaveRole("status");
+  await user.click(tally.getByRole("button", { name: /^1\s*tamam/, pressed: false }));
+  expect(screen.queryByRole("region", { name: "İşi olan firmalar" })).toBeNull();
+  expect(screen.getByRole("link", { name: "Zirve Ltd." })).toBeInTheDocument();
+  await user.click(tally.getByRole("button", { name: /^1\s*tamam/, pressed: true }));
+  expect(await names()).toHaveLength(3);
+});
+
+test("sıradaki bordro onaylanabilen en eski aydır; bekleyen iş yoksa yalnız bu söylenir", async () => {
+  const newer: PanelCompany = { id: 30, name: "Ada Ltd.", status: { ...calm, payrolls: [{ month: "2026-12-01", canBeCalculated: true }] } };
+  const uncertain: PanelCompany = { id: 31, name: "Bora Ltd.", status: { ...calm, payrolls: [{ month: "2025-01-01", canBeCalculated: false }] } };
+  fakeServer({ "GET /musavir-paneli": { body: [newer, uncertain, defne] } });
+  const busy = renderApp(ADDRESS);
+  expect(await screen.findByRole("link", { name: "Sıradaki bordro: Kasım 2026, Defne A.Ş." })).toHaveAttribute("href", "/app/f/12/bordro?ay=2026-11");
+  busy.unmount();
+
+  fakeServer({ "GET /musavir-paneli": { body: [{ ...defne, status: calm }, { ...newer, status: calm }] } });
+  renderApp(ADDRESS);
+  expect(await screen.findByRole("heading", { name: /2 firmanın hepsi tamam/ })).toBeInTheDocument();
+  expect(screen.queryByRole("group", { name: "Firmaları süz" })).toBeNull();
+});
+
+test("okunamayan firma varken 'hepsi tamam' denmez; biriken eski aylar kısalır", async () => {
+  const months = ["2026-01-01", "2026-02-01", "2026-03-01", "2026-04-01", "2026-05-01"].map((month) => ({ month, isReopened: false }));
+  fakeServer({ "GET /musavir-paneli": { body: [{ ...defne, status: calm }, kapali] } });
+  const partial = renderApp(ADDRESS);
+  expect(await screen.findByRole("heading", { name: /2 firma$/ })).toBeInTheDocument();
+  expect(screen.queryByText(/hepsi tamam/)).toBeNull();
+  partial.unmount();
+
+  fakeServer({ "GET /musavir-paneli": { body: [{ ...cinar, status: { ...calm, months, concernsCompany: true } }] } });
+  renderApp(ADDRESS);
+  const [row] = await firms();
+  expect(within(row!).getAllByRole("link", { name: /2026/ })).toHaveLength(3);
+  expect(within(row!).getByText("ve 2 ay daha")).toBeInTheDocument();
 });
 
 test("e-posta düğmesi yalnız e-postayı yollar, WhatsApp açılmaz", async () => {
@@ -90,7 +149,7 @@ test("e-posta düğmesi yalnız e-postayı yollar, WhatsApp açılmaz", async ()
 
   await user.click(dialog.getByRole("button", { name: "E-postayı gönder" }));
 
-  expect(await dialog.findByText("E-posta gönderildi.")).toHaveClass("ez-notice");
+  expect((await dialog.findByText("E-posta gönderildi.")).closest(".ez-notice")).toHaveClass("ez-notice--success");
   expect(open).not.toHaveBeenCalled();
   expect(dialog.queryByRole("button", { name: "E-postayı gönder" })).toBeNull();
   expect(sent("POST /firmalar/7/hatirlatma").map(({ body }) => body)).toEqual([{ requestId: expect.any(String), channel: "Email", fingerprint: "ozet-e" }]);
@@ -133,7 +192,7 @@ test("gitmeyen e-posta 'gönderildi' diye söylenmez", async () => {
 
   await user.click(dialog.getByRole("button", { name: "E-postayı gönder" }));
 
-  expect(await dialog.findByText("E-posta: 1 gönderildi, 1 gönderilemedi, 1 sonucu bilinmiyor.")).toHaveClass("ez-form-warning");
+  expect((await dialog.findByText("E-posta: 1 gönderildi, 1 gönderilemedi, 1 sonucu bilinmiyor.")).closest(".ez-notice")).toHaveClass("ez-notice--warning");
 });
 
 test("başka bir hatırlatma yapıldıysa gönderilmez, boş sekme kapanır, güncel hali okunur", async () => {
@@ -207,7 +266,7 @@ test("numara pencerede değiştirilir; okunamayan numaranın nedeni kutunun alt�
     },
   });
   const { user } = renderApp(ADDRESS);
-  await user.click(await screen.findByRole("button", { name: "WhatsApp'tan hatırlat" }));
+  await user.click(await screen.findByRole("button", { name: "WhatsApp'tan hatırlat: Çınar Ltd." }));
   await user.click(await screen.findByRole("button", { name: "Değiştir" }));
   const input = screen.getByLabelText("Firmanın WhatsApp numarası");
   expect(input).toHaveValue("+90 532 000 00 01");

@@ -6,6 +6,7 @@ import { paths } from "../paths";
 import { Button } from "../ui/Button";
 import { Field } from "../ui/Field";
 import { FormError, useSubmit } from "../ui/form";
+import { Notice } from "../ui/Notice";
 import { AuthLayout } from "./AuthLayout";
 import { CodeField, cleanCode } from "./CodeField";
 import { useSession } from "./useSession";
@@ -57,8 +58,8 @@ export function LoginPage() {
   }
 
   return (
-    <AuthLayout title="Giriş yap" subtitle="E-posta adresiniz ve parolanızla devam edin.">
-      {state?.notice && <p className="ez-notice" role="status">{state.notice}</p>}
+    <AuthLayout title="Giriş yap">
+      {state?.notice && <Notice role="status"><p>{state.notice}</p></Notice>}
       <form className="ez-form" onSubmit={submit}>
         <Field label="E-posta" type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} />
         <Field label="Parola" type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} />
@@ -66,7 +67,7 @@ export function LoginPage() {
         <Button type="submit" size="lg" block disabled={busy}>{busy ? "Giriş yapılıyor…" : "Devam et"}</Button>
       </form>
       <p className="ez-auth__alt"><Link to={paths.forgotPassword}>Parolamı unuttum</Link></p>
-      <p className="ez-auth__alt">Hesaplar davetle açılır. Davet e-postanızdaki bağlantıyla parolanızı belirleyebilirsiniz.</p>
+      <p className="ez-auth__alt">Hesaplar davetle açılır; parolanızı davet e-postanızdaki bağlantıyla belirlersiniz.</p>
     </AuthLayout>
   );
 }

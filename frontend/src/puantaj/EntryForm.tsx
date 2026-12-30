@@ -6,6 +6,7 @@ import { useFocusedForm } from "../izin/useFocusedForm";
 import { Button } from "../ui/Button";
 import { Field, SelectField } from "../ui/Field";
 import { FormError, fieldError, useSubmit } from "../ui/form";
+import { Notice } from "../ui/Notice";
 import { SICK_REPORT, emptyValues, formKinds, isRange, isWork, toEntry, toValues, type FormKind, type Values } from "./entryValues";
 import { lastDay } from "./month";
 
@@ -54,7 +55,7 @@ export function EntryForm({ owner, month, requestId, replaced, onSaved, onLeave 
       <SaveError error={error} />
       <div className="ez-actions">
         <Button type="submit" disabled={busy}>{busy ? "Kaydediliyor…" : "Kaydet"}</Button>
-        <Button variant="secondary" onClick={onLeave}>{error?.status === 409 ? "Güncel aya dön" : "Vazgeç"}</Button>
+        <Button variant="quiet" onClick={onLeave}>{error?.status === 409 ? "Güncel aya dön" : "Vazgeç"}</Button>
       </div>
     </form>
   );
@@ -82,7 +83,7 @@ function KindFields({ kind, companyId, month, bind }: { kind: FormKind; companyI
         </>
       ) : <Field label="Gün" required {...dates} {...bind("startDate", "StartDate")} />}
       {isWork(kind) && <Field label="Süre (saat)" inputMode="decimal" required hint="1,5 gibi. Yarım saatten azı yarım saat, fazlası bir saat yazılır." {...bind("hours", "Minutes")} />}
-      {kind !== SICK_REPORT && <Field label="Not" maxLength={500} {...bind("note", "Note")} />}
+      {kind !== SICK_REPORT && <Field label="Not" optional maxLength={500} {...bind("note", "Note")} />}
     </>
   );
 }
@@ -90,9 +91,9 @@ function KindFields({ kind, companyId, month, bind }: { kind: FormKind; companyI
 function SaveError({ error }: { error: ApiError | undefined }) {
   if (error && isOutcomeUnknown(error)) {
     return (
-      <p className="ez-form-error" role="alert">
-        {error.message} Kaydın yazılıp yazılmadığı belli değil. Bilgileri değiştirmeden yeniden Kaydet'e basın; ikinci bir kayıt oluşmaz.
-      </p>
+      <Notice tone="danger" role="alert">
+        <p>{error.message} Kaydın yazılıp yazılmadığı belli değil. Bilgileri değiştirmeden yeniden Kaydet'e basın; ikinci bir kayıt oluşmaz.</p>
+      </Notice>
     );
   }
   return <FormError error={error} shown={shownFields} />;

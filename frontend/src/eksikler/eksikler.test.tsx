@@ -38,8 +38,8 @@ test("müşavir bütün firmaların eksiklerini tek listede görür, satırdan p
 
   await user.click(await screen.findByRole("link", { name: "Eksik belgeler" }));
 
-  expect(await screen.findByRole("row", { name: "Zeynep Deneme Çınar Ltd. Eksik Kimlik fotokopisi Süresi dolmuş Sağlık raporu (1 Mart 2026)" })).toBeInTheDocument();
-  expect(screen.getByRole("row", { name: /^Ali Deneme\s*Ayrıldı: 30 Kasım 2026 Çınar Ltd. Eksik SGK işten ayrılış bildirgesi$/ })).toBeInTheDocument();
+  expect(await screen.findByRole("row", { name: /^Zeynep Deneme Çınar Ltd. Eksik:\s*Kimlik fotokopisi Süresi dolmuş:\s*Sağlık raporu \(1 Mart 2026\)$/ })).toBeInTheDocument();
+  expect(screen.getByRole("row", { name: /^Ali Deneme\s*Ayrıldı: 30 Kasım 2026 Çınar Ltd. Eksik:\s*SGK işten ayrılış bildirgesi$/ })).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Burak Deneme" })).toHaveAttribute("href", "/app/f/12/personel/1");
   expect(screen.getByText("3 personel, 3 eksik, 1 süresi dolmuş belge")).toBeInTheDocument();
 });
@@ -147,7 +147,7 @@ test("firma yetkilisi menüden yalnız kendi firmasının eksiklerini açar", as
 
   await user.click(await screen.findByRole("link", { name: "Eksik belgeler" }));
 
-  expect(await screen.findByRole("row", { name: "Burak Deneme Eksik Kimlik fotokopisi" })).toBeInTheDocument();
+  expect(await screen.findByRole("row", { name: /^Burak Deneme Eksik:\s*Kimlik fotokopisi$/ })).toBeInTheDocument();
   expect(address()).toBe("/app/f/12/eksik-belgeler");
   expect(screen.queryByLabelText("Firma")).toBeNull();
   expect(server.sent(ALL)).toHaveLength(0);
