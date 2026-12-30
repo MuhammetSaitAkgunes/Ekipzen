@@ -210,7 +210,7 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
 - Sayfalar başka adresten dosya, yazı tipi ya da betik yüklemez; güvenlik başlıkları (`WebSecurity`)
   buna izin vermez.
 - Ekranlar `frontend/src/ui/` parçalarıyla kurulur: `Hero` ile açılır, ana iş tek düğmedir, durum yalnız renkle söylenmez.
-  Renk `styles/tokens.css` dışında yazılmaz; yeni renk çifti `contrast.test.ts` içine eklenir.
+  Yazı ve alan renkleri `styles/tokens.css` içinden gelir; yeni renk çifti `contrast.test.ts` içine eklenir.
 - Sır depoya yazılmaz, `appsettings` dosyalarına da. Güvenlik açığı commit'te ya da pull request'te
   anlatılmaz; depo herkese açıktır.
 - Müşavir erişimi, firmanın yazılı onayını veren kişi ve onay tarihi olmadan açılmaz. Kural hem

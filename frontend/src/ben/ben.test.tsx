@@ -4,6 +4,7 @@ import type { MyDocuments, MyLeave, MyLeaves } from "../api/me";
 import { startSession } from "../api/session";
 import { renderApp } from "../test/renderApp";
 import { fakeServer, person, problem, sessionOf } from "../test/server";
+import { addYears, formatDate, today } from "../ui/dates";
 import { openFile } from "../ui/openFile";
 
 vi.mock("../ui/openFile");
@@ -269,4 +270,21 @@ test("onaylanmış ay yoksa söylenir; onayı bu sırada düşen ayın tutarı g
   serverWith({ [`GET ${ME}/bordrolar`]: { body: [november] }, [`GET ${ME}/bordrolar/2026-11-01`]: problem(404, "Bu ayın bordrosu yok.") });
   renderApp("/app/f/12/ben/bordrolar");
   expect(await screen.findByText(/onayı geri alındı/)).toBeInTheDocument();
+});
+
+test("kalan izin gün gün çizilir, bekleyen günler ayrı; hakkı doğmamış kişiye ilk tarihi yazar", async () => {
+  serverWith({ [`GET ${ME}/izinler`]: { body: leaves([], { available: 5, pendingDays: 2 }) } });
+  const earned = renderApp("/app/f/12/ben");
+  await screen.findByText("2 gün onay bekliyor, henüz düşülmedi");
+  expect(earned.container.querySelectorAll(".ez-days i")).toHaveLength(5);
+  expect(earned.container.querySelectorAll(".ez-days i.is-wait")).toHaveLength(2);
+  expect(screen.queryByText(/İlk izin hakkınız/)).toBeNull();
+  earned.unmount();
+
+  serverWith({
+    [`GET ${ME}`]: { body: { ...profile, hireDate: today() } },
+    [`GET ${ME}/izinler`]: { body: leaves([], { available: 0 }) },
+  });
+  renderApp("/app/f/12/ben");
+  expect(await screen.findByText(`İlk izin hakkınız en geç ${formatDate(addYears(today(), 1))}`)).toBeInTheDocument();
 });
