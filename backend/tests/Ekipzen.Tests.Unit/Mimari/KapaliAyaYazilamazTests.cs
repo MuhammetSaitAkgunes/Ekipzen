@@ -5,6 +5,7 @@ using Ekipzen.Domain.Personnel;
 using Ekipzen.Domain.Timesheets;
 using Ekipzen.Infrastructure.Identity;
 using Ekipzen.Infrastructure.Platform;
+using Ekipzen.Infrastructure.Reminders;
 using Ekipzen.Infrastructure.Tenancy;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
@@ -68,7 +69,7 @@ public sealed class KapaliAyaYazilamazTests
     [Fact]
     public void DogrudanYazanlar_YalnizBunlardir() => TipBasvurulari.DogrudanYazan().Should().BeEquivalentTo(
         nameof(PlatformDbContext), nameof(TenantDatabase), nameof(PasswordVerifier), nameof(SessionStore), nameof(TwoFactorCodes),
-        nameof(InvitationService),
+        nameof(InvitationService), nameof(AutomaticReminders),
 
         // Yalnız kilit alırlar.
         "MonthLock", "EmployeeLock");

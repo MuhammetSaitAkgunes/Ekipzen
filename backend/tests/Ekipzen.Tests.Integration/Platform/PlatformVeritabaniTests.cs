@@ -114,6 +114,47 @@ public sealed class PlatformVeritabaniTests(PlatformVeritabaniFiksturu fikstur)
         }
     }
 
+    /// <summary>Kilit bir gün atlansa bile firmanın bir kişisi aynı gün iki hatırlatma alamaz.</summary>
+    [Fact]
+    public async Task AyniGun_AyniKisiyeAyniFirmaIcinIkinciHatirlatmaYazilamaz()
+    {
+        var (kisi, firma) = await KisiVeFirmaAsync();
+        await EkleAsync(new DateOnly(2026, 12, 29));
+        await EkleAsync(new DateOnly(2026, 12, 30));
+
+        var ekle = () => EkleAsync(new DateOnly(2026, 12, 30));
+
+        await VeritabaniReddederAsync(ekle, "IX_SentReminders_TenantId_UserId_SentOn");
+
+        async Task EkleAsync(DateOnly gun)
+        {
+            await using var baglam = fikstur.YeniBaglam();
+            baglam.Add(new SentReminder { UserId = kisi, TenantId = firma, Role = AccessRole.CompanyAdmin, SentOn = gun });
+            await baglam.SaveChangesAsync();
+        }
+    }
+
+    /// <summary>"Bütün firmalar" satırında firma boştur; boş değer de iki kez yazılamaz.</summary>
+    [Theory]
+    [InlineData(ReminderCategories.MonthClosing, "IX_MutedReminders_UserId_TenantId_Category")]
+    [InlineData(ReminderCategories.MonthClosing | ReminderCategories.DocumentExpiry, "CK_MutedReminders_Category")]
+    public async Task Secim_IkiKezYaDaBirlesikYazilamaz(ReminderCategories tur, string kural)
+    {
+        var (kisi, _) = await KisiVeFirmaAsync();
+        await EkleAsync(ReminderCategories.MonthClosing);
+
+        var ekle = () => EkleAsync(tur);
+
+        await VeritabaniReddederAsync(ekle, kural);
+
+        async Task EkleAsync(ReminderCategories yazilan)
+        {
+            await using var baglam = fikstur.YeniBaglam();
+            baglam.Add(new MutedReminder { UserId = kisi, TenantId = null, Category = yazilan });
+            await baglam.SaveChangesAsync();
+        }
+    }
+
     [Fact]
     public async Task ErisimKapatilinca_AyniKisiyeYenisiAcilabilir()
     {

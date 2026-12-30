@@ -1,5 +1,6 @@
 using System.Threading.Channels;
 using Ekipzen.Application.Common.Email;
+using Ekipzen.Infrastructure.Email;
 using Ekipzen.Infrastructure.Platform;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
@@ -47,10 +48,15 @@ public sealed class PasswordResetMailer(
             {
                 await SendAsync(emailAddress, stoppingToken);
             }
+            catch (EmailNotSentException) when (stoppingToken.IsCancellationRequested)
+            {
+                // Uygulama kapanıyor; yarıda kalan bağlantı hata değildir.
+                return;
+            }
             catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
             {
                 // Yalnız hatanın türü yazılır: e-posta sunucusunun mesajı alıcının adresini taşıyabilir.
-                logger.LogError("Parola sıfırlama e-postası gönderilemedi. Hata={ErrorType}", ex.GetType().Name);
+                logger.LogError("Parola sıfırlama e-postası gönderilemedi. Hata={ErrorType}", SmtpFailures.CauseOf(ex).Name);
             }
         }
     }

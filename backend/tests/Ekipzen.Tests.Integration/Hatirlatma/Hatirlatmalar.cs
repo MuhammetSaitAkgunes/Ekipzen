@@ -8,6 +8,7 @@ using Ekipzen.Domain.Platform;
 using Ekipzen.Infrastructure.Email;
 using Ekipzen.Infrastructure.Tenancy;
 using Ekipzen.Tests.Integration.Firma;
+using Ekipzen.Tests.Integration.Kimlik;
 using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,7 +26,7 @@ internal sealed record Hatirlatmalar(FirmaFiksturu Fikstur, WebApplicationFactor
     public static WebApplicationFactory<Program> SabitSaatli(FirmaFiksturu fikstur, Action<IServiceCollection>? servisler = null) =>
         fikstur.Kimlik.YeniUygulama(servisler: s =>
         {
-            s.AddSingleton<TimeProvider>(new SabitSaat(new DateTimeOffset(2026, 12, 29, 9, 0, 0, TimeSpan.Zero)));
+            s.AddSingleton<TimeProvider>(new SabitSaat());
             servisler?.Invoke(s);
         });
 
@@ -50,8 +51,13 @@ internal sealed record Hatirlatmalar(FirmaFiksturu Fikstur, WebApplicationFactor
     {
         var firma = await Fikstur.KuruluFirmaAsync(ad, yetkili);
         await Fikstur.MusavirYapAsync(firma.Id, Eposta);
+        await ErisimGunuAsync(firma, "2026-12-01");
         return firma;
     }
+
+    /// <summary>Firmanın açık erişimleri o gün verilmiş sayılır. Uygulamaların saati sabit, erişimi açan isteğinki değildir.</summary>
+    public Task ErisimGunuAsync(Tenant firma, string gun) => TestSunucusu.CalistirAsync(
+        Fikstur.Kimlik.Veritabani.Ad, $"UPDATE TenantAccesses SET GrantedAtUtc = '{gun}' WHERE TenantId = {firma.Id} AND RevokedAtUtc IS NULL");
 
     public Task<HttpResponseMessage> PanelDeneAsync() => GonderAsync(HttpMethod.Get, "/api/musavir-paneli");
 
@@ -61,15 +67,50 @@ internal sealed record Hatirlatmalar(FirmaFiksturu Fikstur, WebApplicationFactor
 
     public async Task<ReminderPreviewDto> BakAsync(Tenant firma) => await OkuAsync<ReminderPreviewDto>(await BakDeneAsync(firma));
 
-    public Task<HttpResponseMessage> HatirlatDeneAsync(Tenant firma, string? ozet, Guid? gonderim = null, CancellationToken iptal = default) =>
-        GonderAsync(HttpMethod.Post, Adres(firma), new { requestId = gonderim ?? Guid.NewGuid(), fingerprint = ozet }, iptal);
+    public Task<HttpResponseMessage> HatirlatDeneAsync(
+        Tenant firma, string? ozet, Guid? gonderim = null, ReminderChannel yol = ReminderChannel.Email, CancellationToken iptal = default) =>
+        GonderAsync(
+            HttpMethod.Post, Adres(firma), new { requestId = gonderim ?? Guid.NewGuid(), channel = $"{yol}", fingerprint = ozet }, iptal);
 
-    public async Task<ReminderResultDto> GonderAsync(Tenant firma, string? ozet, Guid gonderim) =>
-        await OkuAsync<ReminderResultDto>(await HatirlatDeneAsync(firma, ozet, gonderim));
+    public async Task<ReminderResultDto> GonderAsync(
+        Tenant firma, string? ozet, Guid gonderim, ReminderChannel yol = ReminderChannel.Email) =>
+        await OkuAsync<ReminderResultDto>(await HatirlatDeneAsync(firma, ozet, gonderim, yol));
 
     /// <summary>Ön izlemeye bakar, gördüğünü gönderir.</summary>
-    public async Task<ReminderResultDto> HatirlatAsync(Tenant firma) =>
-        await OkuAsync<ReminderResultDto>(await HatirlatDeneAsync(firma, (await BakAsync(firma)).Fingerprint));
+    public async Task<ReminderResultDto> HatirlatAsync(Tenant firma, ReminderChannel yol = ReminderChannel.Email)
+    {
+        var bakilan = await BakAsync(firma);
+        var ozet = yol == ReminderChannel.Email ? bakilan.Email.Fingerprint : bakilan.WhatsApp.Fingerprint;
+        return await OkuAsync<ReminderResultDto>(await HatirlatDeneAsync(firma, ozet, yol: yol));
+    }
+
+    /// <summary>Dışarıdaki tetikleyicinin günlük isteği.</summary>
+    /// <param name="uygulama">İsteği alan uygulama.</param>
+    /// <param name="gun">İstek o gün gelmiş sayılır.</param>
+    public static async Task<HttpResponseMessage> TetikleDeneAsync(WebApplicationFactory<Program> uygulama, string gun)
+    {
+        using var istemci = uygulama.CreateClient();
+        istemci.DefaultRequestHeaders.Add("X-Operator-Key", KimlikFiksturu.OperatorAnahtari);
+        return await istemci.PostAsync($"/api/operator/hatirlatmalar?gun={gun}", content: null);
+    }
+
+    public Task<SendAutomaticRemindersResult> TetikleAsync(string gun) => TetikleAsync(Uygulama, gun);
+
+    public static async Task<SendAutomaticRemindersResult> TetikleAsync(WebApplicationFactory<Program> uygulama, string gun) =>
+        await OkuAsync<SendAutomaticRemindersResult>(await TetikleDeneAsync(uygulama, gun));
+
+    public Task<HttpResponseMessage> AyarlarDeneAsync() => GonderAsync(HttpMethod.Get, "/api/hatirlatmalar");
+
+    public async Task<ReminderSettingsDto> AyarlarAsync() => await OkuAsync<ReminderSettingsDto>(await AyarlarDeneAsync());
+
+    /// <param name="tur">Hatırlatma türünün adı.</param>
+    /// <param name="acik">Gitsin mi?</param>
+    /// <param name="firma">Boşsa bütün firmaları.</param>
+    public Task<HttpResponseMessage> SecDeneAsync(string tur, bool acik, Tenant? firma = null) => GonderAsync(
+        HttpMethod.Put, firma is null ? "/api/hatirlatmalar/secim" : $"{Adres(firma)}/secim", new { category = tur, isOn = acik });
+
+    public async Task SecAsync(ReminderCategories tur, bool acik, Tenant? firma = null) =>
+        (await SecDeneAsync($"{tur}", acik, firma)).StatusCode.Should().Be(HttpStatusCode.NoContent);
 
     public Task<HttpResponseMessage> NumaraYazDeneAsync(Tenant firma, string? numara = Numara, byte[]? surum = null) =>
         GonderAsync(HttpMethod.Put, $"{Adres(firma)}/whatsapp-numarasi", new { number = numara, version = surum });
@@ -79,6 +120,10 @@ internal sealed record Hatirlatmalar(FirmaFiksturu Fikstur, WebApplicationFactor
 
     public List<EmailMessage> Iletiler(string eposta) =>
         Fikstur.Kimlik.Epostalar(eposta).Where(ileti => ileti.Subject.EndsWith("Ekipzen'de bekleyen işler", StringComparison.Ordinal)).ToList();
+
+    /// <summary>Müşavire kendi işini hatırlatan iletiler.</summary>
+    public List<EmailMessage> KendiIletileri() =>
+        Fikstur.Kimlik.Epostalar(Eposta).Where(ileti => ileti.Subject == "Ekipzen: bekleyen işleriniz").ToList();
 
     /// <summary>Kartı ve isteğe bağlı bir belgesiyle personel.</summary>
     public async Task<int> PersonelAsync(Tenant firma, string ad = "Uydurma", string giris = "2025-01-06", string? cikis = null)
@@ -138,9 +183,12 @@ internal sealed record Hatirlatmalar(FirmaFiksturu Fikstur, WebApplicationFactor
         return (await yanit.Content.ReadFromJsonAsync<T>(FirmaFiksturu.Json))!;
     }
 
-    private sealed class SabitSaat(DateTimeOffset simdi) : TimeProvider
+    /// <summary>Kendiliğinden ilerlemeyen saat.</summary>
+    public sealed class SabitSaat : TimeProvider
     {
-        public override DateTimeOffset GetUtcNow() => simdi;
+        public DateTimeOffset Simdi { get; set; } = new(2026, 12, 29, 9, 0, 0, TimeSpan.Zero);
+
+        public override DateTimeOffset GetUtcNow() => Simdi;
     }
 
     private sealed class DenetlenenEposta(IEmailSender asil, Func<EmailMessage, Task> araya) : IEmailSender

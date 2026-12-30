@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import { useAdvisorPanel, type PanelCompany, type PanelStatus } from "../api/reminders";
+import { useAdvisorPanel, type PanelCompany, type PanelStatus, type ReminderChannel } from "../api/reminders";
 import { AppBar } from "../firma/AppBar";
 import { paths } from "../paths";
 import { Badge } from "../ui/Badge";
@@ -19,7 +19,10 @@ export function AdvisorPanelPage() {
       <main className="ez-page__main">
         <div className="ez-head">
           <h1>Müşavir paneli</h1>
-          <div className="ez-head__actions"><ButtonLink variant="secondary" to={paths.home}>Firmalarım</ButtonLink></div>
+          <div className="ez-head__actions">
+            <ButtonLink variant="secondary" to={paths.home}>Firmalarım</ButtonLink>
+            <ButtonLink variant="secondary" to={paths.reminders}>Hatırlatmalar</ButtonLink>
+          </div>
         </div>
         <Loaded query={panel}>
           {(companies) => <Companies companies={companies} outdated={panel.isError} busy={panel.isFetching} onRetry={() => void panel.refetch()} />}
@@ -32,7 +35,7 @@ export function AdvisorPanelPage() {
 type CompaniesProps = { companies: PanelCompany[]; outdated: boolean; busy: boolean; onRetry: () => void };
 
 function Companies({ companies, outdated, busy, onRetry }: CompaniesProps) {
-  const [reminded, setReminded] = useState<PanelCompany>();
+  const [reminded, setReminded] = useState<{ company: PanelCompany; channel: ReminderChannel }>();
   const unread = companies.filter(({ status }) => !status);
   if (companies.length === 0) {
     return (
@@ -45,7 +48,10 @@ function Companies({ companies, outdated, busy, onRetry }: CompaniesProps) {
 
   return (
     <>
-      <p className="ez-hint">Kapanmamış ayı olan firmalar üstte, sonra bordro onayınızı ve belge bekleyenler. Hatırlatma yalnız siz gönderince gider.</p>
+      <p className="ez-hint">
+        Kapanmamış ayı olan firmalar üstte, sonra bordro onayınızı ve belge bekleyenler. Günü gelen
+        hatırlatma kendiliğinden e-postayla gider; hangilerinin gideceğini Hatırlatmalar sayfasından seçersiniz.
+      </p>
       {(outdated || unread.length > 0) && (
         <div className="ez-retry">
           <div role="status">
@@ -71,19 +77,19 @@ function Companies({ companies, outdated, busy, onRetry }: CompaniesProps) {
               <tr key={company.id}>
                 <td><Link to={paths.company(company.id)}>{company.name}</Link></td>
                 {company.status
-                  ? <Status id={company.id} status={company.status} onRemind={() => setReminded(company)} />
+                  ? <Status id={company.id} status={company.status} onRemind={(channel) => setReminded({ company, channel })} />
                   : <td colSpan={4}><Badge tone="warning">Şu an okunamıyor</Badge></td>}
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      {reminded && <ReminderDialog company={reminded} onClose={() => setReminded(undefined)} />}
+      {reminded && <ReminderDialog {...reminded} onClose={() => setReminded(undefined)} />}
     </>
   );
 }
 
-type StatusProps = { id: number; status: PanelStatus; onRemind: () => void };
+type StatusProps = { id: number; status: PanelStatus; onRemind: (channel: ReminderChannel) => void };
 
 const Status = ({ id, status: { months, payrolls, expired, missing, concernsCompany, lastReminder }, onRemind }: StatusProps) => (
   <>
@@ -102,7 +108,10 @@ const Status = ({ id, status: { months, payrolls, expired, missing, concernsComp
       </Waiting>
     </td>
     <td>
-      <Button variant={concernsCompany ? "primary" : "secondary"} onClick={onRemind}>Hatırlat</Button>
+      <div className="ez-actions">
+        <Button variant={concernsCompany ? "primary" : "secondary"} onClick={() => onRemind("WhatsApp")}>WhatsApp'tan hatırlat</Button>
+        <Button variant={concernsCompany ? "primary" : "secondary"} onClick={() => onRemind("Email")}>E-postayla hatırlat</Button>
+      </div>
       {lastReminder && <p className="ez-hint">{describeReminder(lastReminder)}</p>}
     </td>
   </>

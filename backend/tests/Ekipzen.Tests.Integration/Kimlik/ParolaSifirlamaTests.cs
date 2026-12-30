@@ -95,6 +95,28 @@ public sealed class ParolaSifirlamaTests(KimlikFiksturu fikstur) : IClassFixture
         await KimlikFiksturu.OlanaKadarAsync(() => Volatile.Read(ref deneme) == 2);
     }
 
+    /// <summary>E-posta sunucusuna bağlanırken kapanan uygulamada arka iş hata vermeden biter; yoksa günlüğe yanlış alarm düşer.</summary>
+    [Fact]
+    public async Task EpostaYoldaykenKapanis_HataSayilmaz()
+    {
+        var eposta = await fikstur.KisiAsync();
+        var durak = new Durak();
+        await using var uygulama = fikstur.YeniUygulama(servisler: s => s.AddSingleton<IEmailSender>(new DenemeEposta(async () =>
+        {
+            await durak.BekleAsync();
+            throw new EmailNotSentException(new OperationCanceledException());
+        })));
+        (await fikstur.SifirlamaIsteAsync(eposta, uygulama)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        await durak.VarildiAsync();
+        var gonderen = uygulama.Services.GetRequiredService<PasswordResetMailer>();
+
+        var kapanis = gonderen.StopAsync(CancellationToken.None);
+        durak.Birak();
+        await kapanis;
+
+        gonderen.ExecuteTask!.IsFaulted.Should().BeFalse();
+    }
+
     [Fact]
     public async Task Baglanti_IkinciKezCalismaz()
     {

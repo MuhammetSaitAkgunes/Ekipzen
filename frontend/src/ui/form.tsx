@@ -1,6 +1,13 @@
 import { useState, type FormEvent } from "react";
 import { ApiError } from "../api/client";
 
+/** Kişiye gösterilebilir hata; beklenmeyenin ayrıntısı konsola yazılır. */
+export function toApiError(cause: unknown) {
+  if (cause instanceof ApiError) return cause;
+  console.error(cause);
+  return new ApiError(0, "Beklenmeyen bir hata oluştu. Sayfayı yenileyip yeniden deneyin.");
+}
+
 /** Formun gönderimi: çift tıklamayı ve hatayı tek yerde tutar. */
 export function useSubmit(action: () => Promise<void>) {
   const [busy, setBusy] = useState(false);
@@ -13,8 +20,7 @@ export function useSubmit(action: () => Promise<void>) {
     try {
       await action();
     } catch (cause) {
-      if (!(cause instanceof ApiError)) console.error(cause);
-      setError(cause instanceof ApiError ? cause : new ApiError(0, "Beklenmeyen bir hata oluştu. Sayfayı yenileyip yeniden deneyin."));
+      setError(toApiError(cause));
     } finally {
       setBusy(false);
     }

@@ -5,7 +5,8 @@ using Ekipzen.Domain.Documents;
 namespace Ekipzen.Application.Features.Reminders;
 
 /// <summary>
-/// Firmaya giden hatırlatmanın metni. E-posta ve WhatsApp buradan çıkar; WhatsApp'ınki sığmazsa sığdığı kadar kişiyle kısalır.
+/// Firmaya giden hatırlatmanın metni, elle de gönderilse kendiliğinden de gitse. E-posta ve WhatsApp buradan çıkar; WhatsApp'ınki
+/// sığmazsa sığdığı kadar kişiyle kısalır.
 /// </summary>
 /// <remarks>
 /// Ekipzen'den şifresiz çıkan tek kişisel bilgi budur: çalışanın adı ve belgenin adı. TC, ücret, izin ve sağlığı anlatan
@@ -27,13 +28,14 @@ public sealed class ReminderText
     private readonly Heading _heading;
     private readonly List<Line> _lines;
 
-    public ReminderText(PendingWork work, string companyName, string senderName, string address)
+    public ReminderText(PendingWork work, string companyName, ReminderSignature signature, string address)
     {
         _work = work;
-        _heading = new Heading(OneLine(companyName), OneLine(senderName), address);
+        _heading = new Heading(OneLine(companyName), signature with { Advisors = [.. signature.Advisors.Select(OneLine)] }, address);
         _lines =
         [
             .. LinesOf("Süresi dolan belgeler:", work.Expired),
+            .. LinesOf("Süresi yaklaşan belgeler:", work.Approaching),
             .. LinesOf("Eksik belgeler:", work.Missing),
         ];
         Full = Compose(_heading, MonthsOf(int.MaxValue), _lines, omission: null);
@@ -42,18 +44,19 @@ public sealed class ReminderText
     /// <summary>Kısaltılmamış metin.</summary>
     public string Full { get; }
 
-    /// <summary>Metni yazılı WhatsApp bağlantısı ve sığmadığı için içinde olmayan belge sayısı.</summary>
+    public static string SubjectOf(string companyName) => $"{OneLine(companyName)}: Ekipzen'de bekleyen işler";
+
     /// <param name="number">Ülke koduyla, yalnız rakam.</param>
-    /// <param name="hasEmail">Kısalan metin, tam listenin e-postada olduğunu söyleyebilir mi?</param>
-    public (string Link, int Omitted) ToWhatsApp(string number, bool hasEmail)
+    public WhatsAppMessage ToWhatsApp(string number)
     {
-        var full = LinkOf(number, Full);
-        if (full.Length <= MaximumLinkLength)
+        var full = new WhatsAppMessage(number, Full, Omitted: 0);
+        if (full.Link.Length <= MaximumLinkLength)
         {
-            return (full, 0);
+            return full;
         }
 
-        var heading = _heading with { Company = Shorten(_heading.Company), Sender = Shorten(_heading.Sender) };
+        var signature = _heading.Signature with { Advisors = [.. _heading.Signature.Advisors.Select(Shorten)] };
+        var heading = _heading with { Company = Shorten(_heading.Company), Signature = signature };
         var months = MonthsOf(MonthsInShortText);
         var documents = _lines.Sum(line => line.Count);
         var kept = new List<Line>();
@@ -87,20 +90,15 @@ public sealed class ReminderText
             }
         }
 
-        (string Link, int Omitted) Attempt(List<Line> lines)
+        WhatsAppMessage Attempt(List<Line> lines)
         {
             var omitted = documents - lines.Sum(line => line.Count);
-            return (LinkOf(number, Compose(heading, months, lines, OmissionOf(omitted, hasEmail))), omitted);
+            var omission = omitted == 0 ? null : $"ve {omitted} belge daha. Tam liste Ekipzen'de.";
+            return new WhatsAppMessage(number, Compose(heading, months, lines, omission), omitted);
         }
     }
 
     public override string ToString() => nameof(ReminderText);
-
-    private static string LinkOf(string number, string text) => $"https://wa.me/{number}?text={Uri.EscapeDataString(text)}";
-
-    private static string? OmissionOf(int documents, bool hasEmail) => documents == 0
-        ? null
-        : $"ve {documents} belge daha. Tam liste {(hasEmail ? "e-postada ve Ekipzen'de" : "Ekipzen'de")}.";
 
     private static string Compose(Heading heading, string? months, IEnumerable<Line> lines, string? omission)
     {
@@ -120,7 +118,7 @@ public sealed class ReminderText
             text.Append($"\n{omission}\n");
         }
 
-        return text.Append($"\nTamamlamak için giriş yapın:\n{heading.Address}\n\n{heading.Sender}\nMali müşaviriniz\n").ToString();
+        return text.Append($"\nTamamlamak için giriş yapın:\n{heading.Address}\n\n{heading.Signature.Text}").ToString();
     }
 
     private string? MonthsOf(int most)
@@ -165,7 +163,7 @@ public sealed class ReminderText
         return name[..end].TrimEnd() + "…";
     }
 
-    private sealed record Heading(string Company, string Sender, string Address);
+    private sealed record Heading(string Company, ReminderSignature Signature, string Address);
 
     /// <summary>Bir satır: kişilerin her birinden belgelerin hepsi beklenir.</summary>
     private sealed record Line(string Section, IReadOnlyList<string> People, IReadOnlyList<string> Documents)
@@ -174,4 +172,30 @@ public sealed class ReminderText
 
         public int Count => People.Count * Documents.Count;
     }
+}
+
+/// <summary>İletinin altındaki imza.</summary>
+/// <param name="Advisors">Elle gönderilende gönderen; kendiliğinden gidende firmanın bütün müşavirleri.</param>
+/// <param name="IsAutomatic">Kendiliğinden giden ileti müşavirin ağzından yazılmaz: onu o an gönderen bir kişi yoktur.</param>
+public sealed record ReminderSignature(IReadOnlyList<string> Advisors, bool IsAutomatic)
+{
+    public string Text => (IsAutomatic, Advisors.Count) switch
+    {
+        (false, _) => $"{Advisors[0]}\nMali müşaviriniz\n",
+        (true, 0) => Automatic,
+        (true, _) => $"{Automatic}Hangi hatırlatmaların gideceğini mali müşaviriniz seçer: {string.Join(", ", Advisors)}\n",
+    };
+
+    private const string Automatic = "Bu hatırlatmayı Ekipzen kendiliğinden gönderdi.\n";
+
+    public override string ToString() => nameof(ReminderSignature);
+}
+
+/// <summary>WhatsApp'a bağlantıyla giden metin.</summary>
+/// <param name="Omitted">Sığmadığı için metinde olmayan belge sayısı.</param>
+public sealed record WhatsAppMessage(string Number, string Text, int Omitted)
+{
+    public string Link { get; } = $"https://wa.me/{Number}?text={Uri.EscapeDataString(Text)}";
+
+    public override string ToString() => nameof(WhatsAppMessage);
 }

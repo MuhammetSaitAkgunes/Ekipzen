@@ -1,15 +1,17 @@
-using System.Net.Sockets;
+using Ekipzen.Application.Common.Email;
+using MailKit;
 using MailKit.Net.Smtp;
-using MailKit.Security;
 
 namespace Ekipzen.Infrastructure.Email;
 
 public static class SmtpFailures
 {
     /// <summary>
-    /// İleti kesin gitmedi mi? Yalnız sunucunun açık reddi ve hiç kurulamayan bağlantı böyledir. Yarıda kopan ya da süresi dolan
-    /// gönderimde sunucu iletiyi almış olabilir.
+    /// İleti kesin gitmedi mi? Yalnız sunucuya hiç verilmemiş ve sunucunun açıkça reddettiği ileti böyledir. Yarıda kopan ya da
+    /// süresi dolan gönderimde sunucu iletiyi almış olabilir.
     /// </summary>
-    public static bool IsRefusal(Exception ex) =>
-        ex is SmtpCommandException or AuthenticationException or SocketException or SslHandshakeException;
+    public static bool IsRefusal(Exception ex) => ex is EmailNotSentException or SmtpCommandException or ServiceNotAuthenticatedException;
+
+    /// <summary>Günlüğe yazılacak hata türü.</summary>
+    public static Type CauseOf(Exception ex) => (ex is EmailNotSentException { InnerException: { } cause } ? cause : ex).GetType();
 }

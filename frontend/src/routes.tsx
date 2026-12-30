@@ -19,6 +19,7 @@ import { CompaniesPage } from "./firma/CompaniesPage";
 import { CompanyFrame } from "./firma/CompanyFrame";
 import { CompanyHome } from "./firma/CompanyHome";
 import { SubmissionsPage } from "./gelen/SubmissionsPage";
+import { ReminderSettingsPage } from "./hatirlatmalar/ReminderSettingsPage";
 import { PayRulesPage } from "./hesap/PayRulesPage";
 import { LeavesPage } from "./izin/LeavesPage";
 import { WorkPatternsPage } from "./izin/WorkPatternsPage";
@@ -64,6 +65,7 @@ export const routes: RouteObject[] = [
               { path: paths.home, element: <CompaniesPage /> },
               { path: paths.allGaps, element: <AllGapsPage /> },
               { path: paths.advisorPanel, element: <AdvisorPanelPage /> },
+              { path: paths.reminders, element: <ReminderSettingsPage /> },
               { path: paths.expiringDocuments, element: <ExpiringDocumentsPage /> },
               {
                 path: "/app/f/:companyId/ben",

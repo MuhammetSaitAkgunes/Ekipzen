@@ -1,3 +1,4 @@
+using Ekipzen.Application.Common.Email;
 using Ekipzen.Application.Common.Exceptions;
 using Ekipzen.Infrastructure;
 using Ekipzen.Infrastructure.Tenancy;
@@ -17,10 +18,11 @@ public sealed class GlobalExceptionHandler(
     public async ValueTask<bool> TryHandleAsync(
         HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
-        if (httpContext.RequestAborted.IsCancellationRequested && SqlErrors.IsCanceledCommand(exception))
+        if (httpContext.RequestAborted.IsCancellationRequested
+            && (SqlErrors.IsCanceledCommand(exception) || exception is EmailNotSentException { InnerException: OperationCanceledException }))
         {
             // Çerçeve bırakılan isteği kendisi 499 yazar, ama yalnız OperationCanceledException gelirse. Kimse yanıtı beklemiyor.
-            logger.LogInformation("İstek bırakıldı, süren sorgu iptal edildi.");
+            logger.LogInformation("İstek bırakıldı, süren iş iptal edildi.");
             httpContext.Response.StatusCode = StatusCodes.Status499ClientClosedRequest;
             return true;
         }

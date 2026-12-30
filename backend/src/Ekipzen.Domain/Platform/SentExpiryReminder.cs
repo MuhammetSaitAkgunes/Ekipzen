@@ -2,7 +2,7 @@ namespace Ekipzen.Domain.Platform;
 
 /// <summary>
 /// Bir kişiye bir belgenin süresi için haber verildiği. Aynı haberin ikinci kez gitmemesi buna dayanır. İleti birden
-/// çok firmayı topladığı için firma veritabanında değil buradadır; yalnız numara ve tarih taşır.
+/// çok firmayı toplayabildiği için firma veritabanında değil buradadır; yalnız numara ve tarih taşır.
 /// </summary>
 public sealed class SentExpiryReminder
 {

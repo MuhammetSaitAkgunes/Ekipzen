@@ -20,12 +20,19 @@ const cinar: PanelCompany = {
 const defne: PanelCompany = { id: 12, name: "Defne A.Ş.", status: { ...calm, payrolls: [{ month: "2026-11-01", canBeCalculated: true }, { month: "2027-01-01", canBeCalculated: false }] } };
 const kapali: PanelCompany = { id: 9, name: "Kapalı Ltd.", status: null };
 
-const reminder: Reminder = { remindedAtUtc: "2026-12-29T09:00:00Z", remindedBy: "Mehmet Kaya", recipients: 1, emailsSent: 1, emailsFailed: 0, hasWhatsApp: true };
+const emailed: Reminder = { remindedAtUtc: "2026-12-29T09:00:00Z", remindedBy: "Mehmet Kaya", recipients: 1, emailsSent: 1, emailsFailed: 0, hasWhatsApp: false };
+const prepared: Reminder = { ...emailed, recipients: 0, emailsSent: 0, hasWhatsApp: true };
 const preview: ReminderPreview = {
-  text: "Merhaba,\n\n- Uydurma Kişi: Kimlik fotokopisi", omittedFromWhatsApp: 0, recipients: [{ name: "Ayşe Yılmaz", email: "ayse@ornek.test" }],
-  hasInvitedAdmin: false, whatsAppNumber: "905320000001", whatsAppVersion: "AAE=", fingerprint: "ozet-1", lastReminder: null,
+  concernsCompany: true,
+  email: {
+    text: "Merhaba,\n\n- Uydurma Kişi: Kimlik fotokopisi, İş sözleşmesi", recipients: [{ name: "Ayşe Yılmaz", email: "ayse@ornek.test" }],
+    hasInvitedAdmin: false, fingerprint: "ozet-e",
+  },
+  whatsApp: { text: "Merhaba,\n\n- Uydurma Kişi: Kimlik fotokopisi", omitted: 0, number: "905320000001", version: "AAE=", fingerprint: "ozet-w" },
+  lastReminder: null,
 };
-const result: ReminderResult = { reminder, whatsAppLink: LINK };
+const result: ReminderResult = { reminder: prepared, whatsAppLink: LINK };
+const emailResult: ReminderResult = { reminder: emailed, whatsAppLink: null };
 
 /** Tarayıcının açtığı sekmenin yerini tutar. */
 const fakeTab = () => {
@@ -34,18 +41,26 @@ const fakeTab = () => {
   return { tab, open };
 };
 
-const openDialog = async (extra: Partial<ReminderPreview> = {}, send: Parameters<typeof fakeServer>[0][string] = { body: result }) => {
+type Send = Parameters<typeof fakeServer>[0][string];
+
+const openDialog = async (button: string, title: string, extra: Partial<ReminderPreview>, send: Send) => {
   const server = fakeServer({
     "GET /musavir-paneli": { body: [cinar] },
     "GET /firmalar/7/hatirlatma": { body: { ...preview, ...extra } },
     "POST /firmalar/7/hatirlatma": send,
   });
   const view = renderApp(ADDRESS);
-  await view.user.click(await screen.findByRole("button", { name: "Hatırlat" }));
-  const dialog = within(await screen.findByRole("dialog", { name: "Çınar Ltd.: hatırlatma" }));
-  await dialog.findByText(/^E-posta/, { selector: "p" });
+  await view.user.click(await screen.findByRole("button", { name: button }));
+  const dialog = within(await screen.findByRole("dialog", { name: `Çınar Ltd.: ${title}` }));
+  await waitFor(() => expect(dialog.queryByText("Yükleniyor…")).toBeNull());
   return { ...server, ...view, dialog };
 };
+
+const openEmail = (email: Partial<ReminderPreview["email"]> = {}, send: Send = { body: emailResult }, extra: Partial<ReminderPreview> = {}) =>
+  openDialog("E-postayla hatırlat", "e-postayla hatırlatma", { email: { ...preview.email, ...email }, ...extra }, send);
+
+const openWhatsApp = (whatsApp: Partial<ReminderPreview["whatsApp"]> = {}, send: Send = { body: result }) =>
+  openDialog("WhatsApp'tan hatırlat", "WhatsApp'tan hatırlatma", { whatsApp: { ...preview.whatsApp, ...whatsApp } }, send);
 
 beforeEach(() => startSession(sessionOf(person("mehmet"))));
 
@@ -66,54 +81,66 @@ test("her firmanın neyi beklediği, sunucunun sırasıyla tek listede görünü
   expect(screen.getByText(/durumu bilinmeyenler: Kapalı Ltd\./)).toBeInTheDocument();
 });
 
-test("tek düğme e-postayı yollar ve tıklama anında açılan sekmeyi WhatsApp'a götürür", async () => {
+test("e-posta düğmesi yalnız e-postayı yollar, WhatsApp açılmaz", async () => {
+  const { open } = fakeTab();
+  const { dialog, user, sent } = await openEmail();
+  expect(dialog.getByLabelText("Gidecek metin")).toHaveTextContent("Uydurma Kişi: Kimlik fotokopisi, İş sözleşmesi");
+  expect(dialog.getByText("E-posta: Ayşe Yılmaz (ayse@ornek.test)")).toBeInTheDocument();
+  expect(dialog.queryByText(/WhatsApp/, { selector: "p" })).toBeNull();
+
+  await user.click(dialog.getByRole("button", { name: "E-postayı gönder" }));
+
+  expect(await dialog.findByText("E-posta gönderildi.")).toHaveClass("ez-notice");
+  expect(open).not.toHaveBeenCalled();
+  expect(dialog.queryByRole("button", { name: "E-postayı gönder" })).toBeNull();
+  expect(sent("POST /firmalar/7/hatirlatma").map(({ body }) => body)).toEqual([{ requestId: expect.any(String), channel: "Email", fingerprint: "ozet-e" }]);
+  await waitFor(() => expect(sent("GET /musavir-paneli")).toHaveLength(2));
+});
+
+test("WhatsApp düğmesi e-postadan söz etmez, tıklama anında açılan sekmeyi WhatsApp'a götürür", async () => {
   const { tab, open } = fakeTab();
   let answer: (value: { body: ReminderResult }) => void = () => undefined;
-  const { dialog, user, sent } = await openDialog({}, () => new Promise((resolve) => { answer = resolve; }));
-  expect(dialog.getByLabelText("Gidecek metin")).toHaveTextContent("Uydurma Kişi: Kimlik fotokopisi");
-  expect(dialog.getByText("E-posta: Ayşe Yılmaz (ayse@ornek.test)")).toBeInTheDocument();
+  const { dialog, user, sent } = await openWhatsApp({}, () => new Promise((resolve) => { answer = resolve; }));
+  expect(dialog.getByLabelText("Gidecek metin").textContent).toBe(preview.whatsApp.text);
+  expect(dialog.queryByText(/ayse@ornek\.test/)).toBeNull();
 
-  await user.click(dialog.getByRole("button", { name: "E-postayı gönder ve WhatsApp'ı aç" }));
+  await user.click(dialog.getByRole("button", { name: "WhatsApp'ı aç" }));
   // Sunucu yanıtlamadan açılmazsa tarayıcı engeller.
   expect(open).toHaveBeenCalledOnce();
   expect(tab.location.replace).not.toHaveBeenCalled();
-  expect(dialog.getByRole("button", { name: "Gönderiliyor…" })).toBeDisabled();
+  expect(dialog.getByRole("button", { name: "Açılıyor…" })).toBeDisabled();
   answer({ body: result });
 
-  expect(await dialog.findByText("E-posta gönderildi.")).toBeInTheDocument();
+  expect(await dialog.findByText(/WhatsApp açıldı\. Mesaj, siz orada Gönder'e basınca gider/)).toBeInTheDocument();
   expect(tab.location.replace).toHaveBeenCalledExactlyOnceWith(LINK);
-  expect(dialog.getByText(/WhatsApp açıldı\. Mesaj, siz orada Gönder'e basınca gider/)).toBeInTheDocument();
-  expect(dialog.queryByRole("button", { name: /E-postayı gönder/ })).toBeNull();
-  expect(sent("POST /firmalar/7/hatirlatma").map(({ body }) => body)).toEqual([{ requestId: expect.any(String), fingerprint: "ozet-1" }]);
-  await waitFor(() => expect(sent("GET /musavir-paneli")).toHaveLength(2));
+  expect(dialog.queryByText(/e-posta/i)).toBeNull();
+  expect(sent("POST /firmalar/7/hatirlatma").map(({ body }) => body)).toEqual([{ requestId: expect.any(String), channel: "WhatsApp", fingerprint: "ozet-w" }]);
 });
 
 test("tarayıcı sekmeyi engellerse 'açıldı' denmez, bağlantı verilir", async () => {
   vi.spyOn(window, "open").mockReturnValue(null);
-  const { dialog, user } = await openDialog();
+  const { dialog, user } = await openWhatsApp();
 
-  await user.click(dialog.getByRole("button", { name: "E-postayı gönder ve WhatsApp'ı aç" }));
+  await user.click(dialog.getByRole("button", { name: "WhatsApp'ı aç" }));
 
   expect(await dialog.findByText(/Tarayıcı WhatsApp sekmesini açmadı/)).toBeInTheDocument();
   expect(dialog.queryByText(/WhatsApp açıldı/)).toBeNull();
   expect(dialog.getByRole("link", { name: "WhatsApp'ı aç" })).toHaveAttribute("href", LINK);
 });
 
-test("gitmeyen e-posta 'gönderildi' diye söylenmez, WhatsApp yine açılır", async () => {
-  const { tab } = fakeTab();
-  const { dialog, user } = await openDialog({}, { body: { ...result, reminder: { ...reminder, recipients: 3, emailsSent: 1, emailsFailed: 1 } } });
+test("gitmeyen e-posta 'gönderildi' diye söylenmez", async () => {
+  const { dialog, user } = await openEmail({}, { body: { ...emailResult, reminder: { ...emailed, recipients: 3, emailsSent: 1, emailsFailed: 1 } } });
 
-  await user.click(dialog.getByRole("button", { name: "E-postayı gönder ve WhatsApp'ı aç" }));
+  await user.click(dialog.getByRole("button", { name: "E-postayı gönder" }));
 
   expect(await dialog.findByText("E-posta: 1 gönderildi, 1 gönderilemedi, 1 sonucu bilinmiyor.")).toHaveClass("ez-form-warning");
-  expect(tab.location.replace).toHaveBeenCalledOnce();
 });
 
-test("başkası hatırlattıysa gönderilmez, boş sekme kapanır, güncel hali okunur", async () => {
+test("başka bir hatırlatma yapıldıysa gönderilmez, boş sekme kapanır, güncel hali okunur", async () => {
   const { tab } = fakeTab();
-  const { dialog, user, sent } = await openDialog({}, problem(409, "Siz bakarken değişti.", { code: "record_changed" }));
+  const { dialog, user, sent } = await openWhatsApp({}, problem(409, "Siz bakarken değişti.", { code: "record_changed" }));
 
-  await user.click(dialog.getByRole("button", { name: "E-postayı gönder ve WhatsApp'ı aç" }));
+  await user.click(dialog.getByRole("button", { name: "WhatsApp'ı aç" }));
 
   expect(await dialog.findByRole("alert")).toHaveTextContent("Siz bakarken değişti.");
   expect(tab.close).toHaveBeenCalledOnce();
@@ -122,52 +149,22 @@ test("başkası hatırlattıysa gönderilmez, boş sekme kapanır, güncel hali 
 });
 
 test("yanıtı gelmeyen gönderim aynı numarayla yinelenir", async () => {
-  fakeTab();
   let broken = true;
-  const { dialog, user, sent } = await openDialog({}, () => (broken ? problem(500, "Internal") : { body: result }));
-  await user.click(dialog.getByRole("button", { name: "E-postayı gönder ve WhatsApp'ı aç" }));
+  const { dialog, user, sent } = await openEmail({}, () => (broken ? problem(500, "Internal") : { body: emailResult }));
+  await user.click(dialog.getByRole("button", { name: "E-postayı gönder" }));
   expect(await dialog.findByText(/Yeniden basarsanız ikinci kez gitmez/)).toBeInTheDocument();
 
   broken = false;
-  await user.click(dialog.getByRole("button", { name: "E-postayı gönder ve WhatsApp'ı aç" }));
+  await user.click(dialog.getByRole("button", { name: "E-postayı gönder" }));
 
   expect(await dialog.findByText("E-posta gönderildi.")).toBeInTheDocument();
   const [first, second] = sent("POST /firmalar/7/hatirlatma").map(({ body }) => (body as { requestId: string }).requestId);
   expect(second).toBe(first);
 });
 
-test("numara yoksa yalnız e-posta gider, sekme açılmaz", async () => {
-  const { open } = fakeTab();
-  const { dialog, user } = await openDialog({ whatsAppNumber: null, whatsAppVersion: null }, { body: { reminder: { ...reminder, hasWhatsApp: false }, whatsAppLink: null } });
-
-  await user.click(dialog.getByRole("button", { name: "E-postayı gönder" }));
-
-  expect(await dialog.findByText("E-posta gönderildi.")).toBeInTheDocument();
-  expect(open).not.toHaveBeenCalled();
-  expect(dialog.queryByText(/WhatsApp/)).toBeNull();
-});
-
-test("girişini yapmamış yetkiliye e-posta gitmeyeceği söylenir; numara da yoksa gönderilemez", async () => {
-  const { dialog } = await openDialog({ recipients: [], hasInvitedAdmin: true, whatsAppNumber: null, whatsAppVersion: null, fingerprint: null });
-
-  expect(dialog.getByText(/davet edildi ama henüz girişini yapmadı/)).toBeInTheDocument();
-  expect(dialog.getByText(/WhatsApp numarası ekleyin/)).toBeInTheDocument();
-  expect(dialog.queryByRole("button", { name: /gönder|aç$/i })).toBeNull();
-});
-
-test("girişini yapmamış yetkilide yalnız WhatsApp açılır", async () => {
-  const { tab } = fakeTab();
-  const { dialog, user } = await openDialog({ recipients: [] }, { body: { ...result, reminder: { ...reminder, recipients: 0, emailsSent: 0 } } });
-
-  await user.click(dialog.getByRole("button", { name: "WhatsApp'ı aç" }));
-
-  expect(await dialog.findByText("E-posta gitmedi.")).toBeInTheDocument();
-  expect(tab.location.replace).toHaveBeenCalledOnce();
-});
-
-test("alıcı yokken yanıt gelmezse e-postadan söz edilmez", async () => {
+test("WhatsApp'ta yanıt gelmezse e-postadan söz edilmez", async () => {
   fakeTab();
-  const { dialog, user } = await openDialog({ recipients: [] }, problem(500, "Internal"));
+  const { dialog, user } = await openWhatsApp({}, problem(500, "Internal"));
 
   await user.click(dialog.getByRole("button", { name: "WhatsApp'ı aç" }));
 
@@ -175,21 +172,34 @@ test("alıcı yokken yanıt gelmezse e-postadan söz edilmez", async () => {
   expect(dialog.queryByText(/gidip gitmediği/)).toBeNull();
 });
 
-test("beklenen bir şey yoksa ve liste kısaldıysa söylenir, son hatırlatma görünür", async () => {
-  const quiet = await openDialog({ fingerprint: null, lastReminder: reminder });
+test("ulaşılamayan yolda düğme yerine nedeni yazar", async () => {
+  const email = await openEmail({ recipients: [], hasInvitedAdmin: true, fingerprint: null });
+  expect(email.dialog.getByText(/davet edildi ama henüz girişini yapmadı/)).toBeInTheDocument();
+  expect(email.dialog.getByText(/yetkilinin girişini yapmasını bekleyin/)).toBeInTheDocument();
+  expect(email.dialog.queryByRole("button", { name: "E-postayı gönder" })).toBeNull();
+  email.unmount();
+
+  const whatsApp = await openWhatsApp({ text: null, number: null, version: null, fingerprint: null });
+  expect(whatsApp.dialog.getByText("Hatırlatmak için firmanın WhatsApp numarasını ekleyin.")).toBeInTheDocument();
+  expect(whatsApp.dialog.getByRole("button", { name: "Numara ekle" })).toBeInTheDocument();
+  expect(whatsApp.dialog.queryByRole("button", { name: "WhatsApp'ı aç" })).toBeNull();
+});
+
+test("beklenen bir şey yoksa ve mesaj kısaldıysa söylenir, son hatırlatma görünür", async () => {
+  const quiet = await openEmail({ fingerprint: null }, undefined, { concernsCompany: false, lastReminder: { ...emailed, remindedBy: null } });
   expect(quiet.dialog.getByText("Bu firmadan beklenen bir şey yok.")).toBeInTheDocument();
-  expect(quiet.dialog.getByText(/29 Aralık 2026 12:00, Mehmet Kaya: e-posta gönderildi, WhatsApp mesajı hazırlandı/)).toBeInTheDocument();
+  expect(quiet.dialog.getByText("Son hatırlatma: 29 Aralık 2026 12:00, kendiliğinden: e-posta gönderildi.")).toBeInTheDocument();
   quiet.unmount();
 
-  const long = await openDialog({ omittedFromWhatsApp: 340 });
-  expect(long.dialog.getByText(/340 belge orada yalnız sayıyla yazar/)).toBeInTheDocument();
+  const long = await openWhatsApp({ omitted: 340 });
+  expect(long.dialog.getByText(/340 belge yalnız sayıyla yazıyor/)).toBeInTheDocument();
 });
 
 test("numara pencerede değiştirilir; okunamayan numaranın nedeni kutunun altında yazar", async () => {
   let number = "905320000001";
   const server = fakeServer({
     "GET /musavir-paneli": { body: [cinar] },
-    "GET /firmalar/7/hatirlatma": () => ({ body: { ...preview, whatsAppNumber: number } }),
+    "GET /firmalar/7/hatirlatma": () => ({ body: { ...preview, whatsApp: { ...preview.whatsApp, number } } }),
     "PUT /firmalar/7/hatirlatma/whatsapp-numarasi": ({ body }) => {
       if ((body as { number: string }).number === "12") return problem(400, "Doğrulama hatası.", { errors: { Number: ["Numara okunamadı."] } });
       number = "905320000002";
@@ -197,14 +207,14 @@ test("numara pencerede değiştirilir; okunamayan numaranın nedeni kutunun alt�
     },
   });
   const { user } = renderApp(ADDRESS);
-  await user.click(await screen.findByRole("button", { name: "Hatırlat" }));
+  await user.click(await screen.findByRole("button", { name: "WhatsApp'tan hatırlat" }));
   await user.click(await screen.findByRole("button", { name: "Değiştir" }));
   const input = screen.getByLabelText("Firmanın WhatsApp numarası");
   expect(input).toHaveValue("+90 532 000 00 01");
   // Kaydedilmemiş numara varken gönderilse WhatsApp eskisine açılırdı.
-  const send = screen.getByRole("button", { name: "E-postayı gönder ve WhatsApp'ı aç" });
+  const send = screen.getByRole("button", { name: "WhatsApp'ı aç" });
   expect(send).toBeDisabled();
-  expect(screen.getByText("Göndermeden önce numarayı kaydedin ya da vazgeçin.")).toBeInTheDocument();
+  expect(screen.getByText("WhatsApp'ı açmadan önce numarayı kaydedin ya da vazgeçin.")).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Vazgeç" }));
   expect(send).toBeEnabled();
   await user.click(screen.getByRole("button", { name: "Değiştir" }));

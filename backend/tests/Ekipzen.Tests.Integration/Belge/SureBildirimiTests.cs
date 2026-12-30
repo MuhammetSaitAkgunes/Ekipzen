@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -7,6 +6,7 @@ using System.Text.Json;
 using Ekipzen.Application.Common;
 using Ekipzen.Application.Common.Email;
 using Ekipzen.Application.Features.Expiry;
+using Ekipzen.Application.Features.Reminders;
 using Ekipzen.Domain.Documents;
 using Ekipzen.Domain.Personnel;
 using Ekipzen.Domain.Platform;
@@ -25,15 +25,15 @@ using Serilog.Core;
 namespace Ekipzen.Tests.Integration.Belge;
 
 /// <summary>
-/// Süresi yaklaşan ve geçen belgeler: ekranın okuduğu liste ve operatörün başlattığı e-posta. İstek bütün firmalara
+/// Süresi yaklaşan ve geçen belgeler: ekranın okuduğu liste ve operatörün başlattığı e-posta. Gönderimin ortak kuralları da
+/// (yarıda kalma, yineleme, hata) burada denenir; öteki türler <c>KendiligindenHatirlatmaTests</c> içindedir. İstek bütün firmalara
 /// baktığı için her deneme kendi platformunda koşar. Kişiler ve belgeler uydurmadır.
 /// </summary>
 public sealed class SureBildirimiTests : IAsyncLifetime
 {
     private const string Liste = "/api/firmalar/belge-sureleri";
-    private const string Gonder = "/api/operator/bildirimler/belge-sureleri";
-    private const string Konu = "Ekipzen: süresi dolan belgeler";
-    private const string KayitYazma = "INTO [SentExpiryReminders]";
+    private const string Gonder = "/api/operator/hatirlatmalar";
+    private const string KayitYazma = "INTO [SentReminders]";
 
     private readonly FirmaFiksturu _fikstur = new();
 
@@ -77,8 +77,10 @@ public sealed class SureBildirimiTests : IAsyncLifetime
         ilk.Companies.Should().HaveCount(2).And.OnlyContain(f => f.Outcome == ReminderOutcome.Checked && f.Reason == null);
         (ikinci.Completed, ikinci.EmailsSent).Should().Be((true, 0));
         var ileti = Iletiler(eposta).Should().ContainSingle().Which;
-        ileti.Body.Should().Contain("Süresi yaklaşan: 1\n").And.NotContain("Süresi geçen:")
-            .And.Contain("Firma sayısı: 1\n").And.Contain("\nhttps://ekipzen.test/app/belge-sureleri\n");
+        ileti.Subject.Should().Be("Çınar Ltd.: Ekipzen'de bekleyen işler");
+        ileti.Body.Should().Contain(
+                $"\nSüresi yaklaşan belgeler:\n- Uydurma Kişi: Sağlık raporu (işe giriş ve periyodik) (son tarihi {Bugun.AddDays(10):d.MM.yyyy})\n")
+            .And.NotContain("Süresi dolan").And.Contain($"\nhttps://ekipzen.test/app/f/{firma.Id}\n");
         Iletiler(oteki).Should().BeEmpty();
     }
 
@@ -127,7 +129,7 @@ public sealed class SureBildirimiTests : IAsyncLifetime
 
         gidenGunler.Should().Equal(30, 7, -1);
         Iletiler(eposta).Should().HaveCount(3);
-        Iletiler(eposta)[^1].Body.Should().Contain("Süresi geçen: 1\n").And.NotContain("Süresi yaklaşan:");
+        Iletiler(eposta)[^1].Body.Should().Contain("Süresi dolan belgeler:").And.NotContain("Süresi yaklaşan");
     }
 
     /// <summary>Tetikleyici günlerce çalışmadıysa atlanan basamak kaybolmaz, birikip birkaç ileti de olmaz.</summary>
@@ -167,8 +169,7 @@ public sealed class SureBildirimiTests : IAsyncLifetime
         (await GonderAsync()).EmailsSent.Should().Be(2, "B ve C'nin yetkilileri davetlerini kabul etmedi");
         Iletiler(musavir).Should().ContainSingle().Which.Body.Should()
             .Contain("Süresi yaklaşan: 2\n").And.Contain("Süresi geçen: 1\n").And.Contain("Firma sayısı: 2\n");
-        Iletiler(yetkili).Should().ContainSingle().Which.Body.Should()
-            .Contain("Süresi yaklaşan: 1\n").And.Contain("Firma sayısı: 1\n");
+        Iletiler(yetkili).Should().ContainSingle().Which.Body.Should().Contain("- Ali Kişi: Sağlık raporu").And.NotContain("Veli");
     }
 
     /// <summary>11. adımın sözleşmesi: hangi belge sayılır, hangisi sayılmaz. Ekran ve e-posta aynı kurala bakar.</summary>
@@ -203,7 +204,10 @@ public sealed class SureBildirimiTests : IAsyncLifetime
         (await ListeAsync(await TokenAsync(eposta))).Documents.Select(d => d.DocumentId)
             .Should().Equal(egitim, yeterlilik, diger, baskasi);
         await GonderAsync();
-        Iletiler(eposta).Should().ContainSingle().Which.Body.Should().Contain("Süresi yaklaşan: 4\n");
+        await using var platform = _fikstur.Kimlik.Veritabani.YeniBaglam();
+        (await platform.SentExpiryReminders.Select(h => h.DocumentId).ToListAsync())
+            .Should().BeEquivalentTo([egitim, yeterlilik, diger, baskasi]);
+        Iletiler(eposta).Should().ContainSingle();
     }
 
     [Fact]
@@ -217,6 +221,8 @@ public sealed class SureBildirimiTests : IAsyncLifetime
         await TestSunucusu.CalistirAsync(
             firma.DatabaseName, $"UPDATE EmployeeDocuments SET ExpiresOn = DATEADD(day, 1, ExpiresOn) WHERE Id = {belge}");
 
+        (await GonderAsync()).EmailsSent.Should().Be(0, "firmaya aynı gün ikinci ileti gitmez");
+        _fikstur.Kimlik.Saat.IleriAl(TimeSpan.FromDays(1));
         (await GonderAsync()).EmailsSent.Should().Be(1);
         (await GonderAsync()).EmailsSent.Should().Be(0);
     }
@@ -293,17 +299,16 @@ public sealed class SureBildirimiTests : IAsyncLifetime
         await _fikstur.DurumYazAsync(bakimda.Id, TenantStatus.Active);
         await TamamlananaKadarGonderAsync();
 
-        (ilk.Completed, ilk.EmailsSent).Should().Be((false, 1));
+        (ilk.Completed, ilk.EmailsSent, ilk.EmailsFailed).Should().Be((false, 1, 0));
         ilk.Companies.Select(f => f.Outcome).Should().Equal(
             ReminderOutcome.Failed, ReminderOutcome.Skipped, ReminderOutcome.Checked);
         ilk.Companies.Take(2).Should().OnlyContain(f => f.Reason != null && !f.Reason.Contains("Ekipzen"));
         liste.Companies.Select(f => f.Available).Should().Equal(false, false, true);
         liste.Documents.Should().ContainSingle().Which.CompanyId.Should().Be(acik.Id);
-        Iletiler(eposta).Sum(i => FirmaSayisi(i)).Should().Be(3, "her firmanın haberi bir kez gider");
-        FirmaSayisi(Iletiler(eposta)[0]).Should().Be(1);
+        Iletiler(eposta).Select(i => i.Subject.Split(':')[0]).Should().StartWith("C Açık").And.BeEquivalentTo("A Kapalı", "B Bakımda", "C Açık");
     }
 
-    /// <summary>Gitmeyen iletinin kaydı kalmaz, öteki kişi haberini alır; yinelenince yalnız eksik olan gider.</summary>
+    /// <summary>Gitmediği kesin olan ileti gitmiş sayılmaz, öteki kişi haberini alır; yinelenince yalnız eksik olan gider.</summary>
     [Fact]
     public async Task GitmeyenIleti_OtekileriDurdurmaz_YinelenirseYalnizOGider()
     {
@@ -311,7 +316,7 @@ public sealed class SureBildirimiTests : IAsyncLifetime
         string? gitmeyen = null;
         await using var bozuk = Uygulama(outbox => new DenetlenenEposta(outbox, ileti =>
             (gitmeyen ??= ileti.To) == ileti.To
-                ? throw new InvalidOperationException("Sunucu reddetti.")
+                ? throw new EmailNotSentException(new TimeoutException())
                 : Task.CompletedTask));
 
         var ilk = await GonderAsync(bozuk);
@@ -322,6 +327,24 @@ public sealed class SureBildirimiTests : IAsyncLifetime
         (ikinci.Completed, ikinci.EmailsSent, ikinci.EmailsFailed).Should().Be((true, 1, 0));
         Iletiler(bir).Should().ContainSingle();
         Iletiler(iki).Should().ContainSingle();
+    }
+
+    /// <summary>Sunucu yanıt vermeden kesilen ileti gitmiş olabilir: öteki kişiler alır, o kişiye ikinci kez gönderilmez.</summary>
+    [Fact]
+    public async Task SonucuBilinmeyenIleti_Yinelenmez_KacOlduguSoylenir()
+    {
+        var (bir, iki, _) = await IkiYetkiliAsync();
+        string? belirsiz = null;
+        await using var kopan = Uygulama(outbox => new DenetlenenEposta(outbox, ileti =>
+            (belirsiz ??= ileti.To) == ileti.To ? throw new IOException() : Task.CompletedTask));
+
+        var ilk = await GonderAsync(kopan);
+        var ikinci = await GonderAsync();
+
+        (ilk.Completed, ilk.EmailsSent, ilk.EmailsFailed, ilk.EmailsUnknown).Should().Be((true, 1, 0, 1));
+        (ikinci.EmailsSent, ikinci.EmailsUnknown).Should().Be((0, 0));
+        Iletiler(belirsiz!).Should().BeEmpty();
+        Iletiler(belirsiz == bir ? iki : bir).Should().ContainSingle();
     }
 
     /// <summary>
@@ -344,11 +367,31 @@ public sealed class SureBildirimiTests : IAsyncLifetime
 
         (ilk.Completed, ilk.EmailsSent, ilk.EmailsFailed).Should().Be((false, 1, 1));
         Iletiler(bir).Concat(Iletiler(iki)).Should().ContainSingle();
-        gunluk.Olaylar.Select(o => o.RenderMessage()).Should().ContainSingle(y => y.StartsWith("Süre bildirimi gönderilemedi"))
+        gunluk.Olaylar.Select(o => o.RenderMessage()).Should().ContainSingle(y => y.StartsWith("Hatırlatmanın kaydı yazılamadı"))
             .Which.Should().Contain("DbUpdateException").And.EndWith("Sql=8134", "nedeni günlükten bulunabilmeli");
         (await GonderAsync()).EmailsSent.Should().Be(1);
         Iletiler(bir).Should().ContainSingle();
         Iletiler(iki).Should().ContainSingle();
+    }
+
+    /// <summary>Kaydı açılmış iletinin sonucu yazılamazsa kayıt "bilinmiyor" kalır ve ileti yinelenmez; yanıt da öyle söyler.</summary>
+    [Fact]
+    public async Task SonucYazilamazsa_BilinmiyorSayilir()
+    {
+        var eposta = await KisiAsync();
+        var firma = await _fikstur.KuruluFirmaAsync(eposta: eposta);
+        await BelgeAsync(firma, await PersonelAsync(firma), "health_report", 5);
+        await using var bozuk = _fikstur.Kimlik.YeniUygulama(servisler: s =>
+        {
+            s.AddSingleton<IEmailSender>(p => new DenetlenenEposta(
+                ActivatorUtilities.CreateInstance<FileOutboxEmailSender>(p), _ => throw new EmailNotSentException(new TimeoutException())));
+            s.ConfigureDbContext<PlatformDbContext>(o => o.AddInterceptors(new KomutuDegistiren("UPDATE [SentReminders]", "SELECT 1/0")));
+        });
+
+        var ilk = await GonderAsync(bozuk);
+
+        (ilk.Completed, ilk.EmailsSent, ilk.EmailsFailed, ilk.EmailsUnknown).Should().Be((true, 0, 0, 1));
+        (await GonderAsync()).EmailsSent.Should().Be(0);
     }
 
     /// <summary>Dışarıdaki tetikleyici beklemeyi bırakırsa başlanmış kişi tamamlanır, kalanlar sonraki isteğe kalır.</summary>
@@ -392,7 +435,7 @@ public sealed class SureBildirimiTests : IAsyncLifetime
             }
 
             vazgec.Cancel();
-            throw new TimeoutException();
+            throw new EmailNotSentException(new TimeoutException());
         }));
 
         for (var istek = 0; istek < 40 && Iletiler(bir).Count + Iletiler(iki).Count == 0; istek++)
@@ -402,7 +445,7 @@ public sealed class SureBildirimiTests : IAsyncLifetime
                 await using var kapsam = uygulama.Services.CreateAsyncScope();
                 try
                 {
-                    await kapsam.ServiceProvider.GetRequiredService<IExpiryReminderSender>().SendAsync(vazgec.Token);
+                    await kapsam.ServiceProvider.GetRequiredService<IAutomaticReminderSender>().SendAsync(today: null, vazgec.Token);
                 }
                 catch (OperationCanceledException)
                 {
@@ -436,11 +479,11 @@ public sealed class SureBildirimiTests : IAsyncLifetime
     }
 
     /// <summary>
-    /// E-posta şifresiz bir kanaldır: personel, belge ve firma adı taşımaz. Günlük de en ayrıntılı düzeyde bile ne
-    /// bunları ne alıcının adresini taşır; hata veren gönderimde de.
+    /// Müşavire giden e-posta personel ve belge adı taşımaz, yetkiliye giden sağlığı anlatan belgenin adını yazmaz. Günlük en
+    /// ayrıntılı düzeyde bile ne bunları ne alıcının adresini taşır; hata veren gönderimde de.
     /// </summary>
     [Fact]
-    public async Task IletiVeGunluk_KisiBilgisiTasimaz()
+    public async Task IletiVeGunluk_GereksizKisiBilgisiTasimaz()
     {
         var (bir, iki, firma) = await IkiYetkiliAsync();
         await BelgeAsync(firma, await PersonelAsync(firma, "Uydurmaad"), "disability_report", -3);
@@ -457,19 +500,19 @@ public sealed class SureBildirimiTests : IAsyncLifetime
                 s.AddSingleton<ILogEventSink>(gunluk);
                 s.AddSingleton<IEmailSender>(p => new DenetlenenEposta(
                     ActivatorUtilities.CreateInstance<FileOutboxEmailSender>(p),
-                    ileti => ileti.To == bir ? throw new InvalidOperationException(ileti.To) : Task.CompletedTask));
+                    ileti => ileti.To == bir ? throw new InvalidOperationException(ileti.To + ileti.Body) : Task.CompletedTask));
             });
 
-        (await GonderAsync(uygulama)).EmailsFailed.Should().Be(1);
+        (await GonderAsync(uygulama)).EmailsUnknown.Should().Be(1);
         (await _fikstur.Kimlik.GetirAsync(Liste, await TokenAsync(iki), uygulama)).EnsureSuccessStatusCode();
 
-        string[] gizliler = ["Uydurmaad", "disability", "Engelli", "health_report", "Sağlık", bir, iki];
+        string[] gizliler = ["Uydurmaad", "disability", "Engelli", "Sağlık", bir, iki];
         var yazilanlar = gunluk.Olaylar
             .Select(o => o.RenderMessage() + string.Join(' ', o.Properties.Values) + o.Exception).ToList();
-        yazilanlar.Should().Contain(y => y.Contains("[SentExpiryReminders] USING"), "günlük gerçekten en ayrıntılı düzeyde");
+        yazilanlar.Should().Contain(y => y.Contains("[SentExpiryReminders]"), "günlük gerçekten en ayrıntılı düzeyde");
         yazilanlar.Where(y => gizliler.Any(y.Contains)).Should().BeEmpty();
         var ileti = Iletiler(iki).Should().ContainSingle().Which;
-        gizliler[..5].Append(FirmaFiksturu.FirmaAdi).Should().NotContain(gizli => (ileti.Subject + ileti.Body).Contains(gizli));
+        gizliler[..4].Should().NotContain(gizli => (ileti.Subject + ileti.Body).Contains(gizli));
     }
 
     [Theory]
@@ -598,7 +641,7 @@ public sealed class SureBildirimiTests : IAsyncLifetime
         return await istemci.PostAsync(Gonder, content: null, vazgec);
     }
 
-    private async Task<SendExpiryRemindersResult> GonderAsync(WebApplicationFactory<Program>? uygulama = null) =>
+    private async Task<SendAutomaticRemindersResult> GonderAsync(WebApplicationFactory<Program>? uygulama = null) =>
         await OkuAsync(await IsteAsync(uygulama));
 
     /// <summary>
@@ -615,13 +658,10 @@ public sealed class SureBildirimiTests : IAsyncLifetime
         }
     }
 
-    private static int FirmaSayisi(EmailMessage ileti) =>
-        int.Parse(ileti.Body.Split("Firma sayısı: ")[1].Split('\n')[0], CultureInfo.InvariantCulture);
-
-    private static async Task<SendExpiryRemindersResult> OkuAsync(HttpResponseMessage yanit)
+    private static async Task<SendAutomaticRemindersResult> OkuAsync(HttpResponseMessage yanit)
     {
         yanit.StatusCode.Should().Be(HttpStatusCode.OK, await yanit.Content.ReadAsStringAsync());
-        return (await yanit.Content.ReadFromJsonAsync<SendExpiryRemindersResult>(FirmaFiksturu.Json))!;
+        return (await yanit.Content.ReadFromJsonAsync<SendAutomaticRemindersResult>(FirmaFiksturu.Json))!;
     }
 
     private WebApplicationFactory<Program> Uygulama(Func<IEmailSender, IEmailSender> eposta) =>
@@ -629,7 +669,7 @@ public sealed class SureBildirimiTests : IAsyncLifetime
             eposta(ActivatorUtilities.CreateInstance<FileOutboxEmailSender>(p))));
 
     private List<EmailMessage> Iletiler(string eposta) =>
-        _fikstur.Kimlik.Epostalar(eposta).Where(ileti => ileti.Subject == Konu).ToList();
+        _fikstur.Kimlik.Epostalar(eposta).Where(ileti => ileti.Subject.Contains("bekleyen iş")).ToList();
 
     /// <summary>İletiyi, araya giren iş hata vermezse gerçek klasöre yazar.</summary>
     private sealed class DenetlenenEposta(IEmailSender asil, Func<EmailMessage, Task> araya) : IEmailSender

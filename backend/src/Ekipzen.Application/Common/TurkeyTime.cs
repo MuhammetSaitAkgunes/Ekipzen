@@ -6,5 +6,8 @@ public static class TurkeyTime
 
     /// <summary>Sunucu UTC'de çalışır; gece yarısından sonra bugünün tarihi ileride sayılmasın.</summary>
     public static DateOnly TodayInTurkey(this TimeProvider clock) =>
-        DateOnly.FromDateTime(clock.GetUtcNow().ToOffset(Offset).DateTime);
+        clock.GetUtcNow().UtcDateTime.DayInTurkey();
+
+    /// <summary>UTC bir anın Türkiye'deki günü.</summary>
+    public static DateOnly DayInTurkey(this DateTime utc) => DateOnly.FromDateTime(utc + Offset);
 }
