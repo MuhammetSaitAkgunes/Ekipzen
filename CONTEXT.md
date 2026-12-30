@@ -124,6 +124,10 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 ## 7. Karar günlüğü
 > Kural: kayıt başına en fazla 3-4 satır. En yeni kayıt en üste.
 
+### 2026-12-30 — Saklama süresinin ekranı (26c)
+- **Ne yapıldı:** yetkilinin menüsünde "Saklama süresi": süre, süresi dolanlar kişi kişi, silinenler ve kaynağıyla yasal süreler. Silme penceresi, geri gelmeyeceği ayrıca işaretlenmeden düğmesini açmaz.
+- **Neden:** silme kişi kişi onaylanır; toplu tek düğme, bakılmadan silmeye yol açardı.
+
 ### 2026-12-30 — Belge saklama süresi, sunucu tarafı (26c)
 - **Ne yapıldı:** ayrılanın belgeleri firmanın seçtiği süre (varsayılan 5 yıl) dolunca listelenir; yetkili onaylarsa kalıcı silinir, kaydı kalır.
 - **Neden:** gereğinden uzun saklanan kişisel veri yüktür, erken silinen evrak ise denetimde eksiktir. Bu yüzden karar kişinindir ve SGK, ücret, sağlık evrakında yasal alt sınır firmanın süresinin önüne geçer.

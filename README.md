@@ -266,7 +266,7 @@ TC özetinin anahtarı `NationalIdKeys` tablosundaki tek satırdır. Silinirse T
 
 ### Belge saklama süresi
 
-Yalnız firma yetkilisi görür ve siler; müşavir 403 alır. Süresi dolan yalnız listelenir, kendiliğinden hiçbir şey silinmez.
+Yalnız firma yetkilisi görür ve siler (`/app/f/{firmaId}/saklama-suresi`); müşavir 403 alır. Süresi dolan yalnız listelenir, kendiliğinden hiçbir şey silinmez.
 
 | İstek (`/api/firmalar/{firmaId}` altında) | Yaptığı |
 |---|---|
