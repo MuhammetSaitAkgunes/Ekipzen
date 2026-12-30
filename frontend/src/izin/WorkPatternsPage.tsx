@@ -36,7 +36,7 @@ function Holidays({ companyId }: { companyId: number }) {
           : (
             <ul className="ez-dates">
               {list.map(({ date, name, isHalfDay }) => (
-                <li key={date}><Icon name="star" /><span>{formatDate(date)}: {name}</span> {isHalfDay && <Badge icon="clock">Öğleden sonra</Badge>}</li>
+                <li key={date}><Icon name="star" /><div><span>{formatDate(date)}: {name}</span> {isHalfDay && <Badge icon="clock">Öğleden sonra</Badge>}</div></li>
               ))}
             </ul>
           ))}

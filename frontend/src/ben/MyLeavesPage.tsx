@@ -84,8 +84,8 @@ function Request({ companyId, request, typeName }: { companyId: number; request:
           <h2>{typeName}{days !== null && `, ${formatDays(days)}`}</h2>
           <Badge tone={tones[status]} icon={status === "Pending" ? "clock" : undefined}>{nameOf(status)}</Badge>
         </div>
-        {note && <p><span className="ez-sr">Notunuz: </span>{note}</p>}
-        {message && <p className="ez-quote"><span className="ez-sr">Firmanın açıklaması: </span>{message}</p>}
+        {note && <p>Notunuz: {note}</p>}
+        {message && <p className="ez-quote">Firmanın açıklaması: {message}</p>}
         {canTakeBack && <TakeBack companyId={companyId} request={request} range={formatRange(startDate, endDate)} />}
       </div>
     </li>

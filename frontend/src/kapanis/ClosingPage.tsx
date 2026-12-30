@@ -55,11 +55,13 @@ function Month({ companyId, month, closing }: Props) {
 /** Kapatan firmanın yetkilisidir; geri açmayı müşavir de yapabilir. */
 function Actions({ companyId, month, closing, steps: { askToClose, askToReopen } }: Props & { steps: ClosingSteps }) {
   const { role } = useOpenCompany();
+  const timesheets = <ButtonLink variant="night" icon="grid" to={paths.timesheets(companyId, month)} aria-label={`Puantaj: ${formatMonth(month)}`}>Puantaj</ButtonLink>;
   if (closing.state === "Closed") {
     return (
       <>
         <ButtonLink variant="moon" size="lg" icon="pay" to={paths.payroll(companyId, month)}>Bordroya geç</ButtonLink>
         <Button variant="night" icon="undo" onClick={askToReopen}>Ayı geri aç</Button>
+        {timesheets}
       </>
     );
   }
@@ -68,23 +70,23 @@ function Actions({ companyId, month, closing, steps: { askToClose, askToReopen }
       {role === "CompanyAdmin"
         ? <Button variant="moon" size="lg" icon="lock" disabled={!askToClose} onClick={askToClose}>Ayı kapat</Button>
         : <p>Ayı firmanın yetkilisi kapatır.</p>}
-      <ButtonLink variant="night" icon="grid" to={paths.timesheets(companyId, month)} aria-label={`Puantaj: ${formatMonth(month)}`}>Puantaj</ButtonLink>
+      {timesheets}
     </>
   );
 }
 
 function Lists({ companyId, month, closing }: Props) {
-  const { blockers, warnings } = summarize(closing);
+  const { fixable, warnings } = summarize(closing);
   const isClosed = closing.state === "Closed";
   const work = (
     <div>
-      <JobSection companyId={companyId} month={month} title="Önce düzeltilecekler" tone="danger" items={blockers} help={<p>Bunlar düzelmeden ay kapatılamaz. Düzelen satır kendiliğinden kalkar.</p>} />
+      <JobSection companyId={companyId} month={month} title="Önce düzeltilecekler" tone="danger" items={fixable} help={<p>Bunlar düzelmeden ay kapatılamaz. Düzelen satır kendiliğinden kalkar.</p>} />
       <LaterChanges companyId={companyId} changes={closing.laterChanges} />
       <JobSection
         companyId={companyId} month={month} title="Uyarılar" tone="warning" items={warnings}
         help={<p>{isClosed ? "Ay bu uyarılarla kapatıldı." : "Kapatmayı engellemez."} Ücreti olmayan kişinin bordrosu hesaplanamaz.</p>}
       />
-      {blockers.length + warnings.length + closing.laterChanges.length === 0 && <Empty title={isClosed ? "Uyarı yok" : "Düzeltilecek iş yok"} />}
+      {fixable.length + warnings.length + closing.laterChanges.length === 0 && <Empty title={isClosed ? "Uyarı yok" : "Düzeltilecek iş yok"} />}
     </div>
   );
   if (closing.movements.length + closing.history.length === 0) return work;
@@ -127,8 +129,8 @@ function Movements({ companyId, movements }: { companyId: number; movements: Mon
               <Avatar name={nameOf(person)} look="small" />
               <span>{nameOf(person)}</span>
               <span className="ez-moves">
-                {hiredOn && <span className="ez-move"><Icon name="personIn" size={18} /><span className="ez-sr">, işe girdi: </span>{formatShortDate(hiredOn)}</span>}
-                {leftOn && <span className="ez-move"><Icon name="personOut" size={18} /><span className="ez-sr">, son çalışma günü: </span>{formatShortDate(leftOn)}</span>}
+                {hiredOn && <span className="ez-move"><Icon name="personIn" size={18} />{formatShortDate(hiredOn)} girdi</span>}
+                {leftOn && <span className="ez-move"><Icon name="personOut" size={18} />{formatShortDate(leftOn)} ayrıldı</span>}
               </span>
             </Link>
           </li>

@@ -32,7 +32,7 @@
 .ez-quote { margin-top: 0.25rem; padding: 0.5rem 0.75rem; border-radius: 4px 14px 14px 14px; background: var(--ez-surface-2); color: var(--ez-text); overflow-wrap: anywhere; }
 
 .ez-dates { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: 0 var(--sp-5); }
-.ez-dates li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); min-height: 44px; }
+.ez-dates li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--sp-2); min-height: 44px; }
 .ez-dates svg { color: var(--ez-primary); }
 
 /* Tablo */
@@ -51,8 +51,7 @@
 .ez-table td:first-child { overflow-wrap: anywhere; }
 .ez-table--top td { vertical-align: top; }
 .ez-table :is(td, th) > a { display: inline-flex; align-items: center; min-height: 44px; margin-right: var(--sp-3); }
-.ez-table .ez-row-no { white-space: nowrap; }
-.ez-table .ez-amount { white-space: nowrap; }
+.ez-table :is(.ez-fit, .ez-amount) { white-space: nowrap; }
 .ez-table thead .ez-amount, .ez-table td.ez-amount { text-align: right; }
 .ez-table .ez-total > * { color: var(--ez-text); font-weight: 700; }
 /* Dar ekranda seçim kutusu okunmaz olmasın, tablo yana kayar. */
@@ -77,6 +76,10 @@
   .ez-item { grid-template-columns: 40px minmax(0, 1fr); padding: var(--sp-4); }
   .ez-item__acts { grid-column: 2; justify-content: flex-start; margin-left: -0.625rem; }
 }
+
+/* Türüyle birlikte etiketler */
+.ez-kind { display: grid; gap: var(--sp-1); }
+.ez-kind + .ez-kind { margin-top: var(--sp-2); }
 
 /* Bölümün içindeki başlıklı parça */
 .ez-part { display: grid; gap: var(--sp-3); min-width: 0; }

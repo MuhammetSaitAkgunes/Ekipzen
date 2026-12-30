@@ -38,7 +38,7 @@ export function ClosingHero({ companyId, month, closing, actions }: Props) {
             ? <p className="ez-month__job"><Icon name={jobOf(wholeMonth).icon} size={44} />{describeJob(wholeMonth)}</p>
             : <PeopleRing ready={ready} total={people} />}
         </div>
-        <div className="ez-month__why"><Why closing={closing} /></div>
+        <Why closing={closing} />
         <div className="ez-month__act">{actions}</div>
       </div>
       <YearBar companyId={companyId} month={month} current={mark} />
@@ -53,25 +53,27 @@ function Why({ closing }: { closing: MonthClosing }) {
   const { state, people, history: [last] } = closing;
   if (state === "Closed" && last) return <Frozen people={people} last={last} />;
 
-  const { tallies, warnings } = summarize(closing);
+  const { tallies, warnings, wholeMonth } = summarize(closing);
+  // Bütün ayın engeli ortada zaten yazıyor.
+  if (wholeMonth && tallies.length === 0) return null;
   return (
-    <>
+    <div className="ez-month__why">
       <h2>{tallies.length === 0 ? "Kapatmayı durduran iş yok" : "Kapatmayı durduran işler"}</h2>
       <ul>
         {tallies.map(({ icon, text }) => <Line key={text} icon={icon} isBlocking>{text}</Line>)}
         {tallies.length === 0 && warnings.length > 0 && <Line icon="warning">{warnings.length} uyarı var</Line>}
         {state === "Reopened" && <Line icon="undo">Firmanın onayı düştü, ay yeniden kapatılmalı</Line>}
       </ul>
-    </>
+    </div>
   );
 }
 
 const Frozen = ({ people, last }: { people: number; last: ClosingRecord }) => (
-  <>
+  <div className="ez-month__why">
     <h2>{people} kişinin sayıları donduruldu</h2>
     <ul>
       <Line icon="person">{last.closedBy} kapattı</Line>
       <Line icon="clock">{formatMoment(last.closedAtUtc)}</Line>
     </ul>
-  </>
+  </div>
 );

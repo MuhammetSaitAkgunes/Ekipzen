@@ -21,14 +21,14 @@ export function FirmRow({ company, onRemind }: Props) {
       <Cell label="Ay kapanışı">
         {cut(status.months, (awaited) => (
           <Link key={awaited.month} to={paths.closing(id, monthOf(awaited))} aria-label={`${name}: ${describeMonth(awaited)}`}>
-            <Icon name={awaited.isReopened ? "undo" : "moon"} size={18} />{shortMonth(awaited)}
+            <Icon name={awaited.isReopened ? "undo" : "moon"} size={18} /><Named name={shortMonth(awaited)} state={awaited.isReopened && "geri açıldı"} />
           </Link>
         ))}
       </Cell>
       <Cell label="Bordro onayı">
         {cut(status.payrolls, (awaited) => (
           <Link key={awaited.month} className={awaited.canBeCalculated ? "is-mine" : undefined} to={paths.payroll(id, monthOf(awaited))} aria-label={`${name}: ${describePayroll(awaited)}`}>
-            <Icon name={awaited.canBeCalculated ? "pay" : "clock"} size={18} />{shortMonth(awaited)}
+            <Icon name={awaited.canBeCalculated ? "pay" : "clock"} size={18} /><Named name={shortMonth(awaited)} state={!awaited.canBeCalculated && "kesin değil"} />
           </Link>
         ))}
       </Cell>
@@ -45,6 +45,8 @@ export function FirmRow({ company, onRemind }: Props) {
     </li>
   );
 }
+
+const Named = ({ name, state }: { name: string; state: string | false }) => <span>{name}{state && <small>{state}</small>}</span>;
 
 const MOST_MONTHS = 3;
 

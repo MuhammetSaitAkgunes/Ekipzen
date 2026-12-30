@@ -15,7 +15,7 @@ import { openTab } from "./whatsAppTab";
 /** @property isOpened WhatsApp sekmesi açıldı; tarayıcı engellediyse ya da kişi kapattıysa `false`. */
 type Sent = ReminderResult & { isOpened: boolean };
 
-const titles: Record<ReminderChannel, string> = { Email: "e-postayla hatırlatma", WhatsApp: "WhatsApp'tan hatırlatma" };
+const titles: Record<ReminderChannel, string> = { Email: "e-postayla", WhatsApp: "WhatsApp'tan" };
 
 /** Firmaya tek yoldan hatırlatma: gidecek metin, kime gideceği ve gönderme. */
 export function ReminderDialog({ company, channel, onClose }: { company: PanelCompany; channel: ReminderChannel; onClose: () => void }) {
@@ -25,7 +25,7 @@ export function ReminderDialog({ company, channel, onClose }: { company: PanelCo
   const Draft = channel === "Email" ? EmailDraft : WhatsAppDraft;
 
   return (
-    <Dialog ref={dialog} icon={channel === "Email" ? "mail" : "chat"} title={`${company.name}: ${titles[channel]}`} onClose={onClose}>
+    <Dialog ref={dialog} icon={channel === "Email" ? "mail" : "chat"} title={<>{company.name}: <span className="ez-nowrap">{titles[channel]}</span> hatırlatma</>} onClose={onClose}>
       {sent
         ? <Outcome sent={sent} />
         : <Loaded query={preview}>{(data) => <Draft companyId={company.id} preview={data} onSent={setSent} />}</Loaded>}

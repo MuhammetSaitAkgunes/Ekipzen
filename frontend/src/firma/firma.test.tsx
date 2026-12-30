@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import type { CompanyListItem } from "../api/companies";
 import { getSession, startSession } from "../api/session";
 import { fakeServer, person, problem, sessionOf } from "../test/server";
@@ -160,4 +160,28 @@ test("bilinmeyen adres sayfa bulunamadı der", async () => {
   renderApp("/olmayan");
 
   expect(await screen.findByRole("heading", { name: "Sayfa bulunamadı" })).toBeInTheDocument();
+});
+
+test("menüde açık sayfa, yazı tipi sonradan gelip adlar genişlese de görünen yere getirilir", async () => {
+  let width = 100;
+  const observed: Element[] = [];
+  let resize = () => undefined as void;
+  vi.stubGlobal("ResizeObserver", class {
+    constructor(callback: () => void) { resize = callback; }
+    observe(element: Element) { observed.push(element); }
+    disconnect() {}
+  });
+  vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockImplementation(() => width * 4);
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(() => width);
+  vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(300);
+  serverWith(defne);
+  renderApp("/app/f/12");
+  const menu = await screen.findByRole("navigation", { name: "Firma menüsü" });
+
+  expect(observed).toEqual(expect.arrayContaining([menu, ...menu.children]));
+  resize();
+  expect(menu.scrollLeft).toBe(300);
+  width = 120;
+  resize();
+  expect(menu.scrollLeft).toBe(390);
 });

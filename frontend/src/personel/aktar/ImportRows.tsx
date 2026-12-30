@@ -10,7 +10,7 @@ import { labelOf } from "./mapping";
 export const withStatus = (rows: ImportRow[], status: ImportRow["status"]) => rows.filter((row) => row.status === status);
 
 const RowNumber = ({ row }: { row: ImportRow }) => (
-  <td className="ez-row-no" data-label="Satır">{row.row} {row.isHidden && <Badge tone="warning">Gizli</Badge>}</td>
+  <td className="ez-fit" data-label="Satır">{row.row} {row.isHidden && <Badge tone="warning">Gizli</Badge>}</td>
 );
 
 const nameOf = ({ firstName, lastName }: ImportRow) => [firstName, lastName].filter(Boolean).join(" ") || "Adı okunamadı";

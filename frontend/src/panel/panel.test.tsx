@@ -74,11 +74,12 @@ test("her firmanın neyi beklediği, sunucunun sırasıyla tek listede görünü
   const rows = await firms();
   expect(rows.map((row) => within(row).getAllByRole("link")[0]!.textContent)).toEqual(["Çınar Ltd.", "Defne A.Ş."]);
   const [first, second] = rows.map((row) => within(row));
-  expect(first!.getByRole("link", { name: "Çınar Ltd.: Ekim 2026 kapanışını aç, yeniden açıldı" })).toHaveAttribute("href", "/app/f/7/ay-kapanisi?ay=2026-10");
+  expect(first!.getByRole("link", { name: "Çınar Ltd.: Ekim 2026 kapanışını aç, geri açıldı" })).toHaveAttribute("href", "/app/f/7/ay-kapanisi?ay=2026-10");
   expect(first!.getByRole("link", { name: "Çınar Ltd.: 3 eksik belgeyi aç" })).toHaveAttribute("href", "/app/f/7/eksik-belgeler");
   expect(first!.getByText("1 dolmuş")).toBeInTheDocument();
   expect(second!.getByRole("link", { name: "Defne A.Ş.: Kasım 2026 bordrosunu aç" })).toHaveAttribute("href", "/app/f/12/bordro?ay=2026-11");
-  expect(second!.getByRole("link", { name: "Defne A.Ş.: Ocak 2027 bordrosunu aç, tutarları henüz kesinleşmedi" })).toBeInTheDocument();
+  expect(second!.getByRole("link", { name: "Defne A.Ş.: Ocak 2027 bordrosunu aç, tutarları kesin değil" })).toHaveTextContent("Ocak 2027kesin değil");
+  expect(first!.getByText("geri açıldı")).toBeInTheDocument();
   expect(second!.queryByRole("button")).toBeNull();
   expect(screen.getByText("Kapalı Ltd.").closest("p")).toHaveTextContent("Kapalı Ltd. şu an okunamıyor.");
 });

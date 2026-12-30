@@ -39,13 +39,23 @@ const Menu = ({ label, groups }: { label: string; groups: MenuItem[][] }) => (
   </nav>
 );
 
-/** Dar ekranda menü yana kayar; açık sayfanın adı görünen yerde kalmalı. */
+/** Dar ekranda menü yana, alçak ekranda aşağı kayar; açık sayfanın adı görünen yerde kalmalı. */
+const reveal = (link: HTMLElement, menu: HTMLElement) => {
+  const { offsetTop: top, offsetHeight: height } = link;
+  menu.scrollLeft = link.offsetLeft - (menu.clientWidth - link.offsetWidth) / 2;
+  menu.scrollTop = Math.min(top, Math.max(menu.scrollTop, top + height - menu.clientHeight));
+};
+
 function MenuText({ icon, text, isActive }: { icon: IconName; text: string; isActive: boolean }) {
   const name = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const link = name.current?.closest("a");
     const menu = link?.closest("nav");
-    if (isActive && menu) menu.scrollLeft = link!.offsetLeft - (menu.clientWidth - link!.offsetWidth) / 2;
+    if (!isActive || !link || !menu) return;
+    // Yazı tipi ve firmanın adı sonradan gelir, menünün ölçüsü değişir. İzleyici ilk ölçüde de çağırır.
+    const observer = new ResizeObserver(() => reveal(link, menu));
+    [menu, ...menu.children].forEach((part) => observer.observe(part));
+    return () => observer.disconnect();
   }, [isActive]);
   return <><Icon name={icon} /><span ref={name}>{text}</span></>;
 }

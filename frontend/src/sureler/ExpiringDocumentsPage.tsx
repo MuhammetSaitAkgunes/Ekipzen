@@ -81,8 +81,8 @@ const Documents = ({ documents, severalCompanies }: { documents: ExpiringDocumen
             <td><div className="ez-who"><Avatar name={document.employeeName} look="small" /><Link to={paths.employee(document.companyId, document.employeeId)}>{document.employeeName}</Link></div></td>
             {severalCompanies && <td>{document.companyName}</td>}
             <td>{document.typeName}</td>
-            <td data-label="Son tarih">{formatDate(document.expiresOn)}</td>
-            <td><TimeLeft days={document.daysLeft} /></td>
+            <td data-label="Son tarih" className="ez-fit">{formatDate(document.expiresOn)}</td>
+            <td className="ez-fit"><TimeLeft days={document.daysLeft} /></td>
           </tr>
         ))}
       </tbody>

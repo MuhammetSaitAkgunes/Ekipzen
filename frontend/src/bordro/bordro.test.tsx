@@ -255,3 +255,42 @@ test("bordro ayarı seçilmeden varsayılan gösterilmez, açık aydan başlayar
   expect(await screen.findByText("Bordro ayarı kaydedildi.")).toBeInTheDocument();
   expect(server.sent(`PUT ${SETTINGS}/2026-11-01`)[0]!.body).toEqual({ version: null, mealPayment: "Cash", employerDiscount: "Manufacturing" });
 });
+
+test("halka tutarlar karşılaştırılmadan tutma saymaz; ortak neden bir kez yazar ve ayarlara götürür", async () => {
+  const refusal = "Firmanın işveren indirimi seçilmemiş. Bordro ayarlarından seçin.";
+  const refused = { ...burak, refusals: [refusal] };
+  const uncompared = { ...ayse, comparison: "NotEntered" } as const;
+  serverWith({
+    [`GET ${MONTH}`]: { body: { ...draft, settings: null, people: [uncompared, refused, { ...refused, employeeId: 7, firstName: "Can", refusals: ["Ücret girilmemiş.", refusal] }] } },
+    [`GET ${SETTINGS}`]: { body: [] },
+  });
+  const view = renderApp(PAGE);
+
+  expect((await screen.findByText("hesaplandı")).parentElement).toHaveTextContent("1/3hesaplandı");
+  expect(screen.queryByText("müşavirle tutuyor")).toBeNull();
+  expect(screen.getAllByText(refusal)).toHaveLength(1);
+  expect(screen.getByText("2 kişi hesaplanamadı")).toBeInTheDocument();
+  expect(screen.getByRole("row", { name: /^Can Yılmaz Ücret girilmemiş\. Yok/ })).toBeInTheDocument();
+  await view.user.click(screen.getByRole("button", { name: "Bordro ayarlarını aç" }));
+  expect(screen.getByRole("region", { name: "Bordro ayarları" }).parentElement).toHaveFocus();
+  view.unmount();
+
+  serverWith({ [`GET ${MONTH}`]: { body: { ...draft, people: [ayse, { ...ayse, employeeId: 6, comparison: "Differs", differences: 1 }] } } });
+  renderApp(PAGE);
+  expect((await screen.findByText("müşavirle tutuyor")).parentElement).toHaveTextContent("1/2");
+  expect(screen.queryByText(/hesaplanamadı$/)).toBeNull();
+});
+
+test("bordrodan kapanışa, kapalı aydan puantaja aynı ayda geçilir", async () => {
+  serverWith({
+    "GET /firmalar/12/ay-kapanislari/2026-11-01": { body: {
+      state: "Closed", people: 2, fingerprint: null, items: [], movements: [], laterChanges: [],
+      history: [{ id: 7, closedAtUtc: "2026-12-02T07:30:00Z", closedBy: "Defne Ak", people: 2, reopening: null }],
+    } },
+  });
+  const { user } = renderApp(PAGE);
+
+  await user.click(await screen.findByRole("link", { name: "Ay kapanışını aç" }));
+  expect(await screen.findByRole("link", { name: "Puantaj: Kasım 2026" })).toHaveAttribute("href", "/app/f/12/puantaj?ay=2026-11");
+  expect(screen.getByRole("link", { name: "Bordroya geç" })).toHaveAttribute("href", PAGE);
+});

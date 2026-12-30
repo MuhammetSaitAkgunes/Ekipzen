@@ -14,6 +14,7 @@ import { WorkPatternSection } from "../izin/WorkPatternSection";
 import { LeftOutNotice } from "../kapanis/LeftOutNotice";
 import { cardParts, paths, type CardPart } from "../paths";
 import { today } from "../ui/dates";
+import { FocusArea } from "../ui/FocusArea";
 import { Notice } from "../ui/Notice";
 import { CardDetails } from "./CardDetails";
 import { CardHero } from "./CardHero";
@@ -87,5 +88,5 @@ function useShelf(folder: Folder, hasLeft: boolean) {
 function OpenedPart({ isChosen, children }: { isChosen: boolean; children: ReactNode }) {
   const area = useRef<HTMLDivElement>(null);
   useEffect(() => { if (isChosen) area.current?.focus(); }, [isChosen]);
-  return <div ref={area} tabIndex={-1}>{children}</div>;
+  return <FocusArea ref={area}>{children}</FocusArea>;
 }

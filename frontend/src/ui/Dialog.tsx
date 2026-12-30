@@ -4,7 +4,7 @@ import { Icon, type IconName } from "./Icon";
 type Props = {
   /** İçindeki düğme pencereyi bununla kapatır: `ref.current?.close()`. */
   ref: RefObject<HTMLDialogElement | null>;
-  title: string;
+  title: ReactNode;
   icon: IconName;
   /** Pencere kapandıktan sonra, Esc ile kapansa da çağrılır. */
   onClose: () => void;

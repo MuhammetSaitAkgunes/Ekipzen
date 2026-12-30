@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 import type { AllGaps, EmployeeGaps } from "../api/documentGaps";
 import { paths } from "../paths";
@@ -139,9 +140,11 @@ function Row({ company, employee, types, showCompany }: GapRow & Pick<RowsProps,
 function Documents({ employee: { missing, expired }, types }: { employee: EmployeeGaps; types: AllGaps["types"] }) {
   const nameOf = (code: string) => types.find((type) => type.code === code)?.name ?? code;
   return (
-    <ul className="ez-chips">
-      {missing.map((code) => <li key={code}><Badge tone="warning" icon="missing"><span className="ez-sr">Eksik: </span>{nameOf(code)}</Badge></li>)}
-      {expired.map(({ type, expiresOn }) => <li key={type}><Badge tone="danger"><span className="ez-sr">Süresi dolmuş: </span>{nameOf(type)} ({formatDate(expiresOn)})</Badge></li>)}
-    </ul>
+    <>
+      {missing.length > 0 && <Kind name="Eksik">{missing.map((code) => <li key={code}><Badge tone="warning" icon="missing">{nameOf(code)}</Badge></li>)}</Kind>}
+      {expired.length > 0 && <Kind name="Süresi dolmuş">{expired.map(({ type, expiresOn }) => <li key={type}><Badge tone="danger">{nameOf(type)} ({formatDate(expiresOn)})</Badge></li>)}</Kind>}
+    </>
   );
 }
+
+const Kind = ({ name, children }: { name: string; children: ReactNode }) => <div className="ez-kind"><span className="ez-meta">{name}</span><ul className="ez-chips">{children}</ul></div>;

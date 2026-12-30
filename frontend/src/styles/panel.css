@@ -19,6 +19,7 @@
 .ez-cell__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .ez-cell > :is(a, span) { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 40px; line-height: 1.25; }
 .ez-cell > a { min-height: 44px; padding: 0 0.75rem; border-radius: var(--r-m); background: var(--ez-accent-soft); color: var(--ez-accent-ink); text-decoration: none; }
+.ez-cell small { display: block; font-size: var(--fs-s); }
 .ez-cell > a.is-mine { background: var(--ez-primary); color: var(--ez-on-primary); }
 .ez-cell > a:hover { text-decoration: underline; }
 .ez-cell__ok { color: var(--ez-success); }
