@@ -41,10 +41,18 @@ public sealed class DocumentFiles(
     /// Dosya diskte yoksa <c>null</c>. İçeriği dışarı verecek olan bunu değil <see cref="DocumentOpener"/>'ı kullanır;
     /// kimin açtığını o yazar.
     /// </summary>
-    public async Task<byte[]?> ReadAsync(Guid id, CancellationToken cancellationToken) =>
-        File.Exists(PathOf(id))
-            ? Protector(id).Unprotect(await File.ReadAllBytesAsync(PathOf(id), cancellationToken))
-            : null;
+    public async Task<byte[]?> ReadAsync(Guid id, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return Protector(id).Unprotect(await File.ReadAllBytesAsync(PathOf(id), cancellationToken));
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            // Önceden var mı diye bakmak yetmez: süresi dolan belgenin dosyası bakıştan sonra da kaldırılabilir.
+            return null;
+        }
+    }
 
     /// <summary>Yinelenen gönderimin aynı dosyayı taşıyıp taşımadığı; içerik dışarı çıkmaz.</summary>
     public async Task<bool> MatchesAsync(Guid id, byte[] content, CancellationToken cancellationToken) =>
@@ -52,8 +60,18 @@ public sealed class DocumentFiles(
 
     public void Delete(Guid id) => File.Delete(PathOf(id));
 
-    private string PathOf(Guid id) => Path.Combine(TenantFolder, id.ToString("N"));
+    /// <summary>Verilenlerden diskte duranlar. Dosya başına değil, klasöre bir kez bakar.</summary>
+    /// <exception cref="DirectoryNotFoundException">Firmanın klasörü yok; disk bağlı değildir.</exception>
+    public HashSet<Guid> FindExisting(IEnumerable<Guid> ids)
+    {
+        var names = Directory.EnumerateFileSystemEntries(TenantFolder).Select(Path.GetFileName).ToHashSet();
+        return [.. ids.Where(id => names.Contains(NameOf(id)))];
+    }
+
+    private string PathOf(Guid id) => Path.Combine(TenantFolder, NameOf(id));
+
+    private static string NameOf(Guid id) => id.ToString("N");
 
     private IDataProtector Protector(Guid id) =>
-        dataProtection.CreateProtector("Ekipzen.Documents", $"{tenant.Id}", id.ToString("N"));
+        dataProtection.CreateProtector("Ekipzen.Documents", $"{tenant.Id}", NameOf(id));
 }

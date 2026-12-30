@@ -1,4 +1,5 @@
 using Ekipzen.Domain.Documents;
+using Ekipzen.Infrastructure.Retention;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -11,12 +12,20 @@ internal sealed class DocumentSubmissionConfiguration : IEntityTypeConfiguration
 
     public void Configure(EntityTypeBuilder<DocumentSubmission> submission)
     {
-        submission.ToTable("DocumentSubmissions", table => table.HasCheckConstraint(
-            "CK_DocumentSubmissions_Status",
-            "([Status] = N'Pending' AND [ClosedAtUtc] IS NULL AND [DocumentId] IS NULL)"
-            + " OR ([Status] = N'Accepted' AND [ClosedAtUtc] IS NOT NULL AND [DocumentId] IS NOT NULL)"
-            + " OR ([Status] = N'Rejected' AND [ClosedAtUtc] IS NOT NULL AND [DocumentId] IS NULL AND [MessageToEmployeeProtected] IS NOT NULL)"
-            + " OR ([Status] = N'TakenBack' AND [ClosedAtUtc] IS NOT NULL AND [DocumentId] IS NULL)"));
+        submission.ToTable("DocumentSubmissions", table =>
+        {
+            table.HasCheckConstraint(
+                "CK_DocumentSubmissions_Status",
+                "([Status] = N'Pending' AND [ClosedAtUtc] IS NULL AND [DocumentId] IS NULL)"
+                + " OR ([Status] = N'Accepted' AND [ClosedAtUtc] IS NOT NULL AND [DocumentId] IS NOT NULL)"
+                + " OR ([Status] = N'Rejected' AND [ClosedAtUtc] IS NOT NULL AND [DocumentId] IS NULL AND [MessageToEmployeeProtected] IS NOT NULL)"
+                + " OR ([Status] = N'TakenBack' AND [ClosedAtUtc] IS NOT NULL AND [DocumentId] IS NULL)");
+            table.HasCheckConstraint(
+                "CK_DocumentSubmissions_Erased",
+                "[ErasedAtUtc] IS NULL OR ([FileNameProtected] = N'' AND [DescriptionProtected] IS NULL AND [ExpiresOn] IS NULL"
+                + " AND ISNULL([MessageToEmployeeProtected], N'') = N'')");
+        });
+        submission.HasQueryFilter(ErasedDocuments.Filter, s => s.ErasedAtUtc == null);
 
         submission.Property(s => s.TypeCode).HasMaxLength(64);
         submission.Property(s => s.DescriptionProtected).HasMaxLength(ProtectedLength);

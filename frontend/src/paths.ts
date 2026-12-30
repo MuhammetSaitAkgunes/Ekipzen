@@ -34,6 +34,7 @@ export const paths = {
   myDocuments: (companyId: number) => `/app/f/${companyId}/ben/belgeler`,
   /** @param employeeId Verilirse yalnız o personelin belgeleri. */
   documentOpenings: (companyId: number, employeeId?: number) => `/app/f/${companyId}/belge-erisimleri${employeeId ? `?personel=${employeeId}` : ""}`,
+  retention: (companyId: number) => `/app/f/${companyId}/saklama-suresi`,
   submissions: (companyId: number) => `/app/f/${companyId}/gelen-belgeler`,
   employees: (companyId: number) => `/app/f/${companyId}/personel`,
   newEmployee: (companyId: number) => `/app/f/${companyId}/personel/yeni`,

@@ -1,4 +1,6 @@
+using System.Data;
 using Ekipzen.Application.Common;
+using Ekipzen.Application.Common.Exceptions;
 using Ekipzen.Application.Features.Documents;
 using Ekipzen.Domain.Documents;
 using Ekipzen.Domain.Platform;
@@ -55,6 +57,15 @@ public sealed class DocumentOpener(
         var account = await platform.Users.Where(u => u.Id == userId)
             .Select(u => new { u.DisplayName, Email = u.Email! })
             .SingleAsync(cancellationToken);
+
+        // Okunan satır işlem bitene kadar değişemez: dosya elimizdeyken belge kalıcı olarak silindiyse verilmez, silme de
+        // verilişin kaydı yazılmadan kesinleşmez.
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
+        if (!await IsOnFileAsync(opened, cancellationToken))
+        {
+            throw new NotFoundException("Belge bulunamadı.");
+        }
+
         db.Add(new DocumentOpening
         {
             EmployeeId = opened.EmployeeId,
@@ -67,7 +78,13 @@ public sealed class DocumentOpener(
             OpenedByName = access.Role == AccessRole.Employee ? null : account.DisplayName,
         });
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
     }
+
+    private async Task<bool> IsOnFileAsync(OpenedFile opened, CancellationToken cancellationToken) =>
+        opened.DocumentId is { } documentId
+            ? await db.Set<EmployeeDocument>().AnyAsync(d => d.Id == documentId, cancellationToken)
+            : await db.Set<DocumentSubmission>().AnyAsync(s => s.Id == opened.SubmissionId, cancellationToken);
 
     private sealed record OpenedFile(int EmployeeId, int? DocumentId = null, int? SubmissionId = null);
 }

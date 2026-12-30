@@ -34,6 +34,7 @@ import { NewEmployeePage } from "./personel/NewEmployeePage";
 import { RehirePage } from "./personel/RehirePage";
 import { EmployeeTimesheetPage } from "./puantaj/EmployeeTimesheetPage";
 import { TimesheetPage } from "./puantaj/TimesheetPage";
+import { RetentionPage } from "./saklama/RetentionPage";
 import { ExpiringDocumentsPage } from "./sureler/ExpiringDocumentsPage";
 import { Button, ButtonLink } from "./ui/Button";
 import { Message } from "./ui/Message";
@@ -85,6 +86,7 @@ export const routes: RouteObject[] = [
                   { path: "eksik-belgeler", element: <CompanyGapsPage /> },
                   { path: "gelen-belgeler", element: <SubmissionsPage /> },
                   { path: "belge-erisimleri", element: <DocumentOpeningsPage /> },
+                  { path: "saklama-suresi", element: <RetentionPage /> },
                   { path: "izinler", element: <LeavesPage /> },
                   { path: "calisma-duzeni", element: <WorkPatternsPage /> },
                   { path: "hesap-kurallari", element: <PayRulesPage /> },

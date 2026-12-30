@@ -15,6 +15,7 @@ import "./styles/closing.css";
 import "./styles/panel.css";
 import "./styles/card.css";
 import "./styles/months.css";
+import "./styles/retention.css";
 import "./styles/me.css";
 
 // Oturum okunmadan çizilen ilk ekran, girmiş kişiyi giriş sayfasına atardı.

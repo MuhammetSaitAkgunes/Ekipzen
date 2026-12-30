@@ -1,5 +1,6 @@
 import type { Company, CompanyListItem } from "../api/companies";
 import { canReadOpenings } from "../api/documentOpenings";
+import { canManageRetention } from "../api/retention";
 import { paths } from "../paths";
 import type { MenuItem } from "./Shell";
 
@@ -26,6 +27,7 @@ export const companyMenu = (id: number, company: Company | undefined, hasOthers:
     { to: paths.companyGaps(id), text: "Eksik belgeler", icon: "missing" },
     expiring,
     ...only(company && canReadOpenings(company.role), { to: paths.documentOpenings(id), text: "Belge erişim kaydı", icon: "eye" }),
+    ...only(company && canManageRetention(company.role), { to: paths.retention(id), text: "Saklama süresi", icon: "archive" }),
   ],
   [
     { to: paths.leaves(id), text: "İzinler", icon: "sun" },

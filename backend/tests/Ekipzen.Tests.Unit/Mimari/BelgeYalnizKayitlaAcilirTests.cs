@@ -26,7 +26,8 @@ public sealed class BelgeYalnizKayitlaAcilirTests
             .Where(metot => !metot.IsPrivate)
             .Select(metot => metot.Name)
             .Should().BeEquivalentTo(
-                nameof(DocumentFiles.WriteAsync), nameof(DocumentFiles.ReadAsync), nameof(DocumentFiles.MatchesAsync), nameof(DocumentFiles.Delete));
+                nameof(DocumentFiles.WriteAsync), nameof(DocumentFiles.ReadAsync), nameof(DocumentFiles.MatchesAsync), nameof(DocumentFiles.Delete),
+                nameof(DocumentFiles.FindExisting));
 
     /// <summary>Diskteki klasörü ve şifreyi bilen tek sınıf <see cref="DocumentFiles"/> olmalı; başkası dosyaya onsuz ulaşamasın.</summary>
     [Fact]

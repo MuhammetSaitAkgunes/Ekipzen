@@ -2,6 +2,7 @@ using Ekipzen.Application.Common;
 using Ekipzen.Application.Features.Documents;
 using Ekipzen.Domain.Documents;
 using Ekipzen.Domain.Personnel;
+using Ekipzen.Infrastructure.Retention;
 using Ekipzen.Infrastructure.Tenancy;
 using Microsoft.EntityFrameworkCore;
 
@@ -22,17 +23,21 @@ public sealed class DocumentGapReader(TenantDbContext db, TimeProvider clock) : 
             .Select(e => new { e.Id, e.FirstName, e.LastName, e.TerminationDate })
             .ToListAsync(cancellationToken);
 
-        var documents = (await db.Set<EmployeeDocument>().AsNoTracking()
+        // Saklama süresi dolduğu için silinen belge vardı; ayrılandan yeniden istenmez. Yeniden işe alınandan istenir.
+        var documents = (await db.Set<EmployeeDocument>().AsNoTracking().WithErased()
             .Where(d => d.WithdrawnAtUtc == null && RequiredCodes.Contains(d.TypeCode))
-            .Select(d => new { d.EmployeeId, OnFile = new DocumentOnFile(d.Id, d.TypeCode, d.ExpiresOn) })
+            .Select(d => new { d.EmployeeId, d.ErasedAtUtc, OnFile = new DocumentOnFile(d.Id, d.TypeCode, d.ExpiresOn) })
             .ToListAsync(cancellationToken))
-            .ToLookup(d => d.EmployeeId, d => d.OnFile);
+            .ToLookup(d => d.EmployeeId);
 
         var today = clock.TodayInTurkey();
         return
         [
             .. from employee in employees
-               let gaps = RequiredDocuments.Check(employee.TerminationDate is not null, documents[employee.Id], today)
+               let onFile = documents[employee.Id]
+                   .Where(d => d.ErasedAtUtc is null || DateOnly.FromDateTime(d.ErasedAtUtc.Value) > employee.TerminationDate)
+                   .Select(d => d.OnFile)
+               let gaps = RequiredDocuments.Check(employee.TerminationDate is not null, onFile, today)
                where gaps.Any
                select new EmployeeGapsDto(
                    employee.Id, employee.FirstName, employee.LastName, employee.TerminationDate, gaps.Missing, gaps.Expired),

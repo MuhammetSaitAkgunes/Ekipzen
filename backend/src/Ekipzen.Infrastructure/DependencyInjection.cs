@@ -13,9 +13,11 @@ using Ekipzen.Application.Features.PayrollFiles;
 using Ekipzen.Application.Features.Personnel;
 using Ekipzen.Application.Features.Personnel.Import;
 using Ekipzen.Application.Features.Reminders;
+using Ekipzen.Application.Features.Retention;
 using Ekipzen.Application.Features.Self;
 using Ekipzen.Application.Features.Tenancy;
 using Ekipzen.Application.Features.Timesheets;
+using Ekipzen.Domain.Documents;
 using Ekipzen.Domain.Payroll;
 using Ekipzen.Domain.Payroll.Payslips;
 using Ekipzen.Domain.Payroll.Statutory;
@@ -33,6 +35,7 @@ using Ekipzen.Infrastructure.Personnel;
 using Ekipzen.Infrastructure.Personnel.Import;
 using Ekipzen.Infrastructure.Platform;
 using Ekipzen.Infrastructure.Reminders;
+using Ekipzen.Infrastructure.Retention;
 using Ekipzen.Infrastructure.Self;
 using Ekipzen.Infrastructure.Tenancy;
 using Ekipzen.Infrastructure.Timesheets;
@@ -61,6 +64,7 @@ public static class DependencyInjection
         AddPayroll(services);
         AddPayrollFiles(services);
         AddDocuments(services);
+        AddRetention(services);
         AddAutomaticReminders(services);
         AddCompanyReminders(services);
         AddIdentity(services);
@@ -191,6 +195,16 @@ public static class DependencyInjection
         services.AddScoped<IEmployeeDocumentStore, EmployeeDocumentStore>();
         services.AddScoped<IDocumentSubmissionStore, DocumentSubmissionStore>();
         services.AddScoped<IDocumentGapReader, DocumentGapReader>();
+    }
+
+    /// <remarks>Süresi dolan belge yalnız listelenir; silmeyi firma yetkilisinin isteği başlatır.</remarks>
+    private static void AddRetention(IServiceCollection services)
+    {
+        services.TryAddSingleton(RetentionSchedule.Official);
+        services.AddScoped<RetentionSettings>();
+        services.AddScoped<IRetentionSettings>(provider => provider.GetRequiredService<RetentionSettings>());
+        services.AddScoped<IRetentionReader, RetentionReader>();
+        services.AddScoped<IDocumentEraser, DocumentEraser>();
     }
 
     /// <remarks>Kendiliğinden giden hatırlatmalar; gönderimi operatörün isteği başlatır.</remarks>

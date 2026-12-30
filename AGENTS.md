@@ -97,11 +97,19 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
   aynı numarayla yinelenir ve ikinci kayıt açılmaz. Düzelten istek kaydın sürümünü (`version`) taşır.
 - Özlük belgesi yalnız `IEmployeeDocumentStore` üzerinden yazılır ve okunur. Belge türü, zorunluluğu ve süresi
   `DocumentCatalog` içindedir; yayımlanan kod değişmez ve silinmez. Dosya `DocumentFiles` ile şifreli yazılır, yolu
-  yalnız numaralardan kurulur. Belge silinmez, geri çekilir; belge sayan ya da süresine bakan sorgu geri çekilenleri dışlar.
+  yalnız numaralardan kurulur. Yanlış belge silinmez, geri çekilir; belge sayan ya da süresine bakan sorgu geri çekilenleri dışlar.
 - Belgenin dosyası dışarı yalnız `DocumentOpener` ile çıkar; o, içerik dönmeden önce kimin aldığını `DocumentOpenings`
   tablosuna yazar. `DocumentFiles.ReadAsync` başka yerden çağrılmaz (`BelgeYalnizKayitlaAcilirTests`), dosya veren her uç da
   `DosyaVerenHerUc_BirSatirYazar_OtekilerYazmaz` ile denenir. Satır değişmez ve silinmez, veritabanındaki tetikleyici `UPDATE` ve
   `DELETE`i reddeder; satırda belgenin adı durmaz. Kaydı kimin okuduğu `ListDocumentOpeningsQueryHandler` içindedir.
+- Belge yalnız saklama süresi dolunca ve yalnız firma yetkilisinin isteğiyle kalıcı silinir (`DocumentEraser`); kendiliğinden
+  hiçbir şey silinmez. Süre son çalışma gününden sayılır, çalışanın belgesinde hiç sorulmaz. Firmanın süresi ile türün yasal alt
+  sınırından uzun olanı geçerlidir. Alt sınırlar kaynağı ve okunduğu günle `RetentionSchedule.Official.cs` içindedir; değişen kural
+  yeni satırdır, eskisi düzeltilmez. Kataloğa eklenen tür ya bir alt sınıra ya da `SaklamaTakvimiTests` içindeki listeye yazılır.
+- Silinen belgenin satırı boşaltılmış olarak durur, onu "Erased" süzgeci gizler. Süzgeci yalnız `WithErased` kaldırır, kullananlar
+  `SilinenBelgeGorunmezTests` içinde yazılıdır. Belgeye okunan yeni bir alan eklenirse `Erase` onu da boşaltır, tablonun
+  `CK_..._Erased` denetimi de genişler. Sıra değişmez: önce veritabanı kesinleşir, sonra dosya kaldırılır, sonra kaldırıldığı yazılır;
+  arada kesilen silme aynı istekle tamamlanır. Her silme ve tamamlama, silinmiş belgelerin klasöre geri gelmiş dosyasını da kaldırır. Kaydı (`DocumentErasures`) değişmez, belgenin adını ve içeriğini taşımaz.
 - Çalışanın gördüğü ve gönderdiği belge türleri katalogdadır (`ForEmployee`); yeni tür kapalı doğar. Gönderdiği belge
   `DocumentSubmissions` içinde bekler, firma kabul edince arşive geçer; arşivi okuyan sorgu gönderileri bilmez.
 - Eksik belge elle kaydedilmez, tablosu da yoktur: `RequiredDocuments.Check` katalog ile arşivdeki belgelerden hesaplar.
