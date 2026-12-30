@@ -164,8 +164,13 @@ test("bilinmeyen adres sayfa bulunamadı der", async () => {
 
 test("menüde açık sayfa, yazı tipi sonradan gelip adlar genişlese de görünen yere getirilir", async () => {
   let width = 100;
-  let fontsLoaded = () => undefined as void;
-  Object.defineProperty(document, "fonts", { configurable: true, value: { ready: new Promise<void>((resolve) => { fontsLoaded = resolve; }) } });
+  const observed: Element[] = [];
+  let resize = () => undefined as void;
+  vi.stubGlobal("ResizeObserver", class {
+    constructor(callback: () => void) { resize = callback; }
+    observe(element: Element) { observed.push(element); }
+    disconnect() {}
+  });
   vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockImplementation(() => width * 4);
   vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(() => width);
   vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(300);
@@ -173,9 +178,10 @@ test("menüde açık sayfa, yazı tipi sonradan gelip adlar genişlese de görü
   renderApp("/app/f/12");
   const menu = await screen.findByRole("navigation", { name: "Firma menüsü" });
 
-  await waitFor(() => expect(menu.scrollLeft).toBe(300));
+  expect(observed).toEqual(expect.arrayContaining([menu, ...menu.children]));
+  resize();
+  expect(menu.scrollLeft).toBe(300);
   width = 120;
-  fontsLoaded();
-  await waitFor(() => expect(menu.scrollLeft).toBe(390));
-  Reflect.deleteProperty(document, "fonts");
+  resize();
+  expect(menu.scrollLeft).toBe(390);
 });

@@ -52,11 +52,10 @@ function MenuText({ icon, text, isActive }: { icon: IconName; text: string; isAc
     const link = name.current?.closest("a");
     const menu = link?.closest("nav");
     if (!isActive || !link || !menu) return;
-    let isGone = false;
-    reveal(link, menu);
-    // Yazı tipi sonradan gelince adlar genişler, ilk ölçü tutmaz.
-    void document.fonts?.ready.then(() => { if (!isGone) reveal(link, menu); });
-    return () => { isGone = true; };
+    // Yazı tipi ve firmanın adı sonradan gelir, menünün ölçüsü değişir. İzleyici ilk ölçüde de çağırır.
+    const observer = new ResizeObserver(() => reveal(link, menu));
+    [menu, ...menu.children].forEach((part) => observer.observe(part));
+    return () => observer.disconnect();
   }, [isActive]);
   return <><Icon name={icon} /><span ref={name}>{text}</span></>;
 }
