@@ -1,6 +1,7 @@
 using Ekipzen.Application.Common;
 using Ekipzen.Application.Features.Documents;
 using Ekipzen.Domain.Documents;
+using Ekipzen.Infrastructure.Retention;
 using Ekipzen.Infrastructure.Tenancy;
 using Microsoft.EntityFrameworkCore;
 
@@ -11,7 +12,8 @@ public sealed class DocumentOpeningReader(TenantDbContext db) : IDocumentOpening
     public async Task<PagedResult<DocumentOpeningDto>> ListAsync(
         ListDocumentOpeningsQuery query, CancellationToken cancellationToken)
     {
-        var openings = db.Set<DocumentOpening>().AsNoTracking();
+        // Belge kalıcı olarak silinse de onu kimin açtığı kayıtta kalır.
+        var openings = db.Set<DocumentOpening>().AsNoTracking().WithErased();
         if (query.EmployeeId is { } employeeId)
         {
             openings = openings.Where(o => o.EmployeeId == employeeId);

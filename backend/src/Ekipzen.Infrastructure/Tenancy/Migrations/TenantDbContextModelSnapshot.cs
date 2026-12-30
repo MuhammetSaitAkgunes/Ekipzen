@@ -127,6 +127,83 @@ namespace Ekipzen.Infrastructure.Tenancy.Migrations
                     b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
+            modelBuilder.Entity("Ekipzen.Domain.Documents.DocumentErasure", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("ApprovedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ApprovedByEmail")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("ApprovedByName")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("ApprovedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int?>("DocumentId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("EmployeeId")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("FileId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("FileRemovedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateOnly>("KeptUntil")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("SubmissionId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TypeCode")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DocumentId")
+                        .IsUnique()
+                        .HasFilter("[DocumentId] IS NOT NULL");
+
+                    b.HasIndex("EmployeeId");
+
+                    b.HasIndex("FileRemovedAtUtc")
+                        .HasFilter("[FileRemovedAtUtc] IS NULL");
+
+                    b.HasIndex("SubmissionId")
+                        .IsUnique()
+                        .HasFilter("[SubmissionId] IS NOT NULL");
+
+                    b.ToTable("DocumentErasures", null, t =>
+                        {
+                            t.HasTrigger("TR_DocumentErasures_Keep");
+
+                            t.HasCheckConstraint("CK_DocumentErasures_File", "([DocumentId] IS NOT NULL AND [SubmissionId] IS NULL) OR ([DocumentId] IS NULL AND [SubmissionId] IS NOT NULL)");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+                });
+
             modelBuilder.Entity("Ekipzen.Domain.Documents.DocumentOpening", b =>
                 {
                     b.Property<int>("Id")
@@ -222,6 +299,9 @@ namespace Ekipzen.Infrastructure.Tenancy.Migrations
                     b.Property<int>("EmployeeId")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("ErasedAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateOnly?>("ExpiresOn")
                         .HasColumnType("date");
 
@@ -269,6 +349,8 @@ namespace Ekipzen.Infrastructure.Tenancy.Migrations
 
                     b.ToTable("DocumentSubmissions", null, t =>
                         {
+                            t.HasCheckConstraint("CK_DocumentSubmissions_Erased", "[ErasedAtUtc] IS NULL OR ([FileNameProtected] = N'' AND [DescriptionProtected] IS NULL AND [ExpiresOn] IS NULL AND ISNULL([MessageToEmployeeProtected], N'') = N'')");
+
                             t.HasCheckConstraint("CK_DocumentSubmissions_Status", "([Status] = N'Pending' AND [ClosedAtUtc] IS NULL AND [DocumentId] IS NULL) OR ([Status] = N'Accepted' AND [ClosedAtUtc] IS NOT NULL AND [DocumentId] IS NOT NULL) OR ([Status] = N'Rejected' AND [ClosedAtUtc] IS NOT NULL AND [DocumentId] IS NULL AND [MessageToEmployeeProtected] IS NOT NULL) OR ([Status] = N'TakenBack' AND [ClosedAtUtc] IS NOT NULL AND [DocumentId] IS NULL)");
                         });
                 });
@@ -295,6 +377,9 @@ namespace Ekipzen.Infrastructure.Tenancy.Migrations
 
                     b.Property<int>("EmployeeId")
                         .HasColumnType("int");
+
+                    b.Property<DateTime?>("ErasedAtUtc")
+                        .HasColumnType("datetime2");
 
                     b.Property<DateOnly?>("ExpiresOn")
                         .HasColumnType("date");
@@ -354,7 +439,50 @@ namespace Ekipzen.Infrastructure.Tenancy.Migrations
 
                     b.ToTable("EmployeeDocuments", null, t =>
                         {
+                            t.HasCheckConstraint("CK_EmployeeDocuments_Erased", "[ErasedAtUtc] IS NULL OR ([FileNameProtected] = N'' AND [DescriptionProtected] IS NULL AND [ExpiresOn] IS NULL AND ISNULL([WithdrawalReasonProtected], N'') = N'')");
+
                             t.HasCheckConstraint("CK_EmployeeDocuments_Withdrawal", "([WithdrawnAtUtc] IS NULL AND [WithdrawnByUserId] IS NULL AND [WithdrawalReasonProtected] IS NULL) OR ([WithdrawnAtUtc] IS NOT NULL AND [WithdrawnByUserId] IS NOT NULL AND [WithdrawalReasonProtected] IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Ekipzen.Domain.Documents.RetentionSetting", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("PreviousId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("SetAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("SetByName")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("SetByUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Years")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "PreviousId")
+                        .IsUnique();
+
+                    b.ToTable("RetentionSettings", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_RetentionSettings_Years", "[Years] BETWEEN 1 AND 40");
                         });
                 });
 
@@ -1566,6 +1694,27 @@ namespace Ekipzen.Infrastructure.Tenancy.Migrations
                         .HasForeignKey("MonthClosingId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Ekipzen.Domain.Documents.DocumentErasure", b =>
+                {
+                    b.HasOne("Ekipzen.Domain.Documents.EmployeeDocument", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Ekipzen.Domain.Personnel.Employee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Ekipzen.Domain.Documents.DocumentSubmission", null)
+                        .WithMany()
+                        .HasForeignKey("SubmissionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Employee");
                 });
 
             modelBuilder.Entity("Ekipzen.Domain.Documents.DocumentOpening", b =>
