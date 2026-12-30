@@ -150,6 +150,26 @@ public sealed class KendiligindenHatirlatmaTests(FirmaFiksturu fikstur) : IClass
         gidenler["13.01"].Should().Contain("Süresi yaklaşan: 1\n").And.Contain("Firma sayısı: 1\n");
     }
 
+    /// <summary>Son iletinin anlattığı firma o gün okunamasa da müşavirin haftası sürer, öteki firma için araya ileti girmez.</summary>
+    [Fact]
+    public async Task SonAnlatilanFirmaOkunamayinca_MusavirinHaftasiUnutulmaz()
+    {
+        var musavir = await KisiAsync(fikstur, _uygulama);
+        var bir = await musavir.FirmaAsync("Çınar Ltd.");
+        var iki = await musavir.FirmaAsync("Defne A.Ş.");
+        await musavir.BelgeAsync(bir, await musavir.PersonelAsync(bir), "work_permit", new DateOnly(2027, 1, 28));
+        await musavir.BelgeAsync(iki, await musavir.PersonelAsync(iki), "work_permit", new DateOnly(2027, 1, 29));
+        await musavir.TetikleAsync("2026-12-29");
+
+        await TestSunucusu.CalistirAsync("master", $"ALTER DATABASE [{bir.DatabaseName}] SET OFFLINE WITH ROLLBACK IMMEDIATE");
+        await musavir.TetikleAsync("2026-12-30");
+        await TestSunucusu.CalistirAsync("master", $"ALTER DATABASE [{bir.DatabaseName}] SET ONLINE");
+        musavir.KendiIletileri().Should().ContainSingle("hafta 29 Aralık'ta başladı").Which.Body.Should().NotContain("Defne");
+
+        await musavir.TetikleAsync("2027-01-05");
+        musavir.KendiIletileri().Should().HaveCount(2);
+    }
+
     /// <summary>
     /// Belgenin süresi firmaya kendi gününde, müşavire haftalık özetinde gider. Özet hiçbir belgenin hiçbir basamağını atlamaz.
     /// </summary>

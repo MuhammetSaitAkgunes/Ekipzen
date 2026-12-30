@@ -86,7 +86,7 @@ public sealed class ReminderPlanner(PlatformDbContext platform, IConfiguration c
     private static List<Due> FindForAdvisor(IReadOnlyList<Person> accesses, IReadOnlyList<CompanyFacts> companies, History history)
     {
         var work = accesses.Select(a => (Access: a, Company: companies.Single(c => c.Id == a.TenantId))).ToList();
-        var last = accesses.Select(history.LastDayOf).Max();
+        var last = history.LastDayOfAdvisor(accesses[0].UserId);
         if (last == history.Today || !ReminderSchedule.IsDue(
             last, history.Today, hasNewWork: work.Exists(w => HasNewClosing(w.Company, w.Access, history))))
         {
@@ -184,7 +184,7 @@ public sealed class ReminderPlanner(PlatformDbContext platform, IConfiguration c
         var companyIds = companies.Select(c => c.Id).ToList();
         var recent = today.AddDays(-ReminderSchedule.RepeatDays);
         var reminders = await platform.SentReminders.AsNoTracking()
-            .Where(r => companyIds.Contains(r.TenantId) && r.SentOn >= recent && r.SentOn <= today && r.Outcome != EmailOutcome.Failed)
+            .Where(r => (r.Role == AccessRole.Advisor || companyIds.Contains(r.TenantId)) && r.SentOn >= recent && r.SentOn <= today && r.Outcome != EmailOutcome.Failed)
             .ToListAsync(cancellationToken);
 
         var oldest = companies.SelectMany(c => c.Expiring).Select(d => (DateOnly?)d.ExpiresOn).Min();
@@ -211,7 +211,9 @@ public sealed class ReminderPlanner(PlatformDbContext platform, IConfiguration c
     {
         public bool HasToday(Person person) => Reminders[(person.UserId, person.TenantId)].Any(r => r.SentOn == Today);
 
-        public DateOnly? LastDayOf(Person person) => Reminders[(person.UserId, person.TenantId)].Max(r => (DateOnly?)r.SentOn);
+        /// <summary>Müşavirin haftası kişiye bağlıdır: son iletinin anlattığı firma bugün okunamasa da hafta sürer.</summary>
+        public DateOnly? LastDayOfAdvisor(string userId) => Reminders.Where(g => g.Key.UserId == userId).SelectMany(g => g)
+            .Where(r => r.Role == AccessRole.Advisor).Max(r => (DateOnly?)r.SentOn);
 
         public (DateOnly Day, DateTime AtUtc)? LastOf(Person person, ReminderCategories category) =>
             Reminders[(person.UserId, person.TenantId)].Where(r => r.Categories.HasFlag(category)).MaxBy(r => r.SentOn) is { } last
