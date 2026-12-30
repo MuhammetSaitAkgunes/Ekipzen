@@ -24,11 +24,11 @@ public sealed class DocumentSubmission : ITenantScoped
     /// <summary>Çalışanın seçtiği tür. Firma kabul ederken düzeltebilir; düzeltilmişi arşivdeki belgededir.</summary>
     public required string TypeCode { get; init; }
 
-    public DateOnly? ExpiresOn { get; init; }
+    public DateOnly? ExpiresOn { get; set; }
 
-    public string? DescriptionProtected { get; init; }
+    public string? DescriptionProtected { get; set; }
 
-    public required string FileNameProtected { get; init; }
+    public required string FileNameProtected { get; set; }
 
     public required Guid FileId { get; init; }
 
@@ -52,6 +52,9 @@ public sealed class DocumentSubmission : ITenantScoped
 
     public int? DocumentId { get; private set; }
 
+    /// <summary>Doluysa gönderi kalıcı olarak silinmiştir; hiçbir sorgu ayrıca istemedikçe onu görmez.</summary>
+    public DateTime? ErasedAtUtc { get; private set; }
+
     public void Accept(EmployeeDocument document, DateTime nowUtc, string userId)
     {
         Close(DocumentSubmissionStatus.Accepted, nowUtc, userId);
@@ -66,6 +69,19 @@ public sealed class DocumentSubmission : ITenantScoped
 
     /// <summary>Çalışan vazgeçti. Yanlışlıkla gönderilmiş olabilir; dosyası da silinir.</summary>
     public void TakeBack(DateTime nowUtc, string userId) => Close(DocumentSubmissionStatus.TakenBack, nowUtc, userId);
+
+    /// <summary>
+    /// Gönderinin okunan her şeyini siler. Geri alınamaz. Kabul edilmiş gönderi yalnız arşivdeki belgesiyle birlikte silinir;
+    /// ikisi aynı dosyadır.
+    /// </summary>
+    public void Erase(DateTime atUtc)
+    {
+        ErasedAtUtc = atUtc;
+        ExpiresOn = null;
+        DescriptionProtected = null;
+        FileNameProtected = string.Empty;
+        MessageToEmployeeProtected = MessageToEmployeeProtected is null ? null : string.Empty;
+    }
 
     private void Close(DocumentSubmissionStatus status, DateTime nowUtc, string userId)
     {

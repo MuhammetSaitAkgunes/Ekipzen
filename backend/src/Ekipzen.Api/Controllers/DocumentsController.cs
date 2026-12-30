@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Ekipzen.Api.Controllers;
 
 /// <summary>
-/// Personelin özlük belgeleri. Firma yetkilisi de müşavir de yükler, düzeltir ve geri çeker; silme yoktur.
+/// Personelin özlük belgeleri. Firma yetkilisi de müşavir de yükler, düzeltir ve geri çeker; buradan silme yoktur.
 /// </summary>
 [ApiController]
 [Route(TenantRoute.Prefix + "/personel/{personelId:int}/belgeler")]

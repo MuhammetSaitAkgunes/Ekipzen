@@ -34,10 +34,13 @@ internal static class TipBasvurulari
         .Distinct();
 
     /// <summary>EF'in, değişiklik izleyicisine uğramadan yazan metotlarını (<c>ExecuteUpdate</c>, <c>ExecuteSql</c>…) çağıranlar.</summary>
-    public static IEnumerable<string> DogrudanYazan() => EkipzenDerlemeleri.Hepsi
+    public static IEnumerable<string> DogrudanYazan() => EfCagiran("Execute");
+
+    /// <summary>EF'in, adı böyle başlayan bir metodunu çağıranlar.</summary>
+    public static IEnumerable<string> EfCagiran(string metotAdi) => EkipzenDerlemeleri.Hepsi
         .SelectMany(derleme => derleme.GetTypes())
         .Where(tip => Metotlari(tip).SelectMany(GovdedekiUyeler).OfType<MethodInfo>().Any(metot =>
-            metot.Name.StartsWith("Execute", StringComparison.Ordinal)
+            metot.Name.StartsWith(metotAdi, StringComparison.Ordinal)
             && metot.DeclaringType!.Namespace!.StartsWith("Microsoft.EntityFrameworkCore", StringComparison.Ordinal)))
         .Select(tip => EnDis(tip).Name)
         .Distinct();

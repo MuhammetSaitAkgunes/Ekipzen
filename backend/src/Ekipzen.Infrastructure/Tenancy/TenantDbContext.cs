@@ -14,6 +14,9 @@ namespace Ekipzen.Infrastructure.Tenancy;
 public sealed class TenantDbContext(DbContextOptions<TenantDbContext> options, ICurrentTenant tenant)
     : DbContext(options)
 {
+    /// <summary>Firma süzgeci. Adlıdır ki kendi süzgeci olan tabloda biri kaldırılırken öteki yerinde kalsın; bunu kaldıran sorgu yazılmaz.</summary>
+    internal const string TenantFilter = "Tenant";
+
     private static readonly MethodInfo AddFilterMethod =
         typeof(TenantDbContext).GetMethod(nameof(AddFilter), BindingFlags.Instance | BindingFlags.NonPublic)!;
 
@@ -88,7 +91,7 @@ public sealed class TenantDbContext(DbContextOptions<TenantDbContext> options, I
 
     private void AddFilter<TEntity>(ModelBuilder builder)
         where TEntity : class, ITenantScoped =>
-        builder.Entity<TEntity>().HasQueryFilter(e => e.TenantId == TenantId);
+        builder.Entity<TEntity>().HasQueryFilter(TenantFilter, e => e.TenantId == TenantId);
 
     private void StampChanges()
     {

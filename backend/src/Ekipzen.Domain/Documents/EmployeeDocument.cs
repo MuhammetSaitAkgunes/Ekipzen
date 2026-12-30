@@ -3,8 +3,8 @@ using Ekipzen.Domain.Common;
 namespace Ekipzen.Domain.Documents;
 
 /// <summary>
-/// Personelin özlük dosyasındaki bir belge. Dosyanın kendisi diskte şifreli durur. Belge silinmez, geri çekilir:
-/// listelerden düşer, ama kaydı ve dosyası kalır. Dosyanın adı, açıklama ve geri çekme nedeni kimlik numarası ya da
+/// Personelin özlük dosyasındaki bir belge. Dosyanın kendisi diskte şifreli durur. Yanlış belge silinmez, geri çekilir:
+/// listelerden düşer, ama kaydı ve dosyası kalır. Yalnız saklama süresi dolan belge, firma yetkilisinin onayıyla silinir. Dosyanın adı, açıklama ve geri çekme nedeni kimlik numarası ya da
 /// sağlık bilgisi içerebildiği için şifrelidir.
 /// </summary>
 public sealed class EmployeeDocument : ITenantScoped
@@ -26,7 +26,7 @@ public sealed class EmployeeDocument : ITenantScoped
 
     public string? DescriptionProtected { get; set; }
 
-    public required string FileNameProtected { get; init; }
+    public required string FileNameProtected { get; set; }
 
     /// <summary>Diskteki dosyanın adı; kişinin verdiği adla ilgisi yoktur.</summary>
     public required Guid FileId { get; init; }
@@ -48,6 +48,12 @@ public sealed class EmployeeDocument : ITenantScoped
 
     public string? WithdrawalReasonProtected { get; private set; }
 
+    /// <summary>
+    /// Doluysa belge kalıcı olarak silinmiştir. Satır yalnız ona bağlı kayıtlar (erişim kaydı gibi) için durur; hiçbir sorgu
+    /// ayrıca istemedikçe onu görmez.
+    /// </summary>
+    public DateTime? ErasedAtUtc { get; private set; }
+
     /// <summary>Her yazmada veritabanı değiştirir; iki kişinin düzeltmesi birbirini sessizce ezmez.</summary>
     public byte[] Version { get; private set; } = [];
 
@@ -56,5 +62,14 @@ public sealed class EmployeeDocument : ITenantScoped
         WithdrawnAtUtc = atUtc;
         WithdrawnByUserId = userId;
         WithdrawalReasonProtected = reasonProtected;
+    }
+    /// <summary>Belgenin okunan her şeyini siler. Geri alınamaz.</summary>
+    public void Erase(DateTime atUtc)
+    {
+        ErasedAtUtc = atUtc;
+        ExpiresOn = null;
+        DescriptionProtected = null;
+        FileNameProtected = string.Empty;
+        WithdrawalReasonProtected = WithdrawalReasonProtected is null ? null : string.Empty;
     }
 }

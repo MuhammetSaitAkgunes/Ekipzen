@@ -68,4 +68,7 @@ public static class ErrorCodes
 
     /// <summary>Bordronun şifreli bir kaydı bu firmanın anahtarlarıyla açılamıyor.</summary>
     public const string PayrollUnreadable = "payroll_unreadable";
+
+    /// <summary>Belgenin saklama süresi dolmadı ya da kişi yeniden çalışıyor; silinemez.</summary>
+    public const string RetentionNotOver = "retention_not_over";
 }
