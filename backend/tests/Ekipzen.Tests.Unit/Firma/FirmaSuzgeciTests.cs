@@ -1,4 +1,3 @@
-using System.Linq.Expressions;
 using System.Reflection;
 using Ekipzen.Domain.Common;
 using Ekipzen.Infrastructure.Tenancy;
@@ -100,7 +99,7 @@ public sealed class FirmaSuzgeciTests
             modelBuilder.Entity<TureyenKayit>();
             modelBuilder.Entity<SuzgeciKaldirilan>();
             base.Customize(modelBuilder, context);
-            modelBuilder.Entity<SuzgeciKaldirilan>().HasQueryFilter((LambdaExpression?)null);
+            modelBuilder.Entity<SuzgeciKaldirilan>().HasQueryFilter("Tenant", null);
         }
     }
 }

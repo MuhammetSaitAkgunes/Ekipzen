@@ -6,6 +6,7 @@ using Ekipzen.Domain.Timesheets;
 using Ekipzen.Infrastructure.Identity;
 using Ekipzen.Infrastructure.Platform;
 using Ekipzen.Infrastructure.Reminders;
+using Ekipzen.Infrastructure.Retention;
 using Ekipzen.Infrastructure.Tenancy;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
@@ -26,8 +27,8 @@ public sealed class KapaliAyaYazilamazTests
 
     private static readonly string[] AyiDegistirmeyen =
     [
-        "ClosedEmployee", "CompanyContact", "CompanyReminder", "DocumentOpening", "DocumentSubmission", "EmployeeDocument", "Garnishment",
-        "LeaveMovement", "MonthClosing", "NationalIdKey", "PayrollFileDownload",
+        "ClosedEmployee", "CompanyContact", "CompanyReminder", "DocumentErasure", "DocumentOpening", "DocumentSubmission", "EmployeeDocument", "Garnishment",
+        "LeaveMovement", "MonthClosing", "NationalIdKey", "PayrollFileDownload", "RetentionSetting",
 
         // Kapanmış aydan sonra yazılırlar; onlara izin veren ya da vermeyen, ayın bordrosunun onayıdır.
         "ApprovedPayroll", "ApprovedPayslip", "MonthlyPayRecord", "PayrollSettings",
@@ -70,6 +71,7 @@ public sealed class KapaliAyaYazilamazTests
     public void DogrudanYazanlar_YalnizBunlardir() => TipBasvurulari.DogrudanYazan().Should().BeEquivalentTo(
         nameof(PlatformDbContext), nameof(TenantDatabase), nameof(PasswordVerifier), nameof(SessionStore), nameof(TwoFactorCodes),
         nameof(InvitationService), nameof(AutomaticReminders),
+        nameof(DocumentEraser),
 
         // Yalnız kilit alırlar.
         "MonthLock", "EmployeeLock");

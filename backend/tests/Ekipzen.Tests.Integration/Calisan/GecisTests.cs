@@ -11,6 +11,7 @@ using Ekipzen.Tests.Integration.Firma;
 using Ekipzen.Tests.Integration.Izin;
 using Ekipzen.Tests.Integration.Kapanis;
 using Ekipzen.Tests.Integration.Puantaj;
+using Ekipzen.Tests.Integration.Saklama;
 using FluentAssertions;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -256,6 +257,53 @@ public sealed class GecisTests : IAsyncLifetime
             await Hesaplar.TamamAsync(yetkili.GirdiYazAsync(Bordrolar.Matrah));
             await musavir.OnaylaAsync();
         }
+    }
+
+    /// <summary>
+    /// Kabul ölçütü: arşivi ve gönderisi olan firmanın tabloları yükseltilir, geri alınır, yeniden yükseltilir; belgeler ve kimin
+    /// açtığı değişmez. Yarıda kesilen geçiş hiçbir iz bırakmaz ve yeniden denenince tamamlanır. Belge silinmiş firmada geri alınmaz.
+    /// </summary>
+    [Fact]
+    public async Task SaklamaSuresiGecisi_DoluTablodaUygulanir_YaridaKesilinceIzBirakmaz()
+    {
+        var yetkili = await FirmaTarafi.YetkiliAsync(_fikstur);
+        var firma = new Saklamalar(yetkili);
+        var calisan = await yetkili.CalisanAsync(await yetkili.PersonelEkleAsync(giris: Saklamalar.Giris));
+        await yetkili.ArsiveEkleAsync(calisan.Personel, "photo", "uydurma açıklama");
+        await calisan.GonderAsync("diploma");
+        await yetkili.CikisYazAsync(calisan.Personel, Saklamalar.EskiAyrilis);
+        var once = await firma.DolanlarAsync(calisan.Personel);
+        (await firma.DosyaAsync(calisan.Personel, 1)).EnsureSuccessStatusCode();
+        await using var baglam = new TenantDbContextFactory().CreateDbContext([]);
+        baglam.Database.SetConnectionString(TestSunucusu.BaglantiDizesi(firma.Veritabani));
+
+        await OncesineDonAsync(baglam, "DocumentRetention");
+        (await IzAsync()).Should().Be(0);
+        await TestSunucusu.CalistirAsync(firma.Veritabani, "EXEC(N'CREATE VIEW [TR_DocumentErasures_Keep] AS SELECT 1 AS Bir')");
+        await FluentActions.Awaiting(() => baglam.Database.MigrateAsync()).Should().ThrowAsync<SqlException>();
+        await TestSunucusu.CalistirAsync(firma.Veritabani, "DROP VIEW [TR_DocumentErasures_Keep]");
+        (await IzAsync()).Should().Be(0, "yarım kalan geçiş geri alınır");
+
+        for (var tur = 0; tur < 2; tur++)
+        {
+            await baglam.Database.MigrateAsync();
+            (await IzAsync()).Should().Be(5);
+            (await firma.DolanlarAsync(calisan.Personel)).Should().BeEquivalentTo(once, o => o.Excluding(b => b.Version));
+            (await firma.SayAsync("DocumentOpenings")).Should().Be(1);
+            await OncesineDonAsync(baglam, "DocumentRetention");
+            (await IzAsync()).Should().Be(0);
+        }
+
+        await baglam.Database.MigrateAsync();
+        (await firma.SilAsync(calisan.Personel, [.. await firma.DolanlarAsync(calisan.Personel)])).Should().Be(0);
+        var geriAl = () => OncesineDonAsync(baglam, "DocumentRetention");
+        (await geriAl.Should().ThrowAsync<SqlException>()).WithMessage("*kalıcı olarak silinmiş belge var*");
+        (await firma.SilinenlerAsync()).Total.Should().Be(2, "silmenin kaydı kaybolmaz");
+
+        Task<int> IzAsync() => TestSunucusu.OkuAsync<int>(firma.Veritabani, """
+            SELECT (SELECT COUNT(*) FROM sys.columns WHERE name = N'ErasedAtUtc')
+                + (SELECT COUNT(*) FROM sys.objects WHERE name IN (N'DocumentErasures', N'RetentionSettings', N'TR_DocumentErasures_Keep'))
+            """);
     }
 
     /// <summary>Geçişten hemen öncekine döner; sonradan eklenen geçişler de geri alınır.</summary>
