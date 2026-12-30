@@ -85,14 +85,14 @@ test("her firmanın neyi beklediği, sunucunun sırasıyla tek listede görünü
 
 test("sayılar firmaları işe göre süzer; aynı sayı yeniden basılınca hepsi döner", async () => {
   const renewing: PanelCompany = { id: 20, name: "Ada Ltd.", status: { ...calm, concernsCompany: true } };
-  const done: PanelCompany = { id: 21, name: "Zirve Ltd.", status: calm };
+  const done: PanelCompany = { id: 21, name: "Duru Ltd.", status: calm };
   fakeServer({ "GET /musavir-paneli": { body: [cinar, defne, renewing, kapali, done] } });
   const { user } = renderApp(ADDRESS);
   const names = async () => (await firms()).map((row) => within(row).getAllByRole("link")[0]!.textContent);
 
   expect(await names()).toEqual(["Çınar Ltd.", "Defne A.Ş.", "Ada Ltd."]);
   expect(screen.getByRole("heading", { name: /5 firma/ })).toBeInTheDocument();
-  expect(within(screen.getByRole("region", { name: "Tamam" })).getByRole("link", { name: "Zirve Ltd." })).toBeInTheDocument();
+  expect(within(screen.getByRole("region", { name: "Tamam" })).getByRole("link", { name: "Duru Ltd." })).toBeInTheDocument();
   expect(screen.getByText("yaklaşıyor")).toBeInTheDocument();
 
   const tally = within(screen.getByRole("group", { name: "Firmaları süz" }));
@@ -106,7 +106,7 @@ test("sayılar firmaları işe göre süzer; aynı sayı yeniden basılınca hep
   expect(screen.getByText("1 firma gösteriliyor")).toHaveRole("status");
   await user.click(tally.getByRole("button", { name: /^1\s*tamam/, pressed: false }));
   expect(screen.queryByRole("region", { name: "İşi olan firmalar" })).toBeNull();
-  expect(screen.getByRole("link", { name: "Zirve Ltd." })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Duru Ltd." })).toBeInTheDocument();
   await user.click(tally.getByRole("button", { name: /^1\s*tamam/, pressed: true }));
   expect(await names()).toHaveLength(3);
 });
