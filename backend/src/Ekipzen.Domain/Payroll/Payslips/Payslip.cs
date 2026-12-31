@@ -14,6 +14,9 @@ public enum TaxBaseSource
 
     /// <summary>Elle yazıldı.</summary>
     Entered,
+
+    /// <summary>Müşavirin programının dökümünden doldu; istisna matrahını Ekipzen buldu (<see cref="EarlierTaxBases"/>).</summary>
+    ExternalStatement,
 }
 
 /// <summary>Bordro hesaplandı, ama biri bilmeli.</summary>

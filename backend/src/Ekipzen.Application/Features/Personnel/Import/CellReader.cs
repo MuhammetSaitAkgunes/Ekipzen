@@ -114,6 +114,9 @@ public static partial class CellReader
         static CellReading<decimal?> Checked(decimal amount) => PayAmountRules.IsTotal(amount) ? new(amount) : UnreadAmount;
     }
 
+    /// <summary>Başlıktan parantez içindeki açıklamayı çıkarır.</summary>
+    public static string WithoutNotes(string header) => Parenthesized().Replace(header, string.Empty);
+
     /// <remarks>Tarih biçimi kaybolmuş sayı (46027) çevrilmez: 2026 ya da 5012026 yazan hücreden ayırt edilemez.</remarks>
     public static CellReading<DateOnly?> Date(SheetCell cell) => cell.Kind switch
     {

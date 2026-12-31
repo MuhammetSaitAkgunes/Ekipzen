@@ -33,9 +33,13 @@ public sealed class PayrollHistory(
 
     private readonly ILookup<DateOnly, EarlierPayslip> _byMonth = earlier.ToLookup(e => e.Payslip.Month);
 
+    /// <summary>Yılın bu aydan önce çalışılan ayları.</summary>
+    public static IEnumerable<DateOnly> WorkedMonths(IReadOnlyList<EmploymentPeriod> periods, DateOnly month) =>
+        MonthsBetween(new DateOnly(month.Year, 1, 1), month).Where(m => Worked(periods, m));
+
     /// <summary>Yılın bu aydan önce çalışılan son ayı; matrah ondan devreder.</summary>
     public static DateOnly? LastWorkedMonth(IReadOnlyList<EmploymentPeriod> periods, DateOnly month) =>
-        MonthsBetween(new DateOnly(month.Year, 1, 1), month).Where(m => Worked(periods, m)).Select(m => (DateOnly?)m).LastOrDefault();
+        WorkedMonths(periods, month).Select(m => (DateOnly?)m).LastOrDefault();
 
     /// <param name="month">Bordronun ayı.</param>
     /// <param name="missing">Matrah bulunamadıysa bordrosu eksik olan ay.</param>
@@ -53,7 +57,9 @@ public sealed class PayrollHistory(
 
         if (entries.GetValueOrDefault(month) is { HasTaxBases: true } entered)
         {
-            return new BroughtForward(entered.TaxBaseBefore!.Value, entered.MinimumWageTaxBaseBefore!.Value, TaxBaseSource.Entered);
+            return new BroughtForward(
+                entered.TaxBaseBefore!.Value, entered.MinimumWageTaxBaseBefore!.Value,
+                entered.TaxBasesFromStatement ? TaxBaseSource.ExternalStatement : TaxBaseSource.Entered);
         }
 
         missing = last;
