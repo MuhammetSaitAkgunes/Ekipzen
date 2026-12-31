@@ -13,7 +13,7 @@ public sealed class ExternalStatementFile(ISpreadsheetReader reader, IEnumerable
     /// <param name="content">Dosyanın içeriği.</param>
     /// <param name="month">Ekranda açık ayın ilk günü. Dosyada başka bir ay yazıyorsa dosya reddedilir.</param>
     /// <param name="cancellationToken">İptal.</param>
-    public IReadOnlyList<ParsedExternalRow> Read(byte[] content, DateOnly month, CancellationToken cancellationToken)
+    public ParsedExternalSheet Read(byte[] content, DateOnly month, CancellationToken cancellationToken)
     {
         var sheets = reader.Read(content, ImportLimits.HeaderSearch + ImportLimits.Rows, cancellationToken: cancellationToken)
             .Where(sheet => sheet.Rows.Count > 0).ToList();
@@ -38,11 +38,9 @@ public sealed class ExternalStatementFile(ISpreadsheetReader reader, IEnumerable
     private IEnumerable<ParsedExternalSheet> Recognize(Sheet sheet) =>
         _formats.Select(format => ExternalStatementSheet.TryRead(sheet, format)).OfType<ParsedExternalSheet>().Take(1);
 
-    private static IReadOnlyList<ParsedExternalRow> Of(ParsedExternalSheet sheet, DateOnly month) =>
+    private static ParsedExternalSheet Of(ParsedExternalSheet sheet, DateOnly month) =>
         sheet.Months.Count == 0 || sheet.Months.Contains(month)
-            ? sheet.Rows
+            ? sheet
             : throw ImportFileRules.Rejected(
-                $"Dosyada {string.Join(", ", sheet.Months.Order().Select(Name))} yazıyor, ekranda ise {Name(month)} açık. Doğru ayı açın ya da bu ayın dosyasını yükleyin.");
-
-    private static string Name(DateOnly month) => month.ToString("MMMM yyyy", Common.TurkishText.Culture);
+                $"Dosyada {string.Join(", ", sheet.Months.Order().Select(StatedMonths.Name))} yazıyor, ekranda ise {StatedMonths.Name(month)} açık. Doğru ayı açın ya da bu ayın dosyasını yükleyin.");
 }

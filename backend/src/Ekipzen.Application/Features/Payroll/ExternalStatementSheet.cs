@@ -112,8 +112,9 @@ public static class ExternalStatementSheet
         var problem = unknown ?? (cells.Exists(cell => cell.Amount.Problem is not null)
             ? "Tutarlardan biri okunamadı. 12.345,67 biçiminde, eksi olmadan yazın."
             : null);
-        return new ParsedExternalRow(row.Number, problem, person with
+        return new ParsedExternalRow(row.Number, person with
         {
+            Problem = problem,
             Amounts = cells.Where(cell => cell.Amount.Problem is null).ToDictionary(cell => cell.Value, cell => cell.Amount.Value!.Value),
         })
         {
@@ -192,9 +193,11 @@ internal sealed record StatementHeaders(
 public sealed record ParsedExternalSheet(IReadOnlyList<ParsedExternalRow> Rows, IReadOnlyCollection<DateOnly> Months, bool HasMore);
 
 /// <param name="Number">Excel'deki satır numarası.</param>
-/// <param name="Problem">Satır okunamadıysa nedeni.</param>
-public sealed record ParsedExternalRow(int Number, string? Problem, ExternalRow Row)
+public sealed record ParsedExternalRow(int Number, ExternalRow Row)
 {
+    /// <summary>Satır okunamadıysa nedeni.</summary>
+    public string? Problem => Row.Problem;
+
     /// <summary>Satır okundu, ama karşılaştırılamayan bir sütunu dolu.</summary>
     public string? Remark { get; init; }
 }

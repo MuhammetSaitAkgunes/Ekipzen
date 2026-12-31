@@ -16,12 +16,13 @@ public sealed class StatementTaxBases(TenantDbContext db, EarlierPayrolls earlie
     /// <remarks>Kaç kişi olursa olsun sorgu sayısı aynıdır.</remarks>
     /// <param name="closed">Dökümün ayı, kapanıştaki haliyle.</param>
     /// <param name="statements">Dökümü yazılan kişiler ve tutarları.</param>
+    /// <param name="repeated">Dökümde birden çok satırı olanlar; yalnız ilk satırları yazıldı.</param>
     /// <param name="entries">Kişilerin bu aya yazılmış girdileri; yazılmamışsa yoktur.</param>
     /// <param name="cancellationToken">İptal.</param>
     /// <returns>Matrahı dökümden çıkan kişiler.</returns>
     public async Task<IReadOnlyDictionary<int, TaxBaseDecision>> DecideAsync(
         ClosedMonth closed, IReadOnlyDictionary<int, IReadOnlyDictionary<StatementLine, decimal>> statements,
-        IReadOnlyDictionary<int, MonthlyPayValues> entries, CancellationToken cancellationToken)
+        IReadOnlySet<int> repeated, IReadOnlyDictionary<int, MonthlyPayValues> entries, CancellationToken cancellationToken)
     {
         var month = closed.Month.First;
         var ids = statements.Keys.ToList();
@@ -40,6 +41,7 @@ public sealed class StatementTaxBases(TenantDbContext db, EarlierPayrolls earlie
             {
                 Month = month,
                 External = statements[employee.Id],
+                HasOtherRows = repeated.Contains(employee.Id),
                 Periods = periods,
                 AppliesMinimumWageExemption = employments[employee.Id].All(e => e.AppliesMinimumWageExemption is true),
                 Statuses = [.. statuses[employee.Id]],
@@ -73,7 +75,8 @@ public sealed class StatementTaxBases(TenantDbContext db, EarlierPayrolls earlie
         {
             { IsEmpty: true } => new TaxBaseDecision(With(null, null), null),
             { Doubt: null } => new TaxBaseDecision(With(found.TaxBase, found.MinimumWageTaxBase), Report(TaxBaseImport.Filled)),
-            _ => new TaxBaseDecision(With(null, null), Report(TaxBaseImport.NeedsEntry) with { Doubt = found.Doubt }),
+            _ => new TaxBaseDecision(
+                With(null, null), Report(entered.HasTaxBases ? TaxBaseImport.Removed : TaxBaseImport.NeedsEntry) with { Doubt = found.Doubt }),
         };
 
         MonthlyPayValues With(decimal? taxBase, decimal? minimumWageTaxBase) => entered with

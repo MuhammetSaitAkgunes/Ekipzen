@@ -83,18 +83,18 @@ export type PayrollPersonDetail = {
 
 export type RowMessage = { row: number; message: string };
 export type TaxBaseDoubt =
-  | "MonthNotConfirmed" | "ExemptionNotApplied" | "NotEmployedEarlier" | "Rehired" | "LooksUnpaid" | "IncomeTaxMissing" | "IncomeTaxDiffers";
+  | "SeveralRows" | "MonthNotConfirmed" | "ExemptionNotApplied" | "NotEmployedEarlier" | "Rehired" | "LooksUnpaid" | "IncomeTaxMissing" | "IncomeTaxDiffers";
 /**
  * Dökümden çıkan, bu aydan önce birikmiş matrah.
  * @property minimumWageTaxBase Dökümde yoktur, hesaplanır. Yazılmadıysa, istisna çalışılan ayların hepsinde uygulandıysa çıkan tutardır.
  * @property current Dokunulmadıysa bugünkü matrah.
  */
 export type ImportedTaxBase = {
-  employeeId: number; firstName: string; lastName: string; result: "Filled" | "NeedsEntry" | "DiffersFromEntered" | "DiffersFromPayroll";
+  employeeId: number; firstName: string; lastName: string; result: "Filled" | "NeedsEntry" | "Removed" | "DiffersFromEntered" | "DiffersFromPayroll";
   taxBase: number; minimumWageTaxBase: number | null; months: number; current: number | null; doubt: TaxBaseDoubt | null;
 };
-/** @property problems Yazılmayan satırlar. @property warnings Yazılan ama bakılması gerekenler. */
-export type ExternalImportReport = { saved: number; problems: RowMessage[]; warnings: RowMessage[]; taxBases: ImportedTaxBase[] };
+/** @property monthStated Dosyada ay yazıyor ve açık ayla aynı. @property problems Yazılmayan satırlar. @property warnings Yazılan ama bakılması gerekenler. */
+export type ExternalImportReport = { saved: number; problems: RowMessage[]; warnings: RowMessage[]; taxBases: ImportedTaxBase[]; monthStated: boolean };
 
 export type PersonMonth = { companyId: number; employeeId: number; month: Month };
 

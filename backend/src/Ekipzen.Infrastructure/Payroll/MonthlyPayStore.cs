@@ -25,7 +25,7 @@ public sealed class MonthlyPayStore(
     StatementTaxBases taxBases, TimeProvider clock) : IMonthlyPayStore
 {
     private const string ContradictingTaxBases =
-        "Yıl içi vergi matrahı bu ayınkinden küçük yazılmış; önceki ayların matrahı bulunamadı.";
+        "Yıl içi vergi matrahı bu ayınkinden küçük yazılmış; önceki ayların matrahı bulunamadı, ayın girdilerindekine dokunulmadı.";
 
     private const string NotInMonth = "Bu kişi kapatılan ayda yok.";
 
@@ -65,10 +65,10 @@ public sealed class MonthlyPayStore(
         await db.HoldMonthsAsync(cancellationToken);
         await db.EnsurePayrollOpenAsync(month.First, cancellationToken);
         var closed = await ReadClosedAsync(month, cancellationToken);
-        var outcomes = await MatchAsync(rows, await FindPeopleAsync(closed, cancellationToken), cancellationToken);
+        var (outcomes, repeated) = await MatchAsync(rows, await FindPeopleAsync(closed, cancellationToken), cancellationToken);
         var statements = rows.Zip(outcomes).Where(r => r.Second.EmployeeId is not null)
             .ToDictionary(r => r.Second.EmployeeId!.Value, r => r.First.Amounts);
-        var decisions = await WriteAsync(closed, statements, cancellationToken);
+        var decisions = await WriteAsync(closed, statements, repeated, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return outcomes.ConvertAll(outcome => outcome.EmployeeId is { } id
@@ -82,7 +82,8 @@ public sealed class MonthlyPayStore(
 
     /// <summary>Kişilerin dökümünü ve ondan çıkan önceki matrahı yazar. Değişmeyen girdiye dokunmaz, sürümü eskimesin.</summary>
     private async Task<IReadOnlyDictionary<int, TaxBaseDecision>> WriteAsync(
-        ClosedMonth closed, Dictionary<int, IReadOnlyDictionary<StatementLine, decimal>> statements, CancellationToken cancellationToken)
+        ClosedMonth closed, Dictionary<int, IReadOnlyDictionary<StatementLine, decimal>> statements, HashSet<int> repeated,
+        CancellationToken cancellationToken)
     {
         var month = closed.Month.First;
         var ids = statements.Keys.ToList();
@@ -94,7 +95,7 @@ public sealed class MonthlyPayStore(
         }
 
         var entries = ids.ToDictionary(id => id, id => mapper.ReadEntry(Stored(id, MonthlyPayRecordKind.Entry)));
-        var decisions = await taxBases.DecideAsync(closed, statements, entries, cancellationToken);
+        var decisions = await taxBases.DecideAsync(closed, statements, repeated, entries, cancellationToken);
         foreach (var (id, decision) in decisions.Where(d => !d.Value.Entry.SameAs(entries[d.Key])))
         {
             Write(Stored(id, MonthlyPayRecordKind.Entry), id, month, MonthlyPayRecordKind.Entry, mapper.Protect(decision.Entry));
@@ -108,33 +109,50 @@ public sealed class MonthlyPayStore(
     public async Task<IReadOnlyList<TemplatePerson>> ListPeopleAsync(TimesheetMonth month, CancellationToken cancellationToken) =>
         (await FindPeopleAsync(await ReadClosedAsync(month, cancellationToken), cancellationToken)).ConvertAll(e => new TemplatePerson(e.Id, e.FirstName, e.LastName));
 
-    private async Task<List<ExternalRowOutcome>> MatchAsync(
+    /// <returns>Satırların sonucu ve dosyada birden çok satırı olan kişiler; öteki satır okunamamış da olabilir.</returns>
+    private async Task<(List<ExternalRowOutcome> Outcomes, HashSet<int> Repeated)> MatchAsync(
         IReadOnlyList<ExternalRow> rows, List<Person> people, CancellationToken cancellationToken)
     {
         var byId = people.ToDictionary(p => p.Id);
         var byNationalId = people.Where(p => p.NationalIdHash is not null).ToDictionary(p => Convert.ToHexString(p.NationalIdHash!));
-        var names = people.Select(p => TurkishText.Key(p.FullName)).ToHashSet();
-        var seen = new HashSet<int>();
-        var outcomes = new List<ExternalRowOutcome>();
+        var found = new List<Person?>();
         foreach (var row in rows)
         {
-            var person = await FindAsync(row);
-            var (problem, warning) = CheckName(row, person, names);
-            problem ??= seen.Add(person!.Id) ? null : "Bu kişi dosyada birden çok satırda; yalnız ilk satırı alındı.";
-            outcomes.Add(problem is null ? new(person!.Id, null, warning is null ? [] : [warning]) : new(null, problem, []));
+            found.Add(await FindAsync(row));
         }
 
-        return outcomes;
+        return Decide([.. rows.Zip(found)], people.Select(p => TurkishText.Key(p.FullName)).ToHashSet());
 
         async Task<Person?> FindAsync(ExternalRow row) => row.NationalId is { } nationalId
             ? await FindByNationalIdAsync(nationalId)
-            : byId.GetValueOrDefault(row.EmployeeId!.Value);
+            : byId.GetValueOrDefault(row.EmployeeId ?? 0);
 
         // Özetin anahtarı bir kez okunur, sonraki satırlar veritabanına gitmez.
         async Task<Person?> FindByNationalIdAsync(string nationalId) =>
             byNationalId.Count > 0 && await hasher.FindHashAsync(nationalId, cancellationToken) is { } hash
                 ? byNationalId.GetValueOrDefault(Convert.ToHexString(hash))
                 : null;
+    }
+
+    private static (List<ExternalRowOutcome> Outcomes, HashSet<int> Repeated) Decide(
+        IReadOnlyList<(ExternalRow Row, Person? Person)> rows, HashSet<string> names)
+    {
+        var (written, seen, repeated) = (new HashSet<int>(), new HashSet<int>(), new HashSet<int>());
+        var outcomes = new List<ExternalRowOutcome>();
+        foreach (var (row, person) in rows)
+        {
+            var (mismatch, warning) = CheckName(row, person, names);
+            if (mismatch is null && !seen.Add(person!.Id))
+            {
+                repeated.Add(person.Id);
+            }
+
+            var problem = row.Problem ?? mismatch
+                ?? (written.Add(person!.Id) ? null : "Bu kişi dosyada birden çok satırda; yalnız ilk satırı alındı.");
+            outcomes.Add(problem is null ? new(person!.Id, null, warning is null ? [] : [warning]) : new(null, problem, []));
+        }
+
+        return (outcomes, repeated);
     }
 
     /// <summary>

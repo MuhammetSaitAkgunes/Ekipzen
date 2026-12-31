@@ -24,7 +24,7 @@ public sealed class ProgramDokumuTests
     private static readonly object[] Kisi =
     [
         1d, "DENEME BİR", "10000000146", " ", "2025-05-01", " ", "05510", "1.760,06G", 30d, 0d, 45_601.86, 52_801.86, 7_200d, 45_601.86, 9_918.40,
-        6_384.26, 0d, 38_761.58, 417_556.34, 3_366.16, 3_366.16, 95.42, 0d, 42_500d, 42_500d, 25d, 36_002.85, 5d, 9_599.01, 24d, 7_200d,
+        6_384.26, 0d, 38_761.58, 417_556.34, 3_366.16, 3_366.16, 95.42, 0d, 42_500d, 42_600d, 25d, 36_002.85, 5d, 9_599.01, 24d, 7_200d,
     ];
 
     private static readonly object[] Toplamlar = Kisi.Select((h, i) => i switch { 1 => "Toplamlar:", _ => h is string ? " " : h }).ToArray();
@@ -41,7 +41,7 @@ public sealed class ProgramDokumuTests
             [StatementLine.GrossPay] = 52_801.86m, [StatementLine.PremiumBase] = 45_601.86m, [StatementLine.EmployeePremium] = 6_384.26m,
             [StatementLine.EmployerPremiumAndUnemployment] = 9_918.40m, [StatementLine.TaxBase] = 38_761.58m,
             [StatementLine.CumulativeTaxBase] = 417_556.34m, [StatementLine.IncomeTax] = 3_366.16m, [StatementLine.StampTax] = 95.42m,
-            [StatementLine.NetPay] = 42_500m, [StatementLine.AmountPayable] = 42_500m,
+            [StatementLine.NetPay] = 42_600m, [StatementLine.AmountPayable] = 42_500m,
         });
     }
 
@@ -146,7 +146,7 @@ public sealed class ProgramDokumuTests
     private static IReadOnlyList<ParsedExternalRow> Oku(Sheet sayfa, DateOnly ay) => Oku([sayfa], ay);
 
     private static IReadOnlyList<ParsedExternalRow> Oku(Sheet[] sayfalar, DateOnly ay) =>
-        new ExternalStatementFile(new Hazir(sayfalar), [new LucaStatementFormat()]).Read([1], ay, CancellationToken.None);
+        new ExternalStatementFile(new Hazir(sayfalar), [new LucaStatementFormat()]).Read([1], ay, CancellationToken.None).Rows;
 
     /// <summary>Üstünde firma bilgisi ve ay, 12. satırda başlık.</summary>
     private static Sheet Dokum(params object[][] satirlar) => new(SayfaAdi,

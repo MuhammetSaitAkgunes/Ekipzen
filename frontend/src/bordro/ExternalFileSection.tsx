@@ -42,9 +42,10 @@ export function ExternalFileSection({ companyId, month }: Props) {
   );
 }
 
-const Report = ({ report: { saved, problems, warnings } }: { report: ExternalImportReport }) => (
+const Report = ({ report: { saved, problems, warnings, monthStated } }: { report: ExternalImportReport }) => (
   <>
     <Notice role="status"><p>{saved} kişinin tutarları yazıldı.</p></Notice>
+    {!monthStated && <Notice tone="warning"><p>Dosyanın hangi ayın olduğu okunamadı. Doğru ayı yüklediğinizi denetleyin; başka ayınki de tutuyor görünebilir.</p></Notice>}
     <Rows title="Yazılmayan satırlar" text={`${problems.length} satır yazılmadı:`} rows={problems} />
     <Rows title="Denetlenecek satırlar" text={`${warnings.length} satır yazıldı ama denetlenmeli:`} rows={warnings} />
   </>

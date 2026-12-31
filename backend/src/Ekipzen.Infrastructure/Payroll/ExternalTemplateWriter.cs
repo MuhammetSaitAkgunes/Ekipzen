@@ -9,7 +9,7 @@ public sealed class ExternalTemplateWriter : IExternalTemplateWriter
     private const int NameWidth = 28;
     private const int AmountWidth = 18;
 
-    public byte[] Write(IReadOnlyList<TemplatePerson> people)
+    public byte[] Write(DateOnly month, IReadOnlyList<TemplatePerson> people)
     {
         IReadOnlyList<OutputCell> header =
         [
@@ -21,7 +21,7 @@ public sealed class ExternalTemplateWriter : IExternalTemplateWriter
             OutputCell.Of(person.EmployeeId), OutputCell.Of($"{person.FirstName} {person.LastName}"),
             .. ExternalStatementSheet.LineHeaders.Select(_ => OutputCell.Amount(null)),
         ]);
-        return XlsxWriter.Write(new OutputSheet("Bordro", [header, .. rows])
+        return XlsxWriter.Write(new OutputSheet($"Bordro {StatedMonths.Name(month)}", [header, .. rows])
         {
             ColumnWidths = [AmountWidth, NameWidth, .. ExternalStatementSheet.LineHeaders.Select(_ => AmountWidth)],
             FrozenRows = 1,

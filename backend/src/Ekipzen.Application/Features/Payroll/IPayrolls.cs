@@ -55,7 +55,7 @@ public interface IMonthlyPayStore
         CancellationToken cancellationToken);
 
     /// <summary>
-    /// Dosyadan okunan satırları kişilerine yazar, eskilerinin yerine geçer. Kişisi bulunamayan satır atlanır. Satırda önceki
+    /// Dosyadan okunan satırları kişilerine yazar, eskilerinin yerine geçer. Okunamayan ya da kişisi bulunamayan satır atlanır. Satırda önceki
     /// ayların vergi matrahı da varsa ayın girdilerini doldurur; elle yazılana ve onaylı aydan gelene dokunmaz.
     /// </summary>
     /// <returns>Satırların sonucu, verilen sırayla.</returns>
@@ -79,6 +79,9 @@ public sealed record ExternalRow(int? EmployeeId, string? FullName, string? Nati
 {
     public IReadOnlyDictionary<StatementLine, decimal> Amounts { get; init; } = new Dictionary<StatementLine, decimal>();
 
+    /// <summary>Satır okunamadıysa nedeni. Yazılmaz, ama kişinin dosyada bir satırı daha olduğunu gösterir.</summary>
+    public string? Problem { get; init; }
+
     public override string ToString() => nameof(ExternalRow);
 }
 
@@ -95,6 +98,9 @@ public enum TaxBaseImport
 
     /// <summary>İstisna matrahı güvenle bulunamadı, hiçbiri yazılmadı. İkisini kişi yazar.</summary>
     NeedsEntry,
+
+    /// <summary><see cref="NeedsEntry"/> gibi; üstelik önceki dosyadan dolmuş matrah da silindi.</summary>
+    Removed,
 
     /// <summary>Elle yazılmış matrah başka; ona dokunulmadı.</summary>
     DiffersFromEntered,

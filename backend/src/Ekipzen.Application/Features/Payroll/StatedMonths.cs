@@ -5,7 +5,7 @@ using Ekipzen.Application.Features.Personnel.Import;
 namespace Ekipzen.Application.Features.Payroll;
 
 /// <summary>Dökümün hangi ayın olduğunu başlığının üstündeki satırlardan ve sayfanın adından okur.</summary>
-internal static class StatedMonths
+public static class StatedMonths
 {
     private static readonly Dictionary<string, int> MonthNames = Enumerable.Range(1, 12)
         .ToDictionary(month => TurkishText.Key(TurkishText.Culture.DateTimeFormat.GetMonthName(month)));
@@ -13,6 +13,9 @@ internal static class StatedMonths
     /// <summary>Sağındaki hücrede ayın yazdığı etiketler.</summary>
     private static readonly HashSet<string> Labels =
         [.. new[] { "Ay / Yıl", "Yıl / Ay", "Dönem", "Dönemi", "Bordro dönemi", "Bordro ayı", "Ait olduğu ay", "Ay" }.Select(TurkishText.Key)];
+
+    /// <summary>Ayın, dosyada da okunabilen adı: "Kasım 2026".</summary>
+    public static string Name(DateOnly month) => month.ToString("MMMM yyyy", TurkishText.Culture);
 
     /// <returns>
     /// Etiketinin yanında yazan aylar; etiket yoksa metinlerde ve sayfa adında geçenler. Ay yazmıyorsa boştur.

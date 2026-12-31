@@ -7,6 +7,9 @@ namespace Ekipzen.Domain.Payroll.Payslips;
 /// <summary>Önceki ayların istisna matrahının neden güvenle bulunamadığı.</summary>
 public enum TaxBaseDoubt
 {
+    /// <summary>Kişinin dökümde başka satırı da var; yıl içi toplam ikisini de sayıyor olabilir.</summary>
+    SeveralRows,
+
     /// <summary>Bu ayın ya da önceki ayların kanuni tutarı kesinleşmemiş.</summary>
     MonthNotConfirmed,
 
@@ -50,6 +53,9 @@ public sealed record EarlierTaxBaseSources
 
     /// <summary>Dökümdeki tutarlar.</summary>
     public required IReadOnlyDictionary<StatementLine, decimal> External { get; init; }
+
+    /// <summary>Kişinin dökümde, tutarları burada olmayan başka bir satırı da var.</summary>
+    public bool HasOtherRows { get; init; }
 
     /// <summary>Kişinin bütün çalışma dönemleri, eskiden yeniye.</summary>
     public required IReadOnlyList<EmploymentPeriod> Periods { get; init; }
@@ -103,6 +109,11 @@ public sealed class EarlierTaxBaseReader(StatutoryCalendar calendar)
     private static TaxBaseDoubt? FindDoubt(
         EarlierTaxBaseSources sources, decimal taxBase, List<DateOnly> months, List<decimal> exempt)
     {
+        if (sources.HasOtherRows)
+        {
+            return TaxBaseDoubt.SeveralRows;
+        }
+
         if (months.Count == 0)
         {
             return taxBase > 0m ? TaxBaseDoubt.NotEmployedEarlier : null;

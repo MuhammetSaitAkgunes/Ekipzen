@@ -4,10 +4,13 @@ using Ekipzen.Application.Features.Personnel;
 using Ekipzen.Domain.Payroll;
 using Ekipzen.Domain.Payroll.Payslips;
 using Ekipzen.Domain.Payroll.Statutory;
+using Ekipzen.Infrastructure.Personnel.Import;
 using Ekipzen.Infrastructure.Spreadsheets;
 using Ekipzen.Tests.Integration.EkKazanc;
 using Ekipzen.Tests.Integration.Firma;
+using Ekipzen.Tests.Integration.Kapanis;
 using FluentAssertions;
+using Microsoft.Extensions.Logging.Abstractions;
 using static Ekipzen.Tests.Integration.Izin.Izinler;
 using static Ekipzen.Tests.Integration.Kapanis.Kapanislar;
 
@@ -128,9 +131,10 @@ public sealed class ProgramDokumuTests(FirmaFiksturu fikstur) : IClassFixture<Fi
         await YukleAsync(ayse, Satir("AYŞE YILMAZ", 0, 33_150m, 1));
         (await ayse.KisiAsync()).Entry.Values.HasTaxBases.Should().BeTrue();
 
-        (await YukleAsync(ayse, Satir("AYŞE YILMAZ", 0, 33_150m, 10))).TaxBases.Single().Result.Should().Be(TaxBaseImport.NeedsEntry);
-
+        (await YukleAsync(ayse, Satir("AYŞE YILMAZ", 0, 33_150m, 10))).TaxBases.Single().Result.Should().Be(TaxBaseImport.Removed);
         (await ayse.KisiAsync()).Entry.Values.Should().BeEquivalentTo(new MonthlyPayValues { Bonus = 500m });
+
+        (await YukleAsync(ayse, Satir("AYŞE YILMAZ", 0, 33_150m, 10))).TaxBases.Single().Result.Should().Be(TaxBaseImport.NeedsEntry, "silinecek matrah kalmadı");
     }
 
     /// <summary>Önceki ayın onaylı bordrosu varsa matrah ondan gelir; dosyadaki yalnız karşılaştırılır.</summary>
@@ -203,12 +207,84 @@ public sealed class ProgramDokumuTests(FirmaFiksturu fikstur) : IClassFixture<Fi
         }
     }
 
+    /// <summary>
+    /// Karar kişinin kaydına dayanır: kapanışta donan istisna, yılın önceki aylarındaki durum ve eski çalışma dönemi. Üçünde de
+    /// dökümde kesilen vergi tuttuğu halde matrah yazılmaz.
+    /// </summary>
+    [Fact]
+    public async Task IstisnaDurumuVeEskiDonem_KisininKaydindanOkunur()
+    {
+        var istisnasiz = Kapanislar.Durum with { AppliesMinimumWageExemption = false };
+        var ayse = await KisiAsync("Ayşe", "2025-01-06", 0);
+        await Hesaplar.TamamAsync(ayse.Kapanis.DurumYazAsync("2026-11", istisnasiz));
+        var burak = await EkleAsync(ayse, "Burak", "2025-01-06", 1);
+        await Hesaplar.TamamAsync(burak.Kapanis.DurumYazAsync("2026-05", istisnasiz));
+        await Hesaplar.TamamAsync(burak.Kapanis.DurumYazAsync("2026-08"));
+        var ceren = await EkleAsync(ayse, "Ceren", "2025-01-06", 2);
+        await ceren.Kapanis.CikipDonsunAsync("2026-03-31", "2026-10-05");
+        await Hesaplar.TamamAsync(ceren.Kapanis.Hesap.UcretYazAsync("2026-10", 45_000m));
+        await Hesaplar.TamamAsync(ceren.Kapanis.DurumYazAsync("2026-10"));
+        await ayse.Kapanis.KapatAsync();
+
+        var rapor = await YukleAsync(ayse,
+            Satir("AYŞE YILMAZ", 0, 382_500m, 10), Satir("BURAK YILMAZ", 1, 382_500m, 10), Satir("CEREN YILMAZ", 2, 153_000m, 4));
+
+        rapor.TaxBases.Select(m => (m.FirstName, m.Result, m.Doubt)).Should().Equal(
+            ("Ayşe", TaxBaseImport.NeedsEntry, TaxBaseDoubt.ExemptionNotApplied),
+            ("Burak", TaxBaseImport.NeedsEntry, TaxBaseDoubt.ExemptionNotApplied),
+            ("Ceren", TaxBaseImport.NeedsEntry, TaxBaseDoubt.Rehired));
+    }
+
+    /// <summary>Yıl içi toplam iki satırı da sayıyor olabilir; ilk satırdan çıkan matrah öteki satırın bu ayki matrahını da taşır.</summary>
+    /// <param name="okunamayan">Hangi satırın bir tutarı okunamıyor; 0 ise ikisi de okunur.</param>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task IkiSatiriOlanKisi_MatrahiYazilmaz(int okunamayan)
+    {
+        var ayse = await KisiAsync("Ayşe", "2025-01-06", 0);
+        await ayse.Kapanis.KapatAsync();
+        await YukleAsync(ayse, Satir("AYŞE YILMAZ", 0, 300_000m, 10));
+
+        object?[][] satirlar = [Satir("AYŞE YILMAZ", 0, 312_750m, 10), Satir("AYŞE YILMAZ", 0, 312_750m, 10)];
+        if (okunamayan > 0)
+        {
+            satirlar[okunamayan - 1][11] = "yok";
+        }
+
+        var rapor = await YukleAsync(ayse, satirlar);
+
+        (rapor.Saved, rapor.Problems.Single().Row).Should().Be((1, okunamayan == 1 ? 13 : 14));
+        rapor.TaxBases.Single().Should().BeEquivalentTo(new { Result = TaxBaseImport.Removed, Doubt = TaxBaseDoubt.SeveralRows });
+        (await ayse.KisiAsync()).Entry.Values.HasTaxBases.Should().BeFalse();
+    }
+
+    /// <summary>Şablon ayını taşır: ekimin şablonu kasıma yüklenemez. Ayı okunamayan dosya yazılır, ama söylenir.</summary>
+    [Fact]
+    public async Task Sablon_AyiniTasir_AyiOkunamayanDosyaSoylenir()
+    {
+        var ayse = await KisiAsync("Ayşe", "2025-01-06", 0);
+        await ayse.Kapanis.KapatAsync(Bordrolar.Ekim);
+        await ayse.Kapanis.KapatAsync();
+        var ekim = await (await ayse.SablonAsync(Bordrolar.Ekim)).Content.ReadAsByteArrayAsync();
+        var sayfa = new ExcelFileReader(TimeProvider.System, NullLogger<ExcelFileReader>.Instance).Read(ekim, 5).Single();
+        IReadOnlyList<IReadOnlyList<OutputCell>> dolu = [Yaz(["TC", "Net"]), Yaz([Tcler[0], 5m])];
+        var yanit = await ayse.DosyaYukleAsync(XlsxWriter.Write(new OutputSheet(sayfa.Name, dolu)));
+        (yanit.StatusCode, (await yanit.Content.ReadAsStringAsync()).Contains("Ekim 2026")).Should().Be((HttpStatusCode.BadRequest, true));
+
+        (await YukleAsync(ayse, Satir("AYŞE YILMAZ", 0, 382_500m, 10))).MonthStated.Should().BeTrue();
+        var aysiz = await ayse.DosyaYukleAsync(XlsxWriter.Write(new OutputSheet("Sayfa1", dolu)));
+        (await OkuAsync<ExternalImportReport>(aysiz)).MonthStated.Should().BeFalse();
+    }
+
     /// <summary>Çelişen dökümün tutarları karşılaştırılır, ama ondan matrah çıkarılmaz.</summary>
     [Fact]
     public async Task YilToplamiKucukDokum_VeOzelKesinti_Uyarilir()
     {
         var ayse = await KisiAsync("Ayşe", "2025-01-06", 0);
         await ayse.Kapanis.KapatAsync();
+        await YukleAsync(ayse, Satir("AYŞE YILMAZ", 0, 382_500m, 10));
         var satir = Satir("AYŞE YILMAZ", 0, 0m, 10);
         (satir[18], satir[22]) = (100m, 250m);
 
@@ -216,6 +292,7 @@ public sealed class ProgramDokumuTests(FirmaFiksturu fikstur) : IClassFixture<Fi
 
         (rapor.Saved, rapor.Warnings.Count, rapor.TaxBases.Count).Should().Be((1, 2, 0));
         rapor.Warnings.Should().OnlyContain(u => u.Row == 13);
+        (await ayse.KisiAsync()).Entry.Values.TaxBaseBefore.Should().Be(382_500m, "uyarı girdilerdekine dokunulmadığını söyler");
     }
 
     private async Task<Bordrolar> KisiAsync(string ad, string giris, int tc)

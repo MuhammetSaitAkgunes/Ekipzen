@@ -99,9 +99,14 @@ aşağıdakilerden biri varsa hiçbiri yazılmaz, nedeni söylenir ve kişi yaza
 - kişi yıl içinde ayrılıp yeniden girmiş
 - burada önceki ayı olmayanın dökümünde önceki aylardan matrah var (başka işyeri ya da yılbaşında sıfırlanmamış toplam)
 - matrah, çalışılan aylardan biri bütünüyle ücretsiz geçmiş kadar düşük
+- kişinin dökümde birden çok satırı var, biri okunamamış olsa da: yıl içi toplam hepsini sayıyor olabilir
 
 Sınama her yanlışı yakalayamaz: ay sayısı bir eksik ya da fazla olsa da istisna aynı vergi dilimine düşüyorsa o ayın vergisi değişmez.
-Fark, dilimin değiştiği ayda karşılaştırmada görünür. Engellilik indirimi olan asgari ücretlinin matrahı düşük olduğu için kişiye sorulur.
+Fark, dilimin değiştiği ayda karşılaştırmada görünür; ekran bu yüzden sayılan ayları yazar ve denetlenmesini
+ister. Engellilik indirimi olan asgari ücretlinin matrahı düşük olduğu için kişiye sorulur.
+
+Başka ayın dökümü matrahı sessizce yanlış doldurur, çünkü ücreti değişmeyen kişide bütün kalemler yine tutar. Bu yüzden dosyada yazan ay
+ekrandakiyle aynı olmalıdır; Ekipzen'in şablonu ayını sayfa adında taşır. Ayı okunamayan dosya yazılır, ama ekran uyarır.
 
 Bazı programlar işverenin sigorta ve işsizlik payını tek sütunda verir; o tutar Ekipzen'in iki payının toplamıyla karşılaştırılır.
 
