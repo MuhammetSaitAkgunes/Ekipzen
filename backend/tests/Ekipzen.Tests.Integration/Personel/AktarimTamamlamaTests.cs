@@ -5,11 +5,16 @@ using Ekipzen.Application.Features.Personnel.Import;
 using Ekipzen.Domain.Payroll;
 using Ekipzen.Domain.Payroll.WorkPay;
 using Ekipzen.Domain.Personnel;
+using Ekipzen.Infrastructure.Tenancy;
 using Ekipzen.Tests.Integration.Firma;
 using Ekipzen.Tests.Integration.Hosting;
 using Ekipzen.Tests.Integration.Kapanis;
+using Ekipzen.Tests.Integration.Kimlik;
 using Ekipzen.Tests.Unit.Personel.Aktarim;
 using FluentAssertions;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Serilog.Core;
 using static Ekipzen.Tests.Integration.Izin.Izinler;
@@ -200,7 +205,7 @@ public sealed class AktarimTamamlamaTests(FirmaFiksturu fikstur) : IClassFixture
     {
         var ayse = await Kapanislar.HazirAsync(fikstur);
         var burak = await ayse.PersonelAsync("Burak");
-        await ayse.KapatAsync();
+        var kapanis = await ayse.KapatAsync();
         var sonradan = await ayse.Izin.PersonelEkleAsync("2025-01-06", "Can");
         var masa = Masa(ayse);
 
@@ -226,6 +231,142 @@ public sealed class AktarimTamamlamaTests(FirmaFiksturu fikstur) : IClassFixture
         var aralik = await AktarAsync(masa, new() { ["wageFrom"] = "2026-12-01" }, Satir(2, "Burak", null));
         aralik.Single().Wage!.EffectiveFrom.Should().Be(Tarih("2026-12-01"));
         (await ayse.AyAsync()).History.Should().ContainSingle();
+
+        await ayse.GeriAcAsync(kapanis);
+        var acilinca = await AktarAsync(masa, new(Secilenler), Satir(1, "Ayşe", Gun("2026-11-30")), Satir(2, "Burak", null));
+        acilinca[0].Written.Should().Contain(ImportField.TerminationDate, "geri açılan ay kapalı sayılmaz");
+        acilinca[1].Written.Should().Contain(ImportField.Insurance);
+    }
+
+    /// <summary>Kabul ölçütü: kartta yazan TC başkasının olabilir; ad tutmuyorsa ne ücret ne hesap o karta gider.</summary>
+    [Fact]
+    public async Task TcTutsaDaAdiFarkliKarta_Dokunulmaz_NedeniSoylenir()
+    {
+        var masa = await MasaAsync();
+        await masa.EkleAsync(new EmployeeCard { FirstName = "Ayşe", LastName = "Kaya", HireDate = Tarih("2025-02-03"), NationalId = Tc });
+        await masa.EkleAsync(new EmployeeCard { FirstName = "Ece Nur", LastName = "Er", HireDate = Tarih("2025-02-03"), NationalId = BaskaTc });
+        var once = await HepsiAsync(masa);
+        object?[] Satir(int no, string ad, string tc) => [no, ad, tc, "", Gun("2025-02-03"), null, "Hayır", 45_000, "N", "Aylık", "", "", Hesap, ""];
+
+        foreach (var baskasi in new[] { "Mehmet Demir", "Mehmet Kaya" })
+        {
+            var satir = (await AktarAsync(masa, new(Secilenler), Satir(1, baskasi, Tc))).Single();
+            (satir.Status, satir.Written.Count, satir.Wage).Should().Be((ImportRowStatus.Existing, 0, null), baskasi);
+            satir.Note.Should().StartWith("Bu TC kimlik numarasıyla kayıtlı: Ayşe Kaya. Adı dosyadakinden farklı, karta dokunulmaz.");
+        }
+
+        (await HepsiAsync(masa)).Should().Be(once);
+
+        // Soyadı değişen ya da adı bitişik yazılan aynı kişidir; hangi karta yazıldığı söylenir.
+        var ayni = await AktarAsync(masa, new(Secilenler), Satir(1, "Ayşe Demir", Tc), Satir(2, "Ecenur Er", BaskaTc));
+        ayni.Should().AllSatisfy(s => s.Status.Should().Be(ImportRowStatus.Completed));
+        (ayni[0].Note, ayni[0].Differences.Single()).Should().Be(("Bu TC kimlik numarasıyla kayıtlı: Ayşe Kaya.", ImportField.LastName));
+    }
+
+    /// <summary>Kabul ölçütü: biri numarasıyla, öteki eski soyadıyla aynı karta denk gelen iki satırın hiçbiri yazılmaz.</summary>
+    [Fact]
+    public async Task AyniKartaDenkGelenIkiSatir_Yazilmaz_OtekilerYazilir()
+    {
+        var masa = await MasaAsync();
+        await masa.EkleAsync(new EmployeeCard { FirstName = "Ayşe", LastName = "Kaya", HireDate = Tarih("2025-02-03"), NationalId = Tc });
+        var once = await HepsiAsync(masa);
+        object?[] Satir(int no, string ad, string tc, double ucret) =>
+            [no, ad, tc, "", Gun("2025-02-03"), null, "Hayır", ucret, "N", "Aylık", "", "", Hesap, ""];
+        object?[][] ikisi = [Satir(1, "Ayşe Demir", Tc, 50_000), Satir(2, "Ayşe Kaya", "", 60_000)];
+
+        var sonuc = await AktarAsync(masa, new(Secilenler), ikisi);
+
+        sonuc.Should().AllSatisfy(s =>
+        {
+            (s.Status, s.Written.Count, s.Wage).Should().Be((ImportRowStatus.Existing, 0, null));
+            s.Note.Should().Contain("Ayşe Kaya. Dosyada bu kişiye denk gelen birden çok satır var, karta dokunulmadı.");
+        });
+        (await HepsiAsync(masa)).Should().Be(once);
+
+        var ucuncuyle = await AktarAsync(masa, new(Secilenler), [.. ikisi, Satir(3, "Can Er", "", 45_000)]);
+        ucuncuyle.Select(s => s.Status).Should().Equal(ImportRowStatus.Existing, ImportRowStatus.Existing, ImportRowStatus.Added);
+    }
+
+    [Theory]
+    [InlineData("Işık Kaya", "Isik", "Kaya", "2025-02-03")]
+    [InlineData("Ayşe Nur Er", "Aysenur", "Er", "2025-02-03")]
+    [InlineData("Can Er", "Can", "Er", "2025-02-04")]
+    public async Task BaskaYazilmisKayitliKisi_EklenmedenOnceUyarilir(string dosyadaki, string ad, string soyad, string giris)
+    {
+        var masa = await MasaAsync();
+        await masa.EkleAsync(new EmployeeCard { FirstName = ad, LastName = soyad, HireDate = Tarih(giris) });
+        var secim = await masa.TaninanAsync(Dosya(
+            [1, dosyadaki, Tc, "", Gun("2025-02-03"), null, "", "", "", "", "", "", "", ""],
+            [2, "Başka Biri", "", "", Gun("2025-02-03"), null, "", "", "", "", "", "", "", ""]));
+
+        var onizleme = await masa.OnizleAsync(secim);
+
+        onizleme.Should().AllSatisfy(s => s.Status.Should().Be(ImportRowStatus.New));
+        onizleme[0].Notices.Should().ContainSingle(u => u.Field == ImportField.FirstName).Which.Message.Should().StartWith("Aynı ya da benzer adla kayıtlı biri var.");
+        onizleme[1].Notices.Should().NotContain(u => u.Field == ImportField.FirstName);
+    }
+
+    /// <summary>Ayrılışı dosyada değil yalnız kartında yazan kişi.</summary>
+    [Fact]
+    public async Task KartindaAyrilmisKisiye_SonrakiAyinUcretiYazilmaz()
+    {
+        var masa = await MasaAsync();
+        var kisi = await masa.EkleAsync(new EmployeeCard
+        {
+            FirstName = "Can", LastName = "Er", HireDate = Tarih("2025-02-03"), TerminationDate = Tarih("2026-10-15"),
+        });
+
+        var satir = (await AktarAsync(masa, new() { ["wageFrom"] = "2026-11-01" },
+            [1, "Can Er", "", "", Gun("2025-02-03"), null, "Hayır", 45_000, "N", "Aylık", "", "", Hesap, ""])).Single();
+
+        satir.Written.Should().Equal(ImportField.BankAccountNumber);
+        satir.Notices.Should().ContainSingle().Which.Should().Be(new ImportIssue(ImportField.Wage, "Kişi bu aydan önce ayrılmış."));
+        (await masa.UcretlerAsync(kisi.Id)).Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// Kabul ölçütü: aktarım kartları okuduktan yazana kadar, tek kişinin kartına, ücretine ya da iznine yazan işlem
+    /// bekler. O işlemler personelin satırını numarasıyla kilitler.
+    /// </summary>
+    [Fact]
+    public async Task AktarimSurerken_TekKisilikIslemBekler()
+    {
+        var masa = await MasaAsync();
+        var kisi = await masa.EkleAsync(new EmployeeCard { FirstName = "Can", LastName = "Er", HireDate = Tarih("2025-02-03") });
+        var durak = new Durak();
+        await using var yavas = YavasUygulama(durak, "[CreationRequestId]");
+        var aktarim = AktarAsync(masa with { Uygulama = yavas }, new() { ["wageFrom"] = "2026-11-01" },
+            [1, "Can Er", "", "", Gun("2025-02-03"), null, "Hayır", 45_000, "N", "Aylık", "", "", "", ""]);
+        await durak.VarildiAsync();
+
+        var kilitle = () => TestSunucusu.CalistirAsync(
+            masa.Firma.DatabaseName, $"SET LOCK_TIMEOUT 0; SELECT Id FROM Employees WITH (UPDLOCK) WHERE Id = {kisi.Id}");
+        const int beklemesiGerek = 1222;
+        (await kilitle.Should().ThrowAsync<SqlException>()).Which.Number.Should().Be(beklemesiGerek);
+
+        durak.Birak();
+        (await aktarim).Single().Status.Should().Be(ImportRowStatus.Completed);
+        await kilitle.Should().NotThrowAsync("aktarım bitince kilit kalkar");
+    }
+
+    /// <summary>Boş firmada kilitlenecek kart yoktur; ikinci aktarım yine de birincinin eklediklerini görmeden başlamaz.</summary>
+    [Fact]
+    public async Task BosFirmaya_AyniAndaIkiAktarim_KisiyiBirKezEkler()
+    {
+        var masa = await MasaAsync();
+        var durak = new Durak();
+        await using var yavas = YavasUygulama(durak, "INSERT INTO [Employees]");
+        object?[] satir = [1, "Yeni Kişi", "", "", Gun("2025-02-03"), null, "", "", "", "", "", "", Hesap, ""];
+        var ay = new Dictionary<string, string> { ["wageFrom"] = "2026-11-01" };
+        var ilk = AktarAsync(masa with { Uygulama = yavas }, ay, satir);
+        await durak.VarildiAsync();
+
+        var ikinci = AktarAsync(masa, ay, satir);
+        await Task.WhenAny(ikinci, Task.Delay(TimeSpan.FromSeconds(2)));
+        durak.Birak();
+
+        ((await ilk).Single().Status, (await ikinci).Single().Status).Should().Be((ImportRowStatus.Added, ImportRowStatus.Existing));
+        (await masa.SayAsync()).Should().Be(1);
     }
 
     [Fact]
@@ -336,6 +477,9 @@ public sealed class AktarimTamamlamaTests(FirmaFiksturu fikstur) : IClassFixture
 
         okumalar[1].Should().Be(okumalar[0]).And.BePositive();
     }
+
+    private WebApplicationFactory<Program> YavasUygulama(Durak durak, string bekleyenKomut) => fikstur.Kimlik.YeniUygulama(
+        servisler: s => s.ConfigureDbContext<TenantDbContext>(o => o.AddInterceptors(new KomutuBekleten(durak, bekleyenKomut))));
 
     private static DateTime Gun(string gun) => Tarih(gun).ToDateTime(default);
 

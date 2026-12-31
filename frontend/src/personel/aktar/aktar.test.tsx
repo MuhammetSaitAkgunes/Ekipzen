@@ -194,13 +194,29 @@ test("kayıtlı kişinin dolacak, farklı olan ve yazılamayan bilgileri görün
   await user.click(await screen.findByRole("button", { name: "Önizle" }));
 
   expect(await screen.findByText("2 satır okundu: 0 kişi eklenecek, 1 kişinin boş bilgileri tamamlanacak. Henüz hiçbir şey kaydedilmedi.")).toBeInTheDocument();
-  expect(within(screen.getByRole("region", { name: "Tamamlanacak (1)" })).getByRole("row", { name: /^4 Ayşe Kişi4 Kartı aç TC kimlik no, IBAN Dosyada farklı, alınmaz: Görev Aylık ücret: Ücret günlük\./ })).toBeInTheDocument();
+  expect(within(screen.getByRole("region", { name: "Tamamlanacak (1)" })).getByRole("row", { name: /^4 Ayşe Kişi4 Kartı aç TC kimlik no, IBAN Kayıtlıyla uyuşmuyor, alınmaz: Görev Aylık ücret: Ücret günlük\./ })).toBeInTheDocument();
   expect(within(screen.getByRole("region", { name: "Zaten kayıtlı (1)" })).queryByRole("link")).not.toBeInTheDocument();
 
   await user.click(screen.getByRole("button", { name: "1 kişiyi kaydet" }));
 
   expect(await screen.findByText("0 kişi eklendi, 1 kişinin boş bilgileri tamamlandı. 1 satırdan bir şey yazılmadı, nedenleri aşağıda.")).toBeInTheDocument();
   expect(screen.getByRole("region", { name: "Bakmanız gerekenler (1)" })).toHaveTextContent("Aylık ücret: Ücret günlük.");
+});
+
+test("karttaki ad dosyadakinden farklıysa hangi karta yazılacağı görünür", async () => {
+  const note = "Bu TC kimlik numarasıyla kayıtlı: Ayşe Kaya.";
+  serverWith({
+    [`POST ${root}/onizleme`]: { body: { rows: [
+      row(4, { status: "Completing", employeeId: 40, note, written: ["Iban"], differences: ["LastName"] }),
+      row(5, { status: "Completing", employeeId: 41, note: "Bu TC kimlik numarasıyla kayıtlı: Ayşe Kişi5.", written: ["Iban"] }),
+    ] } },
+  });
+  const { user } = await openFile();
+  await user.click(screen.getByRole("button", { name: "Devam" }));
+  await user.click(await screen.findByRole("button", { name: "Önizle" }));
+
+  expect(await screen.findByText(note)).toBeInTheDocument();
+  expect(screen.queryByText(/kayıtlı: Ayşe Kişi5/)).not.toBeInTheDocument();
 });
 
 test("tek sütundaki adın nereden bölündüğü önizlemede düzeltilir", async () => {

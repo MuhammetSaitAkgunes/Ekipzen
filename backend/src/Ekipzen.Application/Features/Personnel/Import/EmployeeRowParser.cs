@@ -86,6 +86,8 @@ public sealed class EmployeeRowParser(
 
     private static readonly Dictionary<string, bool> Answers = CellReader.Choices((true, ["Evet", "E", "Var"]), (false, ["Hayır", "H", "Yok"]));
 
+    private static readonly ImportField[] BankFields = [ImportField.Iban, ImportField.BankName, ImportField.BankBranch, ImportField.BankAccountNumber];
+
     private static readonly HashSet<string> NoIncentive = [.. new[] { "Yok", "Teşvik yok", "Teşviksiz" }.Select(TurkishText.Key)];
 
     /// <summary>Eşlenmiş sütunların hepsi boş; "sıra no" gibi aktarılmayan bir sütun dolu olabilir.</summary>
@@ -129,28 +131,62 @@ public sealed class EmployeeRowParser(
             InsuranceNumber = Take(ImportField.InsuranceNumber, CellReader.Number),
         };
 
-        var status = new PayrollStatusValues(
-            Take(ImportField.Insurance, cell => CellReader.Choice(
-                cell, InsuranceStatuses, "Tüm sigorta kolları, Emekli, Çırak ya da stajyer, Diğer")) ?? choices.Status.Insurance,
-            Take(ImportField.Incentive, Incentive) ?? choices.Status.Incentive,
-            Take(ImportField.Disability, cell => CellReader.Choice(cell, DisabilityDegrees, "Yok, 1. derece, 2. derece, 3. derece"))
-                ?? choices.Status.Disability,
-            Take(ImportField.AppliesMinimumWageExemption, cell => CellReader.Choice(cell, Answers, "Evet, Hayır"))
-                ?? choices.Status.AppliesMinimumWageExemption);
+        var status = Status(row, issues);
 
         // Okunamayan hücre kartta boş durur; "yazılmalı" demek asıl nedeni gizlerdi.
         var unread = issues.Select(issue => issue.Field).ToHashSet();
         issues.AddRange(rules.Validate(card).Errors
             .Select(error => new ImportIssue(FieldOf(error.PropertyName), error.ErrorMessage))
             .Where(issue => !unread.Contains(issue.Field)));
-        return new ParsedRow(row.Number, card, issues, row.IsHidden, status.IsEmpty() ? null : status)
+        var optional = issues.FindAll(issue => BankFields.Contains(issue.Field) || issue.Field == ImportField.InsuranceNumber);
+        card = WithoutUnreadable(card, optional);
+        return new ParsedRow(row.Number, card, [.. issues.Except(optional)], row.IsHidden, status.IsEmpty() ? null : status)
         {
             Wage = _wages.Read(row, card),
             Occupation = occupation.Occupation,
-            Notices = occupation.Notice is { } notice ? [new ImportIssue(ImportField.OccupationCode, notice)] : [],
+            Notices = [.. NoticeOf(occupation), .. optional.Select(LeftEmpty)],
         };
 
         T? Take<T>(ImportField field, Func<SheetCell, CellReading<T>> read) => this.Take(row, field, read, issues);
+    }
+
+    /// <summary>Satırın kendi durumu, kalanı herkes için seçilen.</summary>
+    private PayrollStatusValues Status(SheetRow row, List<ImportIssue> issues)
+    {
+        var insurance = Take(ImportField.Insurance, cell => CellReader.Choice(
+            cell, InsuranceStatuses, "Tüm sigorta kolları, Emekli, Çırak ya da stajyer, Diğer"));
+        var bulk = choices.Status.FitsInsurance(insurance) ? choices.Status : new(null, null, null, null);
+        return new PayrollStatusValues(
+            insurance ?? bulk.Insurance,
+            Take(ImportField.Incentive, Incentive) ?? bulk.Incentive,
+            Take(ImportField.Disability, cell => CellReader.Choice(cell, DisabilityDegrees, "Yok, 1. derece, 2. derece, 3. derece"))
+                ?? bulk.Disability,
+            Take(ImportField.AppliesMinimumWageExemption, cell => CellReader.Choice(cell, Answers, "Evet, Hayır"))
+                ?? bulk.AppliesMinimumWageExemption);
+
+        T? Take<T>(ImportField field, Func<SheetCell, CellReading<T>> read) => this.Take(row, field, read, issues);
+    }
+
+    private static ImportIssue[] NoticeOf(OccupationReading occupation) =>
+        occupation.Notice is { } notice ? [new ImportIssue(ImportField.OccupationCode, notice)] : [];
+
+    private static ImportIssue LeftEmpty(ImportIssue issue) => issue with
+    {
+        Message = $"{issue.Message} {(BankFields.Contains(issue.Field) ? "Banka bilgilerinin hepsi boş bırakıldı." : "Boş bırakıldı.")}",
+    };
+
+    /// <summary>
+    /// Kim olduğunu belirlemeyen numaralardaki sorun kişiyi durdurmaz. Banka bilgileri birlikte boşalır: hesabı okunamayan
+    /// kişinin yalnız bankası yazılsaydı eksiği görünmezdi.
+    /// </summary>
+    private static EmployeeCard WithoutUnreadable(EmployeeCard card, List<ImportIssue> optional)
+    {
+        if (optional.Exists(issue => BankFields.Contains(issue.Field)))
+        {
+            card = card with { Iban = null, BankName = null, BankBranch = null, BankAccountNumber = null };
+        }
+
+        return optional.Exists(issue => issue.Field == ImportField.InsuranceNumber) ? card with { InsuranceNumber = null } : card;
     }
 
     private static CellReading<string> Incentive(SheetCell cell) =>

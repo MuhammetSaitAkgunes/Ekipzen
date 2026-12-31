@@ -237,7 +237,7 @@ public sealed class ExcelAktarimiTests(FirmaFiksturu fikstur) : IClassFixture<Fi
         var satirlar = await masa.OnizleAsync(await masa.TaninanAsync(dosya));
 
         satirlar.Select(s => s.Status).Should().Equal(ImportRowStatus.Completing, ImportRowStatus.New, ImportRowStatus.New);
-        satirlar[1].Notices.Should().ContainSingle().Which.Message.Should().StartWith("Aynı adla, başka bir işe giriş tarihiyle kayıtlı biri var.");
+        satirlar[1].Notices.Should().ContainSingle().Which.Message.Should().StartWith("Aynı ya da benzer adla kayıtlı biri var.");
         satirlar[2].Notices.Should().BeEmpty("iki numara da var ve farklı");
     }
 

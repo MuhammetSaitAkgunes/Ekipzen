@@ -157,6 +157,7 @@ public sealed class ExcelFileReader(TimeProvider clock, ILogger<ExcelFileReader>
         double number => SheetCell.Of(number),
         int number => SheetCell.Of(number),
         DateTime date => SheetCell.Of(date),
+        bool value => SheetCell.Of(value),
         _ => SheetCell.Unusable,
     };
 }

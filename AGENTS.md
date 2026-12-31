@@ -187,12 +187,13 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
   bordroyu tutturmak için kural bükülmez. Kapsamı ve kaynakları `docs/bordro-hesabi.md` anlatır.
 - Excel aktarımı (`Features/Personnel/Import`) kendi kuralını yazmaz: hücreyi karta çevirir, kararı kartın kuralları
   verir. Yeni bir sütun yazımı yalnız `ColumnMatcher` listesine eklenir. Emin olunamayan hücre tahmin edilmez, hata olur;
-  ücret ve meslek kodundaki sorun ise satırı durdurmaz, uyarı olur (`Notices`).
+  ücret, meslek kodu, banka ve sicil numarasındaki sorun ise satırı durdurmaz, o bilgi boş kalır, uyarı olur (`Notices`).
 - Aktarım kayıtlı kişinin yalnız boş bilgisini doldurur (`CardCompletion`), dolu alan ve kayıtlı ücret hiç değişmez. Kim olduğu
-  ya da hangi çalışma dönemi olduğu kesin değilse kimseye dokunulmaz (`RegisteredEmployees`). Önizleme ile kayıt aynı yoldan
+  ya da hangi çalışma dönemi olduğu kesin değilse kimseye dokunulmaz (`RegisteredEmployees`): TC tutup ad tutmuyorsa ya da iki
+  satır aynı karta denk geliyorsa da. Önizleme ile kayıt aynı yoldan
   (`ImportWriter`) geçer. Kapalı ayı değiştirecek bilgi yazılmadan önce elenir; `ClosedMonthGuard` yine de son denetimdir.
-- Aktarım bütün personel tablosunu kilitler (`LockAllEmployeesAsync`), iki aktarım aynı anda yürümez. Önizlemede toplu
-  seçilen alan hiçbir zaman seçili gelmez.
+- Aktarım bütün personel tablosunu kilitler (`LockAllEmployeesAsync`), iki aktarım aynı anda yürümez; tek kişilik işlemler de
+  bekler, bu yüzden kilit kartın kendi satırında, birincil anahtardadır. Önizlemede toplu seçilen alan hiçbir zaman seçili gelmez.
 - Bordro programına giden dosya: çekirdek hiçbir programı tanımaz. Bir programın adı, kodları ve sütunları yalnız kendi
   klasöründedir (`Infrastructure/PayrollFiles/<Program>`); `BordroProgramiAdiTests` bütün kaynağı ve ekranı buna göre okur.
   Yeni program `IPayrollFileFormat` uygulayan yeni bir sınıftır, başka hiçbir yere yazılmaz. Biçimin zorunlu tuttuğu alan

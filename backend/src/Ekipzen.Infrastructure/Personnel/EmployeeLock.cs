@@ -39,7 +39,9 @@ internal static class EmployeeLock
         // Boş firmada kilitlenecek satır yoktur; aynı liste iki kez eklenmesin diye ayrıca sıra beklenir.
         await db.AcquireAsync(
             "Ekipzen.EmployeeImport", "Exclusive", "Şu anda başka bir personel aktarımı sürüyor. Biraz sonra yeniden deneyin.", cancellationToken);
-        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM Employees WITH (UPDLOCK)", cancellationToken);
+
+        // İndeks yazılmazsa SQL Server en dar olanı okuyup yalnız onu kilitler; tek kişilik işlemler ise kartın kendi satırında bekler.
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM Employees WITH (UPDLOCK, INDEX(PK_Employees))", cancellationToken);
         return transaction;
     }
 

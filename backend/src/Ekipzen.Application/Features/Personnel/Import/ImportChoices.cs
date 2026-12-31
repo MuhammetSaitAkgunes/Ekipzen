@@ -25,6 +25,13 @@ public sealed record ImportChoices
     public override string ToString() => nameof(ImportChoices);
 }
 
+internal static class BulkStatus
+{
+    /// <summary>Bu değerler o sigorta durumundaki kişiye uyar mı? Durum söylenmemişse değerler olağan sigortalı içindir.</summary>
+    public static bool FitsInsurance(this PayrollStatusValues values, InsuranceStatus? insurance) =>
+        insurance is null || insurance == (values.Insurance ?? InsuranceStatus.FullCoverage);
+}
+
 public sealed class ImportChoicesValidator : AbstractValidator<ImportChoices>
 {
     public ImportChoicesValidator(TimeProvider clock)

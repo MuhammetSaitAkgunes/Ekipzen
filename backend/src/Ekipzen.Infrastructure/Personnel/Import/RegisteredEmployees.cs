@@ -1,3 +1,5 @@
+using Ekipzen.Application.Common;
+using Ekipzen.Application.Features.Personnel;
 using Ekipzen.Application.Features.Personnel.Import;
 
 namespace Ekipzen.Infrastructure.Personnel.Import;
@@ -45,10 +47,31 @@ internal sealed class RegisteredEmployees(IReadOnlyList<RegisteredEmployee> empl
     private readonly ILookup<string, RegisteredEmployee> _byName = employees
         .ToLookup(e => PersonKey.NameOf(e.FirstName, e.LastName));
 
+    /// <summary>Türkçe harfsiz ya da bitişik yazılmış ad da bulunur ("Aysenur" ile "Ayşe Nur").</summary>
+    private readonly ILookup<string, RegisteredEmployee> _bySpelling = employees
+        .ToLookup(e => TurkishText.Key($"{e.FirstName} {e.LastName}"));
+
     public bool HasNationalIds => _byNationalId.Count > 0;
 
+    /// <summary>
+    /// Satırların karşılıkları; kayıtlı olmayan <c>null</c>. Biri numarasıyla, öteki eski adıyla aynı karta denk gelen
+    /// satırların hangisinin doğru olduğu bilinemez, hiçbiri o karta yazılmaz.
+    /// </summary>
+    public IReadOnlyList<ImportMatch?> FindAll(IReadOnlyList<ImportEntry> rows, IReadOnlyList<byte[]?> hashes)
+    {
+        var matches = rows.Zip(hashes, Find).ToList();
+        var repeated = matches.Select(match => match?.SamePersonId).OfType<int>()
+            .CountBy(id => id).Where(count => count.Value > 1).Select(count => count.Key).ToHashSet();
+        return matches.ConvertAll(match => match?.SamePersonId is { } id && repeated.Contains(id)
+            ? new ImportMatch(match.Outcome with
+            {
+                Note = $"{match.Outcome.Note} Dosyada bu kişiye denk gelen birden çok satır var, karta dokunulmadı. Dosyada yalnız birini bırakın.",
+            })
+            : match);
+    }
+
     /// <summary>Satır kayıtlı biriyse karşılığı, değilse <c>null</c>.</summary>
-    public ImportMatch? Find(ImportEntry row, byte[]? nationalIdHash)
+    private ImportMatch? Find(ImportEntry row, byte[]? nationalIdHash)
     {
         if (_byRequest.TryGetValue(row.RequestId, out var added))
         {
@@ -57,8 +80,27 @@ internal sealed class RegisteredEmployees(IReadOnlyList<RegisteredEmployee> empl
 
         var person = PersonKey.Of(row.Card)!;
         return nationalIdHash is not null && _byNationalId.TryGetValue(Convert.ToHexString(nationalIdHash), out var holder)
-            ? Registered(holder, "Bu TC kimlik numarasıyla kayıtlı", person.HireDate)
+            ? FoundByNationalId(holder, row.Card)
             : FindByName(person, row.HasNamesake, nationalIdHash);
+    }
+
+    private static ImportMatch FoundByNationalId(RegisteredEmployee holder, EmployeeCard card)
+    {
+        const string reason = "Bu TC kimlik numarasıyla kayıtlı";
+        return MayBeNameOf(holder, card)
+            ? Registered(holder, reason, card.HireDate!.Value)
+            : new ImportMatch(Existing(
+                holder, reason, "Adı dosyadakinden farklı, karta dokunulmaz. Numara başkasınınsa kartından düzeltin; aynı kişiyse kartındaki adı dosyadaki gibi yazın."));
+    }
+
+    /// <summary>
+    /// Numara karta yanlış yazılmış olabilir. Soyadı değişen kişinin adı kalır; yalnız soyadı tutan ise aynı aileden başka biri olabilir.
+    /// </summary>
+    private static bool MayBeNameOf(RegisteredEmployee employee, EmployeeCard card)
+    {
+        var written = $"{card.FirstName} {card.LastName}";
+        return TurkishText.Words(employee.FirstName).Intersect(TurkishText.Words(written)).Any()
+            || TurkishText.Key($"{employee.FirstName} {employee.LastName}") == TurkishText.Key(written);
     }
 
     private ImportMatch? FindByName(PersonKey person, bool hasNamesake, byte[]? nationalIdHash)
@@ -82,9 +124,9 @@ internal sealed class RegisteredEmployees(IReadOnlyList<RegisteredEmployee> empl
             : null;
     }
 
-    /// <summary>Eklenecek satır, adı aynı ama işe girişi farklı kayıtlı biri olabilir mi? Tarih yanlışsa ikinci bir kart açılırdı.</summary>
+    /// <summary>Eklenecek satır, adı ya da işe girişi başka yazılmış kayıtlı biri olabilir mi? Öyleyse ikinci bir kart açılırdı.</summary>
     public bool HasSimilar(ImportEntry row, byte[]? nationalIdHash) =>
-        _byName[PersonKey.Of(row.Card)!.Name].Any(e => MayBeSamePerson(e, nationalIdHash));
+        _bySpelling[TurkishText.Key($"{row.Card.FirstName} {row.Card.LastName}")].Any(e => MayBeSamePerson(e, nationalIdHash));
 
     /// <summary>İkisinin de numarası varsa ve tutmuyorsa farklı kişilerdir; biri eksikse aynı kişi olabilir.</summary>
     private static bool MayBeSamePerson(RegisteredEmployee employee, byte[]? nationalIdHash) =>

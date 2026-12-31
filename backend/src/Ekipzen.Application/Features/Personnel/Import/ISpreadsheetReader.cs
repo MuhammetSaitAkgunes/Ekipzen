@@ -36,7 +36,10 @@ public enum CellKind
     Number,
     Date,
 
-    /// <summary>Hata (#YOK), DOĞRU/YANLIŞ, saat, bozuk karakterli ya da çok uzun metin: hiçbir alanın değeri olamaz.</summary>
+    /// <summary>Excel'in kendi DOĞRU/YANLIŞ değeri. Yalnız evet ya da hayır bekleyen sütunda anlamlıdır.</summary>
+    Boolean,
+
+    /// <summary>Hata (#YOK), saat, bozuk karakterli ya da çok uzun metin: hiçbir alanın değeri olamaz.</summary>
     Unusable,
 }
 
@@ -62,6 +65,9 @@ public readonly struct SheetCell
 
     public DateTime Date { get; }
 
+    /// <summary>DOĞRU/YANLIŞ hücresinin değeri.</summary>
+    public bool IsTrue => Number > 0;
+
     public static SheetCell Of(string text)
     {
         if (string.IsNullOrWhiteSpace(text))
@@ -73,6 +79,8 @@ public readonly struct SheetCell
     }
 
     public static SheetCell Of(double number) => new(CellKind.Number, number: number);
+
+    public static SheetCell Of(bool value) => new(CellKind.Boolean, number: value ? 1 : 0);
 
     public static SheetCell Of(DateTime date) => new(CellKind.Date, date: date);
 }

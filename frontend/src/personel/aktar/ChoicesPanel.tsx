@@ -44,11 +44,11 @@ export function ChoicesPanel({ companyId, bulk, hasWage, disabled, onChange }: P
           {choice("wageFrom", "Dosyadaki ücretin geçerli olduğu ilk ay", wageMonths(), "Kaydetmek için seçin. O aydan sonra işe girende giriş ayından başlar; kayıtlı ücretler değişmez.")}
         </div>
       )}
-      <p className="ez-meta">Aşağıda seçtiğiniz, o bilgisi ne dosyada ne kartında yazan herkese uygulanır. Herkes için aynı değilse boş bırakın, sonra kartlarından yazın.</p>
+      <p className="ez-meta">Aşağıda seçtiğiniz, o bilgisi ne dosyada ne kartında yazan herkese uygulanır. Herkes için aynı değilse boş bırakın, sonra kartlarından yazın. Kartında başka bir sigorta durumu yazana (emekli, stajyer) sigorta ve vergi seçimleri yazılmaz.</p>
       <div className="ez-grid">
         {choice("workType", workType!.label, workType!.options!)}
         {choice("insurance", statusFields.insurance, insuranceStatuses, "Aralarında emekli ya da stajyer varsa boş bırakın.")}
-        <CodeSelect label={statusFields.incentive} hint="Prim beyannamesindeki kanun numarası." value={bulk.incentive ?? ""} query={codes} list="incentives" onChange={choose("incentive")} />
+        <CodeSelect label={statusFields.incentive} hint="Prim beyannamesindeki kanun numarası. Aralarında emekli varsa boş bırakın." value={bulk.incentive ?? ""} query={codes} list="incentives" onChange={choose("incentive")} />
         {choice("disability", statusFields.disability, disabilityDegrees, "Aralarında engelli çalışan varsa boş bırakın.")}
         {choice("appliesMinimumWageExemption", statusFields.appliesMinimumWageExemption, exemptionAnswers, "Aralarında başka işyerinde de çalışan varsa boş bırakın.")}
       </div>

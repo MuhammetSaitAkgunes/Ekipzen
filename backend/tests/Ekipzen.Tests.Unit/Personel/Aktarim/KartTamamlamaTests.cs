@@ -1,6 +1,7 @@
 using Ekipzen.Application.Features.Pay;
 using Ekipzen.Application.Features.Personnel;
 using Ekipzen.Application.Features.Personnel.Import;
+using Ekipzen.Domain.Payroll;
 using Ekipzen.Domain.Payroll.WorkPay;
 using Ekipzen.Domain.Personnel;
 using FluentAssertions;
@@ -53,6 +54,26 @@ public sealed class KartTamamlamaTests
         CardCompletion.Of(ayrilan, ayrilan with { TerminationReason = "03" }).Filled.Should().Equal(ImportField.TerminationReason);
     }
 
+    /// <summary>Kartta hesap, dosyada başka bir bankanın hesabı: aynı hesabı anlattıklarını hiçbir şey söylemez.</summary>
+    [Fact]
+    public void KarttakiHesabiDosyaDogrulamiyorsa_BankaBilgisiAlinmaz()
+    {
+        Alinmaz(Yalin with { Iban = Iban }, Yalin with { BankName = "Başka Banka", BankBranch = "77", BankAccountNumber = "555" });
+        Alinmaz(Yalin with { BankAccountNumber = "999" }, Yalin with { BankName = "Başka Banka", Iban = Iban });
+        Alinmaz(Yalin with { Iban = Iban, BankName = "Örnek Banka" }, Yalin with { BankName = "Örnek Banka", BankAccountNumber = "555" });
+        Alinmaz(Yalin with { BankName = "Örnek Banka" }, Yalin with { Iban = Iban });
+
+        CardCompletion.Of(Yalin with { Iban = Iban }, Yalin with { Iban = Iban, BankName = "Örnek Banka" }).Filled.Should().Equal(ImportField.BankName);
+        CardCompletion.Of(Yalin with { BankName = "Örnek Banka" }, Yalin with { BankName = "ÖRNEK BANKA", Iban = Iban }).Filled.Should().Equal(ImportField.Iban);
+
+        static void Alinmaz(EmployeeCard kayitli, EmployeeCard dosya)
+        {
+            var sonuc = CardCompletion.Of(kayitli, dosya with { Department = "Depo" });
+            sonuc.Result.Should().Be(kayitli with { Department = "Depo" });
+            sonuc.Differences.Should().NotBeEmpty();
+        }
+    }
+
     [Fact]
     public void AdBaskaYerdenBolunmusse_FarkSayilmaz() =>
         CardCompletion.Of(Yalin, Yalin with { FirstName = "Ayşe", LastName = "Nur Yılmaz" }).Differences.Should().BeEmpty();
@@ -60,13 +81,28 @@ public sealed class KartTamamlamaTests
     [Fact]
     public void SigortaDurumu_AyniKuralla_Tamamlanir()
     {
-        var kayitli = new PayrollStatusValues(InsuranceStatus.SupportPremium, null, null, false);
+        var kayitli = new PayrollStatusValues(InsuranceStatus.FullCoverage, null, null, false);
 
         var sonuc = CardCompletion.Of(kayitli, new PayrollStatusValues(InsuranceStatus.FullCoverage, "05510", null, true));
 
         sonuc.Result.Should().Be(kayitli with { Incentive = "05510" });
         sonuc.Filled.Should().Equal(ImportField.Incentive);
-        sonuc.Differences.Should().BeEquivalentTo([ImportField.Insurance, ImportField.AppliesMinimumWageExemption]);
+        sonuc.Differences.Should().Equal(ImportField.AppliesMinimumWageExemption);
+    }
+
+    /// <summary>Herkes için seçilen teşvik, kartında emekli yazana uymaz; sigorta durumu seçilmemiş olsa da.</summary>
+    [Theory]
+    [InlineData(InsuranceStatus.FullCoverage)]
+    [InlineData(null)]
+    public void SigortaDurumuBaskaOlana_TesvikVeVergiBilgisiYazilmaz(InsuranceStatus? secilen)
+    {
+        var emekli = new PayrollStatusValues(InsuranceStatus.SupportPremium, null, null, null);
+
+        var sonuc = CardCompletion.Of(emekli, new PayrollStatusValues(secilen, "05510", DisabilityDegree.None, true));
+
+        (sonuc.Result, sonuc.Filled.Count).Should().Be((emekli, 0));
+        sonuc.Differences.Should().Contain([ImportField.Incentive, ImportField.Disability, ImportField.AppliesMinimumWageExemption]);
+        CardCompletion.Of(emekli, new PayrollStatusValues(InsuranceStatus.SupportPremium, null, DisabilityDegree.None, null)).Filled.Should().Equal(ImportField.Disability);
     }
 
     /// <summary>Kartın her alanı tamamlanabilmeli; sonradan eklenen bir alan sessizce atlanmamalı.</summary>

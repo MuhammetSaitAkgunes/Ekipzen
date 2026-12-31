@@ -66,7 +66,7 @@ public sealed class EmployeeImportStore(TenantDbContext db, ImportWriter writer,
     private async Task<List<(ImportOutcome Outcome, Employee? Added)>> PlanAsync(
         IReadOnlyList<ImportEntry> rows, IReadOnlyList<byte[]?> hashes, RegisteredEmployees registered, CancellationToken cancellationToken)
     {
-        var matches = rows.Zip(hashes, (row, hash) => (Row: row, Hash: hash, Match: registered.Find(row, hash))).ToList();
+        var matches = rows.Zip(registered.FindAll(rows, hashes), hashes).Select(m => (Row: m.First, Match: m.Second, Hash: m.Third)).ToList();
         var people = await ReadPeopleAsync(
             [.. matches.Select(m => m.Match?.SamePersonId).OfType<int>().Distinct()], cancellationToken);
         return matches.ConvertAll(m =>

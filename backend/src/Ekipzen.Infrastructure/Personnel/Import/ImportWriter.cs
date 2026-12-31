@@ -18,7 +18,7 @@ public sealed class ImportWriter(
     TenantDbContext db, EmployeeCardMapper cards, PayrollStatusMapper statuses, WageMapper wages, ICurrentUser user, TimeProvider clock)
 {
     private const string SimilarPerson =
-        "Aynı adla, başka bir işe giriş tarihiyle kayıtlı biri var. Aynı kişiyse kaydetmeden önce yanlış olan tarihi düzeltin, yoksa ikinci kart açılır.";
+        "Aynı ya da benzer adla kayıtlı biri var. Aynı kişiyse kaydetmeden önce kartındaki ad ve işe giriş tarihini dosyadakiyle aynı yapın, yoksa ikinci kart açılır.";
 
     private static readonly PayrollStatusValues NoStatus = new(null, null, null, null);
 
@@ -26,7 +26,7 @@ public sealed class ImportWriter(
 
     /// <param name="row">Firmada karşılığı bulunmayan satır.</param>
     /// <param name="nationalIdHash">Satırdaki TC'nin özeti.</param>
-    /// <param name="hasSimilar">Aynı adla, başka bir işe girişle kayıtlı biri var.</param>
+    /// <param name="hasSimilar">Aynı ya da benzer adla kayıtlı biri var.</param>
     internal (Employee Employee, ImportOutcome Outcome) Add(ImportEntry row, byte[]? nationalIdHash, bool hasSimilar)
     {
         var employee = new Employee
@@ -36,7 +36,7 @@ public sealed class ImportWriter(
         cards.Write(row.Card, nationalIdHash, employee);
         db.Add(employee);
         var person = new ImportedPerson(employee, [], [], [], null);
-        List<ImportIssue> notices = hasSimilar ? [new(ImportField.HireDate, SimilarPerson)] : [];
+        List<ImportIssue> notices = hasSimilar ? [new(ImportField.FirstName, SimilarPerson)] : [];
         var status = CompleteStatus(row.Status ?? NoStatus, person, notices);
         var wage = CompleteWage(row.Wage, person, notices);
         return (employee, new ImportOutcome(ImportRowStatus.New)

@@ -45,9 +45,9 @@ public sealed class SatirOkumaTests
         Kart(ImportField.Iban, SheetCell.Of(" tr33 0006 1005 1978 6457 8413 26")).Iban.Should().Be(Iban);
         Kart(ImportField.Iban, SheetCell.Of("33 0006 1005 1978 6457 8413 26")).Iban.Should().Be(Iban);
 
-        Hata(ImportField.Iban, SheetCell.Of(3.30006100519786e23)).Should().Contain("son haneleri kaybolmuş");
-        Hata(ImportField.Iban, SheetCell.Of("330006100519786457841300")).Should().Contain("IBAN geçersiz");
-        Hata(ImportField.Iban, SheetCell.Of("3,30006E+23")).Should().Contain("IBAN geçersiz");
+        BosKalan(ImportField.Iban, SheetCell.Of(3.30006100519786e23)).Should().Contain("son haneleri kaybolmuş");
+        BosKalan(ImportField.Iban, SheetCell.Of("330006100519786457841300")).Should().Contain("IBAN geçersiz");
+        BosKalan(ImportField.Iban, SheetCell.Of("3,30006E+23")).Should().Contain("IBAN geçersiz");
     }
 
     [Theory]
@@ -150,18 +150,35 @@ public sealed class SatirOkumaTests
         Banka(SheetCell.Of("0012-345678/9")).Should().Be((null, "0012-345678/9"));
         Banka(SheetCell.Of(0d)).Should().Be((null, null));
 
-        Hata(ImportField.BankAccountNumber, SheetCell.Of(3.30006100519786e23)).Should().Contain("son haneleri kaybolmuş");
-        Oku((ImportField.BankAccountNumber, SheetCell.Of("TR33 0006 1005 1978 6457 8413 27")))
-            .Issues.Should().ContainSingle().Which.Should().Be(new ImportIssue(ImportField.Iban, "IBAN geçersiz. TR ile başlayan 26 karakteri kontrol edin."));
+        BosKalan(ImportField.BankAccountNumber, SheetCell.Of(3.30006100519786e23)).Should().Contain("son haneleri kaybolmuş");
+        Oku((ImportField.BankAccountNumber, SheetCell.Of("TR33 0006 1005 1978 6457 8413 27"))).Notices.Should().ContainSingle().Which.Should().Be(
+            new ImportIssue(ImportField.Iban, "IBAN geçersiz. TR ile başlayan 26 karakteri kontrol edin. Banka bilgilerinin hepsi boş bırakıldı."));
         Oku((ImportField.Iban, SheetCell.Of("TR320010009999901234567890")), (ImportField.BankAccountNumber, SheetCell.Of(Iban)))
-            .Issues.Should().Contain(s => s.Field == ImportField.BankAccountNumber && s.Message.StartsWith("IBAN sütununda başka bir IBAN var"));
+            .Notices.Should().Contain(s => s.Field == ImportField.BankAccountNumber && s.Message.StartsWith("IBAN sütununda başka bir IBAN var"));
 
         (string?, string?) Banka(SheetCell hucre)
         {
             var satir = Oku((ImportField.BankAccountNumber, hucre));
-            satir.Issues.Should().BeEmpty();
+            satir.Issues.Concat(satir.Notices).Should().BeEmpty();
             return (satir.Card.Iban, satir.Card.BankAccountNumber);
         }
+    }
+
+    /// <summary>Kabul ölçütü: banka ya da sicil hücresindeki kusur kişiyi durdurmaz; TC'deki durdurur, kimliği o belirler.</summary>
+    [Fact]
+    public void BozukBankaYaDaSicilHucresi_YalnizKendiBilgisiniBosBirakir()
+    {
+        var satir = Oku(
+            (ImportField.NationalId, SheetCell.Of(Tc)), (ImportField.BankName, SheetCell.Of("Örnek Banka")), (ImportField.BankBranch, SheetCell.Of("0123")),
+            (ImportField.BankAccountNumber, SheetCell.Of("TR12")), (ImportField.InsuranceNumber, SheetCell.Of("YOK")));
+
+        satir.Issues.Should().BeEmpty();
+        satir.Card.Should().Be(new EmployeeCard { FirstName = "Ayşe", LastName = "Yılmaz", HireDate = new(2026, 1, 5), NationalId = Tc });
+        satir.Notices.Select(u => u.Field).Should().BeEquivalentTo([ImportField.Iban, ImportField.InsuranceNumber]);
+        satir.Notices.Should().AllSatisfy(u => u.Message.Should().EndWithEquivalentOf("boş bırakıldı.").And.NotContain("TR12"));
+
+        var tc = Oku((ImportField.NationalId, SheetCell.Of("12345678901")), (ImportField.BankAccountNumber, SheetCell.Of("TR12")));
+        tc.Issues.Should().ContainSingle().Which.Field.Should().Be(ImportField.NationalId);
     }
 
     [Fact]
@@ -170,7 +187,7 @@ public sealed class SatirOkumaTests
         Kart(ImportField.InsuranceNumber, SheetCell.Of(11111111110d)).InsuranceNumber.Should().Be(Tc, "sicil no çoğu listede TC'dir");
         Kart(ImportField.InsuranceNumber, SheetCell.Of("0")).InsuranceNumber.Should().BeNull();
         Kart(ImportField.BankBranch, SheetCell.Of(123d)).BankBranch.Should().Be("123");
-        Hata(ImportField.BankName, SheetCell.Of($"Örnek Banka {Iban}")).Should().Contain("Kendi alanına yazın");
+        BosKalan(ImportField.BankName, SheetCell.Of($"Örnek Banka {Iban}")).Should().Contain("Kendi alanına yazın");
     }
 
     /// <summary>Kabul ölçütü: önizlemede seçilen değer dosyada yazmayana uygulanır, dosyanın yazdığını değiştirmez.</summary>
@@ -186,7 +203,8 @@ public sealed class SatirOkumaTests
         var yazan = Oku(secim, (ImportField.WorkType, SheetCell.Of("Uzaktan")), (ImportField.Insurance, SheetCell.Of("Emekli")));
 
         (bos.Card.WorkType, bos.Status).Should().Be((WorkType.FullTime, secim.Status));
-        (yazan.Card.WorkType, yazan.Status).Should().Be((WorkType.Remote, secim.Status with { Insurance = InsuranceStatus.SupportPremium }));
+        (yazan.Card.WorkType, yazan.Status).Should().Be(
+            (WorkType.Remote, Bos with { Insurance = InsuranceStatus.SupportPremium }), "olağan sigortalı için seçilenler emekliye uymaz");
         Oku().Status.Should().BeNull("seçilmeyen hiçbir şey varsayılmaz");
     }
 
@@ -405,6 +423,15 @@ public sealed class SatirOkumaTests
         var satir = Oku((alan, hucre));
         satir.Issues.Should().BeEmpty();
         return satir.Card;
+    }
+
+    private string BosKalan(ImportField alan, SheetCell hucre)
+    {
+        var satir = Oku((alan, hucre));
+        satir.Issues.Should().BeEmpty();
+        var uyari = satir.Notices.Should().ContainSingle().Subject;
+        uyari.Field.Should().Be(alan);
+        return uyari.Message;
     }
 
     private string Hata(ImportField alan, SheetCell hucre)

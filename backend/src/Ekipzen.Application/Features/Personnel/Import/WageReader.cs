@@ -42,7 +42,10 @@ public sealed class WageReader(IReadOnlyDictionary<ImportField, int> columns, Da
         (WageKind.Hourly, ["Saat", "Saatlik", "Saatlik ücret", "Saat ücretli"]));
 
     private static readonly Dictionary<string, bool> Marks = CellReader.Choices(
-        (true, ["Evet", "E", "Var", "X", "1"]), (false, ["Hayır", "H", "Yok", "0"]));
+        (true, ["Evet", "E", "Var", "X", "1", "Doğru", "True"]), (false, ["Hayır", "H", "Yok", "0", "Yanlış", "False"]));
+
+    /// <summary>Asgari ücretin bundan küçük parçası olan tutar yazılmaz: "33.030", Excel'de 33,03 olmuş olabilir.</summary>
+    private const int SmallestShare = 10;
 
     private const string BelowMinimum =
         "Yazılır, ama o ayın asgari ücretinin altında. Kısmi süreli değilse bordrosu hesaplanmaz.";
@@ -58,7 +61,8 @@ public sealed class WageReader(IReadOnlyDictionary<ImportField, int> columns, Da
         var amount = Take(ImportField.Wage, CellReader.Amount);
         var basis = Take(ImportField.WageBasis, cell => CellReader.Choice(cell, Bases, "Net, Brüt"));
         var kind = Take(ImportField.WageKind, cell => CellReader.Choice(cell, Kinds, "Aylık, Günlük, Saatlik"));
-        var isMinimum = Take(ImportField.IsMinimumWage, cell => CellReader.Choice(cell, Marks, "Evet, Hayır"));
+        var isMinimum = Take(ImportField.IsMinimumWage, cell =>
+            cell.Kind == CellKind.Boolean ? new(cell.IsTrue) : CellReader.Choice(cell, Marks, "Evet, Hayır"));
         if (amount.Value == 0m)
         {
             amount = default;
@@ -99,6 +103,8 @@ public sealed class WageReader(IReadOnlyDictionary<ImportField, int> columns, Da
             ("Asgari ücretli yazıyor, o ayın asgari ücreti Ekipzen'de kayıtlı değil.", amount is null),
             ("Asgari ücretli yazıyor ama tutar o ayın asgari ücretini tutmuyor. Hangisi doğruysa kartından yazın.",
                 isMinimum && minimum is not null && amount != minimum),
+            ("Tutar o ayın asgari ücretinin onda birinden küçük; Excel sayıyı bozmuş olabilir. Doğruysa kartından yazın.",
+                amount * SmallestShare < minimum),
             ("Tutar on milyon liradan küçük olmalı.", amount > SaveWageCommandValidator.MaximumAmount),
         ];
         return problems.FirstOrDefault(problem => problem.Applies).Text is { } text

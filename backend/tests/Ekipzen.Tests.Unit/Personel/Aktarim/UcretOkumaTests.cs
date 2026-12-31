@@ -64,6 +64,28 @@ public sealed class UcretOkumaTests
         Oku(20_000d, "N", "Aylık", kisi: Kisi with { WorkType = WorkType.PartTime }).Notice.Should().BeNull();
     }
 
+    /// <summary>"33.030", Excel'de 33,03 olur. Kısmi süreliye uyarı bile çıkmazdı.</summary>
+    [Fact]
+    public void AsgariUcretinOndaBirindenKucukTutar_Yazilmaz()
+    {
+        var kismi = Kisi with { WorkType = WorkType.PartTime };
+        foreach (var bozuk in new object[] { 33.03, "45", 3_302.99 })
+        {
+            Oku(bozuk, "B", "Aylık", kisi: kismi).Should().Match<ImportWage>(u => u.Terms == null && u.Notice!.StartsWith("Tutar o ayın asgari ücretinin onda birinden küçük"));
+        }
+
+        Oku(3_303d, "B", "Aylık", kisi: kismi).Terms.Should().NotBeNull();
+    }
+
+    [Fact]
+    public void AsgariUcretli_ExcelinDogruYanlisDegerindenOkunur()
+    {
+        Oku(null, "B", "Aylık", asgari: true).Terms.Should().Be(new WageTerms(33_030m, WageBasis.Gross));
+        Oku(null, "B", "Aylık", asgari: "DOĞRU").Terms.Should().Be(new WageTerms(33_030m, WageBasis.Gross));
+        Oku(45_000d, "B", "Aylık", asgari: false).Should().Be(new ImportWage(Kasim, new WageTerms(45_000m, WageBasis.Gross)));
+        Oku(null, "B", "Aylık", asgari: false).Notice.Should().Be("Dosyada tutar yok.");
+    }
+
     [Fact]
     public void AydanOnceAyrilanaVeAySecilmeyene_UcretYazilmaz()
     {
@@ -87,12 +109,12 @@ public sealed class UcretOkumaTests
     public void KayitlarinMetninde_TutarYoktur() =>
         $"{Oku(45_678d, "N", "Aylık")} {new WrittenWage(Kasim, new WageTerms(45_678m, WageBasis.Net))}".Should().NotContain("45");
 
-    private static ImportWage Oku(object? tutar, string? tur, string? nevi, string? asgari = null, EmployeeCard? kisi = null) =>
+    private static ImportWage Oku(object? tutar, string? tur, string? nevi, object? asgari = null, EmployeeCard? kisi = null) =>
         Oku(tutar, tur, nevi, asgari, kisi, Kasim);
 
     private static ImportWage? Oku(object? tutar, string? tur, string? nevi, DateOnly? ay) => Oku(tutar, tur, nevi, null, null, ay);
 
-    private static ImportWage Oku(object? tutar, string? tur, string? nevi, string? asgari, EmployeeCard? kisi, DateOnly? ay)
+    private static ImportWage Oku(object? tutar, string? tur, string? nevi, object? asgari, EmployeeCard? kisi, DateOnly? ay)
     {
         ImportField[] alanlar = [ImportField.Wage, ImportField.WageBasis, ImportField.WageKind, ImportField.IsMinimumWage];
         return new WageReader(alanlar.Index().ToDictionary(a => a.Item, a => a.Index), ay, StatutoryCalendar.Official)
@@ -103,6 +125,7 @@ public sealed class UcretOkumaTests
     {
         null => default,
         double sayi => SheetCell.Of(sayi),
+        bool dogru => SheetCell.Of(dogru),
         var metin => SheetCell.Of((string)metin),
     };
 }

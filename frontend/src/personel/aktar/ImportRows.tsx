@@ -26,7 +26,7 @@ const Issues = ({ issues }: { issues: ImportIssue[] }) =>
   issues.map(({ field, message }) => <p key={field + message}><strong>{labelOf(field)}:</strong> {message}</p>);
 
 const Differences = ({ row: { differences } }: { row: ImportRow }) =>
-  differences.length === 0 ? null : <p><strong>Dosyada farklı, alınmaz:</strong> {differences.map(labelOf).join(", ")}</p>;
+  differences.length === 0 ? null : <p><strong>Kayıtlıyla uyuşmuyor, alınmaz:</strong> {differences.map(labelOf).join(", ")}</p>;
 
 /** Kendi sütunu olan alanlar yinelenmez. */
 const shownApart: ImportField[] = ["FirstName", "LastName", "HireDate"];
@@ -80,6 +80,9 @@ export function SkippedRows({ companyId, rows }: { companyId: number; rows: Impo
   );
 }
 
+/** Karttaki ad dosyadakinden farklı: kişi hangi karta yazılacağını görmeli; not o adı taşır. */
+const isRenamed = ({ differences }: ImportRow) => differences.includes("FirstName") || differences.includes("LastName");
+
 /** Kayıtlı kişilerin dolacak bilgileri. Dolu alan hiç değişmez. */
 export const CompletedRows = ({ companyId, rows }: { companyId: number; rows: ImportRow[] }) => rows.length > 0 && (
   <Section title={`Tamamlanacak (${rows.length})`}>
@@ -88,7 +91,10 @@ export const CompletedRows = ({ companyId, rows }: { companyId: number; rows: Im
       {rows.map((row) => (
         <tr key={row.row}>
           <RowNumber row={row} />
-          <td>{nameOf(row)} <CardLink companyId={companyId} row={row} /></td>
+          <td>
+            {nameOf(row)} <CardLink companyId={companyId} row={row} />
+            {isRenamed(row) && <p className="ez-meta">{row.note}</p>}
+          </td>
           <td>{describeWritten(row)}<Differences row={row} /><Issues issues={row.notices} /></td>
           <td className="ez-fit"><Wage row={row} /></td>
         </tr>
