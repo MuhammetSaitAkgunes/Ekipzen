@@ -26,6 +26,24 @@ internal static class EmployeeLock
     }
 
     /// <summary>
+    /// İşlem açar ve firmanın bütün personelini onun sonuna kadar kilitler: toplu yazan işlem kimi değiştireceğine karar
+    /// verdikten sonra kart, ücret ve izin değişmez. Aynı firmada iki toplu işlem birbirini bekler.
+    /// </summary>
+    /// <exception cref="ConflictException">Başka bir toplu işlem sürüyor.</exception>
+    public static async Task<IDbContextTransaction> LockAllEmployeesAsync(
+        this TenantDbContext db, CancellationToken cancellationToken)
+    {
+        var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.ShareMonthsAsync(cancellationToken);
+
+        // Boş firmada kilitlenecek satır yoktur; aynı liste iki kez eklenmesin diye ayrıca sıra beklenir.
+        await db.AcquireAsync(
+            "Ekipzen.EmployeeImport", "Exclusive", "Şu anda başka bir personel aktarımı sürüyor. Biraz sonra yeniden deneyin.", cancellationToken);
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM Employees WITH (UPDLOCK)", cancellationToken);
+        return transaction;
+    }
+
+    /// <summary>
     /// Kilit altındaki yeni kaydı yazar. Kilit yalnız aynı personeli bekletir: aynı gönderim numarası tam o anda başka bir
     /// personele yazılırsa ikincisi benzersiz indekse takılır.
     /// </summary>

@@ -298,6 +298,9 @@ public sealed class GecisTests : IAsyncLifetime
         (await firma.SilAsync(calisan.Personel, [.. await firma.DolanlarAsync(calisan.Personel)])).Should().Be(0);
         var geriAl = () => OncesineDonAsync(baglam, "DocumentRetention");
         (await geriAl.Should().ThrowAsync<SqlException>()).WithMessage("*kalıcı olarak silinmiş belge var*");
+
+        // Sonradan eklenen geçişler duran adımdan önce geri alındı; firma onlar yeniden uygulanınca açılır.
+        await baglam.Database.MigrateAsync();
         (await firma.SilinenlerAsync()).Total.Should().Be(2, "silmenin kaydı kaybolmaz");
 
         Task<int> IzAsync() => TestSunucusu.OkuAsync<int>(firma.Veritabani, """

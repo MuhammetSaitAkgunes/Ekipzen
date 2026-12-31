@@ -74,5 +74,5 @@ public sealed class KapaliAyaYazilamazTests
         nameof(DocumentEraser),
 
         // Yalnız kilit alırlar.
-        "MonthLock", "EmployeeLock");
+        "NamedLock", "EmployeeLock");
 }

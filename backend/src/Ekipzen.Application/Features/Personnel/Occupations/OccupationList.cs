@@ -13,7 +13,10 @@ public sealed partial class OccupationList
 
     private readonly IReadOnlyList<Entry> _entries;
 
-    private OccupationList(IReadOnlyList<Entry> entries) => _entries = entries;
+    private readonly Dictionary<string, NamedCode> _byCode;
+
+    private OccupationList(IReadOnlyList<Entry> entries) =>
+        (_entries, _byCode) = (entries, entries.ToDictionary(entry => entry.Occupation.Code, entry => entry.Occupation));
 
     public static OccupationList ReadOfficial()
     {
@@ -42,6 +45,9 @@ public sealed partial class OccupationList
 
         return new OccupationList([.. entries.Values]);
     }
+
+    /// <returns>Listede yoksa <c>null</c>.</returns>
+    public NamedCode? Find(string code) => _byCode.GetValueOrDefault(code);
 
     /// <summary>
     /// Her kelimesi adda ya da kodda geçen meslekler; kelimelerin sırası ve Türkçe harfler fark etmez. Aranan bir

@@ -30,6 +30,15 @@ public static class PayTerms
     }
 
     /// <summary>
+    /// Dönemin ilk kaydının başladığı gün: giriş ayının başı. Kişi aynı ay içinde çıkıp girdiyse o ayın başı eski
+    /// dönemindir, yenininki giriş gününden başlar.
+    /// </summary>
+    /// <param name="periods">Kişinin bütün çalışma dönemleri, eskiden yeniye.</param>
+    /// <param name="period">Onlardan biri.</param>
+    public static DateOnly FirstStart(IReadOnlyList<EmploymentPeriod> periods, EmploymentPeriod period) =>
+        TermsFrom(periods, period).Day == 1 ? new DateOnly(period.Start.Year, period.Start.Month, 1) : period.Start;
+
+    /// <summary>
     /// Ay başından ya da yeniden işe giriş gününden başlayabilen kayıtlardan, dönemin o ayında geçerli olanı. Bir ayda
     /// kişinin iki dönemi varsa her biri ayrı sorulur: SGK'ya da ayrı bildirilirler.
     /// </summary>

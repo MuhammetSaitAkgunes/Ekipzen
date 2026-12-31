@@ -1290,6 +1290,18 @@ namespace Ekipzen.Infrastructure.Tenancy.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<string>("BankAccountNumberProtected")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<string>("BankBranch")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("BankName")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<DateOnly?>("BirthDate")
                         .HasColumnType("date");
 
@@ -1341,6 +1353,10 @@ namespace Ekipzen.Infrastructure.Tenancy.Migrations
                         .HasColumnType("date");
 
                     b.Property<string>("IbanProtected")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<string>("InsuranceNumberProtected")
                         .HasMaxLength(512)
                         .HasColumnType("nvarchar(512)");
 

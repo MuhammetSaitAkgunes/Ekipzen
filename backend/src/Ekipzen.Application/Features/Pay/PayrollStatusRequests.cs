@@ -28,15 +28,20 @@ public sealed class SavePayrollStatusCommandValidator : AbstractValidator<SavePa
         RuleFor(x => x.Values)
             .NotNull()
             .Must(values => values?.IsEmpty() != true).WithMessage("En az bir alan seçilmeli.")
-            .ChildRules(values =>
-            {
-                values.RuleFor(v => v.Insurance).IsInEnum().WithMessage("Sigortalılık durumu geçersiz.");
-                values.RuleFor(v => v.Incentive)
-                    .Must(code => code is null || InsuranceIncentives.Contains(code))
-                    .WithMessage("Kanun numarası SGK'nın teşvik listesinden seçilmeli.");
-                values.RuleFor(v => v.Disability).IsInEnum().WithMessage("Engellilik derecesi geçersiz.");
-            });
+            .MustBePayrollStatus();
     }
+}
+
+internal static class PayrollStatusRules
+{
+    public static void MustBePayrollStatus<T>(this IRuleBuilder<T, PayrollStatusValues> rule) => rule.ChildRules(values =>
+    {
+        values.RuleFor(v => v.Insurance).IsInEnum().WithMessage("Sigortalılık durumu geçersiz.");
+        values.RuleFor(v => v.Incentive)
+            .Must(code => code is null || InsuranceIncentives.Contains(code))
+            .WithMessage("Kanun numarası SGK'nın teşvik listesinden seçilmeli.");
+        values.RuleFor(v => v.Disability).IsInEnum().WithMessage("Engellilik derecesi geçersiz.");
+    });
 }
 
 public sealed class DeletePayrollStatusCommandValidator : AbstractValidator<DeletePayrollStatusCommand>

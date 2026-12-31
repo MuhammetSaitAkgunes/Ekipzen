@@ -32,6 +32,11 @@ public static class RepeatedRows
         }
     }
 
+    /// <summary>Aynı adla aynı gün işe giren birden çok satır, TC'leri farklı olsa da.</summary>
+    public static IReadOnlySet<PersonKey> Namesakes(IReadOnlyList<ParsedRow> rows) =>
+        rows.Select(row => PersonKey.Of(row.Card)).OfType<PersonKey>().CountBy(person => person)
+            .Where(count => count.Value > 1).Select(count => count.Key).ToHashSet();
+
     private static string? Others(IEnumerable<ParsedRow> group, ParsedRow row)
     {
         var numbers = group.Where(other => other.Number != row.Number).Select(other => other.Number).ToList();

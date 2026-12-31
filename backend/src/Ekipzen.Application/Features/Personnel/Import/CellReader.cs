@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Ekipzen.Application.Common;
+using Ekipzen.Application.Features.Payroll;
 using Ekipzen.Domain.Common;
 
 namespace Ekipzen.Application.Features.Personnel.Import;
@@ -21,6 +22,9 @@ public static partial class CellReader
     private const double LargestExact = 999_999_999_999_999;
 
     private const int IbanDigits = 24;
+
+    private static readonly CellReading<decimal?> UnreadAmount =
+        CellReading<decimal?>.Failed("Okunamadı. 12.345,67 biçiminde, eksi olmadan yazın.");
 
     private const string DateHelp = "Tarih okunamadı. 05.01.2026 biçiminde yazın.";
     private const string ShortYear = "Tarihin yılı dört haneli yazılmalı.";
@@ -71,11 +75,44 @@ public static partial class CellReader
             : reading;
     }
 
-    /// <summary>"2411.50" sayıya dönünce 2411,5 olur, "0110.01" da 110,01. Noktasız olan tamamlanmaz.</summary>
-    public static CellReading<string> OccupationCode(SheetCell cell) =>
-        cell.Kind == CellKind.Number && !double.IsInteger(cell.Number) && Math.Round(cell.Number, 2).Equals(cell.Number)
-            ? new(cell.Number.ToString("0000.00", CultureInfo.InvariantCulture))
-            : Text(cell);
+    /// <summary>
+    /// "Hesap no" sütununda IBAN da yazabilir. IBAN'a benzeyen metin öyle okunur; yanlışsa hesap numarası sayılmaz, IBAN
+    /// olarak reddedilir.
+    /// </summary>
+    public static CellReading<string> BankAccount(SheetCell cell) =>
+        cell.Kind == CellKind.Text && Iban(cell) is var iban && IsIbanLike(iban.Value) ? iban : Number(cell);
+
+    public static bool IsIbanLike(string? account) =>
+        account?.TrimStart().StartsWith("TR", StringComparison.OrdinalIgnoreCase) == true;
+
+    /// <summary>Kimsenin numarası olmayan "0", kimi programın boş yerine yazdığıdır.</summary>
+    public static CellReading<string> Number(SheetCell cell) =>
+        Text(cell) is { Value: { } text } reading && !text.All(c => c is '0' or ' ') ? reading : new(null, Text(cell).Problem);
+
+    /// <summary>
+    /// "12.345,67", "12345,67" ve "12345". "12345.67" reddedilir: noktanın ondalık mı binlik mi olduğu belli değildir. Boş hücre
+    /// "bilinmiyor" demektir, sıfır sayılmaz.
+    /// </summary>
+    public static CellReading<decimal?> Amount(SheetCell cell)
+    {
+        if (cell.Kind == CellKind.Number)
+        {
+            // Excel formülün sonucunu kuruştan küçük artıklarla tutar.
+            return Math.Abs(cell.Number) <= LargestExact ? Checked(decimal.Round((decimal)cell.Number, 2)) : UnreadAmount;
+        }
+
+        var text = Text(cell);
+        if (text.Value is null)
+        {
+            return text.Problem is null ? default : UnreadAmount;
+        }
+
+        return WrittenAmount().IsMatch(text.Value.Trim())
+            ? Checked(decimal.Parse(text.Value.Replace(".", string.Empty).Replace("₺", string.Empty).Replace("TL", string.Empty), NumberStyles.Number, TurkishText.Culture))
+            : UnreadAmount;
+
+        static CellReading<decimal?> Checked(decimal amount) => PayAmountRules.IsTotal(amount) ? new(amount) : UnreadAmount;
+    }
 
     /// <remarks>Tarih biçimi kaybolmuş sayı (46027) çevrilmez: 2026 ya da 5012026 yazan hücreden ayırt edilemez.</remarks>
     public static CellReading<DateOnly?> Date(SheetCell cell) => cell.Kind switch
@@ -85,6 +122,10 @@ public static partial class CellReader
         CellKind.Text => ParseDate(cell.Text!),
         _ => CellReading<DateOnly?>.Failed("Hücre tarih değil. Excel'de biçimini Tarih yapın ya da 05.01.2026 gibi yazın."),
     };
+
+    /// <summary>Seçeneklerin tanınan yazımları, <see cref="TurkishText.Key"/> anahtarlarıyla.</summary>
+    public static Dictionary<string, T> Choices<T>(params (T Value, string[] Texts)[] choices) =>
+        choices.SelectMany(c => c.Texts.Select(text => (Key: TurkishText.Key(text), c.Value))).ToDictionary(c => c.Key, c => c.Value);
 
     /// <param name="cell">Seçenek metin olarak yazılmış hücre.</param>
     /// <param name="choices"><see cref="TurkishText.Key"/> anahtarlarıyla tanınan yazımlar.</param>
@@ -165,6 +206,9 @@ public static partial class CellReader
 
     [GeneratedRegex(@"^\s*(?<code>[0-9]+)(?<note>.*)$", RegexOptions.Singleline)]
     private static partial Regex CodeAndNote();
+
+    [GeneratedRegex(@"^([0-9]{1,3}(\.[0-9]{3})+|[0-9]{1,12})(,[0-9]{1,2})?\s*(₺|TL)?$")]
+    private static partial Regex WrittenAmount();
 
     [GeneratedRegex(@"\([^)]*\)")]
     private static partial Regex Parenthesized();

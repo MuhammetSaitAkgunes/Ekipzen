@@ -33,6 +33,10 @@ internal static class DosyaKisileri
         ContractType = ContractType.Indefinite,
         WorkType = WorkType.FullTime,
         Iban = "TR330006100519786457841326",
+        BankName = "Örnek Banka",
+        BankBranch = "0123",
+        BankAccountNumber = "00123456",
+        InsuranceNumber = "11111111110",
     };
 
     public static readonly PayrollStatusValues Olagan =

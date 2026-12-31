@@ -49,7 +49,7 @@ internal static class ClosedMonthGuard
         [
             .. DatedRanges(changes).SelectMany(range => closed.Where(c => c.Overlaps(range.First, range.Last))),
             .. await AffectedByTermsAsync(db, changes, closed, cancellationToken),
-            .. await AffectedByCardAsync(db, changes, closed, cancellationToken),
+            .. await AffectedByCardsAsync(db, changes, closed, cancellationToken),
         ];
         if (affected.Count > 0)
         {
@@ -65,84 +65,117 @@ internal static class ClosedMonthGuard
             _ => ((DateOnly, DateOnly)?)null,
         }).OfType<(DateOnly, DateOnly)>();
 
+    /// <summary>Kişilerin donmuş olduğu, yürürlükteki kapanmış aylar. Birçok kişiye yazan işlem kimi atlayacağını önceden buradan bilir.</summary>
+    /// <returns>Personel numarasına göre ayların ilk günleri.</returns>
+    public static async Task<ILookup<int, DateOnly>> FrozenMonthsAsync(
+        this TenantDbContext db, IReadOnlyCollection<int> employeeIds, CancellationToken cancellationToken) =>
+        (await (
+            from closing in db.Set<MonthClosing>()
+            where closing.ReopenedAtUtc == null
+            join person in db.Set<ClosedEmployee>() on closing.Id equals person.MonthClosingId
+            where EF.Parameter(employeeIds).Contains(person.EmployeeId)
+            orderby closing.Month
+            select new { person.EmployeeId, closing.Month }).ToListAsync(cancellationToken))
+        .ToLookup(p => p.EmployeeId, p => p.Month);
+
     /// <summary>Süren kayıt, aynı sahibin bir sonraki kaydına kadarki ayları değiştirir.</summary>
     private static async Task<List<ClosedPeriod>> AffectedByTermsAsync(
         TenantDbContext db, IEnumerable<EntityEntry> changes, List<ClosedPeriod> closed, CancellationToken cancellationToken)
     {
-        // Bir işlem en çok bir süren kayıt yazar; Excel aktarımının durumları yeni personelindir, donmuş ayda zaten yoktur.
-        var affected = new List<ClosedPeriod>();
-        foreach (var term in changes.Where(c => !BelongsToNewEmployee(c)).Select(c => TermOf(db, c.Entity)).OfType<Term>())
-        {
-            var reached = closed.FindAll(c => c.Overlaps(term.From, DateOnly.MaxValue));
-            if (reached.Count == 0)
-            {
-                continue;
-            }
-
-            if (await term.LaterStarts.Where(from => from > term.From).MinAsync(from => (DateOnly?)from, cancellationToken) is { } next)
-            {
-                reached = reached.FindAll(c => c.Overlaps(term.From, next.AddDays(-1)));
-            }
-
-            affected.AddRange(term.EmployeeId is { } id ? await FrozenInAsync(db, id, reached, cancellationToken) : reached);
-        }
-
-        return affected;
-    }
-
-    private static Term? TermOf(TenantDbContext db, object entity) => entity switch
-    {
-        WorkPattern p => new(p.EmployeeId, p.EffectiveFrom, db.Set<WorkPattern>()
-            .Where(o => o.EmployeeId == p.EmployeeId).Select(o => o.EffectiveFrom)),
-        PayRule r => new(r.EmployeeId, r.EffectiveFrom, db.Set<PayRule>()
-            .Where(o => o.EmployeeId == r.EmployeeId).Select(o => o.EffectiveFrom)),
-        EmployeeWage w => new(w.EmployeeId, w.EffectiveFrom, db.Set<EmployeeWage>()
-            .Where(o => o.EmployeeId == w.EmployeeId).Select(o => o.EffectiveFrom)),
-        EmployeePayrollStatus s => new(s.EmployeeId, s.EffectiveFrom, db.Set<EmployeePayrollStatus>()
-            .Where(o => o.EmployeeId == s.EmployeeId).Select(o => o.EffectiveFrom)),
-        IPayTerm other => throw new InvalidOperationException($"{other.GetType().Name} kapalı aylara karşı denetlenmiyor."),
-        _ => null,
-    };
-
-    private static bool BelongsToNewEmployee(EntityEntry change) =>
-        change.Entity is EmployeePayrollStatus { Employee: { } employee }
-        && change.Context.Entry(employee).State == EntityState.Added;
-
-    /// <summary>Tarih düzeltmesi ya da yeniden işe alma, kapalı ayda çalışılan günleri, girişi ya da çıkışı değiştiriyor mu?</summary>
-    private static async Task<List<ClosedPeriod>> AffectedByCardAsync(
-        TenantDbContext db, List<EntityEntry> changes, List<ClosedPeriod> closed, CancellationToken cancellationToken)
-    {
-        if (changes.Find(c => c is { Entity: Employee, State: EntityState.Modified }) is not { Entity: Employee employee } card)
+        var terms = changes.Where(c => !BelongsToNewEmployee(c)).Select(c => TermOf(c.Entity)).OfType<Term>()
+            .Where(term => closed.Exists(c => c.Overlaps(term.From, DateOnly.MaxValue))).ToList();
+        if (terms.Count == 0)
         {
             return [];
         }
 
-        Worked before = new(
-            (DateOnly)card.OriginalValues[nameof(Employee.HireDate)]!,
-            (DateOnly?)card.OriginalValues[nameof(Employee.TerminationDate)]);
-        List<Worked> after = [new(employee.HireDate, employee.TerminationDate)];
-        after.AddRange(changes.Where(c => c.State == EntityState.Added).Select(c => c.Entity).OfType<PastEmployment>()
-            .Select(p => new Worked(p.HireDate, p.TerminationDate)));
+        var starts = (await StartsAsync(db, terms, cancellationToken)).ToLookup(s => (s.Kind, s.EmployeeId), s => s.From);
+        var reached = terms.ConvertAll(term => (term.EmployeeId, Months: ReachedBy(term, starts[(term.Kind, term.EmployeeId)], closed)));
+        var frozen = await db.FrozenMonthsAsync([.. terms.Select(term => term.EmployeeId).OfType<int>().Distinct()], cancellationToken);
+        return [.. reached.SelectMany(r => r.EmployeeId is { } id ? r.Months.Where(c => frozen[id].Contains(c.Month)) : r.Months)];
+    }
 
-        // Ayın son günü ayrılan çalışılan günleri değiştirmez, ama çıkışı o aydadır; giriş ve son gün ayrıca karşılaştırılır.
-        var changed = closed.FindAll(c => c.Days().Any(d =>
-            before.Contains(d) != after.Exists(p => p.Contains(d))
-            || (before.Start == d) != after.Exists(p => p.Start == d)
-            || (before.End == d) != after.Exists(p => p.End == d)));
+    private static List<ClosedPeriod> ReachedBy(Term term, IEnumerable<DateOnly> starts, List<ClosedPeriod> closed)
+    {
+        var next = starts.Where(from => from > term.From).Order().Select(from => (DateOnly?)from).FirstOrDefault();
+        return closed.FindAll(c => c.Overlaps(term.From, next?.AddDays(-1) ?? DateOnly.MaxValue));
+    }
+
+    /// <summary>Aynı sahiplerin aynı türden bütün kayıtları. Tür başına tek sorgudur.</summary>
+    private static async Task<List<Term>> StartsAsync(TenantDbContext db, List<Term> terms, CancellationToken cancellationToken)
+    {
+        var starts = new List<Term>();
+        foreach (var kind in terms.GroupBy(term => term.Kind))
+        {
+            var owners = kind.Select(term => term.EmployeeId).OfType<int>().Distinct().ToList();
+            var company = kind.Any(term => term.EmployeeId is null);
+            starts.AddRange(await (kind.Key switch
+            {
+                TermKind.WorkPattern => db.Set<WorkPattern>()
+                    .Where(p => p.EmployeeId == null ? company : EF.Parameter(owners).Contains(p.EmployeeId.Value))
+                    .Select(p => new Term(TermKind.WorkPattern, p.EmployeeId, p.EffectiveFrom)),
+                TermKind.PayRule => db.Set<PayRule>()
+                    .Where(r => r.EmployeeId == null ? company : EF.Parameter(owners).Contains(r.EmployeeId.Value))
+                    .Select(r => new Term(TermKind.PayRule, r.EmployeeId, r.EffectiveFrom)),
+                TermKind.Wage => db.Set<EmployeeWage>().Where(w => EF.Parameter(owners).Contains(w.EmployeeId))
+                    .Select(w => new Term(TermKind.Wage, w.EmployeeId, w.EffectiveFrom)),
+                _ => db.Set<EmployeePayrollStatus>().Where(s => EF.Parameter(owners).Contains(s.EmployeeId))
+                    .Select(s => new Term(TermKind.PayrollStatus, s.EmployeeId, s.EffectiveFrom)),
+            }).ToListAsync(cancellationToken));
+        }
+
+        return starts;
+    }
+
+    private static Term? TermOf(object entity) => entity switch
+    {
+        WorkPattern p => new(TermKind.WorkPattern, p.EmployeeId, p.EffectiveFrom),
+        PayRule r => new(TermKind.PayRule, r.EmployeeId, r.EffectiveFrom),
+        EmployeeWage w => new(TermKind.Wage, w.EmployeeId, w.EffectiveFrom),
+        EmployeePayrollStatus s => new(TermKind.PayrollStatus, s.EmployeeId, s.EffectiveFrom),
+        IPayTerm other => throw new InvalidOperationException($"{other.GetType().Name} kapalı aylara karşı denetlenmiyor."),
+        _ => null,
+    };
+
+    /// <summary>Kaydıyla birlikte eklenen kişi donmuş ayda zaten yoktur.</summary>
+    private static bool BelongsToNewEmployee(EntityEntry change) =>
+        change.Entity is EmployeePayrollStatus { Employee: { } } or EmployeeWage { Employee: { } }
+        && change.Reference(nameof(EmployeeWage.Employee)).TargetEntry?.State == EntityState.Added;
+
+    /// <summary>Tarih düzeltmesi ya da yeniden işe alma, kapalı ayda çalışılan günleri, girişi ya da çıkışı değiştiriyor mu?</summary>
+    private static async Task<List<ClosedPeriod>> AffectedByCardsAsync(
+        TenantDbContext db, IEnumerable<EntityEntry> changes, List<ClosedPeriod> closed, CancellationToken cancellationToken)
+    {
+        var cards = changes.Where(c => c is { Entity: Employee, State: EntityState.Modified })
+            .Select(card => (((Employee)card.Entity).Id, Before: WorkedBefore(card), After: WorkedAfter(db, (Employee)card.Entity)))
+            .Select(card => (card.Id, card.Before, Changed: closed.FindAll(c => IsChanged(c, card.Before, card.After))))
+            .Where(card => card.Changed.Count > 0).ToList();
+        if (cards.Count == 0)
+        {
+            return [];
+        }
 
         // Kapanıştan sonra eklenen kişi o ayda zaten yoktur; tarihini düzeltmek donmuş ayı değiştirmez.
-        var frozen = await FrozenInAsync(db, employee.Id, changed, cancellationToken);
-        return changed.FindAll(c => frozen.Contains(c) || !c.Days().Any(before.Contains));
+        var frozen = await db.FrozenMonthsAsync([.. cards.Select(card => card.Id)], cancellationToken);
+        return [.. cards.SelectMany(card => card.Changed.Where(c =>
+            frozen[card.Id].Contains(c.Month) || !c.Days().Any(card.Before.Contains)))];
     }
 
-    private static async Task<List<ClosedPeriod>> FrozenInAsync(
-        TenantDbContext db, int employeeId, List<ClosedPeriod> closed, CancellationToken cancellationToken)
-    {
-        var ids = closed.ConvertAll(c => c.Id);
-        var frozen = await db.Set<ClosedEmployee>().Where(p => p.EmployeeId == employeeId && ids.Contains(p.MonthClosingId))
-            .Select(p => p.MonthClosingId).ToListAsync(cancellationToken);
-        return closed.FindAll(c => frozen.Contains(c.Id));
-    }
+    private static Worked WorkedBefore(EntityEntry card) => new(
+        (DateOnly)card.OriginalValues[nameof(Employee.HireDate)]!,
+        (DateOnly?)card.OriginalValues[nameof(Employee.TerminationDate)]);
+
+    private static List<Worked> WorkedAfter(TenantDbContext db, Employee employee) =>
+    [
+        new(employee.HireDate, employee.TerminationDate),
+        .. employee.PastEmployments.Where(p => db.Entry(p).State == EntityState.Added).Select(p => new Worked(p.HireDate, p.TerminationDate)),
+    ];
+
+    /// <summary>Ayın son günü ayrılan çalışılan günleri değiştirmez, ama çıkışı o aydadır; giriş ve son gün ayrıca karşılaştırılır.</summary>
+    private static bool IsChanged(ClosedPeriod month, Worked before, List<Worked> after) => month.Days().Any(d =>
+        before.Contains(d) != after.Exists(p => p.Contains(d))
+        || (before.Start == d) != after.Exists(p => p.Start == d)
+        || (before.End == d) != after.Exists(p => p.End == d));
 
     private static ConflictException Closed(IEnumerable<ClosedPeriod> affected)
     {
@@ -162,10 +195,17 @@ internal static class ClosedMonthGuard
         public IEnumerable<DateOnly> Days() => Enumerable.Range(0, Last.Day).Select(Month.AddDays);
     }
 
+    private enum TermKind
+    {
+        WorkPattern,
+        PayRule,
+        Wage,
+        PayrollStatus,
+    }
+
     /// <param name="EmployeeId">Boşsa firmanın kaydı.</param>
     /// <param name="From">Kaydın başladığı gün.</param>
-    /// <param name="LaterStarts">Aynı sahibin bu türden bütün kayıtlarının başlangıçları.</param>
-    private sealed record Term(int? EmployeeId, DateOnly From, IQueryable<DateOnly> LaterStarts);
+    private sealed record Term(TermKind Kind, int? EmployeeId, DateOnly From);
 
     private sealed record Worked(DateOnly Start, DateOnly? End)
     {

@@ -1,13 +1,16 @@
 using Ekipzen.Application.Common;
 using Ekipzen.Application.Features.Pay;
+using Ekipzen.Application.Features.Personnel.Occupations;
+using Ekipzen.Domain.Common;
 using Ekipzen.Domain.Payroll;
+using Ekipzen.Domain.Payroll.Statutory;
 using Ekipzen.Domain.Payroll.WorkPay;
 using Ekipzen.Domain.Personnel;
 using FluentValidation;
 
 namespace Ekipzen.Application.Features.Personnel.Import;
 
-/// <summary>Bir alanın sorunu. Metin hücredeki değeri yinelemez.</summary>
+/// <summary>Bir alanın sorunu ya da uyarısı. Metin hücredeki kişisel değeri yinelemez.</summary>
 public sealed record ImportIssue(ImportField Field, string Message);
 
 /// <summary>Karta çevrilmiş satır. Sorunu olan satır kaydedilmez.</summary>
@@ -15,23 +18,37 @@ public sealed record ImportIssue(ImportField Field, string Message);
 /// <param name="Card">Personelin kartı.</param>
 /// <param name="Issues">Satırın sorunları.</param>
 /// <param name="IsHidden">Satır Excel'de gizli ya da süzülmüş.</param>
-/// <param name="Status">Sigorta ve vergi durumu; dosyada yoksa boş.</param>
+/// <param name="Status">Sigorta ve vergi durumu; ne dosyada ne kişinin seçiminde varsa boş.</param>
 public sealed record ParsedRow(
     int Number, EmployeeCard Card, IReadOnlyList<ImportIssue> Issues, bool IsHidden = false, PayrollStatusValues? Status = null)
 {
+    /// <summary>Dosyadan ücret alınmıyorsa boş.</summary>
+    public ImportWage? Wage { get; init; }
+
+    /// <summary>Kodu okunan mesleğin resmî listedeki adı.</summary>
+    public NamedCode? Occupation { get; init; }
+
+    /// <summary>Satırın kaydedilmesini engellemeyen uyarılar.</summary>
+    public IReadOnlyList<ImportIssue> Notices { get; init; } = [];
+
     public override string ToString() => nameof(ParsedRow);
 }
 
 /// <summary>Eşlenmiş sütunlardan kartı kurar ve kartın kendi kurallarıyla denetler.</summary>
 /// <param name="columns">Alanın dosyadaki sütunu, sıfırdan başlar.</param>
 /// <param name="rules">Formun da uyduğu kurallar; aktarımın ayrı bir kuralı yoktur.</param>
-public sealed class EmployeeRowParser(IReadOnlyDictionary<ImportField, int> columns, IValidator<EmployeeCard> rules)
+/// <param name="occupations">Resmî meslek listesi.</param>
+/// <param name="choices">Kişinin dosyaya ekledikleri.</param>
+public sealed class EmployeeRowParser(
+    IReadOnlyDictionary<ImportField, int> columns, IValidator<EmployeeCard> rules, OccupationList occupations, ImportChoices choices)
 {
-    private static readonly Dictionary<string, Gender> Genders = Choices(
+    private readonly WageReader _wages = new(columns, choices.WageFrom, StatutoryCalendar.Official);
+
+    private static readonly Dictionary<string, Gender> Genders = CellReader.Choices(
         (Gender.Female, ["Kadın", "K", "Bayan"]),
         (Gender.Male, ["Erkek", "E", "Bay"]));
 
-    private static readonly Dictionary<string, EducationLevel> EducationLevels = Choices(
+    private static readonly Dictionary<string, EducationLevel> EducationLevels = CellReader.Choices(
         (EducationLevel.NotLiterate, ["Okur yazar değil", "Okuma yazma bilmiyor"]),
         (EducationLevel.PrimarySchool, ["İlkokul", "İlk"]),
         (EducationLevel.MiddleSchool, ["Ortaokul", "Orta", "İlköğretim", "İlköğretim okulu", "İÖO", "Ortaokul ya da İÖO", "Ortaokul veya İÖO"]),
@@ -46,28 +63,28 @@ public sealed class EmployeeRowParser(IReadOnlyDictionary<ImportField, int> colu
         (EducationLevel.Masters, ["Yüksek lisans", "Y. lisans", "Master"]),
         (EducationLevel.Doctorate, ["Doktora"]));
 
-    private static readonly Dictionary<string, ContractType> ContractTypes = Choices(
+    private static readonly Dictionary<string, ContractType> ContractTypes = CellReader.Choices(
         (ContractType.Indefinite, ["Belirsiz süreli", "Belirsiz", "Süresiz", "Belirsiz süreli sözleşme", "Belirsiz süreli iş sözleşmesi"]),
         (ContractType.FixedTerm, ["Belirli süreli", "Belirli", "Süreli", "Belirli süreli sözleşme", "Belirli süreli iş sözleşmesi"]));
 
-    private static readonly Dictionary<string, WorkType> WorkTypes = Choices(
+    private static readonly Dictionary<string, WorkType> WorkTypes = CellReader.Choices(
         (WorkType.FullTime, ["Tam zamanlı", "Tam süreli", "Tam zaman", "Tam gün", "Tam", "Full time"]),
         (WorkType.PartTime, ["Kısmi zamanlı", "Kısmi süreli", "Yarı zamanlı", "Yarım gün", "Kısmi", "Part time"]),
         (WorkType.Remote, ["Uzaktan", "Uzaktan çalışma", "Evden", "Evden çalışma", "Home office"]));
 
-    private static readonly Dictionary<string, InsuranceStatus> InsuranceStatuses = Choices(
+    private static readonly Dictionary<string, InsuranceStatus> InsuranceStatuses = CellReader.Choices(
         (InsuranceStatus.FullCoverage, ["Tüm sigorta kolları", "Tüm sigorta kollarına tabi", "Normal", "4a"]),
         (InsuranceStatus.SupportPremium, ["Emekli", "Sosyal güvenlik destek primi", "SGDP", "Emekli SGDP"]),
         (InsuranceStatus.ApprenticeOrIntern, ["Çırak", "Stajyer", "Çırak ya da stajyer"]),
         (InsuranceStatus.Other, ["Diğer"]));
 
-    private static readonly Dictionary<string, DisabilityDegree> DisabilityDegrees = Choices(
+    private static readonly Dictionary<string, DisabilityDegree> DisabilityDegrees = CellReader.Choices(
         (DisabilityDegree.None, ["Yok", "Hayır", "Engelli değil"]),
         (DisabilityDegree.First, ["1", "1. derece", "Birinci derece"]),
         (DisabilityDegree.Second, ["2", "2. derece", "İkinci derece"]),
         (DisabilityDegree.Third, ["3", "3. derece", "Üçüncü derece"]));
 
-    private static readonly Dictionary<string, bool> Answers = Choices((true, ["Evet", "Var"]), (false, ["Hayır", "Yok"]));
+    private static readonly Dictionary<string, bool> Answers = CellReader.Choices((true, ["Evet", "E", "Var"]), (false, ["Hayır", "H", "Yok"]));
 
     private static readonly HashSet<string> NoIncentive = [.. new[] { "Yok", "Teşvik yok", "Teşviksiz" }.Select(TurkishText.Key)];
 
@@ -78,6 +95,8 @@ public sealed class EmployeeRowParser(IReadOnlyDictionary<ImportField, int> colu
     {
         var issues = new List<ImportIssue>();
         var (firstName, lastName) = Names(row, issues);
+        var occupation = columns.TryGetValue(ImportField.OccupationCode, out var column) ? OccupationReader.Read(row[column], occupations) : default;
+        var (iban, account) = BankAccount(row, issues);
         var card = new EmployeeCard
         {
             FirstName = firstName,
@@ -98,27 +117,38 @@ public sealed class EmployeeRowParser(IReadOnlyDictionary<ImportField, int> colu
                 cell, TerminationReasons.All, "Yalnız SGK'nın ayrılış nedeni kodu yazılmalı, ör. 03.")),
             JobTitle = Take(ImportField.JobTitle, CellReader.Text),
             Department = Take(ImportField.Department, CellReader.Text),
-            OccupationCode = Take(ImportField.OccupationCode, CellReader.OccupationCode),
+            OccupationCode = occupation.Occupation?.Code,
             ContractType = Take(ImportField.ContractType, cell => CellReader.Choice(
                 cell, ContractTypes, "Belirsiz süreli, Belirli süreli")),
             WorkType = Take(ImportField.WorkType, cell => CellReader.Choice(
-                cell, WorkTypes, "Tam zamanlı, Kısmi zamanlı, Uzaktan")),
-            Iban = Take(ImportField.Iban, CellReader.Iban),
+                cell, WorkTypes, "Tam zamanlı, Kısmi zamanlı, Uzaktan")) ?? choices.WorkType,
+            Iban = iban,
+            BankName = Take(ImportField.BankName, CellReader.Text),
+            BankBranch = Take(ImportField.BankBranch, CellReader.Number),
+            BankAccountNumber = account,
+            InsuranceNumber = Take(ImportField.InsuranceNumber, CellReader.Number),
         };
 
         var status = new PayrollStatusValues(
             Take(ImportField.Insurance, cell => CellReader.Choice(
-                cell, InsuranceStatuses, "Tüm sigorta kolları, Emekli, Çırak ya da stajyer, Diğer")),
-            Take(ImportField.Incentive, Incentive),
-            Take(ImportField.Disability, cell => CellReader.Choice(cell, DisabilityDegrees, "Yok, 1. derece, 2. derece, 3. derece")),
-            Take(ImportField.AppliesMinimumWageExemption, cell => CellReader.Choice(cell, Answers, "Evet, Hayır")));
+                cell, InsuranceStatuses, "Tüm sigorta kolları, Emekli, Çırak ya da stajyer, Diğer")) ?? choices.Status.Insurance,
+            Take(ImportField.Incentive, Incentive) ?? choices.Status.Incentive,
+            Take(ImportField.Disability, cell => CellReader.Choice(cell, DisabilityDegrees, "Yok, 1. derece, 2. derece, 3. derece"))
+                ?? choices.Status.Disability,
+            Take(ImportField.AppliesMinimumWageExemption, cell => CellReader.Choice(cell, Answers, "Evet, Hayır"))
+                ?? choices.Status.AppliesMinimumWageExemption);
 
         // Okunamayan hücre kartta boş durur; "yazılmalı" demek asıl nedeni gizlerdi.
         var unread = issues.Select(issue => issue.Field).ToHashSet();
         issues.AddRange(rules.Validate(card).Errors
             .Select(error => new ImportIssue(FieldOf(error.PropertyName), error.ErrorMessage))
             .Where(issue => !unread.Contains(issue.Field)));
-        return new ParsedRow(row.Number, card, issues, row.IsHidden, status.IsEmpty() ? null : status);
+        return new ParsedRow(row.Number, card, issues, row.IsHidden, status.IsEmpty() ? null : status)
+        {
+            Wage = _wages.Read(row, card),
+            Occupation = occupation.Occupation,
+            Notices = occupation.Notice is { } notice ? [new ImportIssue(ImportField.OccupationCode, notice)] : [],
+        };
 
         T? Take<T>(ImportField field, Func<SheetCell, CellReading<T>> read) => this.Take(row, field, read, issues);
     }
@@ -136,9 +166,33 @@ public sealed class EmployeeRowParser(IReadOnlyDictionary<ImportField, int> colu
             return (Take(row, ImportField.FirstName, CellReader.Text, issues), Take(row, ImportField.LastName, CellReader.Text, issues));
         }
 
-        var name = InputText.Clean(Take(row, ImportField.FullName, CellReader.Text, issues));
-        var space = name?.LastIndexOf(' ') ?? -1;
-        return space < 0 ? (name, null) : (name![..space], name[(space + 1)..]);
+        var words = InputText.Clean(Take(row, ImportField.FullName, CellReader.Text, issues))?.Split(' ') ?? [];
+        if (words.Length < 2)
+        {
+            return (words.FirstOrDefault(), null);
+        }
+
+        // Dosya bu arada değişmişse seçim başka bir adın olabilir; ad yine de boş kalmaz.
+        var surname = Math.Min(choices.SurnameWords.GetValueOrDefault(row.Number, 1), words.Length - 1);
+        return (string.Join(' ', words[..^surname]), string.Join(' ', words[^surname..]));
+    }
+
+    /// <summary>Hesap no sütunundaki geçerli IBAN kendi alanına gider; kalanı hesap numarasıdır.</summary>
+    private (string? Iban, string? Account) BankAccount(SheetRow row, List<ImportIssue> issues)
+    {
+        var iban = Take(row, ImportField.Iban, CellReader.Iban, issues);
+        var account = Take(row, ImportField.BankAccountNumber, CellReader.BankAccount, issues);
+        if (!CellReader.IsIbanLike(account))
+        {
+            return (iban, account);
+        }
+
+        if (iban is not null && !string.Equals(InputText.Compact(iban), InputText.Compact(account), StringComparison.OrdinalIgnoreCase))
+        {
+            issues.Add(new ImportIssue(ImportField.BankAccountNumber, "IBAN sütununda başka bir IBAN var. Hangisi doğruysa onu bırakın."));
+        }
+
+        return (iban ?? account, null);
     }
 
     private T? Take<T>(SheetRow row, ImportField field, Func<SheetCell, CellReading<T>> read, List<ImportIssue> issues)
@@ -165,8 +219,4 @@ public sealed class EmployeeRowParser(IReadOnlyDictionary<ImportField, int> colu
             ? ImportField.FullName
             : field;
     }
-
-    private static Dictionary<string, T> Choices<T>(params (T Value, string[] Texts)[] choices) =>
-        choices.SelectMany(c => c.Texts.Select(text => (Key: TurkishText.Key(text), c.Value)))
-            .ToDictionary(c => c.Key, c => c.Value);
 }

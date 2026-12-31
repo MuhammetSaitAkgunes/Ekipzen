@@ -1,22 +1,14 @@
-using Ekipzen.Application.Common;
-using Ekipzen.Application.Features.Pay;
 using Ekipzen.Application.Features.Personnel.Import;
 using Ekipzen.Domain.Payroll.WorkPay;
 using Ekipzen.Domain.Personnel;
-using Ekipzen.Domain.Timesheets;
-using Ekipzen.Infrastructure.Pay;
+using Ekipzen.Infrastructure.Closing;
+using Ekipzen.Infrastructure.Leave;
 using Ekipzen.Infrastructure.Tenancy;
 using Microsoft.EntityFrameworkCore;
 
 namespace Ekipzen.Infrastructure.Personnel.Import;
 
-public sealed class EmployeeImportStore(
-    TenantDbContext db,
-    EmployeeCardMapper mapper,
-    PayrollStatusMapper statusMapper,
-    NationalIdHasher hasher,
-    ICurrentUser user,
-    TimeProvider clock) : IEmployeeImportStore
+public sealed class EmployeeImportStore(TenantDbContext db, ImportWriter writer, NationalIdHasher hasher) : IEmployeeImportStore
 {
     /// <summary>Her denemeyi boşa çıkaracak kadar üst üste araya girilmesi beklenmez.</summary>
     private const int MaxAttempts = 3;
@@ -28,10 +20,12 @@ public sealed class EmployeeImportStore(
 
         // Kimsenin numarası yoksa özet anahtarı da olmayabilir; önizleme onu üretmez.
         var hashes = registered.HasNationalIds ? await HashAsync(rows, cancellationToken) : new byte[]?[rows.Count];
-        return [.. rows.Zip(hashes, (row, hash) => registered.Find(row, hash) ?? new ImportOutcome(ImportRowStatus.New))];
+        var planned = await PlanAsync(rows, hashes, registered, cancellationToken);
+        db.ChangeTracker.Clear();
+        return planned.ConvertAll(plan => plan.Outcome);
     }
 
-    public async Task<IReadOnlyList<ImportOutcome>> AddAsync(
+    public async Task<IReadOnlyList<ImportOutcome>> SaveAsync(
         IReadOnlyList<ImportEntry> rows, CancellationToken cancellationToken)
     {
         var hashes = await HashAsync(rows, cancellationToken);
@@ -39,61 +33,73 @@ public sealed class EmployeeImportStore(
         {
             try
             {
-                return await AddMissingAsync(rows, hashes, cancellationToken);
+                return await SaveOnceAsync(rows, hashes, cancellationToken);
             }
             catch (DbUpdateException ex) when (attempt < MaxAttempts && SqlErrors.IsDuplicateKey(ex))
             {
-                // Okumadan sonra araya giren kayıt: bu aktarımın kendisi ya da aynı kişinin elle eklenmesi.
+                // Okumadan sonra araya giren kayıt: aynı kişi elle eklenmiştir. Kilit yeni satırı durdurmaz.
                 db.ChangeTracker.Clear();
             }
         }
     }
 
-    private async Task<IReadOnlyList<ImportOutcome>> AddMissingAsync(
+    private async Task<IReadOnlyList<ImportOutcome>> SaveOnceAsync(
         IReadOnlyList<ImportEntry> rows, IReadOnlyList<byte[]?> hashes, CancellationToken cancellationToken)
     {
-        var registered = await RegisteredAsync(cancellationToken);
-        var results = rows.Zip(hashes, (row, hash) =>
-        {
-            var found = registered.Find(row, hash);
-            return (Found: found, Added: found is null ? Add(row, hash) : null);
-        }).ToList();
-
+        await using var transaction = await db.LockAllEmployeesAsync(cancellationToken);
+        var planned = await PlanAsync(rows, hashes, await RegisteredAsync(cancellationToken), cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
-        return results.ConvertAll(result => result.Found ?? new ImportOutcome(ImportRowStatus.Added, result.Added!.Id));
+        await transaction.CommitAsync(cancellationToken);
+        return planned.ConvertAll(plan => plan.Outcome with
+        {
+            Status = plan.Outcome.Status switch
+            {
+                ImportRowStatus.New => ImportRowStatus.Added,
+                ImportRowStatus.Completing => ImportRowStatus.Completed,
+                var other => other,
+            },
+            EmployeeId = plan.Added?.Id ?? plan.Outcome.EmployeeId,
+        });
     }
 
-    private Employee Add(ImportEntry row, byte[]? hash)
+    /// <summary>Her satırı bağlama işler. Sorgu sayısı satır sayısıyla artmaz.</summary>
+    private async Task<List<(ImportOutcome Outcome, Employee? Added)>> PlanAsync(
+        IReadOnlyList<ImportEntry> rows, IReadOnlyList<byte[]?> hashes, RegisteredEmployees registered, CancellationToken cancellationToken)
     {
-        var employee = new Employee
+        var matches = rows.Zip(hashes, (row, hash) => (Row: row, Hash: hash, Match: registered.Find(row, hash))).ToList();
+        var people = await ReadPeopleAsync(
+            [.. matches.Select(m => m.Match?.SamePersonId).OfType<int>().Distinct()], cancellationToken);
+        return matches.ConvertAll(m =>
         {
-            CreationRequestId = row.RequestId,
-            CreatedAtUtc = clock.GetUtcNow().UtcDateTime,
-            CreatedByUserId = user.RequiredUserId,
-        };
-        mapper.Write(row.Card, hash, employee);
-        db.Add(employee);
-        if (row.Status is { } values)
+            if (m.Match is null)
+            {
+                var (employee, outcome) = writer.Add(m.Row, m.Hash);
+                return (outcome, (Employee?)employee);
+            }
+
+            return m.Match.SamePersonId is { } id
+                ? (writer.Complete(m.Row, m.Hash, people[id], m.Match.Outcome), null)
+                : (m.Match.Outcome, null);
+        });
+    }
+
+    private async Task<Dictionary<int, ImportedPerson>> ReadPeopleAsync(List<int> ids, CancellationToken cancellationToken)
+    {
+        if (ids.Count == 0)
         {
-            AddStatus(values, employee);
+            return [];
         }
 
-        return employee;
-    }
-
-    /// <summary>Dosya tarih söylemez: durum işe girişten beri geçerli sayılır, sonra değişirse yeni ay eklenir.</summary>
-    private void AddStatus(PayrollStatusValues values, Employee employee)
-    {
-        var hired = TimesheetMonth.Of(employee.HireDate).First;
-        var status = new EmployeePayrollStatus
-        {
-            Employee = employee,
-            EffectiveFrom = hired < PayItemCatalog.FirstMonth ? PayItemCatalog.FirstMonth : hired,
-            CreatedAtUtc = employee.CreatedAtUtc,
-            CreatedByUserId = employee.CreatedByUserId,
-        };
-        statusMapper.Write(values, status);
-        db.Add(status);
+        var employees = await db.Set<Employee>().Include(e => e.PastEmployments)
+            .Where(e => EF.Parameter(ids).Contains(e.Id)).ToListAsync(cancellationToken);
+        var wages = (await db.Set<EmployeeWage>().AsNoTracking()
+            .Where(w => EF.Parameter(ids).Contains(w.EmployeeId)).ToListAsync(cancellationToken)).ToLookup(w => w.EmployeeId);
+        var statuses = (await db.Set<EmployeePayrollStatus>()
+            .Where(s => EF.Parameter(ids).Contains(s.EmployeeId)).ToListAsync(cancellationToken)).ToLookup(s => s.EmployeeId);
+        var frozen = await db.FrozenMonthsAsync(ids, cancellationToken);
+        var leaves = await db.LastLeaveDaysAsync(ids, cancellationToken);
+        return employees.ToDictionary(e => e.Id, e => new ImportedPerson(
+            e, wages[e.Id], statuses[e.Id], frozen[e.Id], leaves.TryGetValue(e.Id, out var day) ? day : null));
     }
 
     /// <summary>Yalnız ilk numara veritabanından anahtarı okur; ötekiler bellekte hesaplanır.</summary>

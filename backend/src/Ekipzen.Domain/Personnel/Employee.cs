@@ -67,6 +67,17 @@ public sealed class Employee : ITenantScoped
 
     public string? IbanProtected { get; set; }
 
+    /// <summary>SGK sicil numarası, şifreli: birçok listede bu sütunda TC kimlik numarası yazar.</summary>
+    public string? InsuranceNumberProtected { get; set; }
+
+    public string? BankName { get; set; }
+
+    /// <summary>Şubenin kodu ya da adı.</summary>
+    public string? BankBranch { get; set; }
+
+    /// <summary>IBAN'ı bilinmeyen hesabın numarası; IBAN gibi şifrelidir.</summary>
+    public string? BankAccountNumberProtected { get; set; }
+
     public required DateTime CreatedAtUtc { get; init; }
 
     public required string CreatedByUserId { get; init; }

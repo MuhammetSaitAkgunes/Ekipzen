@@ -140,9 +140,11 @@ public sealed class PersonelKartiTests
     [Fact]
     public void ButunAcikMetinAlanlari_TcYiReddeder()
     {
+        // Bunlar şifreli durur; sicil no çoğu listede TC'nin kendisidir.
+        string[] sifreliler = [nameof(EmployeeCard.NationalId), nameof(EmployeeCard.InsuranceNumber), nameof(EmployeeCard.BankAccountNumber)];
         var kart = Gecerli with { };
         var alanlar = typeof(EmployeeCard).GetProperties()
-            .Where(alan => alan.PropertyType == typeof(string) && alan.Name != nameof(EmployeeCard.NationalId)).ToList();
+            .Where(alan => alan.PropertyType == typeof(string) && !sifreliler.Contains(alan.Name)).ToList();
         alanlar.ForEach(alan => alan.SetValue(kart, "11111111110"));
 
         Hatalar(kart).Should().BeEquivalentTo(alanlar.Select(alan => alan.Name));

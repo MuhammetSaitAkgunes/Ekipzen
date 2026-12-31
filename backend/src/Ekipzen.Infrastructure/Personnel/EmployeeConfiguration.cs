@@ -37,6 +37,10 @@ internal sealed class EmployeeConfiguration : IEntityTypeConfiguration<Employee>
         employee.Property(e => e.ContractType).HasConversion<string>().HasMaxLength(32);
         employee.Property(e => e.WorkType).HasConversion<string>().HasMaxLength(32);
         employee.Property(e => e.IbanProtected).HasMaxLength(ProtectedLength);
+        employee.Property(e => e.BankName).HasMaxLength(100);
+        employee.Property(e => e.BankBranch).HasMaxLength(100);
+        employee.Property(e => e.BankAccountNumberProtected).HasMaxLength(ProtectedLength);
+        employee.Property(e => e.InsuranceNumberProtected).HasMaxLength(ProtectedLength);
         employee.Property(e => e.CreatedByUserId).HasMaxLength(450);
         employee.Property(e => e.UpdatedByUserId).HasMaxLength(450);
         employee.Property(e => e.Version).IsRowVersion();

@@ -77,19 +77,19 @@ public static partial class ExternalStatementSheet
 
     private static ParsedExternalRow? ParseRow(SheetRow row, Columns columns)
     {
-        var cells = columns.Lines.Select(c => (c.Value, Amount: ReadAmount(row[c.Key]))).Where(c => c.Amount != default).ToList();
+        var cells = columns.Lines.Select(c => (c.Value, Amount: CellReader.Amount(row[c.Key]))).Where(c => c.Amount != default).ToList();
         if (cells.Count == 0)
         {
             return null;
         }
 
         var (person, unknown) = ReadPerson(row, columns);
-        var problem = unknown ?? (cells.Exists(cell => cell.Amount.Problem)
+        var problem = unknown ?? (cells.Exists(cell => cell.Amount.Problem is not null)
             ? "Tutarlardan biri okunamadı. 12.345,67 biçiminde, eksi olmadan yazın."
             : null);
         return new ParsedExternalRow(row.Number, problem, person with
         {
-            Amounts = cells.Where(cell => !cell.Amount.Problem).ToDictionary(cell => cell.Value, cell => cell.Amount.Value!.Value),
+            Amounts = cells.Where(cell => cell.Amount.Problem is null).ToDictionary(cell => cell.Value, cell => cell.Amount.Value!.Value),
         });
     }
 
@@ -124,32 +124,6 @@ public static partial class ExternalStatementSheet
 
         int? Find(HashSet<string> names) => headers.Where(h => names.Contains(h.Key)).Select(h => (int?)h.Index).FirstOrDefault();
     }
-
-    /// <summary>Boş hücre "bilinmiyor" demektir, sıfır sayılmaz.</summary>
-    private static (decimal? Value, bool Problem) ReadAmount(SheetCell cell)
-    {
-        if (cell.Kind == CellKind.Number)
-        {
-            // Excel formülün sonucunu kuruştan küçük artıklarla tutar.
-            return Math.Abs(cell.Number) <= (double)decimal.MaxValue / 10 ? Checked(decimal.Round((decimal)cell.Number, 2)) : (null, true);
-        }
-
-        var text = CellReader.Text(cell);
-        if (text.Value is null)
-        {
-            return (null, text.Problem is not null);
-        }
-
-        return WrittenAmount().IsMatch(text.Value.Trim())
-            ? Checked(decimal.Parse(text.Value.Replace(".", string.Empty).Replace("₺", string.Empty).Replace("TL", string.Empty), NumberStyles.Number, TurkishText.Culture))
-            : (null, true);
-    }
-
-    private static (decimal? Value, bool Problem) Checked(decimal amount) => PayAmountRules.IsTotal(amount) ? (amount, false) : (null, true);
-
-    /// <summary>"12.345,67", "12345,67" ve "12345". "12345.67" reddedilir: noktanın ondalık mı binlik mi olduğu belli değildir.</summary>
-    [GeneratedRegex(@"^([0-9]{1,3}(\.[0-9]{3})+|[0-9]{1,12})(,[0-9]{1,2})?\s*(₺|TL)?$")]
-    private static partial Regex WrittenAmount();
 
     [GeneratedRegex(@"\([^)]*\)")]
     private static partial Regex Notes();
