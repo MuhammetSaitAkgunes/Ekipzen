@@ -73,7 +73,7 @@ public sealed class EmployeeImportStore(TenantDbContext db, ImportWriter writer,
         {
             if (m.Match is null)
             {
-                var (employee, outcome) = writer.Add(m.Row, m.Hash);
+                var (employee, outcome) = writer.Add(m.Row, m.Hash, registered.HasSimilar(m.Row, m.Hash));
                 return (outcome, (Employee?)employee);
             }
 

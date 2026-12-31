@@ -42,8 +42,7 @@ internal sealed class RegisteredEmployees(IReadOnlyList<RegisteredEmployee> empl
         .SelectMany(e => e.PastHireDates.Append(e.HireDate).Select(hired => (Employee: e, Hired: hired)))
         .ToLookup(p => PersonKey.Of(p.Employee.FirstName, p.Employee.LastName, p.Hired), p => p.Employee);
 
-    private readonly ILookup<string, RegisteredEmployee> _leftByName = employees
-        .Where(e => e.TerminationDate is not null)
+    private readonly ILookup<string, RegisteredEmployee> _byName = employees
         .ToLookup(e => PersonKey.NameOf(e.FirstName, e.LastName));
 
     public bool HasNationalIds => _byNationalId.Count > 0;
@@ -64,7 +63,7 @@ internal sealed class RegisteredEmployees(IReadOnlyList<RegisteredEmployee> empl
 
     private ImportMatch? FindByName(PersonKey person, bool hasNamesake, byte[]? nationalIdHash)
     {
-        var namesakes = _byPerson[person].Where(MayBeSamePerson).ToList();
+        var namesakes = _byPerson[person].Where(e => MayBeSamePerson(e, nationalIdHash)).ToList();
         if (namesakes is [var namesake] && !hasNamesake)
         {
             return Registered(namesake, "Aynı ad ve işe giriş tarihiyle kayıtlı", person.HireDate);
@@ -78,13 +77,18 @@ internal sealed class RegisteredEmployees(IReadOnlyList<RegisteredEmployee> empl
         }
 
         // Eklenseydi geri dönen kişinin silinemeyen ikinci bir kartı olurdu; atlanan ise formdan eklenebilir.
-        return _leftByName[person.Name].FirstOrDefault(e => MayBeSamePerson(e) && e.LeftBefore(person.HireDate)) is { } left
+        return _byName[person.Name].FirstOrDefault(e => MayBeSamePerson(e, nationalIdHash) && e.LeftBefore(person.HireDate)) is { } left
             ? new ImportMatch(Existing(left, "Aynı adla kayıtlı", $"{Rehire}; başka biriyse formdan ekleyin."))
             : null;
-
-        // İkisinin de numarası varsa ve tutmuyorsa farklı kişilerdir; biri eksikse aynı kişi olabilir.
-        bool MayBeSamePerson(RegisteredEmployee e) => e.NationalIdHash is null || nationalIdHash is null;
     }
+
+    /// <summary>Eklenecek satır, adı aynı ama işe girişi farklı kayıtlı biri olabilir mi? Tarih yanlışsa ikinci bir kart açılırdı.</summary>
+    public bool HasSimilar(ImportEntry row, byte[]? nationalIdHash) =>
+        _byName[PersonKey.Of(row.Card)!.Name].Any(e => MayBeSamePerson(e, nationalIdHash));
+
+    /// <summary>İkisinin de numarası varsa ve tutmuyorsa farklı kişilerdir; biri eksikse aynı kişi olabilir.</summary>
+    private static bool MayBeSamePerson(RegisteredEmployee employee, byte[]? nationalIdHash) =>
+        employee.NationalIdHash is null || nationalIdHash is null;
 
     private static ImportMatch Registered(RegisteredEmployee employee, string reason, DateOnly hireDate)
     {

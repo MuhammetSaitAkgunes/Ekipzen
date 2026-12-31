@@ -234,8 +234,11 @@ public sealed class ExcelAktarimiTests(FirmaFiksturu fikstur) : IClassFixture<Fi
             ["Ayşe", "Yılmaz", null, new DateTime(2025, 1, 5), null],
             ["Işık", "Kaya", "33333333330", Giris, null]);
 
-        (await masa.OnizleAsync(await masa.TaninanAsync(dosya))).Select(s => s.Status).Should().Equal(
-            ImportRowStatus.Completing, ImportRowStatus.New, ImportRowStatus.New);
+        var satirlar = await masa.OnizleAsync(await masa.TaninanAsync(dosya));
+
+        satirlar.Select(s => s.Status).Should().Equal(ImportRowStatus.Completing, ImportRowStatus.New, ImportRowStatus.New);
+        satirlar[1].Notices.Should().ContainSingle().Which.Message.Should().StartWith("Aynı adla, başka bir işe giriş tarihiyle kayıtlı biri var.");
+        satirlar[2].Notices.Should().BeEmpty("iki numara da var ve farklı");
     }
 
     /// <summary>
