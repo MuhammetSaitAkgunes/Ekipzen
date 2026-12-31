@@ -26,6 +26,12 @@ export type EmployeeCard = {
   contractType: string | null;
   workType: string | null;
   iban: string | null;
+  bankName: string | null;
+  /** Adı ya da kodu. */
+  bankBranch: string | null;
+  bankAccountNumber: string | null;
+  /** SGK sicil no; çoğu kişide TC kimlik nosudur. */
+  insuranceNumber: string | null;
 };
 
 /** Biten bir çalışma dönemi ve o dönemin iş bilgileri. */

@@ -115,6 +115,7 @@ public static class DependencyInjection
         services.AddScoped<IEmployeeLoginManager, EmployeeLoginManager>();
         services.AddScoped<IMyProfileReader, MyProfileReader>();
         services.AddScoped<IGarnishmentStore, GarnishmentStore>();
+        services.AddScoped<ImportWriter>();
         services.AddScoped<IEmployeeImportStore, EmployeeImportStore>();
         services.AddSingleton<ISpreadsheetReader, ExcelFileReader>();
     }

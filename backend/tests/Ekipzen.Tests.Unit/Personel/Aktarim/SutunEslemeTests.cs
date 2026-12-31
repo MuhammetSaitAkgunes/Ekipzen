@@ -22,6 +22,7 @@ public sealed class SutunEslemeTests
     [InlineData("KANUN NO", ImportField.Incentive)]
     [InlineData("İşten Çıkış Nedeni", ImportField.TerminationReason)]
     [InlineData("Net Ücret", null)]
+    [InlineData("Ücret\n(TL)", ImportField.Wage)]
     [InlineData("Durum", null)]
     [InlineData("", null)]
     [InlineData(null, null)]
@@ -36,11 +37,24 @@ public sealed class SutunEslemeTests
             "Ad", "Soyad", "Ad soyad", "TC kimlik no", "Doğum tarihi", "Cinsiyet", "Öğrenim durumu", "Telefon", "E-posta", "Adres",
             "Acil durumda aranacak kişi", "Acil durum telefonu", "İşe giriş tarihi", "İşten ayrılış tarihi",
             "SGK ayrılış nedeni", "Görev", "Bölüm", "SGK meslek kodu", "Sözleşme türü", "Çalışma şekli", "IBAN", "Sigorta durumu",
-            "Teşvik kanun no", "Engellilik derecesi", "Asgari ücret istisnası",
+            "Teşvik kanun no", "Engellilik derecesi", "Asgari ücret istisnası", "Banka", "Banka şubesi", "Hesap no", "SGK sicil no",
+            "Aylık ücret", "Net/brüt", "Ücret türü", "Asgari ücretli",
         ];
 
         adlar.Select(ColumnMatcher.Match).Should().BeEquivalentTo(Enum.GetValues<ImportField>().Cast<ImportField?>());
     }
+
+    /// <summary>Kabul ölçütü: bordro programından alınan personel listesinin bütün sütunları, sıra dışında, kendiliğinden tanınır.</summary>
+    [Fact]
+    public void PersonelListesininButunSutunlari_Taninir() => ColumnMatcher.MatchAll(
+        [
+            "#", "Adı Soyadı", "TC Kimlik No", "SSK Sicil No", "Giriş Tarihi", "Çıkış Tarihi", "Asgari Ücretli", "Ücret", "N/B", "Nevi",
+            "Banka Adı", "Şube Kodu", "Banka Hesap No", "Meslek Kodu",
+        ])
+        .Should().Equal(
+            null, ImportField.FullName, ImportField.NationalId, ImportField.InsuranceNumber, ImportField.HireDate, ImportField.TerminationDate,
+            ImportField.IsMinimumWage, ImportField.Wage, ImportField.WageBasis, ImportField.WageKind, ImportField.BankName,
+            ImportField.BankBranch, ImportField.BankAccountNumber, ImportField.OccupationCode);
 
     [Fact]
     public void AyniAlanaUyanIkiSutundan_IlkiSecilir() =>

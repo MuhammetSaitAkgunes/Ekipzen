@@ -1,8 +1,6 @@
 using System.Globalization;
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using Ekipzen.Application.Common;
 using Ekipzen.Application.Features.Pay;
 using Ekipzen.Application.Features.Personnel;
 using Ekipzen.Application.Features.Personnel.Import;
@@ -100,7 +98,7 @@ public sealed class ExcelAktarimiTests(FirmaFiksturu fikstur) : IClassFixture<Fi
         var dosya = DenemeDosyasi.Uret(
             basliklar,
             ["Ayşe", "Yılmaz", 11111111110d, new DateTime(1990, 5, 17), "K", "Üniversite", 5550000000d, "ayse@ornek.test", "Deneme Mah. No: 2",
-                "Ali Yılmaz", "0555 000 00 01", Giris, new DateTime(2026, 11, 30), 3, "Uzman", "Muhasebe", 3313.03, "Belirsiz süreli", "Tam zamanlı", Iban,
+                "Ali Yılmaz", "0555 000 00 01", Giris, new DateTime(2026, 11, 30), 3, "Uzman", "Muhasebe", 2411.05, "Belirsiz süreli", "Tam zamanlı", Iban,
                 "Emekli", 5510, "2. derece", "Hayır"]);
 
         var sonuc = await masa.AktarAsync(await masa.TaninanAsync(dosya));
@@ -126,7 +124,7 @@ public sealed class ExcelAktarimiTests(FirmaFiksturu fikstur) : IClassFixture<Fi
             TerminationReason = "03",
             JobTitle = "Uzman",
             Department = "Muhasebe",
-            OccupationCode = "3313.03",
+            OccupationCode = "2411.05",
             ContractType = Domain.Personnel.ContractType.Indefinite,
             WorkType = Domain.Personnel.WorkType.FullTime,
             Iban = Iban,
@@ -220,8 +218,8 @@ public sealed class ExcelAktarimiTests(FirmaFiksturu fikstur) : IClassFixture<Fi
         durak.Birak();
 
         var sonuc = await bekleyen;
-        sonuc.Select(s => s.Status).Should().Equal(ImportRowStatus.Existing, ImportRowStatus.Added);
-        sonuc[0].EmployeeId.Should().Be(elle.Id);
+        sonuc.Select(s => s.Status).Should().Equal(ImportRowStatus.Completed, ImportRowStatus.Added);
+        (sonuc[0].EmployeeId, sonuc[0].Written.Single()).Should().Be((elle.Id, ImportField.Iban));
         (await masa.SayAsync()).Should().Be(3);
     }
 
@@ -236,8 +234,11 @@ public sealed class ExcelAktarimiTests(FirmaFiksturu fikstur) : IClassFixture<Fi
             ["Ayşe", "Yılmaz", null, new DateTime(2025, 1, 5), null],
             ["Işık", "Kaya", "33333333330", Giris, null]);
 
-        (await masa.OnizleAsync(await masa.TaninanAsync(dosya))).Select(s => s.Status).Should().Equal(
-            ImportRowStatus.Existing, ImportRowStatus.New, ImportRowStatus.New);
+        var satirlar = await masa.OnizleAsync(await masa.TaninanAsync(dosya));
+
+        satirlar.Select(s => s.Status).Should().Equal(ImportRowStatus.Completing, ImportRowStatus.New, ImportRowStatus.New);
+        satirlar[1].Notices.Should().ContainSingle().Which.Message.Should().StartWith("Aynı ya da benzer adla kayıtlı biri var.");
+        satirlar[2].Notices.Should().BeEmpty("iki numara da var ve farklı");
     }
 
     /// <summary>
@@ -421,14 +422,14 @@ public sealed class ExcelAktarimiTests(FirmaFiksturu fikstur) : IClassFixture<Fi
         return (await yanit.Content.ReadFromJsonAsync<ValidationProblemDetails>())!.Errors.Single().Value.Single();
     }
 
-    private async Task<Masa> MasaAsync()
+    private async Task<AktarimMasasi> MasaAsync()
     {
         var eposta = await fikstur.Kimlik.KisiAsync();
         var token = (await fikstur.Kimlik.IkiAdimliGirisAsync(eposta)).AccessToken;
-        return new Masa(fikstur, await fikstur.KuruluFirmaAsync(eposta: eposta), token);
+        return new AktarimMasasi(fikstur, await fikstur.KuruluFirmaAsync(eposta: eposta), token);
     }
 
-    private async Task<(Masa A, Masa B)> IkiFirmaliMasaAsync()
+    private async Task<(AktarimMasasi A, AktarimMasasi B)> IkiFirmaliMasaAsync()
     {
         var eposta = await fikstur.Kimlik.KisiAsync();
         var token = (await fikstur.Kimlik.IkiAdimliGirisAsync(eposta)).AccessToken;
@@ -436,90 +437,6 @@ public sealed class ExcelAktarimiTests(FirmaFiksturu fikstur) : IClassFixture<Fi
         var b = await fikstur.KuruluFirmaAsync("B Ltd.");
         await fikstur.MusavirYapAsync(a.Id, eposta);
         await fikstur.MusavirYapAsync(b.Id, eposta);
-        return (new Masa(fikstur, a, token), new Masa(fikstur, b, token));
-    }
-
-    private sealed record Secim(byte[] Dosya, string Sayfa, int BaslikSatiri, Dictionary<int, ImportField> Esleme);
-
-    /// <summary>Bir kişinin bir firmadaki aktarım istekleri.</summary>
-    private sealed record Masa(FirmaFiksturu Fikstur, Tenant Firma, string Token)
-    {
-        public WebApplicationFactory<Program>? Uygulama { get; init; }
-
-        private string Adres => $"/api/firmalar/{Firma.Id}/personel";
-
-        public Task<HttpResponseMessage> SutunlarDeneAsync(byte[] dosya) => GonderAsync("aktarim/sutunlar", Form(dosya));
-
-        public async Task<ImportColumnsDto> SutunlarAsync(byte[] dosya) => await OkuAsync<ImportColumnsDto>(await SutunlarDeneAsync(dosya));
-
-        /// <summary>Kişi hiçbir şeyi değiştirmeden, tanınan sütunlarla.</summary>
-        public async Task<Secim> TaninanAsync(byte[] dosya)
-        {
-            var sutunlar = await SutunlarAsync(dosya);
-            return new Secim(dosya, sutunlar.Sheet, sutunlar.HeaderRow, sutunlar.Columns
-                .Where(s => s.Field is not null).ToDictionary(s => s.Index, s => s.Field!.Value));
-        }
-
-        public Task<HttpResponseMessage> OnizleDeneAsync(Secim secim) => GonderAsync("aktarim/onizleme", Form(secim));
-
-        public async Task<IReadOnlyList<ImportRowDto>> OnizleAsync(Secim secim) =>
-            (await OkuAsync<EmployeeImportReport>(await OnizleDeneAsync(secim))).Rows;
-
-        public Task<HttpResponseMessage> AktarDeneAsync(Secim secim, Guid gonderim)
-        {
-            var form = Form(secim);
-            form.Add(new StringContent(gonderim.ToString()), "requestId");
-            return GonderAsync("aktarim", form);
-        }
-
-        public async Task<IReadOnlyList<ImportRowDto>> AktarAsync(Secim secim, Guid? gonderim = null) =>
-            (await OkuAsync<EmployeeImportReport>(await AktarDeneAsync(secim, gonderim ?? Guid.NewGuid()))).Rows;
-
-        public async Task<EmployeeDto> EkleAsync(EmployeeCard kart) => await OkuAsync<EmployeeDto>(await GonderAsync(
-            "", JsonContent.Create(new { requestId = Guid.NewGuid(), employee = kart }, options: FirmaFiksturu.Json)));
-
-        public async Task<EmployeeDto> YenidenIseAlAsync(EmployeeDto acilan, EmployeeCard kart) =>
-            await OkuAsync<EmployeeDto>(await GonderAsync($"{acilan.Id}/yeniden-ise-al", JsonContent.Create(
-                new { requestId = Guid.NewGuid(), version = acilan.Version, employee = kart }, options: FirmaFiksturu.Json)));
-
-        public async Task<EmployeeDto> OkuAsync(int id) => await OkuAsync<EmployeeDto>(await GonderAsync($"{id}", null));
-
-        public async Task<PagedResult<EmployeeListItemDto>> AraAsync(string? aranan) => await OkuAsync<PagedResult<EmployeeListItemDto>>(
-            await GonderAsync("ara", JsonContent.Create(new { search = aranan }, options: FirmaFiksturu.Json)));
-
-        public async Task<IReadOnlyList<PayrollStatusDto>> DurumlarAsync(int id) =>
-            (await OkuAsync<PayrollStatusesDto>(await GonderAsync($"{id}/sigorta-durumu", null))).Statuses;
-
-        public Task<int> SayAsync() => TestSunucusu.OkuAsync<int>(Firma.DatabaseName, "SELECT COUNT(*) FROM Employees");
-
-        private static MultipartFormDataContent Form(byte[] dosya) => new() { { new ByteArrayContent(dosya), "file", "personel.xlsx" } };
-
-        private static MultipartFormDataContent Form(Secim secim)
-        {
-            var form = Form(secim.Dosya);
-            form.Add(new StringContent(secim.Sayfa), "sheet");
-            form.Add(new StringContent($"{secim.BaslikSatiri}"), "headerRow");
-            foreach (var (sutun, alan) in secim.Esleme)
-            {
-                form.Add(new StringContent($"{alan}"), $"columns[{sutun}]");
-            }
-
-            return form;
-        }
-
-        private static async Task<T> OkuAsync<T>(HttpResponseMessage yanit)
-        {
-            yanit.StatusCode.Should().Be(HttpStatusCode.OK, await yanit.Content.ReadAsStringAsync());
-            return (await yanit.Content.ReadFromJsonAsync<T>(FirmaFiksturu.Json))!;
-        }
-
-        private async Task<HttpResponseMessage> GonderAsync(string uc, HttpContent? govde)
-        {
-            using var istemci = (Uygulama ?? Fikstur.Kimlik.Uygulama).CreateClient();
-            using var istek = new HttpRequestMessage(govde is null ? HttpMethod.Get : HttpMethod.Post, $"{Adres}/{uc}".TrimEnd('/'));
-            istek.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Token);
-            istek.Content = govde;
-            return await istemci.SendAsync(istek);
-        }
+        return (new AktarimMasasi(fikstur, a, token), new AktarimMasasi(fikstur, b, token));
     }
 }

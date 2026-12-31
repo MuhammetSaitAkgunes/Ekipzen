@@ -10,9 +10,10 @@ public sealed class EmployeeWage : ITenantScoped, IPayTerm
 
     public int TenantId { get; private set; }
 
-    public required int EmployeeId { get; init; }
+    public int EmployeeId { get; init; }
 
-    public Employee? Employee { get; private set; }
+    /// <summary>Personelle birlikte eklenirken verilir; numarası henüz yoktur.</summary>
+    public Employee? Employee { get; init; }
 
     public required DateOnly EffectiveFrom { get; init; }
 

@@ -4,8 +4,8 @@ using Ekipzen.Domain.Personnel;
 namespace Ekipzen.Infrastructure.Personnel;
 
 /// <summary>
-/// Kart ile satır arasındaki tek eşleme; karta alan eklenince iki yöntem de değişir. TC, IBAN ve
-/// ayrılış nedeni burada şifrelenir ve açılır.
+/// Kart ile satır arasındaki tek eşleme; karta alan eklenince iki yöntem de değişir. TC, IBAN, hesap
+/// ve SGK sicil numarası ile ayrılış nedeni burada şifrelenir ve açılır.
 /// </summary>
 public sealed class EmployeeCardMapper(PersonalDataProtector protector)
 {
@@ -35,6 +35,10 @@ public sealed class EmployeeCardMapper(PersonalDataProtector protector)
         employee.ContractType = card.ContractType;
         employee.WorkType = card.WorkType;
         employee.IbanProtected = protector.Protect(card.Iban, nameof(EmployeeCard.Iban));
+        employee.BankName = card.BankName;
+        employee.BankBranch = card.BankBranch;
+        employee.BankAccountNumberProtected = protector.Protect(card.BankAccountNumber, nameof(EmployeeCard.BankAccountNumber));
+        employee.InsuranceNumberProtected = protector.Protect(card.InsuranceNumber, nameof(EmployeeCard.InsuranceNumber));
     }
 
     public EmployeeCard Read(Employee employee) => new()
@@ -59,6 +63,10 @@ public sealed class EmployeeCardMapper(PersonalDataProtector protector)
         ContractType = employee.ContractType,
         WorkType = employee.WorkType,
         Iban = protector.Unprotect(employee.IbanProtected, nameof(EmployeeCard.Iban)),
+        BankName = employee.BankName,
+        BankBranch = employee.BankBranch,
+        BankAccountNumber = protector.Unprotect(employee.BankAccountNumberProtected, nameof(EmployeeCard.BankAccountNumber)),
+        InsuranceNumber = protector.Unprotect(employee.InsuranceNumberProtected, nameof(EmployeeCard.InsuranceNumber)),
     };
 
     public void WriteReason(string? reason, PastEmployment employment) =>

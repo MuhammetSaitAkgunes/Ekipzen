@@ -37,12 +37,20 @@ public static partial class ColumnMatcher
         (ImportField.OccupationCode, ["Meslek Kodu", "SGK Meslek Kodu", "SGK Meslek", "ISCO Kodu"]),
         (ImportField.ContractType, ["Sözleşme", "Sözleşme Türü", "Sözleşme Tipi", "İş Sözleşmesi", "İş Sözleşmesi Türü"]),
         (ImportField.WorkType, ["Çalışma Şekli", "Çalışma Türü", "Çalışma Tipi", "Çalışma Biçimi"]),
-        (ImportField.Iban, ["IBAN", "IBAN No", "IBAN Numarası", "Banka IBAN", "Maaş IBAN", "Hesap IBAN", "Banka Hesabı", "Banka Hesap No"]),
+        (ImportField.Iban, ["IBAN", "IBAN No", "IBAN Numarası", "Banka IBAN", "Maaş IBAN", "Hesap IBAN"]),
+        (ImportField.BankName, ["Banka", "Banka Adı", "Bankası", "Bankanın Adı"]),
+        (ImportField.BankBranch, ["Banka Şubesi", "Banka Şube", "Banka Şube Kodu", "Şube Kodu"]),
+        (ImportField.BankAccountNumber, ["Banka Hesabı", "Banka Hesap No", "Banka Hesap Numarası", "Hesap No", "Hesap Numarası", "Maaş Hesabı"]),
+        (ImportField.InsuranceNumber, ["SGK Sicil No", "SSK Sicil No", "SGK Sicil Numarası", "SSK Sicil Numarası", "Sigorta Sicil No", "SGK No", "SSK No"]),
         (ImportField.Insurance, ["Sigortalılık", "Sigortalılık Durumu", "Sigorta Durumu", "Sigorta Türü"]),
         (ImportField.Incentive, ["Kanun No", "Kanun Numarası", "SGK Kanun No", "Teşvik", "Teşvik Kanun No", "Teşvik Kanun Numarası", "Teşvik Kodu"]),
         (ImportField.Disability, ["Engellilik", "Engellilik Derecesi", "Engelli Derecesi", "Engellilik Durumu", "Engel Durumu", "Engel Derecesi",
             "Sakatlık Durumu", "Sakatlık Derecesi"]),
-        (ImportField.AppliesMinimumWageExemption, ["Asgari Ücret İstisnası", "Asgari Ücret Vergi İstisnası"]));
+        (ImportField.AppliesMinimumWageExemption, ["Asgari Ücret İstisnası", "Asgari Ücret Vergi İstisnası"]),
+        (ImportField.Wage, ["Ücret", "Ücreti", "Ücret Tutarı", "Aylık Ücret", "Aylık Ücreti", "Maaş", "Maaşı", "Aylık Maaş"]),
+        (ImportField.WageBasis, ["N/B", "Net/Brüt", "Net mi Brüt mü", "Net ya da Brüt"]),
+        (ImportField.WageKind, ["Nevi", "Ücret Nevi", "Ücret Türü", "Ücret Şekli", "Ücret Tipi"]),
+        (ImportField.IsMinimumWage, ["Asgari Ücretli", "Asgari Ücretli mi", "Asgari Ücret mi"]));
 
     /// <summary>Başlığın karşılığı, tanınmıyorsa <c>null</c>. "(gg.aa.yyyy)" ya da "*" gibi ekler önemsizdir.</summary>
     public static ImportField? Match(string? header) =>

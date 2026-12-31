@@ -33,6 +33,7 @@ public sealed class GenelExcelTests
             ["Teşvik kanun no"] = "05510 - İşveren payında puan indirimi (5510 md. 81/1-ı)", ["Engellilik derecesi"] = "Yok",
             ["Asgari ücret vergi istisnası bu işyerinde"] = "Evet", ["IBAN"] = "TR330006100519786457841326", ["Telefon"] = "0555 000 00 00",
             ["E-posta"] = "ayse@ornek.test", ["Adres"] = "Deneme Mah. 1. Sok. No: 2, İzmit",
+            ["SGK sicil no"] = "11111111110", ["Banka"] = "Örnek Banka", ["Banka şubesi"] = "0123", ["Hesap no"] = "00123456",
         });
         Satir(sayfa, 3).Values.Count(deger => deger is not null).Should().Be(3, "eksik bilgi boş görünür, uydurulmaz");
         Genel.Check(bos).Should().BeEquivalentTo(

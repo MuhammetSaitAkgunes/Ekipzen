@@ -79,5 +79,9 @@ public sealed record StatutoryPeriod
     [MemberNotNullWhen(true, nameof(Tax))]
     public bool IsConfirmed => VerifiedOn is not null && Tax is not null && Awaiting.Count == 0;
 
+    /// <summary>Tam ayın asgari ücreti. Gelir ve damga vergisi alınmadığı için neti, sigorta payı düşülmüş halidir.</summary>
+    public decimal MinimumWage(WageBasis basis) =>
+        basis == WageBasis.Gross ? MonthlyMinimumWage : Levies.MinimumWageTaxBase(this);
+
     public bool Covers(DateOnly month) => From <= month && month <= LastMonth;
 }

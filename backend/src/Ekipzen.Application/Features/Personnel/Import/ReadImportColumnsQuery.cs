@@ -92,6 +92,7 @@ public sealed partial class ReadImportColumnsQueryHandler(ISpreadsheetReader rea
     private static string? Shown(SheetCell cell) => cell.Kind switch
     {
         CellKind.Date => cell.Date.ToString("dd.MM.yyyy", TurkishText.Culture),
+        CellKind.Boolean => cell.IsTrue ? "DOĞRU" : "YANLIŞ",
         CellKind.Unusable => "(okunamıyor)",
         _ when InputText.Clean(CellReader.Text(cell).Value) is { } text =>
             LongNumber().Replace(text, match => "…" + match.Value[^2..]),

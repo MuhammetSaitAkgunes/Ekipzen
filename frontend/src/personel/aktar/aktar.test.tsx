@@ -20,7 +20,7 @@ const columns: ImportColumns = {
 
 const row = (no: number, extra: Partial<ImportRow>): ImportRow => ({
   row: no, isHidden: false, status: "New", firstName: "Ayşe", lastName: `Kişi${no}`, birthDate: null, hireDate: "2026-01-05",
-  jobTitle: null, hasNationalId: true, employeeId: null, note: null, issues: [], ...extra,
+  jobTitle: null, hasNationalId: true, employeeId: null, note: null, issues: [], occupation: null, written: [], differences: [], wage: null, notices: [], ...extra,
 });
 const rows = [
   row(4, {}),
@@ -32,6 +32,7 @@ const savedRows = [row(4, { status: "Added", employeeId: 41 }), ...rows.slice(1)
 const serverWith = (handlers: Parameters<typeof fakeServer>[0] = {}) =>
   fakeServer({
     "GET /firmalar": { body: [] },
+    "GET /firmalar/12/personel/kodlar": { body: { terminationReasons: [], incentives: [{ code: "05510", name: "Beş puan indirimi" }] } },
     "GET /firmalar/12": { body: { id: 12, name: "Defne A.Ş.", role: "CompanyAdmin" } },
     [`POST ${root}/sutunlar`]: { body: columns },
     [`POST ${root}/onizleme`]: { body: { rows } },
@@ -59,14 +60,14 @@ test("dosya eşlenir, önizlenir, kaydedilir; atlananlar nedeniyle görünür", 
   await user.selectOptions(screen.getByLabelText("Resmî No karşılığı"), "TC kimlik no");
   await user.click(screen.getByRole("button", { name: "Önizle" }));
 
-  expect(await screen.findByText("3 satır okundu, 1 kişi eklenecek. Henüz hiçbir şey kaydedilmedi.")).toBeInTheDocument();
+  expect(await screen.findByText("3 satır okundu: 1 kişi eklenecek. Henüz hiçbir şey kaydedilmedi.")).toBeInTheDocument();
   expect(within(screen.getByRole("region", { name: "Hatalı (1)" })).getByRole("row", { name: "5 Ayşe Kişi5 TC kimlik no: TC kimlik numarası geçersiz." })).toBeInTheDocument();
   expect(within(screen.getByRole("region", { name: "Zaten kayıtlı (1)" })).getByRole("link", { name: "Kartı aç" })).toHaveAttribute("href", "/app/f/12/personel/40");
   expect(server.sent(`POST ${root}`)).toHaveLength(0);
 
   await user.click(screen.getByRole("button", { name: "1 kişiyi kaydet" }));
 
-  expect(await screen.findByText("1 kişi eklendi. 2 satır eklenmedi, nedenleri aşağıda.")).toBeInTheDocument();
+  expect(await screen.findByText("1 kişi eklendi. 2 satırdan bir şey yazılmadı, nedenleri aşağıda.")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Personel listesi" })).toHaveAttribute("href", "/app/f/12/personel");
   const selection = { sheet: "Ocak", headerRow: "3", "columns[0]": "FullName", "columns[1]": "NationalId", "columns[3]": "HireDate" };
   expect(formOf(server.sent(`POST ${root}/onizleme`)[0])).toEqual(selection);
@@ -150,6 +151,112 @@ test("Excel'de gizli satır önizlemede belli olur", async () => {
   expect(screen.getAllByText("Gizli")).toHaveLength(1);
 });
 
+const wageColumns = { ...columns, columns: [...columns.columns, { index: 4, header: "Ücret", example: "45678", field: "Wage" as const }] };
+
+test("ücretin ayı ve toplu alanlar seçili gelmez; seçilince önizleme yenilenir, ay seçilmeden kaydedilmez", async () => {
+  const wage = { effectiveFrom: "2026-11-01", amount: 45678.9, basis: "Net" as const };
+  const server = serverWith({
+    [`POST ${root}/sutunlar`]: { body: wageColumns },
+    [`POST ${root}/onizleme`]: ({ body }) => ({ body: { rows: [row(4, { written: ["NationalId", "OccupationCode"], occupation: { code: "2411.05", name: "Mali Denetçi" }, wage: (body as FormData).get("wageFrom") ? wage : null })] } }),
+  });
+  const { user } = await openFile();
+  await user.click(screen.getByRole("button", { name: "Devam" }));
+  await user.click(await screen.findByRole("button", { name: "Önizle" }));
+
+  const month = await screen.findByLabelText("Dosyadaki ücretin geçerli olduğu ilk ay");
+  for (const label of ["Çalışma şekli", "Sigorta durumu", "Teşvik kanun no", "Engellilik derecesi", "Asgari ücret istisnası"]) expect(screen.getByLabelText(label)).toHaveValue("");
+  expect(month).toHaveValue("");
+  expect(screen.getByRole("button", { name: "1 kişiyi kaydet" })).toBeDisabled();
+  expect(screen.getByText("Kaydetmek için yukarıdan ücretin geçerli olduğu ilk ayı seçin.")).toBeInTheDocument();
+
+  await user.selectOptions(month, "2026-11-01");
+  expect(await screen.findByRole("row", { name: "4 Ayşe Kişi4 5 Ocak 2026 TC kimlik no, SGK meslek kodu (2411.05 Mali Denetçi) 45.678,90 TL net Kasım 2026 ayından beri" })).toBeInTheDocument();
+  await user.selectOptions(screen.getByLabelText("Teşvik kanun no"), "05510");
+  await user.selectOptions(screen.getByLabelText("Engellilik derecesi"), "Yok");
+  await waitFor(() => expect(server.sent(`POST ${root}/onizleme`)).toHaveLength(4));
+  await user.click(await screen.findByRole("button", { name: "1 kişiyi kaydet" }));
+
+  await screen.findByText(/^1 kişi eklendi/);
+  expect(formOf(server.sent(`POST ${root}`)[0])).toMatchObject({ wageFrom: "2026-11-01", incentive: "05510", disability: "None" });
+  expect(formOf(server.sent(`POST ${root}`)[0])).not.toHaveProperty("insurance");
+});
+
+test("kayıtlı kişinin dolacak, farklı olan ve yazılamayan bilgileri görünür", async () => {
+  const kept = { differences: ["JobTitle" as const], notices: [{ field: "Wage" as const, message: "Ücret günlük." }] };
+  const completing = row(4, { status: "Completing", employeeId: 40, written: ["NationalId", "Iban"], ...kept });
+  const unsure = row(5, { status: "Existing", employeeId: null, note: "Hangisi olduğu belli değil." });
+  serverWith({
+    [`POST ${root}/onizleme`]: { body: { rows: [completing, unsure] } },
+    [`POST ${root}`]: { body: { rows: [{ ...completing, status: "Completed" }, unsure] } },
+  });
+  const { user } = await openFile();
+  await user.click(screen.getByRole("button", { name: "Devam" }));
+  await user.click(await screen.findByRole("button", { name: "Önizle" }));
+
+  expect(await screen.findByText("2 satır okundu: 0 kişi eklenecek, 1 kişinin boş bilgileri tamamlanacak. Henüz hiçbir şey kaydedilmedi.")).toBeInTheDocument();
+  expect(within(screen.getByRole("region", { name: "Tamamlanacak (1)" })).getByRole("row", { name: /^4 Ayşe Kişi4 Kartı aç TC kimlik no, IBAN Kayıtlıyla uyuşmuyor, alınmaz: Görev Aylık ücret: Ücret günlük\./ })).toBeInTheDocument();
+  expect(within(screen.getByRole("region", { name: "Zaten kayıtlı (1)" })).queryByRole("link")).not.toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "1 kişiyi kaydet" }));
+
+  expect(await screen.findByText("0 kişi eklendi, 1 kişinin boş bilgileri tamamlandı. 1 satırdan bir şey yazılmadı, nedenleri aşağıda.")).toBeInTheDocument();
+  expect(screen.getByRole("region", { name: "Bakmanız gerekenler (1)" })).toHaveTextContent("Aylık ücret: Ücret günlük.");
+});
+
+test("karttaki ad dosyadakinden farklıysa hangi karta yazılacağı görünür", async () => {
+  const note = "Bu TC kimlik numarasıyla kayıtlı: Ayşe Kaya.";
+  serverWith({
+    [`POST ${root}/onizleme`]: { body: { rows: [
+      row(4, { status: "Completing", employeeId: 40, note, written: ["Iban"], differences: ["LastName"] }),
+      row(5, { status: "Completing", employeeId: 41, note: "Bu TC kimlik numarasıyla kayıtlı: Ayşe Kişi5.", written: ["Iban"] }),
+    ] } },
+  });
+  const { user } = await openFile();
+  await user.click(screen.getByRole("button", { name: "Devam" }));
+  await user.click(await screen.findByRole("button", { name: "Önizle" }));
+
+  expect(await screen.findByText(note)).toBeInTheDocument();
+  expect(screen.queryByText(/kayıtlı: Ayşe Kişi5/)).not.toBeInTheDocument();
+});
+
+test("tek sütundaki adın nereden bölündüğü önizlemede düzeltilir", async () => {
+  const server = serverWith({
+    [`POST ${root}/onizleme`]: ({ body }) => {
+      const [firstName, lastName] = (body as FormData).get("surnameWords[4]") === "2" ? ["Ayşe", "Yılmaz Kaya"] : ["Ayşe Yılmaz", "Kaya"];
+      return { body: { rows: [row(4, { firstName, lastName }), row(5, {})] } };
+    },
+  });
+  const { user } = await openFile();
+  await user.click(screen.getByRole("button", { name: "Devam" }));
+  await user.click(await screen.findByRole("button", { name: "Önizle" }));
+
+  await user.selectOptions(await screen.findByLabelText("Ayşe Yılmaz Kaya: soyadı"), "Yılmaz Kaya");
+  expect(await screen.findByLabelText("Ayşe Yılmaz Kaya: soyadı")).toHaveDisplayValue("Yılmaz Kaya");
+  await waitFor(() => expect(screen.getAllByRole("cell", { name: "Ayşe" })).toHaveLength(2));
+  expect(screen.queryByLabelText("Ayşe Kişi5: soyadı")).not.toBeInTheDocument();
+  await user.click(await screen.findByRole("button", { name: "2 kişiyi kaydet" }));
+
+  await screen.findByText(/kişi eklendi/);
+  expect(formOf(server.sent(`POST ${root}`)[0])).toMatchObject({ "surnameWords[4]": "2" });
+});
+
+test("seçimden sonra yenilenemeyen önizleme kaydedilmez", async () => {
+  let fails = true;
+  serverWith({
+    [`POST ${root}/onizleme`]: ({ body }) => ((body as FormData).get("workType") && fails ? problem(503, "Şu an ulaşılamıyor.") : { body: { rows } }),
+  });
+  const { user } = await openFile();
+  await user.click(screen.getByRole("button", { name: "Devam" }));
+  await user.click(await screen.findByRole("button", { name: "Önizle" }));
+  await user.selectOptions(await screen.findByLabelText("Çalışma şekli"), "Tam zamanlı");
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("Şu an ulaşılamıyor.");
+  expect(screen.getByRole("button", { name: "1 kişiyi kaydet" })).toBeDisabled();
+  fails = false;
+  await user.click(screen.getByRole("button", { name: "Yeniden dene" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "1 kişiyi kaydet" })).toBeEnabled());
+});
+
 test("zorunlu sütun seçilmeden önizlenemez", async () => {
   serverWith();
   const { user } = await openFile();
@@ -166,7 +273,7 @@ test("bir alan tek sütundan gelir, ad soyad birlikte ve ayrı ayrı seçilemez"
   expect(assign({ 0: "FullName" }, 1, "FirstName")).toEqual({ 1: "FirstName" });
   expect(assign({ 0: "Phone" }, 0, null)).toEqual({});
   expect(missingFields({ 0: "FirstName" })).toEqual(["Soyad", "İşe giriş tarihi"]);
-  expect(new Set(importFields.map(({ name }) => name)).size).toBe(25);
+  expect(new Set(importFields.map(({ name }) => name)).size).toBe(33);
 });
 
 test("personel listesinden açılır", async () => {

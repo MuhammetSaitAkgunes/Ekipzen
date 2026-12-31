@@ -53,6 +53,17 @@ public sealed record EmployeeCard
 
     public string? Iban { get; init => field = InputText.Compact(value)?.ToUpperInvariant(); }
 
+    public string? BankName { get; init => field = InputText.Clean(value); }
+
+    /// <summary>Şubenin kodu ya da adı.</summary>
+    public string? BankBranch { get; init => field = InputText.Clean(value); }
+
+    /// <summary>IBAN'ı bilinmeyen hesabın numarası.</summary>
+    public string? BankAccountNumber { get; init => field = InputText.Compact(value); }
+
+    /// <summary>SGK sicil numarası. TC kimlik numarası bunun yerine de kullanılır.</summary>
+    public string? InsuranceNumber { get; init => field = InputText.Compact(value); }
+
     /// <summary>Record'un kendi metni bütün alanları yazar; kart bir günlüğe düşerse TC ve IBAN da düşerdi.</summary>
     public override string ToString() => nameof(EmployeeCard);
 }

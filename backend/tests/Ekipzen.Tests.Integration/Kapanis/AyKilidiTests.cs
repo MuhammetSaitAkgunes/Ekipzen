@@ -1,12 +1,16 @@
 using System.Net;
+using Ekipzen.Application.Common.Exceptions;
 using Ekipzen.Application.Features.Closing;
 using Ekipzen.Domain.Leave;
 using Ekipzen.Domain.Payroll;
 using Ekipzen.Domain.Payroll.WorkPay;
 using Ekipzen.Domain.Personnel;
+using Ekipzen.Infrastructure.Tenancy;
 using Ekipzen.Tests.Integration.Calisan;
 using Ekipzen.Tests.Integration.Firma;
 using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using static Ekipzen.Tests.Integration.EkKazanc.Hesaplar;
 using static Ekipzen.Tests.Integration.Izin.Izinler;
 using static Ekipzen.Tests.Integration.Kapanis.Kapanislar;
@@ -227,6 +231,64 @@ public sealed class AyKilidiTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFi
         await ReddedilirAsync(sonradan.Puantaj.YazDeneAsync(Calisma("2026-11-10", 60)), HttpStatusCode.Conflict, "month_closed");
     }
 
+    /// <summary>
+    /// Kabul ölçütü: birçok kişiye birden yazan işlemde her kişinin kartı ayrı denetlenir; birinin değişikliği kapalı aya
+    /// değiyorsa hiçbiri yazılmaz.
+    /// </summary>
+    [Fact]
+    public async Task BirdenCokKisininKarti_BiriKapaliAyaDegerse_HicbiriYazilmaz()
+    {
+        var (ayse, burak) = await KapaliAydaIkiKisiAsync();
+        var (serbest, yasak) = (Tarih("2026-12-04"), Tarih("2026-11-28"));
+
+        foreach (var (aysenin, buragin) in new[] { (serbest, yasak), (yasak, serbest) })
+        {
+            await YazAsync(aysenin, buragin).Should().ThrowAsync<ConflictException>().WithMessage("Kasım 2026 kapatılmış.*");
+            foreach (var kisi in new[] { ayse, burak })
+            {
+                (await kisi.Izin.KartAsync()).Employee.TerminationDate.Should().BeNull();
+            }
+        }
+
+        await YazAsync(serbest, serbest).Should().NotThrowAsync();
+
+        Func<Task> YazAsync(DateOnly aysenin, DateOnly buragin) => () => TopluYazAsync(ayse, async db =>
+        {
+            (await db.Set<Employee>().SingleAsync(e => e.Id == ayse.Izin.Personel)).TerminationDate = aysenin;
+            (await db.Set<Employee>().SingleAsync(e => e.Id == burak.Izin.Personel)).TerminationDate = buragin;
+        });
+    }
+
+    /// <summary>Kabul ölçütü: her kayıt kendi kişisinin sonraki kaydına göre denetlenir; birinin sonraki kaydı ötekini serbest bırakmaz.</summary>
+    [Fact]
+    public async Task BirdenCokKayit_BiriKapaliAyaDegerse_HicbiriYazilmaz()
+    {
+        var (ayse, burak) = await KapaliAydaIkiKisiAsync();
+
+        // Ayşe'nin haziranda başlayan ücreti var: marta yazılanı kapalı aya varmaz, Burak'ınki varır.
+        (Kapanislar Kisi, string Ay)[][] yasaklar =
+        [
+            [(ayse, "2026-03"), (burak, "2026-03")], [(burak, "2026-03"), (ayse, "2026-03")],
+            [(ayse, "2026-12"), (burak, "2026-11")], [(ayse, "2026-03"), (ayse, "2026-07")],
+        ];
+        foreach (var kayitlar in yasaklar)
+        {
+            await YazAsync(kayitlar).Should().ThrowAsync<ConflictException>().WithMessage("Kasım 2026 kapatılmış.*");
+        }
+
+        await YazAsync((ayse, "2026-03"), (burak, "2026-12")).Should().NotThrowAsync();
+        ((await ayse.Hesap.UcretlerAsync()).Count, (await burak.Hesap.UcretlerAsync()).Count).Should().Be((3, 2), "reddedilenlerden hiçbiri kalmadı");
+
+        Func<Task> YazAsync(params (Kapanislar Kisi, string Ay)[] kayitlar) => () => TopluYazAsync(ayse, db =>
+        {
+            db.AddRange(kayitlar.Select(kayit => new EmployeeWage
+            {
+                EmployeeId = kayit.Kisi.Izin.Personel, EffectiveFrom = Tarih($"{kayit.Ay}-01"), AmountProtected = "deneme", CreatedAtUtc = DateTime.UtcNow, CreatedByUserId = "deneme",
+            }));
+            return Task.CompletedTask;
+        });
+    }
+
     /// <summary>Çalışanın kendi girişinden gelen istek de aynı kilitten geçer.</summary>
     [Fact]
     public async Task CalisaninKendiTalebi_KapaliAyaGirilemez()
@@ -242,6 +304,26 @@ public sealed class AyKilidiTests(FirmaFiksturu fikstur) : IClassFixture<FirmaFi
 
         await ReddedilirAsync(calisan.IzinIsteDeneAsync("2026-11-23", "2026-11-24", "unpaid"), HttpStatusCode.Conflict, "month_closed");
         await calisan.IzinIsteAsync("2026-12-21", "2026-12-22", "unpaid");
+    }
+
+    /// <summary>Kasım 2026 iki kişiyle kapalı; Ayşe'nin haziranda bir ücreti daha var.</summary>
+    private async Task<(Kapanislar Ayse, Kapanislar Burak)> KapaliAydaIkiKisiAsync()
+    {
+        var ayse = await HazirAsync(fikstur);
+        var burak = await ayse.PersonelAsync("Burak");
+        await TamamAsync(ayse.Hesap.UcretYazAsync("2026-06", 50_000m));
+        await ayse.KapatAsync();
+        return (ayse, burak);
+    }
+
+    /// <summary>Birçok kişiyi tek kaydetmede değiştiren işlem; ekrandaki işlemler tek kişiliktir.</summary>
+    private async Task TopluYazAsync(Kapanislar firma, Func<TenantDbContext, Task> degistir)
+    {
+        await using var kapsam = await fikstur.Kimlik.Uygulama.Services.GetRequiredService<TenantScopeFactory>()
+            .OpenAsync(firma.Izin.Firma.Id, CancellationToken.None);
+        var db = kapsam.ServiceProvider.GetRequiredService<TenantDbContext>();
+        await degistir(db);
+        await db.SaveChangesAsync();
     }
 
     private static async Task<HttpResponseMessage> KartAsync(Kapanislar kisi, string giris, string? cikis, bool tarihYanlisti = false)

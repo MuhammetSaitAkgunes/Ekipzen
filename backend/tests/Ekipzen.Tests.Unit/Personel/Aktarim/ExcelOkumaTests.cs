@@ -22,7 +22,7 @@ public sealed class ExcelOkumaTests
             .Rows.Single();
 
         satir.Cells.Select(h => h.Kind).Should().Equal(
-            CellKind.Text, CellKind.Number, CellKind.Date, CellKind.Empty, CellKind.Unusable, CellKind.Unusable, CellKind.Unusable);
+            CellKind.Text, CellKind.Number, CellKind.Date, CellKind.Empty, CellKind.Boolean, CellKind.Unusable, CellKind.Unusable);
         (satir[0].Text, satir[1].Number, satir[2].Date).Should().Be(("Ayşe", 11111111110d, new DateTime(2026, 1, 5)));
         satir[99].Kind.Should().Be(CellKind.Empty);
     }

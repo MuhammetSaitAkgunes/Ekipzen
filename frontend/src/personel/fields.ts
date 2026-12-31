@@ -16,6 +16,8 @@ export type CardField = {
   /** SGK meslek kodu: arayarak seçilir, okunurken mesleğin adı da görünür. */
   occupation?: true;
   required?: boolean;
+  /** Boş olması eksik sayılmaz. */
+  optional?: true;
   hint?: string;
   inputMode?: "numeric";
   /** Kartta okunurken; yazılmazsa değer olduğu gibi görünür. */
@@ -63,6 +65,10 @@ export const cardSections: { title: string; fields: CardField[] }[] = [
       { name: "contractType", icon: "signature", label: "Sözleşme türü", options: { Indefinite: "Belirsiz süreli", FixedTerm: "Belirli süreli" } },
       { name: "workType", icon: "clock", label: "Çalışma şekli", options: { FullTime: "Tam zamanlı", PartTime: "Kısmi zamanlı", Remote: "Uzaktan" } },
       { name: "iban", icon: "pay", label: "IBAN", hint: "Ücretin yattığı hesap.", show: (value) => value.replace(/(.{4})(?=.)/g, "$1 ") },
+      { name: "bankName", icon: "pay", label: "Banka", optional: true },
+      { name: "bankBranch", icon: "pay", label: "Banka şubesi", optional: true, hint: "Adı ya da kodu." },
+      { name: "bankAccountNumber", icon: "pay", label: "Hesap no", optional: true, hint: "IBAN varsa gerekmez." },
+      { name: "insuranceNumber", icon: "idCard", label: "SGK sicil no", optional: true, hint: "Çoğu kişide TC kimlik no ile aynıdır." },
     ],
   },
   {
@@ -87,7 +93,7 @@ const leavingFields: CardField["name"][] = ["terminationDate", "terminationReaso
 
 /** Kartta henüz yazılmamış bilgiler. */
 export const countBlanks = (card: EmployeeCard) =>
-  cardFields.filter(({ name }) => !card[name] && (card.terminationDate || !leavingFields.includes(name))).length;
+  cardFields.filter(({ name, optional }) => !optional && !card[name] && (card.terminationDate || !leavingFields.includes(name))).length;
 
 /** Sunucunun doğrulama hatasındaki alan adı. */
 export const serverField = (name: keyof EmployeeCard) => `Employee.${name[0]!.toUpperCase()}${name.slice(1)}`;

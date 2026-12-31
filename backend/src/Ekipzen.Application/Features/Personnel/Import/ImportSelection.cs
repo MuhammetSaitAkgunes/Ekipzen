@@ -10,8 +10,10 @@ namespace Ekipzen.Application.Features.Personnel.Import;
 public sealed record ImportSelection(
     byte[] Content, string Sheet, int HeaderRow, IReadOnlyDictionary<int, ImportField> Columns)
 {
+    public ImportChoices Choices { get; init; } = new();
+
     /// <summary>
-    /// Satırların gönderim numaraları. Dosya ya da eşleme değişirse numaralar da değişir: başka bir içerik,
+    /// Satırların gönderim numaraları. Dosya, eşleme ya da kişinin seçimi değişirse numaralar da değişir: başka bir içerik,
     /// önceki aktarımla eklenmiş sayılmaz.
     /// </summary>
     public Func<int, Guid> RowIds(Guid requestId)
@@ -19,6 +21,8 @@ public sealed record ImportSelection(
         var choices = JsonSerializer.SerializeToUtf8Bytes(new
         {
             requestId, Sheet, HeaderRow, columns = Columns.OrderBy(c => c.Key).Select(c => $"{c.Key}={c.Value}"),
+            surnames = Choices.SurnameWords.OrderBy(c => c.Key).Select(c => $"{c.Key}={c.Value}"),
+            Choices.WageFrom, Choices.WorkType, Choices.Status,
         });
         var key = SHA256.HashData([.. SHA256.HashData(Content), .. SHA256.HashData(choices)]);
 
@@ -58,7 +62,7 @@ public static class ImportFileRules
 
 public sealed class ImportSelectionValidator : AbstractValidator<ImportSelection>
 {
-    public ImportSelectionValidator()
+    public ImportSelectionValidator(IValidator<ImportChoices> choices)
     {
         RuleFor(x => x.Content).MustBeImportable();
         RuleFor(x => x.Sheet).NotEmpty();
@@ -71,5 +75,6 @@ public sealed class ImportSelectionValidator : AbstractValidator<ImportSelection
             .Must(columns => !columns.Values.Contains(ImportField.FullName)
                 || !columns.Values.Any(field => field is ImportField.FirstName or ImportField.LastName))
             .WithMessage("Ad ile soyad ya tek sütundan ya da iki ayrı sütundan alınabilir, ikisi birden seçilemez.");
+        RuleFor(x => x.Choices).NotNull().SetValidator(choices);
     }
 }

@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { previewImport, readColumns, type ImportColumns, type ImportField, type ImportRow, type Mapping } from "../../api/employeeImport";
+import { previewImport, readColumns, type ImportChoices, type ImportColumns, type ImportField, type ImportRow, type Mapping } from "../../api/employeeImport";
 import { Button } from "../../ui/Button";
 import { SelectField } from "../../ui/Field";
 import { FormError, useSubmit } from "../../ui/form";
@@ -12,6 +12,8 @@ type Props = {
   file: Blob;
   columns: ImportColumns;
   mapping: Mapping;
+  /** Önizlemeden dönüldüyse orada seçilenler. */
+  choices: ImportChoices;
   onMap: (mapping: Mapping) => void;
   onRead: (file: Blob, columns: ImportColumns) => void;
   onPreview: (rows: ImportRow[]) => void;
@@ -19,11 +21,11 @@ type Props = {
 };
 
 /** Hangi sütunun ne olduğu. Tanınanlar seçili gelir. */
-export function ColumnsStep({ companyId, file, columns, mapping, onMap, onRead, onPreview, onBack }: Props) {
+export function ColumnsStep({ companyId, file, columns, mapping, choices, onMap, onRead, onPreview, onBack }: Props) {
   const wanted = useRef<{ sheet: string; headerRow?: number }>(columns);
   const reading = useSubmit(async () => onRead(file, await readColumns(companyId, file, { sheet: wanted.current.sheet, headerRow: wanted.current.headerRow })));
   const preview = useSubmit(async () =>
-    onPreview(await previewImport(companyId, { file, sheet: columns.sheet, headerRow: columns.headerRow, mapping })));
+    onPreview(await previewImport(companyId, { file, sheet: columns.sheet, headerRow: columns.headerRow, mapping, choices })));
   const busy = reading.busy || preview.busy;
   const missing = missingFields(mapping);
 

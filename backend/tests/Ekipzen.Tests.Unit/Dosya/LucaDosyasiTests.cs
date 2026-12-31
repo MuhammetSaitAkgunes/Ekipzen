@@ -56,6 +56,7 @@ public sealed class LucaDosyasiTests
             ["Yıl"] = "2026", ["Ay"] = "Kasım", ["Nevi"] = "AY", ["Net/Brüt"] = "NET", ["İşe Giriş Tarihi"] = new DateTime(2026, 11, 2),
             ["Öğrenim Durumu"] = "Yüksekokul", ["Cinsiyet"] = "KADIN", ["Ünvanı"] = "Muhasebe elemanı", ["Meslek Kodu/Sigor.Kodu"] = "3313.03",
             ["Kanun No"] = "05510", ["Doğum Tarihi"] = new DateTime(1990, 5, 17), ["IBAN"] = "TR330006100519786457841326",
+            ["SSK Sicil No"] = "11111111110", ["Hesap No"] = "00123456",
             ["CEP NO"] = "0555 000 00 00", ["E-Posta Bilgileri"] = "ayse@ornek.test", ["Adres"] = "Deneme Mah. 1. Sok. No: 2, İzmit",
         });
         Dolu(4).Should().Contain(new Dictionary<string, object>

@@ -3,6 +3,7 @@ using Ekipzen.Application;
 using Ekipzen.Application.Features.Pay;
 using Ekipzen.Application.Features.Personnel;
 using Ekipzen.Application.Features.Personnel.Import;
+using Ekipzen.Application.Features.Personnel.Occupations;
 using Ekipzen.Domain.Payroll;
 using Ekipzen.Domain.Payroll.WorkPay;
 using Ekipzen.Domain.Personnel;
@@ -19,6 +20,8 @@ public sealed class SatirOkumaTests
 {
     private const string Tc = "11111111110";
     private const string Iban = "TR330006100519786457841326";
+
+    private static readonly OccupationList Meslekler = OccupationList.ReadOfficial();
 
     private readonly IValidator<EmployeeCard> _kurallar = new ServiceCollection()
         .AddApplication().AddSingleton(TimeProvider.System).BuildServiceProvider().GetRequiredService<IValidator<EmployeeCard>>();
@@ -42,9 +45,9 @@ public sealed class SatirOkumaTests
         Kart(ImportField.Iban, SheetCell.Of(" tr33 0006 1005 1978 6457 8413 26")).Iban.Should().Be(Iban);
         Kart(ImportField.Iban, SheetCell.Of("33 0006 1005 1978 6457 8413 26")).Iban.Should().Be(Iban);
 
-        Hata(ImportField.Iban, SheetCell.Of(3.30006100519786e23)).Should().Contain("son haneleri kaybolmuş");
-        Hata(ImportField.Iban, SheetCell.Of("330006100519786457841300")).Should().Contain("IBAN geçersiz");
-        Hata(ImportField.Iban, SheetCell.Of("3,30006E+23")).Should().Contain("IBAN geçersiz");
+        BosKalan(ImportField.Iban, SheetCell.Of(3.30006100519786e23)).Should().Contain("son haneleri kaybolmuş");
+        BosKalan(ImportField.Iban, SheetCell.Of("330006100519786457841300")).Should().Contain("IBAN geçersiz");
+        BosKalan(ImportField.Iban, SheetCell.Of("3,30006E+23")).Should().Contain("IBAN geçersiz");
     }
 
     [Theory]
@@ -80,13 +83,129 @@ public sealed class SatirOkumaTests
         Hata(ImportField.BirthDate, SheetCell.Of(new DateTime(1900, 1, 5))).Should().Be("Doğum tarihi geçersiz.");
     }
 
-    [Fact]
-    public void MeslekKodu_SondakiVeBastakiSifiriGeriGelir_NoktasizTamamlanmaz()
+    /// <summary>Kabul ölçütü: kod yalnız ya da adıyla, önde ya da arkada; noktası düşmüş ya da Excel'in bozduğu da okunur.</summary>
+    [Theory]
+    [InlineData("2411.05")]
+    [InlineData("241105")]
+    [InlineData("2411,05")]
+    [InlineData("2411.05 Mali Denetçi")]
+    [InlineData("2411.05-MALİ DENETÇİ")]
+    [InlineData("2411.05 / Mali Denetçi")]
+    [InlineData("2411.05 (mali denetçi)")]
+    [InlineData("[2411.05] Mali Denetçi")]
+    [InlineData("Mali Denetçi - 2411.05")]
+    [InlineData("Mali Denetçi (241105)")]
+    [InlineData("Mali Denetçi/2411.05")]
+    [InlineData("241105 Mali")]
+    public void MeslekKodu_YayginYazimlariylaOkunur(string yazilan)
     {
-        Kart(ImportField.OccupationCode, SheetCell.Of(2411.5)).OccupationCode.Should().Be("2411.50");
-        Kart(ImportField.OccupationCode, SheetCell.Of(110.01)).OccupationCode.Should().Be("0110.01");
-        Hata(ImportField.OccupationCode, SheetCell.Of(2411)).Should().Contain("2411.05 biçiminde");
-        Hata(ImportField.OccupationCode, SheetCell.Of(2411.055)).Should().Contain("2411.05 biçiminde");
+        var satir = Oku((ImportField.OccupationCode, SheetCell.Of(yazilan)));
+
+        (satir.Card.OccupationCode, satir.Occupation).Should().Be(("2411.05", new("2411.05", "Mali Denetçi")));
+        satir.Notices.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void MeslekKodu_ExcelinCevirdigiSayiVeTarihtenOkunur()
+    {
+        MeslekOku(SheetCell.Of(2411.05)).Kod.Should().Be("2411.05");
+        MeslekOku(SheetCell.Of(241105)).Kod.Should().Be("2411.05");
+        MeslekOku(SheetCell.Of(110.2)).Kod.Should().Be("0110.20");
+        MeslekOku(SheetCell.Of(11001)).Kod.Should().Be("0110.01");
+        MeslekOku(SheetCell.Of(new DateTime(2411, 5, 1))).Kod.Should().Be("2411.05");
+        MeslekOku(SheetCell.Of("-")).Should().Be((null, null));
+        MeslekOku(default).Should().Be((null, null));
+    }
+
+    /// <summary>Kabul ölçütü: okunamayan ya da listede olmayan kod yalnız o alanı boş bırakır, kişi yine kaydedilir.</summary>
+    [Fact]
+    public void MeslekKodu_OkunamayanBosKalir_SatirKaydedilir()
+    {
+        SheetCell[] okunamayan =
+        [
+            SheetCell.Of(2411), SheetCell.Of(2411.055), SheetCell.Of("Mali Denetçi"), SheetCell.Of("2411.05 2411.06"),
+            SheetCell.Of(new DateTime(2411, 5, 2)), SheetCell.Unusable, SheetCell.Of($"2411.05 {Tc}"),
+        ];
+        foreach (var hucre in okunamayan)
+        {
+            MeslekOku(hucre).Uyari.Should().StartWith("Meslek kodu okunamadı, boş bırakıldı.").And.NotContain(Tc);
+        }
+
+        MeslekOku(SheetCell.Of("9999.99 Uydurma")).Should().Be((null, "Bu meslek kodu SGK listesinde yok, boş bırakıldı. Kartından, listede arayıp seçin."));
+    }
+
+    [Fact]
+    public void MeslekAdi_KodlaUyusmuyorsa_KodYazilir_FarkSoylenir() =>
+        MeslekOku(SheetCell.Of("2411.05 - Satış elemanı")).Should().Be((
+            "2411.05",
+            "Meslek adı kodla uyuşmuyor: dosyada \"Satış elemanı\", SGK listesinde \"Mali Denetçi\". Koda göre yazılır."));
+
+    /// <summary>Hesap no sütununda IBAN da yazabilir; ikisi kendi alanına gider.</summary>
+    [Fact]
+    public void HesapNo_IbansaIbana_DegilseHesapNumarasinaYazilir()
+    {
+        Banka(SheetCell.Of("TR33 0006 1005 1978 6457 8413 26")).Should().Be((Iban, null));
+        Banka(SheetCell.Of("330006100519786457841326")).Should().Be((Iban, null));
+        Banka(SheetCell.Of(12345678d)).Should().Be((null, "12345678"));
+        Banka(SheetCell.Of("0012-345678/9")).Should().Be((null, "0012-345678/9"));
+        Banka(SheetCell.Of(0d)).Should().Be((null, null));
+
+        BosKalan(ImportField.BankAccountNumber, SheetCell.Of(3.30006100519786e23)).Should().Contain("son haneleri kaybolmuş");
+        Oku((ImportField.BankAccountNumber, SheetCell.Of("TR33 0006 1005 1978 6457 8413 27"))).Notices.Should().ContainSingle().Which.Should().Be(
+            new ImportIssue(ImportField.Iban, "IBAN geçersiz. TR ile başlayan 26 karakteri kontrol edin. Banka bilgilerinin hepsi boş bırakıldı."));
+        Oku((ImportField.Iban, SheetCell.Of("TR320010009999901234567890")), (ImportField.BankAccountNumber, SheetCell.Of(Iban)))
+            .Notices.Should().Contain(s => s.Field == ImportField.BankAccountNumber && s.Message.StartsWith("IBAN sütununda başka bir IBAN var"));
+
+        (string?, string?) Banka(SheetCell hucre)
+        {
+            var satir = Oku((ImportField.BankAccountNumber, hucre));
+            satir.Issues.Concat(satir.Notices).Should().BeEmpty();
+            return (satir.Card.Iban, satir.Card.BankAccountNumber);
+        }
+    }
+
+    /// <summary>Kabul ölçütü: banka ya da sicil hücresindeki kusur kişiyi durdurmaz; TC'deki durdurur, kimliği o belirler.</summary>
+    [Fact]
+    public void BozukBankaYaDaSicilHucresi_YalnizKendiBilgisiniBosBirakir()
+    {
+        var satir = Oku(
+            (ImportField.NationalId, SheetCell.Of(Tc)), (ImportField.BankName, SheetCell.Of("Örnek Banka")), (ImportField.BankBranch, SheetCell.Of("0123")),
+            (ImportField.BankAccountNumber, SheetCell.Of("TR12")), (ImportField.InsuranceNumber, SheetCell.Of("YOK")));
+
+        satir.Issues.Should().BeEmpty();
+        satir.Card.Should().Be(new EmployeeCard { FirstName = "Ayşe", LastName = "Yılmaz", HireDate = new(2026, 1, 5), NationalId = Tc });
+        satir.Notices.Select(u => u.Field).Should().BeEquivalentTo([ImportField.Iban, ImportField.InsuranceNumber]);
+        satir.Notices.Should().AllSatisfy(u => u.Message.Should().EndWithEquivalentOf("boş bırakıldı.").And.NotContain("TR12"));
+
+        var tc = Oku((ImportField.NationalId, SheetCell.Of("12345678901")), (ImportField.BankAccountNumber, SheetCell.Of("TR12")));
+        tc.Issues.Should().ContainSingle().Which.Field.Should().Be(ImportField.NationalId);
+    }
+
+    [Fact]
+    public void SicilNoVeSubeKodu_SayidanDaOkunur_SifirBosSayilir()
+    {
+        Kart(ImportField.InsuranceNumber, SheetCell.Of(11111111110d)).InsuranceNumber.Should().Be(Tc, "sicil no çoğu listede TC'dir");
+        Kart(ImportField.InsuranceNumber, SheetCell.Of("0")).InsuranceNumber.Should().BeNull();
+        Kart(ImportField.BankBranch, SheetCell.Of(123d)).BankBranch.Should().Be("123");
+        BosKalan(ImportField.BankName, SheetCell.Of($"Örnek Banka {Iban}")).Should().Contain("Kendi alanına yazın");
+    }
+
+    /// <summary>Kabul ölçütü: önizlemede seçilen değer dosyada yazmayana uygulanır, dosyanın yazdığını değiştirmez.</summary>
+    [Fact]
+    public void TopluSecim_YalnizDosyadaYazmayanaUygulanir()
+    {
+        var secim = new ImportChoices
+        {
+            WorkType = WorkType.FullTime, Status = Bos with { Insurance = InsuranceStatus.FullCoverage, Disability = DisabilityDegree.None },
+        };
+
+        var bos = Oku(secim);
+        var yazan = Oku(secim, (ImportField.WorkType, SheetCell.Of("Uzaktan")), (ImportField.Insurance, SheetCell.Of("Emekli")));
+
+        (bos.Card.WorkType, bos.Status).Should().Be((WorkType.FullTime, secim.Status));
+        (yazan.Card.WorkType, yazan.Status).Should().Be(
+            (WorkType.Remote, Bos with { Insurance = InsuranceStatus.SupportPremium }), "olağan sigortalı için seçilenler emekliye uymaz");
+        Oku().Status.Should().BeNull("seçilmeyen hiçbir şey varsayılmaz");
     }
 
     /// <summary>Resmî kod baştaki sıfırını yitirse de tanınır; yalnız açıklaması yazılan neden tahmin edilmez.</summary>
@@ -192,8 +311,13 @@ public sealed class SatirOkumaTests
 
         AdSoyad("Ayşe").Issues.Should().ContainSingle().Which.Should().Be(new ImportIssue(ImportField.FullName, "'Soyad' boş olmamalı."));
 
-        ParsedRow AdSoyad(string metin) => new EmployeeRowParser(
-                new Dictionary<ImportField, int> { [ImportField.FullName] = 1, [ImportField.HireDate] = 0 }, _kurallar)
+        var duzeltilen = AdSoyad("Ayşe Yılmaz Kaya", 2);
+        (duzeltilen.Card.FirstName, duzeltilen.Card.LastName).Should().Be(("Ayşe", "Yılmaz Kaya"));
+        AdSoyad("Ayşe Yılmaz", 5).Card.FirstName.Should().Be("Ayşe", "dosya değişmişse ad boş kalmaz");
+
+        ParsedRow AdSoyad(string metin, int soyad = 1) => new EmployeeRowParser(
+                new Dictionary<ImportField, int> { [ImportField.FullName] = 1, [ImportField.HireDate] = 0 }, _kurallar, Meslekler,
+                new ImportChoices { SurnameWords = new Dictionary<int, int> { [2] = soyad } })
             .Parse(new SheetRow(2, [SheetCell.Of(new DateTime(2026, 1, 5)), SheetCell.Of(metin)]));
     }
 
@@ -220,7 +344,11 @@ public sealed class SatirOkumaTests
     public void ButunKartAlanlari_DosyadanGelebilir() =>
         typeof(EmployeeCard).GetProperties().Select(alan => alan.Name)
             .Concat(typeof(PayrollStatusValues).GetProperties().Select(alan => alan.Name))
-            .Should().BeEquivalentTo(Enum.GetNames<ImportField>().Except([nameof(ImportField.FullName)]));
+            .Should().BeEquivalentTo(Enum.GetNames<ImportField>().Except(
+            [
+                nameof(ImportField.FullName),
+                nameof(ImportField.Wage), nameof(ImportField.WageBasis), nameof(ImportField.WageKind), nameof(ImportField.IsMinimumWage),
+            ]));
 
     [Fact]
     public void DosyadaTekrarEdenKisi_HicbirSatirdaSessizceSecilmez()
@@ -257,6 +385,10 @@ public sealed class SatirOkumaTests
             (secim with { Content = [1, 3] }).RowIds(istek)(5),
             (secim with { Sheet = "Başka" }).RowIds(istek)(5),
             (secim with { Columns = new Dictionary<int, ImportField> { [0] = ImportField.FullName } }).RowIds(istek)(5),
+            (secim with { Choices = new() { WageFrom = new(2026, 11, 1) } }).RowIds(istek)(5),
+            (secim with { Choices = new() { WorkType = WorkType.FullTime } }).RowIds(istek)(5),
+            (secim with { Choices = new() { Status = Bos with { Disability = DisabilityDegree.None } } }).RowIds(istek)(5),
+            (secim with { Choices = new() { SurnameWords = new Dictionary<int, int> { [5] = 2 } } }).RowIds(istek)(5),
         ];
         baskalar.Append(secim.RowIds(istek)(5)).Should().OnlyHaveUniqueItems();
     }
@@ -279,11 +411,27 @@ public sealed class SatirOkumaTests
         return satir.Status;
     }
 
+    private (string? Kod, string? Uyari) MeslekOku(SheetCell hucre)
+    {
+        var satir = Oku((ImportField.OccupationCode, hucre));
+        satir.Issues.Should().BeEmpty();
+        return (satir.Card.OccupationCode, satir.Notices.SingleOrDefault()?.Message);
+    }
+
     private EmployeeCard Kart(ImportField alan, SheetCell hucre)
     {
         var satir = Oku((alan, hucre));
         satir.Issues.Should().BeEmpty();
         return satir.Card;
+    }
+
+    private string BosKalan(ImportField alan, SheetCell hucre)
+    {
+        var satir = Oku((alan, hucre));
+        satir.Issues.Should().BeEmpty();
+        var uyari = satir.Notices.Should().ContainSingle().Subject;
+        uyari.Field.Should().Be(alan);
+        return uyari.Message;
     }
 
     private string Hata(ImportField alan, SheetCell hucre)
@@ -294,7 +442,9 @@ public sealed class SatirOkumaTests
     }
 
     /// <summary>Zorunlu alanları dolu bir satır; verilenler onların yerine geçer ya da eklenir.</summary>
-    private ParsedRow Oku(params (ImportField Alan, SheetCell Hucre)[] hucreler)
+    private ParsedRow Oku(params (ImportField Alan, SheetCell Hucre)[] hucreler) => Oku(new ImportChoices(), hucreler);
+
+    private ParsedRow Oku(ImportChoices secim, params (ImportField Alan, SheetCell Hucre)[] hucreler)
     {
         var satir = new Dictionary<ImportField, SheetCell>
         {
@@ -308,6 +458,6 @@ public sealed class SatirOkumaTests
         }
 
         var sutunlar = satir.Keys.Select((alan, sira) => (alan, sira)).ToDictionary(s => s.alan, s => s.sira);
-        return new EmployeeRowParser(sutunlar, _kurallar).Parse(new SheetRow(2, [.. satir.Values]));
+        return new EmployeeRowParser(sutunlar, _kurallar, Meslekler, secim).Parse(new SheetRow(2, [.. satir.Values]));
     }
 }

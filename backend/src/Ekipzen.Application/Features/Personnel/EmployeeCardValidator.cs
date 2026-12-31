@@ -25,6 +25,7 @@ public sealed class EmployeeCardValidator : AbstractValidator<EmployeeCard>
         IdentityRules(clock);
         ContactRules();
         JobRules(clock);
+        BankRules();
         MisplacedNumberRules();
     }
 
@@ -49,6 +50,7 @@ public sealed class EmployeeCardValidator : AbstractValidator<EmployeeCard>
         [
             x => x.FirstName, x => x.LastName, x => x.Phone, x => x.Email, x => x.Address,
             x => x.EmergencyContactName, x => x.EmergencyContactPhone, x => x.JobTitle, x => x.Department,
+            x => x.BankName, x => x.BankBranch,
         ];
         foreach (var text in openTexts)
         {
@@ -70,9 +72,21 @@ public sealed class EmployeeCardValidator : AbstractValidator<EmployeeCard>
             .WithMessage("Doğum tarihi geçersiz.");
         RuleFor(x => x.Gender).IsInEnum().WithMessage("Cinsiyet geçersiz.");
         RuleFor(x => x.EducationLevel).IsInEnum().WithMessage("Öğrenim durumu geçersiz.");
+        RuleFor(x => x.InsuranceNumber)
+            .Matches("^[0-9./-]{1,20}$").WithMessage("SGK sicil numarası yalnız rakamlardan oluşmalı ve en çok 20 karakter olmalı.");
+    }
+
+    private void BankRules()
+    {
         RuleFor(x => x.Iban)
             .Must(iban => iban is null || IdentityNumbers.IsTurkishIban(iban))
             .WithMessage("IBAN geçersiz. TR ile başlayan 26 karakteri kontrol edin.");
+        RuleFor(x => x.BankName).MaximumLength(100).MustBeReadable().WithName("Banka");
+        RuleFor(x => x.BankBranch).MaximumLength(100).MustBeReadable().WithName("Banka şubesi");
+        RuleFor(x => x.BankAccountNumber)
+            .Matches("^[0-9][0-9./-]{0,33}$").WithMessage("Hesap numarası rakamla başlamalı, harf içermemeli ve en çok 34 karakter olmalı.")
+            .Must(number => number is null || !IdentityNumbers.IsTurkishIban($"TR{number}"))
+            .WithMessage("Buraya IBAN yazılmış. Kendi alanına yazın.");
     }
 
     private void ContactRules()

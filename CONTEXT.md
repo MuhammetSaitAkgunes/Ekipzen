@@ -5,7 +5,7 @@
 > Alt bölüm (7) karar günlüğüdür: sadece eklenir, hiç silinmez.
 > Bu, herkese açık depo kopyasıdır; ticari satırlar bilerek çıkarılmıştır.
 
-Son güncelleme: 2026-12-30
+Son güncelleme: 2026-12-31
 
 ---
 
@@ -45,7 +45,7 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 
 | Özellik | Yeni depo | Arşiv | Not |
 |---|---|---|---|
-| 1. Kayıt ve Excel aktarımı | Personel kartı (ekleme, düzeltme, liste, arama, yeniden işe alma, SGK ayrılış nedeni), aylara göre sigorta ve vergi durumu ve Excel aktarımı var | Yarım | Şablon şart değil; müşavirin gerçek dosyasıyla denenmedi |
+| 1. Kayıt ve Excel aktarımı | Personel kartı (ekleme, düzeltme, liste, arama, yeniden işe alma, SGK ayrılış nedeni), aylara göre sigorta ve vergi durumu ve Excel aktarımı var | Yarım | Şablon şart değil. Aktarım ücreti de yazar ve kayıtlı kişinin boş bilgilerini tamamlar; müşavirin gerçek dosyasıyla denenmedi |
 | 2. Özlük arşivi | Var: kategorili yükleme, son tarih, açma ve indirme, düzeltme, geri çekme | Yarım | Arşivinkinde kategori ve geçerlilik tarihi yok |
 | 3. Eksik belge listesi | Var (bütün firmalar tek listede, süresi dolanlar ayrı, süzgeçler) | Yarım, zayıf | Kayıt elle açılıyor, dosyayla bağı yok |
 | 4. Yetki | Sunucu tarafı ve ekranları var (giriş, davet, iki adımlı kurulum, Firmalarım); yetkili ve müşavir erişimini operatör, çalışanınkini firma yetkilisi açar | Firma tarafı var, müşavir yok | En büyük iş; bir e-posta tek firmaya bağlı |
@@ -72,7 +72,7 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 - Oturum: 15 dakikalık erişim token'ı ve her kullanımda değişen 7 günlük yenileme token'ı; oturum en çok 30 gün sürer (`Jwt:MaxSessionDays`). Kullanılmış yenileme token'ı yeniden gelirse o oturum kapanır; arayüz oturumu IndexedDB'de tutar ve bütün sekmelerde tek yenileme yapar
 - İki adımlı giriş: doğrulama uygulaması kodu (TOTP, ASP.NET Core Identity). Kurmamış hesap ve kapanmış oturum firma verisine ulaşamaz, kapı her istekte bakar. Her kod bir kez geçer; beş hatalı kod girişi 15 dakika kapatır. Anahtar veritabanında Data Protection ile şifreli durur
 - Unutulan parola: e-postayla 1 saatlik tek kullanımlık bağlantı. Bütün oturumlar kapanır, girişte kod yine istenir. Kayıp telefonu operatör sıfırlar (`operator.http`)
-- Hassas veri: TC, IBAN ve özlük belgeleri uygulamada şifrelenir (Data Protection, firmaya bağlı); sağlık notu eklenince o da. TC araması ve mükerrer denetimi anahtarlı özetle, yalnız tam 11 hane; özetin anahtarı firmaya özeldir ve kendi veritabanında şifreli durur
+- Hassas veri: TC, IBAN, hesap numarası, SGK sicil no ve özlük belgeleri uygulamada şifrelenir (Data Protection, firmaya bağlı); sağlık notu eklenince o da. TC araması ve mükerrer denetimi anahtarlı özetle, yalnız tam 11 hane; özetin anahtarı firmaya özeldir ve kendi veritabanında şifreli durur
 - Özlük belgeleri: türler, zorunlulukları ve süreleri kodda tek listede (`DocumentCatalog`); eksik belge listesi ve süre bildirimi oradan sorar. Dosyaların hepsi web klasörünün dışında, firmaya göre ayrılmış klasörde şifreli durur (`Documents:Path`); belge adı ve açıklaması da şifreli. PDF, JPG, PNG, Word; en çok 10 MB. Yanlış belge silinmez, nedeniyle geri çekilir
 - Belge saklama süresi: işten ayrılınca başlar, seçilmemişse 5 yıldır, firma yetkilisi değiştirir ve geçmişi kalır. Bazı türlerde yasal alt sınır daha uzundur (SGK ve ücret evrakı 10, çıkış evrakı 11, sağlık dosyası 15 yıl), kaynağıyla kodda durur (`RetentionSchedule`). Süresi dolan yalnız listelenir; yetkili seçip ikinci kez onaylayınca dosyası ve okunan her şeyi kalıcı silinir, geriye türü, kimin belgesi olduğu, kimin ne zaman onayladığı kalır (`DocumentErasures`). Çalışanın belgesi hiçbir yoldan silinemez. Bordro, kapanan ay, izin ve açılış kaydı kapsam dışıdır
 - Personel: ayrılan silinmez, son çalışma günü yazılır. Zorunlu olan ad, soyad ve işe giriş tarihi; TC girilirse doğru ve firmada tek olmalı. Yanıtı ulaşmayan kayıt aynı gönderim numarasıyla yinelenir, ikinci kart açılmaz. İki kişinin düzeltmesi birbirini ezmez
@@ -90,7 +90,7 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 - Elle hatırlatma: iki ayrı düğme, her biri yalnız kendi kanalı. İletiyi sunucu kurar, müşavir göndermeden önce aynen görür. E-posta davetini kabul etmiş firma yetkililerine gider; WhatsApp bağlantısı firmanın tek numarasına aynı içerikle açılır, çok uzunsa sonunda kaç kaydın kaldığını söyler. Kayıt (`CompanyReminders`) e-postadan önce yazılır, aynı ileti iki kez gitmez. Sağlıkla ilgili belgenin adı iletide geçmez. İletinin metni saklanmaz ve günlüğe yazılmaz
 - Çalışma düzeni firmanındır ve geçerlilik tarihlidir; farklı çalışan kişinin kendi düzeni olur. Resmî tatiller 2025-2031 için kodda, tarihli listede (Diyanet)
 - Bordro programına giden dosyalar: çekirdek hiçbir programı tanımaz, her program kendi klasöründe tek bir çeviricidir (`Infrastructure/PayrollFiles`), program kullanmayan için Genel Excel. Biçimin istediği alanı boş olan kişi dosyaya girmez. Puantaj dosyası yalnız kapanışta donmuş aydan çıkar. Dosya saklanmaz; her indirme değişmeyen bir kayda yazılır, kaydı yalnız firma yetkilisi görür
-- Excel aktarımı: `.xlsx` ve `.xls`, en çok 5 MB ve 2000 kişi. Başlıklar bilinen adlara göre eşlenir, kalanını kişi seçer; kaydetmeden önce satır satır önizleme. Dosya sunucuda saklanmaz. Kayıtlı kişiye dokunulmaz, atlanır; TC yoksa aynı ad ve işe giriş tarihi aynı kişi sayılır
+- Excel aktarımı: `.xlsx` ve `.xls`, en çok 5 MB ve 2000 kişi. Başlıklar bilinen adlara göre eşlenir, kalanını kişi seçer; kaydetmeden önce satır satır önizleme. Dosya sunucuda saklanmaz. Kayıtlı kişinin yalnız boş bilgileri dolar, dolu alan ve kayıtlı ücret değişmez; TC yoksa aynı ad ve işe giriş tarihi aynı kişi sayılır; birden çok kişi uyuyorsa, TC tutup ad tutmuyorsa ya da iki satır aynı karta denk geliyorsa kimseye dokunulmaz. Okunamayan banka ya da sicil hücresi kişiyi durdurmaz, o bilgi boş kalır. Ücret, kişinin seçtiği aydan yazılır; günlük ve saatlik ücret yazılmaz. Meslek kodu adıyla ya da adsız okunur ve resmî listeyle karşılaştırılır. Dosyada yazmayan çalışma şekli, sigorta ve vergi durumu önizlemede herkes için birden seçilebilir
 - Çalışanın girişi: bir firmadaki bir personel kaydına bağlıdır ve yalnız `/ben` altındaki uçları açar; yeni firma ucu ona kapalı doğar, liste testle sabittir. Firma yetkilisi açar ve kapatır. Hesap açılan her adres yalnız ASCII karakter taşır (Türkçe harf olmaz). Son iş gününden sonra kendiliğinden kapanır, yeniden işe alınan yeniden davet edilir. İki adımlı giriş ona isteğe bağlıdır; aynı hesap bir firmada yetkili ya da müşavirse şarttır
 - Çalışanın gönderdiği belge firma kabul edene kadar arşivde sayılmaz (`DocumentSubmissions`). Hangi türleri gönderdiği ve gördüğü `DocumentCatalog` içindedir. İzin kararında firmanın gerekçesi ile çalışana yazılan açıklama ayrı alanlardır. Firma bekleyen işi ekranda sayısıyla görür, e-posta gitmez
 - Belge açılış kaydı (`DocumentOpenings`): özlük belgesinin dosyası verilmeden önce kimin, hangi rolle, hangi belgeyi aldığı yazılır; yazılamazsa dosya verilmez. Çalışanın kendi belgesini açması da yazılır. Kaydı yalnız firma yetkilisi görür. Açanın o andaki adı ve adresi satırda durur, belgenin adı durmaz. Satır veritabanında da değiştirilemez ve silinemez, belgenin kendisi süresi dolup silinse de durur
@@ -109,8 +109,8 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 ## 6. Şu anki durum
 - **Konum:** şimdilik Pixmod'un bir modülü olarak sunulur. Firmaları biz kurarız. Müşavir erişimini biz açarız; firmanın onayı zorunludur, onay veren kişi ve tarih kayda geçer.
 - **Pilot:** bir mali müşavir ofisinde ve birkaç firmayla açılacak.
-- **Ana dalda:** pilotun altı maddesi, çalışma dönemleri, izin, istisnayla puantaj, bordro hesabının çekirdeği, firma ve kişi oranlarıyla puantaj hesabı, çalışanın kendi girişi, kartın bordro alanları, belge açılış kaydı, ay kapanışı ve ay kilidi, bordro programına giden dosyalar, bordro ekranı ve müşavir onayı, SGK meslek kodunu arayarak seçme, müşavir paneli ve firmaya hatırlatma, kendiliğinden giden hatırlatmalar (1–25, 27 ve 28. adımlar), yeni arayüz tasarımı (26. adım).
-- **Şu an üzerinde çalışılan:** belge saklama süresi (26c, `faz3/saklama-suresi`; sunucu tarafı ve ekranı).
+- **Ana dalda:** pilotun altı maddesi, çalışma dönemleri, izin, istisnayla puantaj, bordro hesabının çekirdeği, firma ve kişi oranlarıyla puantaj hesabı, çalışanın kendi girişi, kartın bordro alanları, belge açılış kaydı, ay kapanışı ve ay kilidi, bordro programına giden dosyalar, bordro ekranı ve müşavir onayı, SGK meslek kodunu arayarak seçme, müşavir paneli ve firmaya hatırlatma, kendiliğinden giden hatırlatmalar (1–25, 27 ve 28. adımlar), yeni arayüz tasarımı (26. adım), belge saklama süresi (26c).
+- **Şu an üzerinde çalışılan:** Excel aktarımının tamamlanması (29. adım, `faz4/aktarim-tamamlama`): ücret, banka bilgileri ve kayıtlı kişinin boş alanları.
 - **Denenmeyi bekleyen:** hatırlatmanın gerçek e-posta sunucusundan gitmesi (yerelde klasöre yazılır, sunucu kurulurken denenecek); üretilen dosyaların gerçek bordro programına yüklenmesi. Cinsiyet ve ayrılış nedeninin yazımı tahmindir, program kabul etmezse yalnız çevirici düzeltilir.
 - **Sıradaki adım:** son tur. Ürün, altı paket bitince müşavire gösterilecek. Turhost'ta deneme kurulumu sona bırakıldı.
 - **Gerçek veriden önce şart (öneri):** firma silme, yedekten dönüş denemesi.
@@ -123,6 +123,11 @@ Koddan okundu (24 Aralık), testler çalıştırılmadı. Ayrıntı: https://cla
 
 ## 7. Karar günlüğü
 > Kural: kayıt başına en fazla 3-4 satır. En yeni kayıt en üste.
+
+### 2026-12-31 — Excel aktarımı ücreti ve kayıtlı kişiyi de alır (29. adım)
+- **Ne yapıldı:** personel listesinin ücret, banka, hesap, sicil ve meslek sütunları da alınır; ikinci aktarım kayıtlı kişinin yalnız boş alanlarını doldurur. Kartta dört yeni alan var, firma tabloları güncellenmeli.
+- **Neden:** ilk gerçek denemede yalnız ad ve işe giriş geldi; kalanını elle yazmak aktarımın amacını bozuyordu.
+- **Alternatif / ödün:** emin olunamayan ücret ve kod boş kalır, nedeni söylenir. Aynı adla aynı gün girenler TC yazılmadan, adı karttakinden farklı olan da kartı düzeltilmeden tamamlanmaz. Ücret yalnız hiç ücreti olmayana yazılır, zam aktarılmaz.
 
 ### 2026-12-30 — Saklama süresinin ekranı (26c)
 - **Ne yapıldı:** yetkilinin menüsünde "Saklama süresi": süre, süresi dolanlar kişi kişi, silinenler ve kaynağıyla yasal süreler. Silme penceresi, geri gelmeyeceği ayrıca işaretlenmeden düğmesini açmaz; sonucu da pencere söyler.
