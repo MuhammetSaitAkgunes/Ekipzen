@@ -181,8 +181,13 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
   gösteren de, sonraki aya matrah ve icra toplamı devreden de onu kullanır. Eksik ay sıfır sayılmaz, adıyla söylenir (`PayrollHistory`).
 - Donmuş bordronun biçimi (`Payslip` ve taşıdıkları) yalnız boş olabilen alan eklenerek büyür (`DonmusBordronunBicimi_Degismez`).
   Bordro, aylık girdiler ve müşavirin programındaki tutarlar şifreli durur, günlüğe ve hata iletisine yazılmaz.
-- Müşavirin programındaki tutarlar genel Excel şablonu ya da elle girişle gelir (`ExternalStatementSheet`). Yeni sütun yazımı yalnız
-  oradaki listeye eklenir; bir programın dosya biçimi çekirdeğe girmez.
+- Müşavirin programındaki tutarlar programın kendi dökümü, genel Excel şablonu ya da elle girişle gelir. Herkesin kullandığı bir sütun
+  yazımı `ExternalStatementSheet` listesine eklenir. Bir programın kısaltmaları ve sütunlarının gerçek anlamı ise kendi klasöründe
+  `IExternalStatementFormat` uygulayan bir sınıftır ve genel başlıklardan önce denenir: aynı başlık iki programda başka kalem olabilir.
+- Dökümde olmayan kalem karşılaştırılmaz ve hesaplanıp dökümde varmış gibi gösterilmez. Önceki ayların matrahını döküm doldurur
+  (`StatementTaxBases`), iki matrah birlikte ya da hiç: vergi matrahı dökümdeki iki sütunun farkıdır, istisna matrahını `EarlierTaxBaseReader`
+  bulur ve dökümde kesilen vergiyle sınar, tutmazsa kişiye sorulur. Elle yazılana ve onaylı aydan gelene dokunulmaz. Dökümden dolan
+  `TaxBasesFromStatement` ile ayrılır; bu işareti istek belirleyemez.
 - Bordronun kuralı değişecekse önce resmî örnek testi (`TebligOrnekleriTests`) ya da yeni bir kaynak gösterilir; tek bir
   bordroyu tutturmak için kural bükülmez. Kapsamı ve kaynakları `docs/bordro-hesabi.md` anlatır.
 - Excel aktarımı (`Features/Personnel/Import`) kendi kuralını yazmaz: hücreyi karta çevirir, kararı kartın kuralları

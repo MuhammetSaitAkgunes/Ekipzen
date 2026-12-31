@@ -35,7 +35,7 @@ public sealed class DokumDosyasiTests(FirmaFiksturu fikstur) : IClassFixture<Fir
         var ayse = (await yetkili.KisiAsync()).Payslips.Single().Amounts!;
         var rapor = await OkuAsync<ExternalImportReport>(await yetkili.DosyaYukleAsync(Dosya(
             ["Personel no", "Ad soyad", "Net ödenen", "Brüt kazanç"], [yetkili.Personel, "AYŞE YILMAZ", ayse.AmountPayable, "45.000,00"])));
-        rapor.Should().BeEquivalentTo(new ExternalImportReport(1, [], []));
+        rapor.Should().BeEquivalentTo(new ExternalImportReport(1, [], [], [], MonthStated: false));
         (await yetkili.AyAsync()).People.Select(k => (k.FirstName, k.Comparison)).Should().BeEquivalentTo(
             [("Ayşe", ComparisonState.Matches), ("Burak", ComparisonState.NotEntered)]);
     }

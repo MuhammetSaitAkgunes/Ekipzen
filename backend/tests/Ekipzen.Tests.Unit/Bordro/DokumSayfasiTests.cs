@@ -13,9 +13,9 @@ public sealed class DokumSayfasiTests
     public void SablondakiHerKalem_Taninir()
     {
         var basliklar = new[] { "Personel no", "Ad soyad" }.Concat(ExternalStatementSheet.LineHeaders).ToArray();
-        var satir = new object[] { 5d, "Ayşe Yılmaz" }.Concat(Enumerable.Range(1, 16).Select(i => (object)(double)i)).ToArray();
+        var satir = new object[] { 5d, "Ayşe Yılmaz" }.Concat(Enumerable.Range(1, 17).Select(i => (object)(double)i)).ToArray();
 
-        var okunan = ExternalStatementSheet.Read(Sayfa(basliklar, satir)).Single();
+        var okunan = ExternalStatementSheet.Read(Sayfa(basliklar, satir)).Rows.Single();
 
         okunan.Row.Should().BeEquivalentTo(new { EmployeeId = 5, FullName = "Ayşe Yılmaz", NationalId = (string?)null });
         okunan.Row.Amounts.OrderBy(a => a.Key).Select(a => (a.Key, a.Value)).Should().Equal(
@@ -27,7 +27,7 @@ public sealed class DokumSayfasiTests
     public void BaskaDosyaninBasliklari_Bulunur_TaninmayanSutunAtlanir()
     {
         var okunan = ExternalStatementSheet.Read(Sayfa(
-            ["Kasım 2026 icmali"], ["T.C. KİMLİK NO", "SSK İŞÇİ", "Bilinmeyen", "NET ÖDENEN (TL)"], ["10000000146", "6.300,00", "x", 34_000.004d])).Single();
+            ["Kasım 2026 icmali"], ["T.C. KİMLİK NO", "SSK İŞÇİ", "Bilinmeyen", "NET ÖDENEN (TL)"], ["10000000146", "6.300,00", "x", 34_000.004d])).Rows.Single();
 
         (okunan.Number, okunan.Problem, okunan.Row.NationalId).Should().Be((3, null, "10000000146"));
         okunan.Row.Amounts.Should().Equal(new Dictionary<StatementLine, decimal>
@@ -51,7 +51,7 @@ public sealed class DokumSayfasiTests
     [InlineData("yok", null)]
     public void Tutar_TurkceYazimiylaOkunur_BelirsizOlanSorundur(string yazilan, string? beklenen)
     {
-        var okunan = ExternalStatementSheet.Read(Sayfa(["TC", "Net"], ["10000000146", yazilan])).Single();
+        var okunan = ExternalStatementSheet.Read(Sayfa(["TC", "Net"], ["10000000146", yazilan])).Rows.Single();
 
         (okunan.Problem is null).Should().Be(beklenen is not null);
         okunan.Row.Amounts.GetValueOrDefault(StatementLine.NetPay).Should().Be(
@@ -64,7 +64,7 @@ public sealed class DokumSayfasiTests
     [InlineData(1e30)]
     [InlineData(double.NaN)]
     public void BozukSayi_SatirinSorunudur(double sayi) => ExternalStatementSheet
-        .Read(Sayfa(["TC", "Net", "Brüt"], ["10000000146", sayi, 5d])).Single().Problem.Should().NotBeNull();
+        .Read(Sayfa(["TC", "Net", "Brüt"], ["10000000146", sayi, 5d])).Rows.Single().Problem.Should().NotBeNull();
 
     [Fact]
     public void TaninanSutunuOlmayanDosya_Reddedilir()
@@ -80,6 +80,22 @@ public sealed class DokumSayfasiTests
     public void AyniKaleminIkiSutunu_AdlariylaReddedilir(string ilk, string ikinci, string beklenen) =>
         FluentActions.Invoking(() => ExternalStatementSheet.Read(Sayfa(["TC", ilk, ikinci], ["10000000146", 5d, 6d])))
             .Should().Throw<ValidationException>().Which.Errors.Single().ErrorMessage.Should().Contain(beklenen);
+
+    /// <summary>Toplam satırı kişi değildir, sorun da sayılmaz. Kimliği yazılmamış öteki satır yine söylenir.</summary>
+    [Theory]
+    [InlineData("Toplamlar:", true)]
+    [InlineData("GENEL TOPLAM", true)]
+    [InlineData("Toplam (6 kişi)", true)]
+    [InlineData("Toplama Bilgisayar", false)]
+    [InlineData("", false)]
+    public void ToplamSatiri_Atlanir(string ad, bool atlanir) =>
+        ExternalStatementSheet.Read(Sayfa(["TC", "Adı Soyadı", "Net"], ["10000000146", "Ayşe Yılmaz", 5d], ["", ad, 5d]))
+            .Rows.Count(satir => satir.Problem is not null).Should().Be(atlanir ? 0 : 1);
+
+    /// <summary>TC'si yazılı kişi, adı ne olursa olsun kişidir.</summary>
+    [Fact]
+    public void AdiToplamOlanKisi_TcsiVarsaOkunur() =>
+        ExternalStatementSheet.Read(Sayfa(["TC", "Ad soyad", "Net"], ["10000000146", "Toplam", 5d])).Rows.Should().ContainSingle();
 
     private static Sheet Sayfa(params object[][] satirlar) => new("Sayfa",
         [.. satirlar.Select((satir, i) => new SheetRow(i + 1, [.. satir.Select(h => h is double sayi ? SheetCell.Of(sayi) : SheetCell.Of((string)h))]))], false);

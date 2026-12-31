@@ -47,12 +47,14 @@ public sealed class DonmusBordroTests
     [Fact]
     public void GirdilerinBicimi_Degismez()
     {
-        var girdi = new MonthlyPayValues { Bonus = 1m, TransportAllowance = 2m, OtherEarnings = 3m, OtherDeductions = 4m, TaxBaseBefore = 5m, MinimumWageTaxBaseBefore = 6m, PaidDebts = [new(7, 8m)] };
+        var girdi = new MonthlyPayValues { Bonus = 1m, TransportAllowance = 2m, OtherEarnings = 3m, OtherDeductions = 4m, TaxBaseBefore = 5m, MinimumWageTaxBaseBefore = 6m, TaxBasesFromStatement = true, PaidDebts = [new(7, 8m)] };
         const string Metin =
-            """{"Bonus":1,"TransportAllowance":2,"OtherEarnings":3,"OtherDeductions":4,"TaxBaseBefore":5,"MinimumWageTaxBaseBefore":6,"PaidDebts":[{"GarnishmentId":7,"Amount":8}]}""";
+            """{"Bonus":1,"TransportAllowance":2,"OtherEarnings":3,"OtherDeductions":4,"TaxBaseBefore":5,"MinimumWageTaxBaseBefore":6,"TaxBasesFromStatement":true,"PaidDebts":[{"GarnishmentId":7,"Amount":8}]}""";
 
         PayrollRecordMapper.Serialize(girdi).Should().Be(Metin);
         PayrollRecordMapper.Deserialize<MonthlyPayValues>(Metin).SameAs(girdi).Should().BeTrue();
+        PayrollRecordMapper.Deserialize<MonthlyPayValues>(Metin.Replace("\"TaxBasesFromStatement\":true,", string.Empty))
+            .SameAs(girdi with { TaxBasesFromStatement = false }).Should().BeTrue("alan eklenmeden yazılmış girdi elle yazılmıştır");
     }
 
     /// <summary>Başka bir kişinin, dönemin ya da ayın kaydı satırına konmuşsa açılmaz.</summary>

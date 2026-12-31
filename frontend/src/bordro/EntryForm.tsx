@@ -8,7 +8,7 @@ import { formatMoney, toMoneyInput } from "../ui/money";
 import { Sums } from "../ui/Sums";
 import { readAmounts } from "./amounts";
 
-type Name = Exclude<keyof MonthlyEntry, "paidDebts">;
+type Name = Exclude<keyof MonthlyEntry, "paidDebts" | "taxBasesFromStatement">;
 
 const fields: Record<Name, { label: string; hint: string }> = {
   bonus: { label: "İkramiye ve prim (TL)", hint: "Yalnız bu ay ödenen." },
@@ -73,5 +73,10 @@ export function EntrySummary({ values, debts }: { values: MonthlyEntry; debts: G
     ...debts.flatMap((debt) => values.paidDebts.filter((paid) => paid.garnishmentId === debt.garnishmentId).map(({ amount }) => ({ label: debtLabel(debt), amount }))),
   ];
   if (written.length === 0) return <p>Bu aya özel girdi yok: ikramiye, yol parası, avans, birikmiş vergi matrahı.</p>;
-  return <Sums rows={written.map(({ label, amount }) => [label.replace(" (TL)", ""), formatMoney(amount)])} />;
+  return (
+    <>
+      <Sums rows={written.map(({ label, amount }) => [label.replace(" (TL)", ""), formatMoney(amount)])} />
+      {values.taxBasesFromStatement && <p className="ez-meta">İki matrahı siz yazmadınız: vergi matrahı müşavirin dosyasından geldi, istisna matrahını Ekipzen hesapladı. Yanlışsa düzeltin; düzelttiğinizi yeni dosya değiştirmez.</p>}
+    </>
+  );
 }

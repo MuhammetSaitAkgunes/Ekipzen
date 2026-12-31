@@ -54,7 +54,10 @@ public interface IMonthlyPayStore
         int employeeId, TimesheetMonth month, byte[]? version, IReadOnlyDictionary<StatementLine, decimal> amounts,
         CancellationToken cancellationToken);
 
-    /// <summary>Dosyadan okunan satırları kişilerine yazar, eskilerinin yerine geçer. Kişisi bulunamayan satır atlanır.</summary>
+    /// <summary>
+    /// Dosyadan okunan satırları kişilerine yazar, eskilerinin yerine geçer. Okunamayan ya da kişisi bulunamayan satır atlanır. Satırda önceki
+    /// ayların vergi matrahı da varsa ayın girdilerini doldurur; elle yazılana ve onaylı aydan gelene dokunmaz.
+    /// </summary>
     /// <returns>Satırların sonucu, verilen sırayla.</returns>
     /// <exception cref="ConflictException">Ay kapalı değil ya da bordrosu onaylı.</exception>
     Task<IReadOnlyList<ExternalRowOutcome>> ImportExternalAsync(
@@ -76,13 +79,48 @@ public sealed record ExternalRow(int? EmployeeId, string? FullName, string? Nati
 {
     public IReadOnlyDictionary<StatementLine, decimal> Amounts { get; init; } = new Dictionary<StatementLine, decimal>();
 
+    /// <summary>Satır okunamadıysa nedeni. Yazılmaz, ama kişinin dosyada bir satırı daha olduğunu gösterir.</summary>
+    public string? Problem { get; init; }
+
     public override string ToString() => nameof(ExternalRow);
 }
 
 /// <param name="EmployeeId">Yazıldıysa kişi.</param>
 /// <param name="Problem">Yazılmadıysa nedeni.</param>
-/// <param name="Warning">Yazıldı, ama biri bakmalı.</param>
-public sealed record ExternalRowOutcome(int? EmployeeId, string? Problem, string? Warning = null);
+/// <param name="Warnings">Yazıldı, ama biri bakmalı.</param>
+/// <param name="TaxBase">Satırdan bulunan önceki matrah; söylenecek bir şey yoksa boş.</param>
+public sealed record ExternalRowOutcome(int? EmployeeId, string? Problem, IReadOnlyList<string> Warnings, ImportedTaxBase? TaxBase = null);
+
+public enum TaxBaseImport
+{
+    /// <summary>İki matrah da ayın girdilerine yazıldı; aynı dosya önceden yazdıysa da böyledir.</summary>
+    Filled,
+
+    /// <summary>İstisna matrahı güvenle bulunamadı, hiçbiri yazılmadı. İkisini kişi yazar.</summary>
+    NeedsEntry,
+
+    /// <summary><see cref="NeedsEntry"/> gibi; üstelik önceki dosyadan dolmuş matrah da silindi.</summary>
+    Removed,
+
+    /// <summary>Elle yazılmış matrah başka; ona dokunulmadı.</summary>
+    DiffersFromEntered,
+
+    /// <summary>Önceki ayın onaylı bordrosundan gelen matrah başka; ona dokunulmadı.</summary>
+    DiffersFromPayroll,
+}
+
+/// <summary>Dökümden çıkan, bu aydan önce birikmiş vergi matrahı ve ne yapıldığı.</summary>
+/// <param name="TaxBase">Dökümdeki yıl içi matrah ile bu ayınkinin farkı.</param>
+/// <param name="MinimumWageTaxBase">Ekipzen'in bulduğu istisna matrahı; dökümde yoktur. Yazılmadıysa çalışılan ay sayısına göre çıkan tutardır.</param>
+/// <param name="Months">Yıl içinde burada, bu aydan önce çalışılan ay sayısı.</param>
+/// <param name="Current">Dokunulmadıysa bugünkü matrah.</param>
+/// <param name="Doubt">Yazılmadıysa nedeni.</param>
+public sealed record ImportedTaxBase(
+    int EmployeeId, string FirstName, string LastName, TaxBaseImport Result, decimal TaxBase, decimal? MinimumWageTaxBase, int Months,
+    decimal? Current, TaxBaseDoubt? Doubt)
+{
+    public override string ToString() => $"{nameof(ImportedTaxBase)} {EmployeeId}";
+}
 
 public interface IPayrollSettingsStore
 {

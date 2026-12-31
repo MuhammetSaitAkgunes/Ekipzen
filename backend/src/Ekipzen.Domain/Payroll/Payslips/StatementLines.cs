@@ -37,6 +37,9 @@ public enum StatementLine
     EmployerPremium,
 
     EmployerUnemployment,
+
+    /// <summary>İşverenin sigorta ve işsizlik payı birlikte: bazı programlar ikisini tek sütunda verir.</summary>
+    EmployerPremiumAndUnemployment,
 }
 
 /// <param name="Line">Kalem.</param>
@@ -85,5 +88,6 @@ public static class StatementLines
         [StatementLine.AmountPayable] = s => s.AmountPayable,
         [StatementLine.EmployerPremium] = s => s.EmployerPremium,
         [StatementLine.EmployerUnemployment] = s => s.EmployerUnemployment,
+        [StatementLine.EmployerPremiumAndUnemployment] = s => s.EmployerPremium + s.EmployerUnemployment,
     };
 }

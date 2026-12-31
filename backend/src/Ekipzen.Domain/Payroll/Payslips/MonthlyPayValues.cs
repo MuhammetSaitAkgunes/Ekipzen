@@ -25,12 +25,28 @@ public sealed record MonthlyPayValues
     /// <summary>Aynı şekilde, asgari ücret istisnasının birikmiş matrahı. İkisi birlikte yazılır.</summary>
     public decimal? MinimumWageTaxBaseBefore { get; init; }
 
+    /// <summary>
+    /// İki matrahı dökümün aktarımı yazdı, kişi değil. Yalnız böyle olanı yeni bir döküm değiştirebilir.
+    /// </summary>
+    public bool TaxBasesFromStatement { get; init; }
+
     /// <summary>Bu aydan önce icra dosyalarının borcuna sayılmış kesintiler.</summary>
     public IReadOnlyList<PaidDebt> PaidDebts { get; init; } = [];
 
     public bool HasExtraPayment => Bonus + TransportAllowance + OtherEarnings > 0m;
 
     public bool HasTaxBases => TaxBaseBefore is not null && MinimumWageTaxBaseBefore is not null;
+
+    /// <summary>
+    /// Kişinin kaydettiği girdiler. Matrahların nereden geldiğini istek belirleyemez: dökümden dolan ancak kişi ona dokunmadıysa
+    /// öyle kalır.
+    /// </summary>
+    /// <param name="earlier">Yerini aldığı kayıt.</param>
+    public MonthlyPayValues EnteredOver(MonthlyPayValues earlier) => this with
+    {
+        TaxBasesFromStatement = earlier.TaxBasesFromStatement
+            && (TaxBaseBefore, MinimumWageTaxBaseBefore) == (earlier.TaxBaseBefore, earlier.MinimumWageTaxBaseBefore),
+    };
 
     public bool SameAs(MonthlyPayValues other) =>
         this with { PaidDebts = [] } == other with { PaidDebts = [] } && PaidDebts.ToHashSet().SetEquals(other.PaidDebts);

@@ -1,3 +1,4 @@
+using Ekipzen.Application.Features.Payroll;
 using Ekipzen.Application.Features.PayrollFiles;
 using FluentAssertions;
 
@@ -41,7 +42,7 @@ public sealed class BordroProgramiAdiTests
     [Fact]
     public void Ceviriciler_AdiylaKullanilmaz() =>
         EkipzenDerlemeleri.Hepsi.SelectMany(derleme => derleme.GetTypes())
-            .Where(tip => tip.IsClass && tip.IsAssignableTo(typeof(IPayrollFileFormat)))
+            .Where(tip => tip.IsClass && (tip.IsAssignableTo(typeof(IPayrollFileFormat)) || tip.IsAssignableTo(typeof(IExternalStatementFormat))))
             .SelectMany(TipBasvurulari.Kullanan)
             .Should().BeEmpty();
 

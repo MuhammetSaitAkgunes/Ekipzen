@@ -147,14 +147,20 @@ public static class DependencyInjection
         services.AddScoped<IPayReader, PayReader>();
     }
 
-    /// <remarks>Dosya biçimleri derlemeden bulunur: yeni bir çevirici yalnız kendi sınıfıdır, adı burada geçmez.</remarks>
-    private static void AddPayrollFiles(IServiceCollection services)
+    /// <summary>Bordro programlarının biçimleri derlemeden bulunur: yenisi yalnız kendi sınıfıdır, adı burada geçmez.</summary>
+    private static void AddFormats<TFormat>(IServiceCollection services)
+        where TFormat : class
     {
         foreach (var format in typeof(DependencyInjection).Assembly.GetTypes()
-            .Where(type => type.IsClass && type.IsAssignableTo(typeof(IPayrollFileFormat))))
+            .Where(type => type.IsClass && type.IsAssignableTo(typeof(TFormat))))
         {
-            services.AddSingleton(typeof(IPayrollFileFormat), format);
+            services.AddSingleton(typeof(TFormat), format);
         }
+    }
+
+    private static void AddPayrollFiles(IServiceCollection services)
+    {
+        AddFormats<IPayrollFileFormat>(services);
 
         services.AddSingleton<PayrollFileFormats>();
         services.AddScoped<IPayrollFileReader, PayrollFileReader>();
@@ -175,10 +181,14 @@ public static class DependencyInjection
     {
         services.AddSingleton(new PayrollCalculator(StatutoryCalendar.Official));
         services.AddSingleton<PayslipCalculator>();
+        services.AddSingleton(new EarlierTaxBaseReader(StatutoryCalendar.Official));
+        AddFormats<IExternalStatementFormat>(services);
+        services.AddSingleton<ExternalStatementFile>();
         services.AddSingleton<IExternalTemplateWriter, ExternalTemplateWriter>();
         services.AddScoped<PayrollRecordMapper>();
         services.AddScoped<EarlierPayrolls>();
         services.AddScoped<PayrollDrafts>();
+        services.AddScoped<StatementTaxBases>();
         services.AddScoped<IPayrollReader, PayrollReader>();
         services.AddScoped<IPayrollStore, PayrollStore>();
         services.AddScoped<IMonthlyPayStore, MonthlyPayStore>();

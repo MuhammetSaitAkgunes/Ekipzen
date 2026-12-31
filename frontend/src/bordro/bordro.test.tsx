@@ -40,7 +40,7 @@ const payslip: Payslip = {
     { line: "StampTax", calculated: 98.44, external: null, differs: false },
   ],
 };
-const noEntry = { bonus: 0, transportAllowance: 0, otherEarnings: 0, otherDeductions: 0, taxBaseBefore: null, minimumWageTaxBaseBefore: null, paidDebts: [] };
+const noEntry = { bonus: 0, transportAllowance: 0, otherEarnings: 0, otherDeductions: 0, taxBaseBefore: null, minimumWageTaxBaseBefore: null, taxBasesFromStatement: false, paidDebts: [] };
 const detail: PayrollPersonDetail = {
   employeeId: 5, firstName: "Ayşe", lastName: "Yılmaz", state: "Draft", payslips: [payslip], entry: { version: null, values: noEntry },
   external: { version: "d1", amounts: [{ line: "GrossPay", amount: 46_000 }, { line: "NetPay", amount: 34_060 }] }, debts: [],
@@ -149,19 +149,67 @@ test("firma yetkilisi onay düğmesi görmez, müşavir onayını gerekçeyle ge
 test("şablon iner, yüklenen dosyanın yazılmayan satırları nedenleriyle görünür", async () => {
   const server = serverWith({
     [`GET ${MONTH}/dokum-sablonu`]: { body: new Blob(["x"]) },
-    [`POST ${MONTH}/dokum`]: { body: { saved: 3, problems: [{ row: 7, message: "Bu kişi kapatılan ayda yok." }], warnings: [{ row: 9, message: "Ad farklı." }] } },
+    [`POST ${MONTH}/dokum`]: { body: { saved: 3, problems: [{ row: 7, message: "Bu kişi kapatılan ayda yok." }], warnings: [{ row: 9, message: "Ad farklı." }], taxBases: [], monthStated: true } },
   });
   const { user } = renderApp(PAGE);
   const file = await region("Müşavirin programıyla karşılaştır");
   await user.click(file.getByRole("button", { name: "Şablonu indir" }));
   expect(saveFile).toHaveBeenCalledWith(expect.anything(), "bordro-karsilastirma-2026-11.xlsx");
 
-  await user.upload(file.getByLabelText("Doldurulmuş Excel dosyası"), new File(["x"], "dokum.xlsx"));
+  await user.upload(file.getByLabelText("Bordro dökümü ya da doldurulmuş şablon"), new File(["x"], "dokum.xlsx"));
   await user.click(file.getByRole("button", { name: "Yükle ve karşılaştır" }));
   expect(await file.findByText("3 kişinin tutarları yazıldı.")).toBeInTheDocument();
   expect(within(file.getByRole("region", { name: "Denetlenecek satırlar" })).getByText("9. satır: Ad farklı.")).toBeInTheDocument();
   expect(file.getByText("7. satır: Bu kişi kapatılan ayda yok.")).toBeInTheDocument();
   expect((server.sent(`POST ${MONTH}/dokum`)[0]!.body as FormData).get("file")).toBeInstanceOf(File);
+  expect(file.queryByRole("region", { name: "Önceki ayların vergi matrahı" })).toBeNull();
+  expect(file.queryByText(/hangi ayın olduğu okunamadı/)).toBeNull();
+});
+
+test("dosyadan dolan ve dolmayan matrahlar nedeniyle listelenir, kişinin işi olanlar öndedir", async () => {
+  const filled = { employeeId: 5, firstName: "Ayşe", lastName: "Yılmaz", result: "Filled", taxBase: 382_500, minimumWageTaxBase: 280_755, months: 10, current: null, doubt: null };
+  const taxBases = [
+    filled,
+    { ...filled, employeeId: 6, firstName: "Burak", result: "NeedsEntry", taxBase: 33_150, minimumWageTaxBase: 28_075.5, months: 1, doubt: "IncomeTaxDiffers" },
+    { ...filled, employeeId: 7, firstName: "Ceren", result: "DiffersFromEntered", current: 380_000 },
+    { ...filled, employeeId: 8, firstName: "Deniz", result: "DiffersFromPayroll", current: 381_000 },
+    { ...filled, employeeId: 9, firstName: "Elif", result: "Removed", doubt: "SeveralRows" },
+  ];
+  serverWith({ [`POST ${MONTH}/dokum`]: { body: { saved: 5, problems: [], warnings: [], taxBases, monthStated: false } } });
+  const { user } = renderApp(PAGE);
+  await user.upload(await screen.findByLabelText("Bordro dökümü ya da doldurulmuş şablon"), new File(["x"], "dokum.xlsx"));
+  await user.click(screen.getByRole("button", { name: "Yükle ve karşılaştır" }));
+
+  expect(await screen.findByText(/hangi ayın olduğu okunamadı/)).toBeInTheDocument();
+  const list = await region("Önceki ayların vergi matrahı");
+  expect(list.getByText(/^1 kişinin önceki aylardan birikmiş matrahı.*ay sayısını denetleyin/)).toBeInTheDocument();
+  expect(list.getByText(/^4 kişininki yazılmadı/)).toBeInTheDocument();
+  const rows = list.getAllByRole("row").slice(1).map((row) => row.textContent);
+  expect(rows).toEqual([
+    expect.stringMatching(/^Burak Yılmaz33\.150,00 TLYazılmadı1 ayın hepsinde uygulandıysa 28\.075,50 TLSiz yazın.*gelir vergisi bu tutarla çıkmıyor/),
+    expect.stringMatching(/^Ceren Yılmaz382\.500,00 TLYazılmadıFark varElle yazılmış matrah 380\.000,00 TL\. Değiştirilmedi\.$/),
+    expect.stringMatching(/^Deniz Yılmaz.*Önceki ayın onaylı bordrosundaki matrah 381\.000,00 TL/),
+    expect.stringMatching(/^Elif Yılmaz.*Siz yazın.*birden çok satırı var.*Önceki dosyadan dolan matrah silindi\.$/),
+    "Ayşe Yılmaz382.500,00 TL280.755,00 TL10 ayDolduruldu",
+  ]);
+  expect(list.getByRole("link", { name: "Burak Yılmaz" })).toHaveAttribute("href", "/app/f/12/bordro/6?ay=2026-11");
+});
+
+test("dosyadan dolan matrahın nereden geldiği kişinin sayfasında yazar; birleşik işveren payı ve eksik kalemler adıyla görünür", async () => {
+  const values = { ...noEntry, taxBaseBefore: 382_500, minimumWageTaxBaseBefore: 280_755, taxBasesFromStatement: true };
+  const comparison: Payslip["comparison"] = [
+    { line: "StampTax", calculated: 98.44, external: null, differs: false }, { line: "EmployerPremium", calculated: 9_085, external: null, differs: false },
+    { line: "EmployerUnemployment", calculated: 920, external: null, differs: false },
+    { line: "EmployerPremiumAndUnemployment", calculated: 10_005, external: 10_005.01, differs: false },
+  ];
+  serverWith({ [`GET ${PERSON}`]: { body: { ...detail, entry: { version: "e1", values }, payslips: [{ ...payslip, taxBasesFrom: "ExternalStatement", comparison }] } } });
+  renderApp(PERSON_PAGE);
+
+  expect((await region("Hesap")).getByText(/Önceki vergi matrahı müşavirin dosyasından, istisna matrahı Ekipzen'in hesabından/)).toBeInTheDocument();
+  expect((await region("Ayın girdileri")).getByText(/İki matrahı siz yazmadınız/)).toBeInTheDocument();
+  const external = await region("Müşavirin programındaki bordro");
+  expect(external.getByRole("row", { name: "SGK ve işsizlik işveren payı 10.005,00 TL 10.005,01 TL Tutuyor" })).toBeInTheDocument();
+  expect(external.getByText("Müşavirin dosyasında olmadığı için karşılaştırılmayan: Kesilen damga vergisi.")).toBeInTheDocument();
 });
 
 test("kişinin hesabı satır satır, karşılaştırması farkıyla görünür", async () => {

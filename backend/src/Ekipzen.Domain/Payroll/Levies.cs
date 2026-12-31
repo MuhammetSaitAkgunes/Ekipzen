@@ -78,7 +78,8 @@ internal sealed record Levies
         - Kurus.Round(period.MonthlyMinimumWage * period.Premium.EmployeeRate)
         - Kurus.Round(period.MonthlyMinimumWage * period.Premium.EmployeeUnemploymentRate);
 
-    private static decimal MonthlyTax(IncomeTaxTariff tariff, decimal before, decimal monthBase) =>
+    /// <summary>Önceki aylardan <paramref name="before"/> matrahla gelen ayın vergisi.</summary>
+    public static decimal MonthlyTax(IncomeTaxTariff tariff, decimal before, decimal monthBase) =>
         Kurus.Round(tariff.TaxOn(before + monthBase) - tariff.TaxOn(before));
 
     private static decimal DisabilityAmount(DisabilityDegree degree, TaxFigures tax) => degree switch
