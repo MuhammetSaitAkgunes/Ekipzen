@@ -72,7 +72,7 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
   numaralı hatası istek bırakılmış olsa da 500 kalır.
 - Firma tablosunun ayarı `IEntityTypeConfiguration` sınıfıyla, tablonun kendi klasöründe durur; `TenantDbContext`
   onu kendisi bulur. Personele bağlı tablo `EmployeeId` ile `Employees` tablosuna bağlanır.
-- TC, IBAN ve sağlık bilgisi veritabanına yalnız `PersonalDataProtector` ile şifreli yazılır. TC'yle arama ve mükerrer
+- TC, IBAN, banka hesap numarası, SGK sicil no (çoğu listede TC'dir) ve sağlık bilgisi veritabanına yalnız `PersonalDataProtector` ile şifreli yazılır. TC'yle arama ve mükerrer
   denetimi `NationalIdHasher` özetiyledir. Açık değer adrese, günlüğe, hata mesajına ve istisnaya yazılmaz; bu yüzden
   arama da gövdeyle (`POST .../ara`) gider ve bu değerleri taşıyan kayıtların `ToString` metni boştur.
 - Personel yalnız `EmployeeCard` ve `EmployeeCardValidator` üzerinden yazılır (form da toplu aktarım da). Karta alan
@@ -85,7 +85,8 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
   kayıtların `ToString` metni boştur, çalışanın ucundan dönmez. Resmî kodlar kaynağı ve okunduğu günle tek listededir
   (`TerminationReasons`, `InsuranceIncentives`); arayüz onları sunucudan okur (`/personel/kodlar`), kopyası yazılmaz.
 - SGK meslek kodları `Occupations/meslekler.tsv` dosyasındadır, kaynağı ve okunduğu gün başında yazar; yeni liste yalnız o dosyayı
-  değiştirir. Arama sunucudadır (`/personel/meslekler`). Kartın kodu listeyle denetlenmez, yalnız biçimi denetlenir: listede olmayan kod da kaydedilir.
+  değiştirir. Arama sunucudadır (`/personel/meslekler`). Kartın kodu listeyle denetlenmez, yalnız biçimi
+  denetlenir: listede olmayan kod da kaydedilir. Excel aktarımı ise yalnız listedeki kodu alır (`OccupationReader`), çünkü Excel kodu bozabilir.
 - Bordroyu etkileyen ve aydan aya değişebilen bilgi karta değil, tarihli `EmployeePayrollStatuses` kaydına yazılır:
   kartta yapılan değişiklik henüz kapanmamış geçmiş ayı da değiştirirdi. Kayıt ay başından ya da yeniden işe giriş gününden
   başlar. Bir ayda iki çalışma dönemi olabilir; durum dönemle birlikte okunur (`PayTerms.InForce(dönemler, dönem, ay)`).
@@ -185,7 +186,13 @@ yazılır. Commit mesajında kaynak belirtilir (`hasat: Ekipzen-arsiv@f05fcc2 <y
 - Bordronun kuralı değişecekse önce resmî örnek testi (`TebligOrnekleriTests`) ya da yeni bir kaynak gösterilir; tek bir
   bordroyu tutturmak için kural bükülmez. Kapsamı ve kaynakları `docs/bordro-hesabi.md` anlatır.
 - Excel aktarımı (`Features/Personnel/Import`) kendi kuralını yazmaz: hücreyi karta çevirir, kararı kartın kuralları
-  verir. Yeni bir sütun yazımı yalnız `ColumnMatcher` listesine eklenir. Emin olunamayan hücre tahmin edilmez, hata olur.
+  verir. Yeni bir sütun yazımı yalnız `ColumnMatcher` listesine eklenir. Emin olunamayan hücre tahmin edilmez, hata olur;
+  ücret ve meslek kodundaki sorun ise satırı durdurmaz, uyarı olur (`Notices`).
+- Aktarım kayıtlı kişinin yalnız boş bilgisini doldurur (`CardCompletion`), dolu alan ve kayıtlı ücret hiç değişmez. Kim olduğu
+  ya da hangi çalışma dönemi olduğu kesin değilse kimseye dokunulmaz (`RegisteredEmployees`). Önizleme ile kayıt aynı yoldan
+  (`ImportWriter`) geçer. Kapalı ayı değiştirecek bilgi yazılmadan önce elenir; `ClosedMonthGuard` yine de son denetimdir.
+- Aktarım bütün personel tablosunu kilitler (`LockAllEmployeesAsync`), iki aktarım aynı anda yürümez. Önizlemede toplu
+  seçilen alan hiçbir zaman seçili gelmez.
 - Bordro programına giden dosya: çekirdek hiçbir programı tanımaz. Bir programın adı, kodları ve sütunları yalnız kendi
   klasöründedir (`Infrastructure/PayrollFiles/<Program>`); `BordroProgramiAdiTests` bütün kaynağı ve ekranı buna göre okur.
   Yeni program `IPayrollFileFormat` uygulayan yeni bir sınıftır, başka hiçbir yere yazılmaz. Biçimin zorunlu tuttuğu alan

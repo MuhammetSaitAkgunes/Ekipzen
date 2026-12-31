@@ -47,17 +47,12 @@ public sealed class WageReader(IReadOnlyDictionary<ImportField, int> columns, Da
     private const string BelowMinimum =
         "Yazılır, ama o ayın asgari ücretinin altında. Kısmi süreli değilse bordrosu hesaplanmaz.";
 
-    /// <returns>Dosyadan ücret alınmıyorsa <c>null</c>.</returns>
+    /// <returns>Dosyadan ücret alınmıyorsa ya da ay daha seçilmediyse <c>null</c>.</returns>
     public ImportWage? Read(SheetRow row, EmployeeCard card)
     {
-        if (!columns.ContainsKey(ImportField.Wage) && !columns.ContainsKey(ImportField.IsMinimumWage))
+        if (from is not { } month || (!columns.ContainsKey(ImportField.Wage) && !columns.ContainsKey(ImportField.IsMinimumWage)))
         {
             return null;
-        }
-
-        if (from is not { } month)
-        {
-            return new ImportWage(default, null, "Geçerli olduğu ilk ay seçilmedi.");
         }
 
         var amount = Take(ImportField.Wage, CellReader.Amount);

@@ -1,18 +1,16 @@
 import { useState } from "react";
-import type { ImportColumns, ImportRow, Mapping } from "../../api/employeeImport";
+import { noChoices, type ImportChoices, type ImportColumns, type ImportRow, type Mapping } from "../../api/employeeImport";
 import { useOpenCompany } from "../../firma/CompanyFrame";
 import { paths } from "../../paths";
-import { Button, ButtonLink } from "../../ui/Button";
 import { Hero } from "../../ui/Hero";
 import { Icon } from "../../ui/Icon";
-import { Notice } from "../../ui/Notice";
 import { ColumnsStep } from "./ColumnsStep";
 import { FileStep } from "./FileStep";
-import { SkippedRows, withStatus } from "./ImportRows";
 import { recognized } from "./mapping";
 import { PreviewStep } from "./PreviewStep";
+import { SavedStep } from "./SavedStep";
 
-type Opened = { file: Blob; columns: ImportColumns; mapping: Mapping };
+type Opened = { file: Blob; columns: ImportColumns; mapping: Mapping; choices: ImportChoices };
 
 /**
  * Dosya, sütunlar, önizleme, sonuç. Dosya yalnız bu sayfanın belleğindedir: sunucu saklamaz, sayfa
@@ -32,14 +30,23 @@ export function ImportPage() {
 
   const stage = [opened, preview, saved].filter(Boolean).length;
   const step = () => {
-    const open = (file: Blob, columns: ImportColumns) => setOpened({ file, columns, mapping: recognized(columns.columns) });
-    if (saved) return <Saved companyId={companyId} rows={saved} onAgain={startOver} />;
+    const open = (file: Blob, columns: ImportColumns) => setOpened({ file, columns, mapping: recognized(columns.columns), choices: noChoices });
+    if (saved) return <SavedStep companyId={companyId} rows={saved} onAgain={startOver} />;
     if (!opened) return <FileStep companyId={companyId} onRead={open} />;
 
-    const { file, columns, mapping } = opened;
+    const { file, columns, mapping, choices } = opened;
     if (preview) {
-      const selection = { file, sheet: columns.sheet, headerRow: columns.headerRow, mapping };
-      return <PreviewStep companyId={companyId} selection={selection} rows={preview} onSaved={setSaved} onBack={() => setPreview(undefined)} />;
+      const selection = { file, sheet: columns.sheet, headerRow: columns.headerRow, mapping, choices };
+      return (
+        <PreviewStep
+          companyId={companyId}
+          selection={selection}
+          rows={preview}
+          onChoose={(next) => setOpened({ ...opened, choices: next })}
+          onSaved={setSaved}
+          onBack={() => setPreview(undefined)}
+        />
+      );
     }
 
     return (
@@ -48,7 +55,9 @@ export function ImportPage() {
         file={file}
         columns={columns}
         mapping={mapping}
-        onMap={(next) => setOpened({ ...opened, mapping: next })}
+        choices={choices}
+        // Ad başka sütundan gelirse kelime sayıları başka adların olurdu.
+        onMap={(next) => setOpened({ ...opened, mapping: next, choices: { ...choices, surnameWords: {} } })}
         onRead={open}
         onPreview={setPreview}
         onBack={startOver}
@@ -75,18 +84,3 @@ const Stages = ({ current }: { current: number }) => (
     ))}
   </ol>
 );
-
-function Saved({ companyId, rows, onAgain }: { companyId: number; rows: ImportRow[]; onAgain: () => void }) {
-  const added = withStatus(rows, "Added").length;
-  const skipped = rows.length - added;
-  return (
-    <>
-      <Notice role="status"><p>{added} kişi eklendi.{skipped > 0 && ` ${skipped} satır eklenmedi, nedenleri aşağıda.`}</p></Notice>
-      <div className="ez-actions">
-        <ButtonLink icon="team" to={paths.employees(companyId)}>Personel listesi</ButtonLink>
-        <Button variant="quiet" onClick={onAgain}>Başka dosya aktar</Button>
-      </div>
-      <SkippedRows companyId={companyId} rows={rows} />
-    </>
-  );
-}

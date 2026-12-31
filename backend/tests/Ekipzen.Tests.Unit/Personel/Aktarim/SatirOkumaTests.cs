@@ -131,7 +131,7 @@ public sealed class SatirOkumaTests
             MeslekOku(hucre).Uyari.Should().StartWith("Meslek kodu okunamadı, boş bırakıldı.").And.NotContain(Tc);
         }
 
-        MeslekOku(SheetCell.Of("9999.99 Uydurma")).Should().Be((null, "Bu meslek kodu SGK listesinde bulunamadı, boş bırakıldı. Doğruysa kartından yazın."));
+        MeslekOku(SheetCell.Of("9999.99 Uydurma")).Should().Be((null, "Bu meslek kodu SGK listesinde yok, boş bırakıldı. Kartından, listede arayıp seçin."));
     }
 
     [Fact]

@@ -289,6 +289,7 @@ dosyayı o anda başka bir program tutuyordur. Aynı istek ya da `/tamamla` onu 
 getirilemez; önceden alınmış veritabanı ve klasör yedeklerinde ise yedek atılana kadar durur.
 
 `20261230102501_DocumentRetention` geri alınırken süre seçimleri silinir; belge silinmiş bir firmada geri alma reddedilir.
+`20261231071714_EmployeeBankAccounts` geri alınırken banka, şube, hesap numarası ve SGK sicil no silinir.
 
 ### Bordro programına giden dosyalar
 

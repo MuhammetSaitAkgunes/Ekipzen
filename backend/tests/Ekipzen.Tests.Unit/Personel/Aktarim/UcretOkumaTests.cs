@@ -69,7 +69,7 @@ public sealed class UcretOkumaTests
     {
         Oku(45_000d, "N", "Aylık", kisi: Kisi with { TerminationDate = new(2026, 10, 31) }).Notice.Should().Be("Kişi bu aydan önce ayrılmış.");
         Oku(45_000d, "N", "Aylık", kisi: Kisi with { TerminationDate = new(2026, 11, 1) }).Terms.Should().NotBeNull();
-        Oku(45_000d, "N", "Aylık", ay: null).Terms.Should().BeNull();
+        Oku(45_000d, "N", "Aylık", ay: null).Should().BeNull("kaydetmek zaten ay ister; önizleme bunu her satırda yinelemez");
     }
 
     [Fact]
@@ -90,7 +90,7 @@ public sealed class UcretOkumaTests
     private static ImportWage Oku(object? tutar, string? tur, string? nevi, string? asgari = null, EmployeeCard? kisi = null) =>
         Oku(tutar, tur, nevi, asgari, kisi, Kasim);
 
-    private static ImportWage Oku(object? tutar, string? tur, string? nevi, DateOnly? ay) => Oku(tutar, tur, nevi, null, null, ay);
+    private static ImportWage? Oku(object? tutar, string? tur, string? nevi, DateOnly? ay) => Oku(tutar, tur, nevi, null, null, ay);
 
     private static ImportWage Oku(object? tutar, string? tur, string? nevi, string? asgari, EmployeeCard? kisi, DateOnly? ay)
     {

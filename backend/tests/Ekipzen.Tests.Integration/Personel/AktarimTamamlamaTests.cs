@@ -79,11 +79,12 @@ public sealed class AktarimTamamlamaTests(FirmaFiksturu fikstur) : IClassFixture
             sonuc.Select(s => string.Join(' ', s.Notices.Select(u => $"{u.Field}: {u.Message}"))).Should().SatisfyRespectively(
                 ilk => ilk.Should().BeEmpty(),
                 ikinci => ikinci.Should().BeEmpty(),
-                ucuncu => ucuncu.Should().Be("OccupationCode: Bu meslek kodu SGK listesinde bulunamadı, boş bırakıldı. Doğruysa kartından yazın. Wage: Kişi bu aydan önce ayrılmış."),
+                ucuncu => ucuncu.Should().Be("OccupationCode: Bu meslek kodu SGK listesinde yok, boş bırakıldı. Kartından, listede arayıp seçin. Wage: Kişi bu aydan önce ayrılmış."),
                 dorduncu => dorduncu.Should().StartWith("Wage: Ücret günlük."));
             await DogrulaAsync(masa, [.. sonuc.Select(s => s.EmployeeId!.Value)]);
 
             var once = await HepsiAsync(masa);
+            once.Should().NotContainAny(Tc, BaskaTc, Hesap, "0006100519", "45678").And.Contain("2411.05", "numaralar ve ücret şifreli durur");
             var ikinci = await masa.AktarAsync(secim);
             ikinci.Should().AllSatisfy(s => (s.Status, s.Written.Count, s.Differences.Count, s.Wage).Should().Be((ImportRowStatus.Existing, 0, 0, null)));
             (await HepsiAsync(masa)).Should().Be(once, "ikinci aktarım hiçbir satıra yazmaz");
@@ -115,6 +116,26 @@ public sealed class AktarimTamamlamaTests(FirmaFiksturu fikstur) : IClassFixture
         });
         (await masa.UcretlerAsync(ayse.Izin.Personel)).Should().Equal(ucretler);
         (await masa.DurumlarAsync(ayse.Izin.Personel)).Should().BeEquivalentTo(durumlar);
+    }
+
+    /// <summary>Dosya tarih söylemez: birden çok tarihte kaydı olanın hangi kaydının tamamlanacağı bilinemez.</summary>
+    [Fact]
+    public async Task SigortaDurumu_TekKayitsaTamamlanir_CoksaDokunulmaz()
+    {
+        var ayse = await Kapanislar.HazirAsync(fikstur);
+        var burak = await ayse.PersonelAsync("Burak");
+        var eksik = Kapanislar.Durum with { Disability = null };
+        await EkKazanc.Hesaplar.TamamAsync(ayse.DurumYazAsync("2025-01", eksik, (await ayse.DurumAsync("2025-01")).Version));
+        await EkKazanc.Hesaplar.TamamAsync(burak.DurumYazAsync("2026-06", eksik));
+        object?[] Satir(string ad) => [1, $"{ad} Yılmaz", "", "", Gun("2025-01-06"), null, "", "", "", "", "", "", Hesap, ""];
+
+        var sonuc = await AktarAsync(Masa(ayse), new() { ["wageFrom"] = "2026-11-01", ["disability"] = "None" }, Satir("Ayşe"), Satir("Burak"));
+
+        sonuc[0].Written.Should().BeEquivalentTo([ImportField.BankAccountNumber, ImportField.Disability]);
+        (await ayse.DurumAsync("2025-01")).Values.Should().Be(Kapanislar.Durum);
+        sonuc[1].Written.Should().Equal(ImportField.BankAccountNumber);
+        sonuc[1].Notices.Should().ContainSingle(u => u.Field == ImportField.Disability).Which.Message.Should().StartWith("Kişinin birden çok tarihte");
+        (await burak.DurumAsync("2026-06")).Values.Should().Be(eksik);
     }
 
     /// <summary>Kabul ölçütü: kim olduğu kesin değilse kimsenin kartına dokunulmaz.</summary>
@@ -255,7 +276,7 @@ public sealed class AktarimTamamlamaTests(FirmaFiksturu fikstur) : IClassFixture
         (await masa.AktarDeneAsync(secim with { Ekler = new() { ["wageFrom"] = "2026-11-15" } }, Guid.NewGuid())).StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await masa.SayAsync()).Should().Be(0);
         var onizleme = await masa.OnizleAsync(secim);
-        onizleme[0].Notices.Should().ContainSingle().Which.Message.Should().Be("Geçerli olduğu ilk ay seçilmedi.");
+        onizleme.Should().AllSatisfy(s => (s.Status, s.Wage).Should().Be((ImportRowStatus.New, null)));
         onizleme.SelectMany(s => s.Written).Should().NotIntersectWith(
             [ImportField.WorkType, ImportField.Insurance, ImportField.Disability], "seçilmeyen hiçbir şey varsayılmaz");
     }

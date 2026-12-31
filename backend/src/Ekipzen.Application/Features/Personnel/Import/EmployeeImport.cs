@@ -64,7 +64,7 @@ public sealed class ImportEmployeesCommandValidator : AbstractValidator<ImportEm
         RuleFor(x => x.RequestId).NotEmpty();
         RuleFor(x => x.Selection).NotNull().SetValidator(selection);
         RuleFor(x => x.Selection.Choices.WageFrom)
-            .NotNull().When(x => x.Selection?.Columns.Values.Contains(ImportField.Wage) == true)
+            .NotNull().When(x => x.Selection?.Columns.Values.Any(field => field is ImportField.Wage or ImportField.IsMinimumWage) == true)
             .WithMessage("Dosyadaki ücretin geçerli olduğu ilk ay seçilmeli.");
     }
 }

@@ -7,7 +7,7 @@ import { CardFields } from "./CardFields";
 import { countBlanks, fieldsNamed } from "./fields";
 
 const contactFields = fieldsNamed(["phone", "email", "emergencyContactName", "emergencyContactPhone", "hireDate", "terminationDate", "terminationReason"]);
-const recordFields = fieldsNamed(["nationalId", "birthDate", "gender", "educationLevel", "department", "occupationCode", "contractType", "workType", "iban", "address"]);
+const recordFields = fieldsNamed(["nationalId", "birthDate", "gender", "educationLevel", "department", "occupationCode", "contractType", "workType", "iban", "bankName", "bankBranch", "bankAccountNumber", "insuranceNumber", "address"]);
 
 /** Kişinin yazılmış bilgileri: sık bakılanlar açık, kimlik ve banka kapalı durur. Boş olanlar yer tutmaz, sayılır. */
 export function CardDetails({ companyId, employee: { id, employee: card } }: { companyId: number; employee: Employee }) {

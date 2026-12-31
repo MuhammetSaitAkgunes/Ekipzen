@@ -17,7 +17,7 @@ public readonly record struct OccupationReading(NamedCode? Occupation, string? N
 public static partial class OccupationReader
 {
     private const string Unreadable = "Meslek kodu okunamadı, boş bırakıldı. 2411.05 biçiminde yazılmalı.";
-    private const string Unlisted = "Bu meslek kodu SGK listesinde bulunamadı, boş bırakıldı. Doğruysa kartından yazın.";
+    private const string Unlisted = "Bu meslek kodu SGK listesinde yok, boş bırakıldı. Kartından, listede arayıp seçin.";
 
     public static OccupationReading Read(SheetCell cell, OccupationList list)
     {
