@@ -73,7 +73,7 @@ yazılmamış alan varsayılmaz: biri eksikse bordro hesaplanmaz, hangisi olduğ
 | İcra dosyaları | Bugünkü kayıt; kullanılan hali bordroyla donar | Kesinti yok |
 | Yemek yardımının ödenme biçimi, işveren indirimi | Firmanın aya göre geçerli bordro ayarı | Gerektiren kişi hesaplanmaz |
 | İkramiye, yol, öteki ödeme, avans ve öteki kesintiler | Kişinin o aya yazılan girdisi | Sıfır |
-| Yıl içinde birikmiş iki matrah | Çalışılan önceki ayın onaylı bordrosu; o yoksa elle yazılan | Ocakta ve o ay işe girende sıfırdan başlar, ötekinde hangi ayın eksik olduğu söylenir |
+| Yıl içinde birikmiş iki matrah | Çalışılan önceki ayın onaylı bordrosu; o yoksa elle yazılan ya da müşavirin dökümünden dolan | Ocakta ve o ay işe girende sıfırdan başlar, ötekinde hangi ayın eksik olduğu söylenir |
 | İcra borcuna önce sayılan kesinti | En son yazılan toplam ve ondan sonraki onaylı bordrolar | Hangi ayın eksik olduğu söylenir |
 
 - Bir ayda iki çalışma dönemi olan kişi hesaplanmaz: iki dönemin vergisi ve istisnası birlikte bulunur.
@@ -85,6 +85,25 @@ yazılmamış alan varsayılmaz: biri eksikse bordro hesaplanmaz, hangisi olduğ
   olabilir. Onaylı ayda icraya önce kesilen toplam da böyle denetlenir. Onay kendiliğinden düşmez; taslak ancak görüldüğü
   işaretlenerek onaylanır.
 - Bugün kapalı bir icra dosyası o ay açık olsa da hesaba girmez, uyarı çıkar: dosyanın durumu aya göre tutulmaz.
+
+## Önceki matrahın dökümden dolması
+
+Müşavirin programının dökümünde yıl içi vergi matrahı ile bu ayınki yazıyorsa farkı, önceki ayların vergi matrahıdır. İstisnanın
+matrahı dökümde yoktur. Ekipzen onu, kişinin yıl içinde burada çalıştığı her ay için o ayın asgari ücret matrahını toplayarak bulur;
+ay ortasında girenin ilk ayı da bütün sayılır (GVGT 319, m. 6/2, Örnek 7 ve 9). İki matrah ancak birlikte yazılır.
+
+Bulunan tutar dökümle sınanır: iki matrahtan çıkan vergi, dökümde kesilen gelir vergisini 5 kuruş içinde vermelidir. Vermiyorsa ya da
+aşağıdakilerden biri varsa hiçbiri yazılmaz, nedeni söylenir ve kişi yazar:
+
+- istisna bu ay ya da yılın önceki bir ayında bu işyerinde uygulanmıyor ya da seçilmemiş
+- kişi yıl içinde ayrılıp yeniden girmiş
+- burada önceki ayı olmayanın dökümünde önceki aylardan matrah var (başka işyeri ya da yılbaşında sıfırlanmamış toplam)
+- matrah, çalışılan aylardan biri bütünüyle ücretsiz geçmiş kadar düşük
+
+Sınama her yanlışı yakalayamaz: ay sayısı bir eksik ya da fazla olsa da istisna aynı vergi dilimine düşüyorsa o ayın vergisi değişmez.
+Fark, dilimin değiştiği ayda karşılaştırmada görünür. Engellilik indirimi olan asgari ücretlinin matrahı düşük olduğu için kişiye sorulur.
+
+Bazı programlar işverenin sigorta ve işsizlik payını tek sütunda verir; o tutar Ekipzen'in iki payının toplamıyla karşılaştırılır.
 
 ## Kurallar ve dayanağı
 

@@ -9,6 +9,7 @@ import { FormError, useSubmit } from "../ui/form";
 import { Notice } from "../ui/Notice";
 import { saveFile } from "../ui/saveFile";
 import { Section } from "../ui/Section";
+import { ImportedTaxBases } from "./ImportedTaxBases";
 
 type Props = { companyId: number; month: Month };
 
@@ -27,13 +28,13 @@ export function ExternalFileSection({ companyId, month }: Props) {
   return (
     <Section
       title="Müşavirin programıyla karşılaştır"
-      help={<p>Şablonda ayın kişileri hazırdır; bildiğiniz sütunları doldurun, boş kalan kalem karşılaştırılmaz. Sütun başlıkları tanınan başka bir Excel dosyası da yüklenebilir. Tek kişiyi elle yazmak için adına basın.</p>}
+      help={<p>Müşavirin programından Excel'e aktarılan aylık bordro dökümünü olduğu gibi yükleyin. Başlıkları tanınmazsa şablonu indirip bildiğiniz sütunları doldurun. Dosyada olmayan kalem karşılaştırılmaz. Dosyada yıl içi vergi matrahı da varsa önceki ayların matrahı kendiliğinden dolar; elle yazdığınız değişmez. Tek kişiyi elle yazmak için adına basın.</p>}
       actions={<Button variant="soft" icon="download" disabled={template.busy} onClick={() => void template.submit()}>{template.busy ? "Hazırlanıyor…" : "Şablonu indir"}</Button>}
     >
       <FormError error={template.error} />
-      {report && <Report report={report} />}
+      {report && <><Report report={report} /><ImportedTaxBases companyId={companyId} month={month} people={report.taxBases} /></>}
       <form className="ez-form" onSubmit={upload.submit}>
-        <FileField label="Doldurulmuş Excel dosyası" chosen={file?.name} accept=".xlsx,.xls" hint="Dosya saklanmaz. Dosyadaki kişilerin önceki tutarları yenileriyle değişir." onChange={(event) => { upload.clearError(); setFile(event.target.files?.[0]); }} />
+        <FileField label="Bordro dökümü ya da doldurulmuş şablon" chosen={file?.name} accept=".xlsx,.xls" hint="Dosya saklanmaz. Dosyadaki kişilerin önceki tutarları yenileriyle değişir." onChange={(event) => { upload.clearError(); setFile(event.target.files?.[0]); }} />
         <FormError error={upload.error} />
         <div className="ez-actions"><Button type="submit" icon="upload" disabled={upload.busy || !file}>{upload.busy ? "Okunuyor…" : "Yükle ve karşılaştır"}</Button></div>
       </form>
@@ -53,7 +54,7 @@ const Rows = ({ title, text, rows }: { title: string; text: string; rows: RowMes
   <section aria-label={title}>
     <Notice tone="warning">
       <p>{text}</p>
-      <ul>{rows.map(({ row, message }) => <li key={row}>{row}. satır: {message}</li>)}</ul>
+      <ul>{rows.map(({ row, message }) => <li key={`${row}-${message}`}>{row}. satır: {message}</li>)}</ul>
     </Notice>
   </section>
 );

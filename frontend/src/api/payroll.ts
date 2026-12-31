@@ -8,14 +8,14 @@ export type PayrollState = "MonthOpen" | "Draft" | "Approved";
 export type ComparisonState = "NotEntered" | "Matches" | "Differs" | "NotCalculated";
 export type PayslipNotice = "EarlierEmployerNotEntered" | "EnteredTaxBasesNotUsed" | "GarnishmentClosedSince" | "PremiumCarryUnknown" | "BasesOutdated";
 export type PayrollWarning = "MealDaysExceedWorkedDays" | "WorkedDaysMissing";
-export type TaxBaseSource = "YearStart" | "StartedHere" | "EarlierPayroll" | "Entered";
+export type TaxBaseSource = "YearStart" | "StartedHere" | "EarlierPayroll" | "Entered" | "ExternalStatement";
 export type MealPayment = "Cash" | "Card";
 export type EmployerDiscount = "None" | "General" | "Manufacturing";
 export type EarningKind = "Wage" | "Overtime" | "ExtraHours" | "RestDayWork" | "HolidayWork" | "Bonus" | "Transport" | "Other" | "Meal";
 export type StatementLine =
   | "GrossPay" | "PremiumBase" | "EmployeePremium" | "EmployeeUnemployment" | "TaxBase" | "CumulativeTaxBase" | "IncomeTaxExemption"
   | "IncomeTax" | "StampTaxExemption" | "StampTax" | "NetPay" | "Garnishments" | "OtherDeductions" | "AmountPayable"
-  | "EmployerPremium" | "EmployerUnemployment";
+  | "EmployerPremium" | "EmployerUnemployment" | "EmployerPremiumAndUnemployment";
 
 export type Earning = { kind: EarningKind; amount: number };
 export type PayrollSettings = { effectiveFrom: string; version: string; mealPayment: MealPayment; employerDiscount: EmployerDiscount };
@@ -62,8 +62,12 @@ export type Payslip = {
 
 type EntryAmount = "bonus" | "transportAllowance" | "otherEarnings" | "otherDeductions";
 type EntryBase = "taxBaseBefore" | "minimumWageTaxBaseBefore";
-/** Yazılmayan tutar sıfırdır; yazılmayan matrah ve icra toplamı bilinmiyor demektir. */
-export type MonthlyEntry = Record<EntryAmount, number> & Record<EntryBase, number | null> & { paidDebts: { garnishmentId: number; amount: number }[] };
+/**
+ * Yazılmayan tutar sıfırdır; yazılmayan matrah ve icra toplamı bilinmiyor demektir.
+ * @property taxBasesFromStatement İki matrahı müşavirin dökümü doldurdu, kişi değiştirmedi. Sunucu belirler, geri gönderilmez.
+ */
+export type MonthlyEntry = Record<EntryAmount, number> & Record<EntryBase, number | null>
+  & { taxBasesFromStatement: boolean; paidDebts: { garnishmentId: number; amount: number }[] };
 /** Tutarlar metin gider, ondalık hatası olmaz. */
 export type WrittenEntry = Record<EntryAmount, string> & Record<EntryBase, string | null> & { paidDebts: { garnishmentId: number; amount: string }[] };
 
@@ -78,8 +82,19 @@ export type PayrollPersonDetail = {
 };
 
 export type RowMessage = { row: number; message: string };
+export type TaxBaseDoubt =
+  | "MonthNotConfirmed" | "ExemptionNotApplied" | "NotEmployedEarlier" | "Rehired" | "LooksUnpaid" | "IncomeTaxMissing" | "IncomeTaxDiffers";
+/**
+ * Dökümden çıkan, bu aydan önce birikmiş matrah.
+ * @property minimumWageTaxBase Dökümde yoktur, hesaplanır. Yazılmadıysa, istisna çalışılan ayların hepsinde uygulandıysa çıkan tutardır.
+ * @property current Dokunulmadıysa bugünkü matrah.
+ */
+export type ImportedTaxBase = {
+  employeeId: number; firstName: string; lastName: string; result: "Filled" | "NeedsEntry" | "DiffersFromEntered" | "DiffersFromPayroll";
+  taxBase: number; minimumWageTaxBase: number | null; months: number; current: number | null; doubt: TaxBaseDoubt | null;
+};
 /** @property problems Yazılmayan satırlar. @property warnings Yazılan ama bakılması gerekenler. */
-export type ExternalImportReport = { saved: number; problems: RowMessage[]; warnings: RowMessage[] };
+export type ExternalImportReport = { saved: number; problems: RowMessage[]; warnings: RowMessage[]; taxBases: ImportedTaxBase[] };
 
 export type PersonMonth = { companyId: number; employeeId: number; month: Month };
 
